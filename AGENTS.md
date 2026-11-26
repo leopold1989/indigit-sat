@@ -1,11 +1,12 @@
 # Agent 协同入口
 
-工程目标为民用科研、教育与原型系统验证。当前阶段只交付设计和数据证据框架。所有 Agent 先读 README、REQUIREMENTS、ARCHITECTURE、DATA_CONTRACT、ROADMAP，再单独核对任务范围。
+工程目标为民用科研、教育与原型系统验证。产品定位、第一切片和工作规则见 docs/ROADMAP.md 与 docs/REQUIREMENTS.md。所有 Agent 先读 README、REQUIREMENTS、ARCHITECTURE、DATA_CONTRACT、ROADMAP；任务涉及工作台时再读 docs/WORKBENCH.md，然后核对任务范围。
 
 - 角色：产品负责人界定需求与阶段门，研究员核对论文和数据，物理架构师出模型合同，Go 开发者按编号实现物理核心、命令行与可复算实验，TypeScript 开发者由 prototype/ 演进浏览器工作台，执行者记录命令与真实结果，独立评审员核对公式和科学证据。
-- 已确认技术基线：物理核心、命令行和可复算/可回放实验使用 Go；浏览器工作台使用 TypeScript，并以 ESLint 检查，由当前 prototype/ HTML 界面演进而来。主数值求解路径在 Go。C++20、CMake/CTest、Qt 6 不再作为拟议基线；Qt 可选且延后，不是主工作台。内部单位为 SI；坐标/时间合同必须先由领域文献与负责人确认。任何状态或力、能量端口写明参考系、作用点、单位和所有者。
-- 参数只使用 official_spec、measured、calibrated、estimated、assumed 来源类别；缺失明确登记。
-- 单元测试、复算一致、独立模型意见、科学验证分别记录。禁用虚构实测、放宽未经批准的门槛或重复使用校准集为独立验证集。
+- 已确认技术基线：物理核心、命令行和可复算/可回放实验使用 Go 1.27.4（`go.mod` 的 `toolchain`）；浏览器工作台使用 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json`），由当前 prototype/ HTML 界面演进而来。主数值求解路径在 Go。物理核心和工作台界面尚未实现。C++20、CMake/CTest、Qt 6 不再作为拟议基线；Qt 可选且延后，不是主工作台。内部单位为 SI；坐标/时间合同必须先由领域文献与负责人确认。任何状态或力、能量端口写明参考系、作用点、单位和所有者。
+- 参数来源类别为 official_spec、measured、calibrated、estimated、assumed；缺失明确登记。需要数据时先用公开来源，包括 docs/references/ 与 docs/REFERENCES.md 已登记项。公开检索后仍不可得时，计算得到的仿真数据可以进入实验，但必须在数据文件、元数据和界面中标为 simulated。simulated 不得记为 measured 或 calibrated，不得当作验证参考。
+- 单元测试、复算一致、独立模型意见、科学验证分别记录。科学验收（阶段 F、SAT-REQ-007）不是阶段 C 或第一切片的开发门；早期实现可以在模型未验证时推进。界面和已登记来源在实际核对前保持未验证。禁用虚构实测、把仿真写成测量、放宽未经批准的门槛或重复使用校准集为独立验证集。
+- 任务和状态记在本仓库 GitHub issues。文档提及某议题，不因此关闭它。
 - 提交源代码、配置与少量证据摘要。论文原件、数据包、大型轨迹按许可和仓库政策决定储存位置。禁止凭据或私人数据进入仓库或日志。
 - 多 Agent 使用独立分支、明确派发编号和固定源码身份；同一文件单一写者。正式构建、验证须依据实际环境，未经审查的科学结论不得写成完成。
 - 用户提供的论文和数据先登记到 docs/REFERENCES.md，再形成编号需求、设计合同、证据卡。不要通过代码自动改变既定验收要求。
