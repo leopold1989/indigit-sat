@@ -158,7 +158,6 @@ func validateAssumptions(a Assumptions) error {
 		{"assumptions.solar_declination_rad", a.SolarDeclinationRad, "rad"},
 		{"assumptions.albedo", a.Albedo, "1"},
 		{"assumptions.earth_ir_w_m2", a.EarthIRWM2, "W/m2"},
-		{"assumptions.bus_load_w", a.BusLoadW, "W"},
 	}
 	for _, c := range checks {
 		if err := quantity(c.path, c.q, c.unit); err != nil {
@@ -174,24 +173,27 @@ func validateAssumptions(a Assumptions) error {
 	if a.Albedo.Value < 0 || a.Albedo.Value > 1 {
 		return reject("assumptions.albedo.value", "必须在 [0, 1]")
 	}
-	if a.EarthIRWM2.Value < 0 || a.BusLoadW.Value < 0 {
-		return reject("assumptions", "地球红外和负载不能为负")
+	if a.EarthIRWM2.Value < 0 {
+		return reject("assumptions.earth_ir_w_m2.value", "不能为负")
 	}
-	if err := validateEclipseLoad(a.EclipseLoadW); err != nil {
+	if err := validateIntervalLoad("assumptions.sunlit_load_w", a.SunlitLoadW.Value, a.SunlitLoadW.Unit, a.SunlitLoadW.Source, a.SunlitLoadW.Note); err != nil {
+		return err
+	}
+	if err := validateIntervalLoad("assumptions.eclipse_load_w", a.EclipseLoadW.Value, a.EclipseLoadW.Unit, a.EclipseLoadW.Source, a.EclipseLoadW.Note); err != nil {
 		return err
 	}
 	return validateBattery(a.Battery)
 }
 
-func validateEclipseLoad(q EclipseLoad) error {
-	if err := quantity("assumptions.eclipse_load_w", Quantity{Value: q.Value, Unit: q.Unit, Source: q.Source}, "W"); err != nil {
+func validateIntervalLoad(path string, value float64, unit, source, note string) error {
+	if err := quantity(path, Quantity{Value: value, Unit: unit, Source: source}, "W"); err != nil {
 		return err
 	}
-	if q.Value < 0 {
-		return reject("assumptions.eclipse_load_w.value", "不能为负")
+	if value < 0 {
+		return reject(path+".value", "不能为负")
 	}
-	if strings.TrimSpace(q.Note) == "" {
-		return reject("assumptions.eclipse_load_w.note", "不能为空")
+	if strings.TrimSpace(note) == "" {
+		return reject(path+".note", "不能为空")
 	}
 	return nil
 }

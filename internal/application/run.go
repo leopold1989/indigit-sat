@@ -92,15 +92,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	est, err := environment.Evaluate(environment.Inputs{
-		AltitudeM:           s.Orbit.AltitudeM.Value,
-		NodalLocalTimeH:     s.Orbit.NodalLocalTimeH.Value,
-		EarthRadiusM:        s.Assumptions.EarthRadiusM.Value,
-		Mu:                  s.Assumptions.MuM3S2.Value,
-		J2:                  s.Assumptions.J2.Value,
-		SunSyncPeriodS:      s.Assumptions.SunSyncPeriodS.Value,
-		SolarDeclinationRad: s.Assumptions.SolarDeclinationRad.Value,
-	})
+	est, err := estimateOf(s)
 	if err != nil {
 		return Result{}, err
 	}
@@ -113,8 +105,12 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		return Result{}, fmt.Errorf("时间细化的样本数必须多于发表样本")
 	}
 	solar := s.Assumptions.SolarConstantWM2.Value
-	load := s.Assumptions.BusLoadW.Value
+	load, err := resolveBusLoad(s, est.SunlitFraction)
+	if err != nil {
+		return Result{}, err
+	}
 	eclipseLoad := s.Assumptions.EclipseLoadW.Value
+	sunlitLoad := s.Assumptions.SunlitLoadW.Value
 	surfaces, err := attitude.Express(model.Surfaces, s.Assumptions.AttitudeMode.Mode)
 	if err != nil {
 		return Result{}, err
@@ -200,7 +196,8 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "beta_rad", Unit: "rad", Marking: core.OutputMarkingSimulated, Value: est.BetaRad, Present: true},
 		{Name: "eclipse_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction, Present: true},
 		{Name: "generated_power_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: generated, Present: true},
-		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: load, Present: true},
+		{Name: "sunlit_load_w", Unit: "W", Marking: s.Assumptions.SunlitLoadW.Source, Value: sunlitLoad, Present: true},
+		{Name: "bus_load_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: load, Present: true},
 		{Name: "eclipse_load_w", Unit: "W", Marking: s.Assumptions.EclipseLoadW.Source, Value: eclipseLoad, Present: true},
 		{Name: "battery_energy_capacity_j", Unit: "J", Marking: s.Assumptions.Battery.EnergyCapacityJ.Source, Value: s.Assumptions.Battery.EnergyCapacityJ.Value, Present: true},
 		{Name: "battery_usable_fraction", Unit: "1", Marking: s.Assumptions.Battery.UsableFraction.Source, Value: s.Assumptions.Battery.UsableFraction.Value, Present: true},

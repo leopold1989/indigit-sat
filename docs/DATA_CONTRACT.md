@@ -104,25 +104,45 @@
 
 这不是充电控制器。可用比例只是假定的一次地影可取出份额，用来把容量读成可用能量。它不是充放电效率，不是温度降额，不是佩克特定律，也不是健康状态。没有多轨荷电状态，没有效率温度模型。
 
-地影区间用的是已经发表的几何地影时长 `eclipse_duration_s`，等于地影分数乘轨道周期，单位 s。它不是整轨周期。负载抽取等于 `assumptions.eclipse_load_w` 乘这一时长，单位 J。默认方案里该负载与轨道平均 `assumptions.bus_load_w` 相同，所以不改这一项时地影焦耳与原先一致。地影发电等于发表用 360 个 ψ 样本里、地影样本功率的平均乘同一时长。当前发电模型在地影样本上贡献 0 W，所以地影发电能量是 0 J。几何地影里没有样本时，模型仍然没有地影内发电项，能量也记 0 J。可用能量等于容量乘可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时结论词是 `carries`，小于 0 时是 `deficit`。
+地影区间用的是已经发表的几何地影时长 `eclipse_duration_s`，等于地影分数乘轨道周期，单位 s。它不是整轨周期。负载抽取等于 `assumptions.eclipse_load_w` 乘这一时长，单位 J，不使用日照负载。默认方案里日照负载与地影负载都是 30 W，合成后的轨道平均 `bus_load_w` 仍是 30 W，所以不改这两段时地影焦耳与原先一致。地影发电等于发表用 360 个 ψ 样本里、地影样本功率的平均乘同一时长。当前发电模型在地影样本上贡献 0 W，所以地影发电能量是 0 J。几何地影里没有样本时，模型仍然没有地影内发电项，能量也记 0 J。可用能量等于容量乘可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时结论词是 `carries`，小于 0 时是 `deficit`。
 
 这些焦耳项的角色是 `eclipse_joule`，符号是 `not_in_power_total`，标记 simulated。它们写在瓦特账本旁边，不加入 `power_margin_w`。轨道平均功率仍然不按整轨再写成焦耳。
 
 单因素对照的授权参数是容量数值。`compare-factor --factor battery_capacity` 保持初态，只把 `assumptions.battery.energy_capacity_j.value` 换成另一份方案的容量。单位、来源类别和可用比例必须相同。容量相同则拒绝。示例初态是方案 B：方案 A 在当前圆柱本影里地影时长为 0，容量变化不会改变 `carries`；方案 B 有地影。另一容量来自 `scheme-battery`。
 
+### 日照负载与轨道平均母线负载
+
+`assumptions.sunlit_load_w` 是日照区间负载。字段是 `value`、`unit`、`source` 和 `note`。单位词只能是 `W`，值大于或等于 0。`source` 用来源类别。示例方案写 `assumed`。`note` 不能为空。说明文字不参与单因素分类。
+
+轨道平均 `bus_load_w` 不再是方案里的第三个假定输入。它是派生量，标记 simulated：
+
+`bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)`
+
+`illumination_sunlit_fraction` 用已经发表的圆轨道圆柱本影几何，不另建照度模型。功率裕度是轨道平均发电减去这个合成负载。温度包络的电热残差也使用它。日照负载和地影负载都不是瓦特端口；它们只通过合成后的 `bus_load_w` 进入瓦特账。地影焦耳仍只使用 `eclipse_load_w`，不使用日照负载。
+
+默认方案，包括方案 A、方案 B，以及不改这两段负载的因素对照方案，把两段都设成 30 W。合成后的 `bus_load_w` 仍是 30 W。因此这些对照的分类，以及瓦特、温度和焦耳数，与合成之前一致。新增字段会改变方案冻结身份和源 SHA-256。这是允许的。
+
+方案 JSON 若仍写 `assumptions.bus_load_w`，只把它当作与合成结果一致的记录。单位必须是 `W`，来源必须是 `simulated`。数值与合成结果不一致则拒绝，不发表结果。默认方案不写这个字段。
+
+这不是工作模式库，也不是负载调度器。没有充电控制器，也没有多圈荷电状态。
+
+议题 [#36](https://github.com/leopold1989/indigit-sat/issues/36) 的授权参数是日照负载的数值。路径是 `assumptions.sunlit_load_w.value`。`compare-factor --factor sunlit_load` 遵守 SAT-REQ-005：保持初态，只把这个数值换成另一份方案的数值。单位和来源类别必须相同。数值相同则拒绝。`changed_inputs` 只有这一条路径。
+
+示例初态是方案 B。方案 A 在当前圆柱本影里地影时长为 0、日照分数为 1，两段负载的拆分看不出来，所以不用它做这一单因素的初态。另一取值来自 `scheme-sunlit-load`：30 W 改为 60 W，来源仍是 assumed。`power_margin_w` 从 -19.225324 W 变为 -38.559070 W，绝对差 19.333746 W。合成的 `bus_load_w` 从 30 W 变为 49.333746 W。`array_generation_w` 保持 10.774676 W。`eclipse_load_energy_j` 保持 61877.410238 J，`eclipse_energy_margin_j` 保持 -18677.410238 J，差值为 0，写入 `unchanged_quantities`。电热残差使用合成后的平均负载，温度包络因此移动：`temperature_envelope_low_k` 从 243.124013 K 变为 272.321518 K，`temperature_envelope_high_k` 从 351.586066 K 变为 362.595289 K，留在对照表里。绝对差至少 1 W 才发表这一单因素。没有被点名且差值为 0 的量不改写成不变。这些数字是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ### 地影负载
 
-`assumptions.eclipse_load_w` 是只写入地影焦耳账的负载。字段是 `value`、`unit`、`source` 和 `note`。单位词只能是 `W`，值大于或等于 0。`source` 用来源类别。示例方案写 `assumed`。`note` 不能为空。说明文字不参与单因素分类。
+`assumptions.eclipse_load_w` 是地影区间负载。字段是 `value`、`unit`、`source` 和 `note`。单位词只能是 `W`，值大于或等于 0。`source` 用来源类别。示例方案写 `assumed`。`note` 不能为空。说明文字不参与单因素分类。
 
-它不是轨道平均 `assumptions.bus_load_w`。功率裕度仍是轨道平均发电减去 `bus_load_w`。温度包络的电热残差也使用 `bus_load_w`。地影负载不进入这两处。
+地影焦耳抽取只使用它，不使用日照负载。它不是瓦特端口。轨道平均 `bus_load_w` 由它与日照负载合成，所以只改它也会通过合成负载改变 `power_margin_w`，并可能改变温度包络。这是议题 [#36](https://github.com/leopold1989/indigit-sat/issues/36) 之后的预期行为。
 
-地影负载抽取等于这一负载乘几何地影时长，单位 J。默认方案把 `eclipse_load_w` 设成与 `bus_load_w` 相同的 30 W。因此不改这一项时，地影焦耳与原先用轨道平均负载乘地影时长的结果一致，已有对照的分类也不变。
+默认方案把 `eclipse_load_w` 与 `sunlit_load_w` 都设成 30 W。因此不改这两段时，合成负载仍是 30 W，地影焦耳与原先用 30 W 乘地影时长的结果一致，已有对照的分类也不变。
 
 这不是充电控制器，也不是多圈荷电状态。没有把荷电状态带到下一圈。
 
 议题 [#31](https://github.com/leopold1989/indigit-sat/issues/31) 的授权参数是这一负载的数值。路径是 `assumptions.eclipse_load_w.value`。`compare-factor --factor eclipse_load` 遵守 SAT-REQ-005：保持初态，只把这个数值换成另一份方案的数值。单位和来源类别必须相同。数值相同则拒绝。`changed_inputs` 只有这一条路径。
 
-示例初态是方案 B。方案 A 在当前圆柱本影里地影时长为 0，负载变化不会改变地影焦耳，所以不用它做这一单因素的初态。另一取值来自 `scheme-eclipse-load`：30 W 改为 60 W。`eclipse_load_energy_j` 与 `eclipse_energy_margin_j` 因此出现差值。绝对差至少 1 J 才发表这一单因素。`array_generation_w`、`power_margin_w` 和温度包络若差值为 0，写入 `unchanged_quantities`，不是变化；若有差值，按对照表读取。这些输出仍是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+示例初态是方案 B。方案 A 在当前圆柱本影里地影时长为 0，负载变化不会改变地影焦耳，所以不用它做这一单因素的初态。另一取值来自 `scheme-eclipse-load`：30 W 改为 60 W。`eclipse_load_energy_j` 从 61877.410238 J 变为 123754.820476 J，`eclipse_energy_margin_j` 从 -18677.410238 J 变为 -80554.820476 J。绝对差至少 1 J 才发表这一单因素。发电不随这一负载改变，`array_generation_w` 保持 10.774676 W。合成后的 `bus_load_w` 从 30 W 变为 40.666254 W，`power_margin_w` 从 -19.225324 W 变为 -29.891577 W。温度包络也移动：低值从 243.124013 K 变为 260.434833 K，高值从 351.586066 K 变为 357.785149 K。这些有差值的瓦特和温度留在对照表里。差值为 0 的发电、地影发电和可用能量写入 `unchanged_quantities`。这些数字是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
 ### 散热面面积
 
@@ -208,8 +228,9 @@
 - LTAN：升交点的地方时，单位 h。不是降交点，也不是星上时钟。
 - 本体尺寸、表面中心和法向：本体坐标，单位 m；法向无量纲。进入发电和热估算之前，法向先按 `assumptions.attitude_mode` 写进假定的 `nadir_body_axes`。发电表面再按 `assumptions.array_pointing` 选择入射法向。`body_fixed` 保持上一步的法向。`sun_facing` 在每个 ψ 换成该坐标里的太阳方向。发电只取该法向朝向太阳的一侧，所有者是标成发电的帆板。发电用的面积是该帆板的 `width_m` 乘 `height_m`，单位 m²。单因素只改各翼共同的 `width_m`，单位 m，高度保持初态。本体面和散热面不因帆板指向改法向。
 - 太阳方向：本体坐标，见上文。
-- 负载：方案里的一个功率，单位 W。功率裕度是轨道平均发电减去 `assumptions.bus_load_w`，单位 W。
-- 地影负载：方案里的另一个功率，单位 W，所有者是 `assumptions.eclipse_load_w`。它只进入一次地影的焦耳账。
+- 日照负载：方案里的日照区间功率，单位 W，所有者是 `assumptions.sunlit_load_w`，来源示例为 assumed。它不是瓦特端口。
+- 轨道平均负载：派生的 `bus_load_w`，单位 W，标记 simulated。它等于日照负载乘已发表的日照分数，再加上地影负载乘地影分数。功率裕度是轨道平均发电减去这个合成负载。它不是第三个假定输入。
+- 地影负载：方案里的地影区间功率，单位 W，所有者是 `assumptions.eclipse_load_w`。地影焦耳只使用它。它不是瓦特端口；它通过合成后的 `bus_load_w` 影响瓦特账和温度包络。
 - 蓄电池：方案里的能量容量，单位 J，作用在一次地影区间。可用比例无量纲。地影负载抽取、地影发电、可用能量和余量的单位是 J，所有者分别是 `assumptions.eclipse_load_w`、发电帆板和 `assumptions.battery`。它们不进入瓦特合计。
 - 温度：一个节点，单位 K。向外辐射只计辐射器的发射率面积。该面积是散热面的 `width_m` 乘 `height_m`，单位 m²。散热面积单因素只改第一块散热面的 `width_m`，单位 m，高度保持初态。同一块面的 `ir_emissivity` 无量纲，同时用于热辐射和地球红外吸收；发射率单因素只改 `radiators[0].ir_emissivity`，默认 0.85。帆板平面面积进入吸收热残差，所以发电面积的单因素可以改变温度包络。缺温度保持缺失，不写成 0 K。
 
@@ -219,8 +240,9 @@
 |---|---|---|
 | `illumination_sunlit_fraction` | 1 | simulated。日照时间分数，等于 1 减地影分数 |
 | `eclipse_duration_s` | s | simulated。每轨地影时长，等于地影分数乘周期 |
-| `power_margin_w` | W | simulated。轨道平均发电减去负载。不含蓄电池，也不加地影焦耳 |
-| `eclipse_load_energy_j` | J | simulated。地影区间负载抽取，等于 `assumptions.eclipse_load_w` 乘几何地影时长。默认与 `bus_load_w` 相同时，数值与原先一致。不进入瓦特合计 |
+| `power_margin_w` | W | simulated。轨道平均发电减去合成的 `bus_load_w`。不含蓄电池，也不加地影焦耳 |
+| `bus_load_w` | W | simulated。日照负载与地影负载按 `illumination_sunlit_fraction` 合成的轨道平均。默认两段都是 30 W 时仍是 30 W |
+| `eclipse_load_energy_j` | J | simulated。地影区间负载抽取，等于 `assumptions.eclipse_load_w` 乘几何地影时长。不使用日照负载。默认两段负载都是 30 W 时，数值与原先一致。不进入瓦特合计 |
 | `eclipse_generation_energy_j` | J | simulated。地影区间发电。当前模型的地影样本为 0 W，所以这项为 0 J |
 | `battery_usable_energy_j` | J | simulated。假定容量乘假定可用比例 |
 | `eclipse_energy_margin_j` | J | simulated。可用能量加地影发电再减负载抽取。不进入 `power_margin_w` |
@@ -232,7 +254,7 @@
 
 ### 能量与功率账本
 
-命令行把光照、地影、帆板发电、负载、功率裕度和温度包络组成一份账。每一项都有名称、上表里的单位词和符号。账本上的数标记为 simulated。方案输入里的负载仍然按它自己的 `source` 留在辅助输出里；账本里的对应端口是 simulated。
+命令行把光照、地影、帆板发电、合成后的轨道平均负载、功率裕度和温度包络组成一份账。每一项都有名称、上表里的单位词和符号。账本上的数标记为 simulated。辅助输出里的日照负载和地影负载保留方案自己的 `source`。辅助输出里的 `bus_load_w` 是合成结果，标记 simulated。账本里的对应端口也是 simulated。
 
 功率以送入母线为正。
 
@@ -241,7 +263,7 @@
 | `illumination_sunlit_fraction` | 1 | `context` | `not_in_power_total` | 环境。日照时间分数，不进入瓦特合计 |
 | `eclipse_duration_s` | s | `context` | `not_in_power_total` | 环境。每轨地影时长，不进入瓦特合计 |
 | `array_generation_w` | W | `power_port` | `positive_supply` | 标成发电的帆板。轨道平均电功率 |
-| `bus_load_w` | W | `power_port` | `negative_draw` | `assumptions.bus_load_w`。账本记方案负载的相反数 |
+| `bus_load_w` | W | `power_port` | `negative_draw` | `composed.bus_load_w`。账本记合成轨道平均负载的相反数 |
 | `power_margin_w` | W | `system_total` | `sum_of_power_ports` | 账本。只等于各 `power_port` 之和 |
 | `temperature_envelope_low_k`、`temperature_envelope_high_k` | K | `thermal` | `not_in_power_total` | 辐射器。单节点稳态包络，不进入瓦特合计 |
 
@@ -251,13 +273,13 @@
 
 ### 适用域
 
-环境、几何、姿态、帆板指向、电源、蓄电池和热各自写一行适用域。每一行至少包括 `circular SSO approximation`、`no epoch` 和 `assumed nadir_body_axes`，并写上该模型在本切片已经声明的简化：圆轨道、球地球、圆柱本影、无半影、无大气、无精密星历、固定样本轨道平均、辐射器单节点、本体和帆板的红外辐射不计入散热。姿态一行再写明两个模式词、固定旋转、每个 ψ 用同一个旋转、无积分、无角速度、无控制力矩，以及网格仍在本体坐标。帆板指向一行再写明 `body_fixed` 与 `sun_facing`、每个 ψ 用太阳方向替换发电法向、两翼独立、无共用铰链、无驱动积分、无角速度、无作动力矩、表面中心不移动、本体面和散热面不改指向，以及网格仍用存储法向。电源一行写明轨道平均瓦特没有蓄电池项，地影样本仍贡献 0 W，这些瓦特也不再写成焦耳，`power_margin_w` 减去的是 `bus_load_w`，`assumptions.eclipse_load_w` 不是瓦特端口，并写明发电表面的平面面积是 `width_m` 乘 `height_m`、授权尺寸是各翼共同的宽度且高度保持不变、这一面积是发电的几何输入。蓄电池一行写明地影区间的焦耳收支在账本旁边，负载抽取使用 `assumptions.eclipse_load_w`，默认方案里它等于 `bus_load_w`，0 J 的地影发电、假定可用比例，以及余量不加入 `power_margin_w`。热一行再写明平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、吸收使用同一面积、第一块散热面的 `ir_emissivity` 同时用于该面的热辐射和地球红外吸收、温度包络是这两项的净结果、授权光谱属性只改 `radiators[0].ir_emissivity` 并保持太阳吸收率、宽度、高度和法向、发电不使用散热面积、电热残差使用 `bus_load_w`、`assumptions.eclipse_load_w` 不进入温度包络、无涂覆库、无多节点热网络、无视角系数、无相互遮挡。这是工程记录，不是领域评审通过，也不把已登记文献变成验证参考。
+环境、几何、姿态、帆板指向、电源、蓄电池和热各自写一行适用域。每一行至少包括 `circular SSO approximation`、`no epoch` 和 `assumed nadir_body_axes`，并写上该模型在本切片已经声明的简化：圆轨道、球地球、圆柱本影、无半影、无大气、无精密星历、固定样本轨道平均、辐射器单节点、本体和帆板的红外辐射不计入散热。姿态一行再写明两个模式词、固定旋转、每个 ψ 用同一个旋转、无积分、无角速度、无控制力矩，以及网格仍在本体坐标。帆板指向一行再写明 `body_fixed` 与 `sun_facing`、每个 ψ 用太阳方向替换发电法向、两翼独立、无共用铰链、无驱动积分、无角速度、无作动力矩、表面中心不移动、本体面和散热面不改指向，以及网格仍用存储法向。电源一行写明轨道平均瓦特没有蓄电池项，地影样本仍贡献 0 W，这些瓦特也不再写成焦耳，`power_margin_w` 减去合成的 `bus_load_w`，`bus_load_w` 等于 `assumptions.sunlit_load_w` 乘已发表的日照分数再加 `assumptions.eclipse_load_w` 乘地影分数，这两段负载都不是瓦特端口、只通过合成负载改变功率裕度、都不改变发电，并写明发电表面的平面面积是 `width_m` 乘 `height_m`、授权尺寸是各翼共同的宽度且高度保持不变、这一面积是发电的几何输入。蓄电池一行写明地影区间的焦耳收支在账本旁边，负载抽取使用 `assumptions.eclipse_load_w` 且不使用日照负载，默认方案里两段负载都是 30 W 因而合成的 `bus_load_w` 仍是 30 W，0 J 的地影发电、假定可用比例，以及余量不加入 `power_margin_w`，地影负载只通过合成负载影响瓦特账。热一行再写明平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、吸收使用同一面积、第一块散热面的 `ir_emissivity` 同时用于该面的热辐射和地球红外吸收、温度包络是这两项的净结果、授权光谱属性只改 `radiators[0].ir_emissivity` 并保持太阳吸收率、宽度、高度和法向、发电不使用散热面积、电热残差使用合成的 `bus_load_w`、日照负载和地影负载都不是热端口且只通过这一合成负载进入温度包络、无涂覆库、无多节点热网络、无视角系数、无相互遮挡。这是工程记录，不是领域评审通过，也不把已登记文献变成验证参考。
 
 ### 本切片不冻结的内容
 
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。
 - UTC、TT、TDB、UT1、历元和 CCSDS 时间码。
 - GCRF、ITRF、TEME、地固坐标，以及任何星历参考系之间的转换。
-- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例、只写入地影焦耳账的 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，以及各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸。
+- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例、日照区间负载 `assumptions.sunlit_load_w`、地影区间负载 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，以及各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸。轨道平均 `bus_load_w` 由这两段负载合成，不是单独冻结的假定输入。没有工作模式库，没有负载调度器。
 - 把已登记 SPICE 文本里的 km 或 km³/s² 换进方案。那些文件仍不进入冻结数值。
 - 假设常数的具体数字。它们继续按方案里的 `source` 记录；示例保持 `assumed`。

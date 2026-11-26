@@ -414,11 +414,10 @@ func TestCompareEclipseLoadFactor(t *testing.T) {
 		"difference_class: single_factor",
 		"single_factor: assumptions.eclipse_load_w.value",
 		"changed_inputs: assumptions.eclipse_load_w.value",
-		"derived_factor: eclipse_load",
 		"derived_base: scheme-b",
 		"derived_other: scheme-eclipse-load",
 		"derived_source: canonical_bytes",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j",
+		"derived_factor: eclipse_load",
 		"scientific_status: unverified",
 		"output_marking: simulated",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t",
@@ -437,6 +436,74 @@ func TestCompareEclipseLoadFactor(t *testing.T) {
 	}
 	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") || strings.Contains(text, "pending") {
 		t.Fatal("对照把焦耳项或 pending 印进了账本")
+	}
+	for _, want := range []string{
+		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-29.891577\t-10.666254",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t40.666254\t10.666254",
+		"value\ttemperature_envelope_low_k\tK\tsimulated\t243.124013\t260.434833\t17.310819",
+		"value\ttemperature_envelope_high_k\tK\tsimulated\t351.586066\t357.785149\t6.199082",
+		"unchanged_quantities: array_generation_w generated_power_w eclipse_generation_energy_j battery_usable_energy_j",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestCompareSunlitLoadFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-sunlit-load.json",
+		"--factor", "sunlit_load",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.sunlit_load_w.value",
+		"changed_inputs: assumptions.sunlit_load_w.value",
+		"derived_factor: sunlit_load",
+		"derived_base: scheme-b",
+		"derived_other: scheme-sunlit-load",
+		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-38.559070\t-19.333746",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t49.333746\t19.333746",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t61877.410238\t61877.410238\t0.000000",
+		"unchanged_quantities: array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestMismatchedBusLoadRecordIsRejected(t *testing.T) {
+	raw, err := os.ReadFile("../../configs/schemes/scheme-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := bytes.Replace(raw, []byte(`"sunlit_load_w"`), []byte(`"bus_load_w": {"value": 31, "unit": "W", "source": "simulated"}, "sunlit_load_w"`), 1)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.json")
+	out := filepath.Join(dir, "out.txt")
+	if err := os.WriteFile(path, bad, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"run", "--scheme", path, "--out", out}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("不一致的 bus_load_w 不应发表\n%s", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "合成不一致") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后仍写出了运行文本")
 	}
 }
 

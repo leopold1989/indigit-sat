@@ -13,7 +13,8 @@ const QUANTITY_LABELS: Record<string, string> = {
   beta_rad: "β",
   eclipse_fraction: "地影分数",
   generated_power_w: "轨道平均发电",
-  bus_load_w: "负载",
+  bus_load_w: "轨道平均负载",
+  sunlit_load_w: "日照负载",
   eclipse_load_w: "地影负载",
   array_generation_w: "帆板发电",
   sampled_eclipse_fraction: "采样地影分数",
@@ -70,6 +71,7 @@ export const FIXTURE_COMMANDS = [
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-area.json --factor array_area",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-emissivity.json --factor radiator_emissivity",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf",
 ] as const;

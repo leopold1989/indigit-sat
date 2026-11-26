@@ -132,6 +132,7 @@ export interface DisplayFixture {
     array_area: FactorFixture;
     eclipse_load: FactorFixture;
     radiator_emissivity: FactorFixture;
+    sunlit_load: FactorFixture;
   };
 }
 

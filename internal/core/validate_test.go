@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -175,8 +176,11 @@ func TestRejectsEclipseLoad(t *testing.T) {
 	if s.Assumptions.EclipseLoadW.Unit != "W" || s.Assumptions.EclipseLoadW.Source != SourceAssumed {
 		t.Fatalf("示例地影负载 = %+v", s.Assumptions.EclipseLoadW)
 	}
-	if s.Assumptions.EclipseLoadW.Value != s.Assumptions.BusLoadW.Value {
-		t.Fatalf("默认地影负载 %g 与轨道平均负载 %g 不一致", s.Assumptions.EclipseLoadW.Value, s.Assumptions.BusLoadW.Value)
+	if s.Assumptions.EclipseLoadW.Value != 30 || s.Assumptions.SunlitLoadW.Value != 30 {
+		t.Fatalf("默认日照负载 %g，地影负载 %g", s.Assumptions.SunlitLoadW.Value, s.Assumptions.EclipseLoadW.Value)
+	}
+	if s.Assumptions.SunlitLoadW.Unit != "W" || s.Assumptions.SunlitLoadW.Source != SourceAssumed || strings.TrimSpace(s.Assumptions.SunlitLoadW.Note) == "" {
+		t.Fatalf("示例日照负载 = %+v", s.Assumptions.SunlitLoadW)
 	}
 	s.Assumptions.EclipseLoadW.Unit = "kW"
 	if err := Validate(s); err == nil {

@@ -13,7 +13,6 @@ const ASSUMPTIONS: { key: string; label: string; frame: string }[] = [
   { key: "solar_declination_rad", label: "太阳赤纬", frame: "方案中的赤纬。不由日期算出。" },
   { key: "albedo", label: "反照率", frame: "方案中的反照率。无星历参考系。" },
   { key: "earth_ir_w_m2", label: "地球红外", frame: "方案中的地球红外通量。" },
-  { key: "bus_load_w", label: "负载", frame: "方案里的一个功率。所有者是 assumptions.bus_load_w。" },
 ];
 
 interface SideBundle {
@@ -47,6 +46,7 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
+  pushPaired(items, schemeA, sunlitLoadItem(schemeA), schemeB, sunlitLoadItem(schemeB));
   pushPaired(items, schemeA, eclipseLoadItem(schemeA), schemeB, eclipseLoadItem(schemeB));
   pushPaired(items, schemeA, bodySizeItem(schemeA), schemeB, bodySizeItem(schemeB));
   pushNamedList(items, schemeA, schemeB, "faces", "本体面", faceDraft);
@@ -159,19 +159,37 @@ function arrayPointingItem(side: SideBundle): Draft {
   };
 }
 
-function eclipseLoadItem(side: SideBundle): Draft {
-  const quantity = readQuantity(assumptionRecord(side).eclipse_load_w);
-  const raw = assumptionRecord(side).eclipse_load_w;
+function intervalLoadItem(side: SideBundle, key: string, label: string, frame: string): Draft {
+  const quantity = readQuantity(assumptionRecord(side)[key]);
+  const raw = assumptionRecord(side)[key];
   const note = isRecord(raw) && typeof raw.note === "string" ? raw.note : "";
   const value = quantity === null ? "缺失" : `${quantity.value} ${quantity.unit}`;
   return {
-    label: "地影负载",
+    label,
     valueText: note.length > 0 && quantity !== null ? `${value}。${note}` : value,
     source: quantity?.source ?? "缺失",
     unit: quantity?.unit ?? "缺失",
-    frame: "只用于一次地影的焦耳账，所有者是 assumptions.eclipse_load_w。不进入轨道平均 power_margin_w，也不进入温度包络。不是充电控制器，也不是多圈荷电状态。",
-    origin: `${schemePath(side)}#assumptions.eclipse_load_w。${NO_REGISTRY}`,
+    frame,
+    origin: `${schemePath(side)}#assumptions.${key}。${NO_REGISTRY}`,
   };
+}
+
+function sunlitLoadItem(side: SideBundle): Draft {
+  return intervalLoadItem(
+    side,
+    "sunlit_load_w",
+    "日照负载",
+    "日照区间负载，所有者是 assumptions.sunlit_load_w。来源 assumed。它与地影负载按已发表的 illumination_sunlit_fraction 合成轨道平均 bus_load_w。合成结果是 simulated，不是第三个假定输入。不是工作模式库，也不是负载调度器。",
+  );
+}
+
+function eclipseLoadItem(side: SideBundle): Draft {
+  return intervalLoadItem(
+    side,
+    "eclipse_load_w",
+    "地影负载",
+    "地影区间负载，所有者是 assumptions.eclipse_load_w。地影焦耳只使用它，不使用日照负载。它不是瓦特端口；它只通过合成后的 bus_load_w 影响瓦特账和温度包络。不是充电控制器，也不是多圈荷电状态。",
+  );
 }
 
 function batteryCapacityItem(side: SideBundle): Draft {
