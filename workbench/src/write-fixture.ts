@@ -19,6 +19,7 @@ const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8"
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
+const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
 const exportB = readFileSync(join(fixtures, "export-b.txt"), "utf8");
 const schemeAText = readFileSync(join(repo, "configs", "schemes", "scheme-a.json"), "utf8");
@@ -52,6 +53,7 @@ const fixture: DisplayFixture = {
     array_area: { cli_text: arrayAreaText, compare: parseCompare(arrayAreaText) },
     eclipse_load: { cli_text: eclipseLoadText, compare: parseCompare(eclipseLoadText) },
     radiator_emissivity: { cli_text: radiatorEmissivityText, compare: parseCompare(radiatorEmissivityText) },
+    sunlit_load: { cli_text: sunlitLoadText, compare: parseCompare(sunlitLoadText) },
   },
 };
 

@@ -47,7 +47,11 @@ type Ledger struct {
 	PowerTotalPresent bool
 }
 
-// Inputs 是已经算完的量。BusLoadW 是方案里的负载，账本会把它记成负的功率端口。
+// Inputs 是已经算完的量。BusLoadW 是合成后的轨道平均母线负载，账本会把它记成负的功率端口。
+
+// OwnerComposedBusLoad 是账本里 bus_load_w 的所有者。它不是 assumptions.bus_load_w。
+const OwnerComposedBusLoad = "composed.bus_load_w"
+
 type Inputs struct {
 	SunlitFraction         float64
 	EclipseDurationS       float64
@@ -61,7 +65,7 @@ type Inputs struct {
 
 // SignConvention 是打印和文档共用的符号说明。
 func SignConvention() string {
-	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用账本里的 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
+	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
 }
 
 // Compose 组装账本。审计不通过时返回空账，不带回半份合计。
@@ -81,7 +85,7 @@ func Compose(in Inputs) (Ledger, error) {
 			term("illumination_sunlit_fraction", "1", RoleContext, SignNotInPowerTotal, "environment", in.SunlitFraction, true),
 			term("eclipse_duration_s", "s", RoleContext, SignNotInPowerTotal, "environment", in.EclipseDurationS, true),
 			term("array_generation_w", "W", RolePowerPort, SignPositiveSupply, "solar_arrays", in.ArrayGenerationW, true),
-			term("bus_load_w", "W", RolePowerPort, SignNegativeDraw, "assumptions.bus_load_w", signedLoad, true),
+			term("bus_load_w", "W", RolePowerPort, SignNegativeDraw, OwnerComposedBusLoad, signedLoad, true),
 			term("power_margin_w", "W", RoleSystemTotal, SignSumOfPowerPorts, "ledger", total, true),
 			low,
 			high,

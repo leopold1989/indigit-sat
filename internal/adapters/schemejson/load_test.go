@@ -37,6 +37,50 @@ func TestWhitespaceChangesSourceHashOnly(t *testing.T) {
 	}
 }
 
+func TestBusLoadRecordIsNotASchemeInput(t *testing.T) {
+	raw, err := os.ReadFile("../../../configs/schemes/scheme-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.Assumptions.RecordedBusLoadW != nil {
+		t.Fatal("默认方案不应带 bus_load_w 记录")
+	}
+	inserted := strings.Replace(string(raw), `"sunlit_load_w"`, `"bus_load_w": {"value": 30, "unit": "W", "source": "simulated"}, "sunlit_load_w"`, 1)
+	recorded, err := Decode([]byte(inserted))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recorded.Assumptions.RecordedBusLoadW == nil || recorded.Assumptions.RecordedBusLoadW.Value != 30 || recorded.Assumptions.RecordedBusLoadW.Source != "simulated" {
+		t.Fatalf("记录 = %+v", recorded.Assumptions.RecordedBusLoadW)
+	}
+	left, _, err := core.Identity(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, canonical, err := core.Identity(recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left != right {
+		t.Fatalf("一致性记录改变了冻结身份: %s %s", left, right)
+	}
+	if strings.Contains(string(canonical), `"bus_load_w"`) {
+		t.Fatal("bus_load_w 记录进入了冻结身份")
+	}
+	mismatch := strings.Replace(inserted, `"value": 30, "unit": "W", "source": "simulated"`, `"value": 31, "unit": "W", "source": "simulated"`, 1)
+	decoded, err := Decode([]byte(mismatch))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Assumptions.RecordedBusLoadW == nil || decoded.Assumptions.RecordedBusLoadW.Value != 31 {
+		t.Fatal("不一致的记录应先被读入，再在运行时拒绝")
+	}
+}
+
 func TestRejectsPendingAndLTDN(t *testing.T) {
 	raw, err := os.ReadFile("../../../configs/schemes/scheme-a.json")
 	if err != nil {

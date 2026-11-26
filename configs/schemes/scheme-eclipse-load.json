@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-eclipse-load",
   "name": "地影负载对照",
-  "note": "轨道、几何、姿态模式、帆板指向、蓄电池和轨道平均 bus_load_w 与方案 B 相同。地影区间负载改为 60 W，供 compare-factor 以方案 B 为初态只改 assumptions.eclipse_load_w。方案 A 在当前圆柱本影模型里地影时长为 0，这一负载变化不会改变地影焦耳，所以这一单因素不以方案 A 为初态。",
+  "note": "轨道、几何、姿态模式、帆板指向、蓄电池和日照区间负载与方案 B 相同。地影区间负载改为 60 W，供 compare-factor 以方案 B 为初态只改 assumptions.eclipse_load_w。方案 A 在当前圆柱本影模型里地影时长为 0，这一负载变化不会改变地影焦耳，所以这一单因素不以方案 A 为初态。合成后的轨道平均 bus_load_w 会随这一项改变。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
@@ -40,12 +40,17 @@
     "solar_declination_rad": {"value": 0, "unit": "rad", "source": "assumed"},
     "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
     "earth_ir_w_m2": {"value": 230, "unit": "W/m2", "source": "assumed"},
-    "bus_load_w": {"value": 30, "unit": "W", "source": "assumed"},
+    "sunlit_load_w": {
+      "value": 30,
+      "unit": "W",
+      "source": "assumed",
+      "note": "日照区间使用的负载，单位 W，来源 assumed。它与地影负载按已发表的 illumination_sunlit_fraction 合成轨道平均 bus_load_w。合成结果是 simulated，不是第三个独立假定输入。本对照保持 30 W，与方案 B 相同。说明不参与单因素分类。不是工作模式库，也不是负载调度器。"
+    },
     "eclipse_load_w": {
       "value": 60,
       "unit": "W",
       "source": "assumed",
-      "note": "地影区间负载改为 60 W，供 compare-factor 以方案 B 为初态只改这一项。轨道平均 bus_load_w 仍是 30 W。来源 assumed。只进入地影焦耳账。不是充电控制器，也不是多圈荷电状态。"
+      "note": "地影区间负载改为 60 W，供 compare-factor 以方案 B 为初态只改这一项。日照负载仍是 30 W。合成后的轨道平均 bus_load_w 因此改变，功率裕度会跟着变，温度包络也可能变。地影焦耳仍只使用这一负载，不使用日照负载。来源 assumed。不是充电控制器，也不是多圈荷电状态。"
     },
     "battery": {
       "energy_capacity_j": {"value": 54000, "unit": "J", "source": "assumed"},

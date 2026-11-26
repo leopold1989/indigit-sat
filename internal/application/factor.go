@@ -18,6 +18,7 @@ const (
 	FactorRadiatorEmissivity = "radiator_emissivity"
 	FactorArrayArea          = "array_area"
 	FactorEclipseLoad        = "eclipse_load"
+	FactorSunlitLoad         = "sunlit_load"
 )
 
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
@@ -36,6 +37,9 @@ const RadiatorEmissivityPath = "radiators[0].ir_emissivity"
 
 // EclipseLoadPath 是地影区间负载的授权路径。changed_inputs 只列出这一项。
 const EclipseLoadPath = "assumptions.eclipse_load_w.value"
+
+// SunlitLoadPath 是日照区间负载的授权路径。changed_inputs 只列出这一项。
+const SunlitLoadPath = "assumptions.sunlit_load_w.value"
 
 // readableJoule 是 eclipse_load 可以发表前，地影负载抽取和地影能量余量的绝对差至少要达到的焦耳数。
 // 这与 radiator_area 的 1 K、array_area 的 1 W 同一用意：差值得读，才发布这一单因素。
@@ -131,9 +135,17 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EclipseLoadW.Value = other.Assumptions.EclipseLoadW.Value
 		derived.Assumptions.EclipseLoadW.Note = other.Assumptions.EclipseLoadW.Note
+	case FactorSunlitLoad:
+		if err := sunlitLoadFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.SunlitLoadW.Value = other.Assumptions.SunlitLoadW.Value
+		derived.Assumptions.SunlitLoadW.Note = other.Assumptions.SunlitLoadW.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、array_area 或 eclipse_load")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、array_area、eclipse_load 或 sunlit_load")
 	}
+	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
+	derived.Assumptions.RecordedBusLoadW = nil
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
 	derived.Note = "从 " + base.ID + " 派生，只采用 " + other.ID + " 的一项授权参数 " + factor + "。其余物理输入保持 " + base.ID + "。这不是两个原方案直接对照的方案差值。"
@@ -175,6 +187,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorEclipseLoad {
 		if err := eclipseLoadJoulesMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorSunlitLoad {
+		if err := sunlitLoadMarginMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -229,9 +246,79 @@ func factorPath(factor string) string {
 		return ArrayWidthPath
 	case FactorEclipseLoad:
 		return EclipseLoadPath
+	case FactorSunlitLoad:
+		return SunlitLoadPath
 	default:
 		return ""
 	}
+}
+
+// sunlitLoadFactor 确认 other 只提供新的日照区间负载数值。
+// 单位和来源类别必须与初态相同。说明文字不参与分类。
+func sunlitLoadFactor(base, other core.Scheme) error {
+	left := base.Assumptions.SunlitLoadW
+	right := other.Assumptions.SunlitLoadW
+	if left.Unit != right.Unit {
+		return fmt.Errorf("日照负载单位不一致，不能只改数值")
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("日照负载的来源类别不一致，不能只改数值")
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("日照区间负载没有变化")
+	}
+	return nil
+}
+
+// sunlitLoadMarginMoved 要求功率裕度出现至少 1 W 的绝对差。
+// 发电不得移动。地影负载抽取和地影能量余量必须差值为 0，并已列入 unchanged_quantities。
+// 温度包络差值为 0 时必须列入不变的量；有差值时留在对照表。
+// 没有列入候选的差值为 0 的量不得被改写成不变。
+func sunlitLoadMarginMoved(cmp Comparison) error {
+	diff, ok := quantityDiff("power_margin_w", cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+	if !ok || math.Abs(diff) < readableWatt {
+		return fmt.Errorf("日照负载没有让 power_margin_w 出现可读差值")
+	}
+	if slices.Contains(cmp.UnchangedQuantities, "power_margin_w") {
+		return fmt.Errorf("power_margin_w 有差值，却被写成不变")
+	}
+	for _, name := range []string{"array_generation_w", "generated_power_w"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("日照负载不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_energy_margin_j"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("日照负载不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if moved == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if moved != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "sunlit_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
 }
 
 // eclipseLoadFactor 确认 other 只提供新的地影区间负载数值。

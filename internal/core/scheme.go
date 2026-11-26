@@ -77,14 +77,28 @@ type Assumptions struct {
 	SolarDeclinationRad Quantity      `json:"solar_declination_rad"`
 	Albedo              Quantity      `json:"albedo"`
 	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
-	BusLoadW            Quantity      `json:"bus_load_w"`
+	SunlitLoadW         SunlitLoad    `json:"sunlit_load_w"`
 	EclipseLoadW        EclipseLoad   `json:"eclipse_load_w"`
-	Battery             Battery       `json:"battery"`
+	// RecordedBusLoadW 不是方案输入。方案 JSON 若仍写 bus_load_w，只把它留在这里，
+	// 供运行时核对与合成结果是否一致。json:"-" 使它不进入冻结身份，也不参与单因素分类。
+	RecordedBusLoadW *Quantity `json:"-"`
+	Battery          Battery   `json:"battery"`
 }
 
-// EclipseLoad 是只写入地影焦耳账的负载。单位 W。
-// 它不进入轨道平均 power_margin_w，也不进入温度包络。
-// 示例方案的默认值与 bus_load_w 相同，因此不改这一项时地影焦耳与原先一致。
+// SunlitLoad 是日照区间负载。单位 W。
+// 它与地影负载按已发表的日照分数合成轨道平均 bus_load_w。
+// 它不是瓦特端口。Note 不能为空。说明文字不参与单因素分类。
+type SunlitLoad struct {
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit"`
+	Source string  `json:"source"`
+	Note   string  `json:"note"`
+}
+
+// EclipseLoad 是地影区间负载。单位 W。
+// 地影焦耳抽取只使用它，不使用日照负载。
+// 它不是瓦特端口。它只通过合成后的轨道平均 bus_load_w 进入瓦特账和电热残差。
+// 示例方案的默认值与日照负载同为 30 W，因此不改这两段时合成负载仍是 30 W。
 // Note 不能为空。说明文字不参与单因素分类。
 type EclipseLoad struct {
 	Value  float64 `json:"value"`

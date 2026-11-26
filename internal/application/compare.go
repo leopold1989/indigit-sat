@@ -168,6 +168,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == SunlitLoadPath {
+		unchanged, err = unchangedSunlitLoadQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	return Comparison{
 		Class:               class,
 		SingleFactor:        factor,
@@ -258,7 +264,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == EclipseLoadPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == EclipseLoadPath || path == SunlitLoadPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -288,7 +294,9 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 	case class == ClassSingleFactor && factor == ArrayWidthPath:
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
-		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w。array_generation_w、power_margin_w 和温度包络若差值为 0，列在 unchanged_quantities，不是变化。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
+		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w，也不使用日照负载。地影负载不是瓦特端口；它通过合成后的轨道平均 bus_load_w 改变 power_margin_w，温度包络也可能因此改变。array_generation_w 不随这一负载改变。差值为 0 的量列在 unchanged_quantities，不是变化；有差值的瓦特和温度留在对照表里。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == SunlitLoadPath:
+		notes = append(notes, "仅日照区间负载发生变化，其余物理输入相同。轨道平均 bus_load_w 由日照负载与地影负载按 illumination_sunlit_fraction 合成，所以 power_margin_w 出现差值。发电不随这一负载改变。地影焦耳只使用 eclipse_load_w，eclipse_load_energy_j 与 eclipse_energy_margin_j 差值为 0，列在 unchanged_quantities。温度包络若因合成后的平均负载进入电热残差而变化，按对照表读取；差值为 0 则列入不变的量。没有被点名且差值为 0 的量不改写成不变。这不是工作模式库，也不是负载调度器。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
@@ -388,6 +396,7 @@ func unchangedRadiatorEmissivityQuantities(rows, aux []Row, book []LedgerRow, ec
 
 // unchangedEclipseLoadQuantities 只收录差值为 0 的发电、功率裕度、温度包络，
 // 以及不随地影负载改变的地影发电和可用能量。有差值的量留在对照表里。
+// 合成之后，功率裕度和温度包络可以随轨道平均 bus_load_w 变化，那时不列入不变的量。
 func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
 	names := []string{
 		"array_generation_w",
@@ -403,6 +412,32 @@ func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse [
 		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
 		if !ok {
 			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
+}
+
+// unchangedSunlitLoadQuantities 只收录差值为 0 的发电、地影焦耳和温度包络。
+// 功率裕度应有差值，不在这张候选名单里。名单以外差值为 0 的量也不改写成不变。
+func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、地影焦耳或温度包络 %s", name)
 		}
 		if diff == 0 {
 			unchanged = append(unchanged, name)

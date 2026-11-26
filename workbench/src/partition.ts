@@ -12,6 +12,7 @@ export const FACTOR_VIEWS = [
   { key: "array_area", label: "帆板面积", title: "只改帆板共同宽度" },
   { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
   { key: "radiator_emissivity", label: "散热发射率", title: "只改散热面红外发射率" },
+  { key: "sunlit_load", label: "日照负载", title: "只改日照区间负载" },
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
