@@ -47,6 +47,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#34](https://github.com/leopold1989/indigit-sat/issues/34) 的第一刀是一次成像访问的工作台演示。命令是 `sat access`，初态用方案 B，因为当前圆柱本影里它有地影，方案 A 的地影时长为 0。一个假定地面目标。本体姿态和相机万向架分开，超出假定万向架限度的角由本体补足，并在假定时长里插值。若本体转动改变了帆板法向，序列给出该样本的发电和功率裕度，以及同一 ψ 巡航姿态下的对照。这些瓦特不是轨道平均账本。地面是示意格网，足迹分辨率缺失。工作台只播放 Go 的采样和已有 glTF。这不是六自由度，也不是姿态控制，也不开阶段 F。科学状态保持 unverified。写进这里不等于议题关闭，也不表示 SAT-REQ-007 已经满足。
 
+议题 [#39](https://github.com/leopold1989/indigit-sat/issues/39) 的第一增量把第一块散热面的太阳吸收率写成 SAT-REQ-005 授权的光谱属性。字段路径是 `radiators[0].solar_absorptance`，无量纲，来源 assumed。默认方案保持 0.2。`compare-factor --factor radiator_solar_absorptance` 以方案 A 为初态，只改这一吸收率，取值来自 `scheme-radiator-solar-absorptance` 的 0.6。先试方案 A：温度高值已经出现至少 1 K 的差，所以不改用方案 B，也不改法向或面积。这一吸收率只缩放该面的太阳直射吸收和反照吸收。示例面朝向假定天顶，天底分量为 0，反照吸收仍是 0。最冷样本的入射余弦为 0，温度低值差值为 0，写入 `unchanged_quantities`。温度高值留在对照表。轨道平均发电、`power_margin_w` 和地影焦耳差值为 0，也写入 `unchanged_quantities`。这仍是辐射器单节点稳态包络，没有视角系数，没有多节点热网络，也没有涂覆库。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -97,5 +99,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续切片：散热器红外发射率作为温度包络的方案参数 | [#33](https://github.com/leopold1989/indigit-sat/issues/33) | SAT-REQ-005、008 | 授权字段是 `radiators[0].ir_emissivity`。默认 0.85。只改这一项。同时用于热辐射和地球红外吸收，温度包络是净结果。发电、功率裕度和地影焦耳差值为 0 时写入 unchanged_quantities。不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：由日照负载与地影负载合成轨道平均母线负载 | [#36](https://github.com/leopold1989/indigit-sat/issues/36) | SAT-REQ-005、008 | 授权字段是 `assumptions.sunlit_load_w`，单位 W。`bus_load_w` 由两段负载按已发表的日照分数合成，标记 simulated，不再是独立假定输入。默认两段都是 30 W。初态用方案 B。地影焦耳差值为 0。功率裕度必须出现至少 1 W 的差。不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：工作台成像过境演示 | [#34](https://github.com/leopold1989/indigit-sat/issues/34) | 阶段 E，SAT-REQ-006 | 一次成像访问。Go 发表采样序列，工作台只播放。本体姿态与相机万向架分开。样本发电和功率裕度不是轨道平均账本。足迹分辨率缺失。不开阶段 F。写进文档不等于议题关闭 |
+| 后续切片：散热器太阳吸收率作为温度包络的方案参数 | [#39](https://github.com/leopold1989/indigit-sat/issues/39) | SAT-REQ-005、008 | 授权字段是 `radiators[0].solar_absorptance`。默认 0.2。只改这一项，示例改为 0.6。初态用方案 A，因为温度高值已经出现至少 1 K 的差。温度低值差值为 0。发电、功率裕度和地影焦耳差值为 0 时写入 unchanged_quantities。不开阶段 F。写进文档不等于议题关闭 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

@@ -156,6 +156,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == RadiatorSolarAbsorptancePath {
+		unchanged, err = unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == ArrayWidthPath {
 		unchanged, err = unchangedArrayAreaQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -264,7 +270,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == EclipseLoadPath || path == SunlitLoadPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -291,6 +297,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一辐射器单节点稳态。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorEmissivityPath:
 		notes = append(notes, "仅第一块散热面的红外发射率发生变化，其余物理输入相同。这一发射率同时用于该散热面的热辐射和地球红外吸收。地球红外吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的地球红外吸收不随发射率改变。温度包络是这两项一起算出的净结果。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化；若有差值，按对照表读取。这仍是未验证估算。没有视角系数，也不是多节点热网络。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorSolarAbsorptancePath:
+		notes = append(notes, "仅第一块散热面的太阳吸收率发生变化，其余物理输入相同。这一吸收率只缩放该散热面的太阳直射吸收和反照吸收，不缩放地球红外吸收，也不进入帆板发电。反照吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的反照吸收不随吸收率改变。入射余弦为 0 的样本不因吸收率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。这仍是未验证估算。没有视角系数，也不是多节点热网络，也不是涂覆库。")
 	case class == ClassSingleFactor && factor == ArrayWidthPath:
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
@@ -367,6 +375,33 @@ func unchangedRadiatorQuantities(rows, aux []Row, book []LedgerRow, eclipse []Ec
 		}
 	}
 	return names, nil
+}
+
+// unchangedRadiatorSolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、地影焦耳和温度包络端。
+// 有差值的温度端留在对照表里，不写进 unchanged_quantities。
+func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、功率裕度、地影焦耳或温度包络 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
 }
 
 // unchangedRadiatorEmissivityQuantities 只收录差值为 0 的发电、功率裕度和地影焦耳。
