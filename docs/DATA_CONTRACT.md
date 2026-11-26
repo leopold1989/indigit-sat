@@ -202,13 +202,27 @@
 
 议题 [#41](https://github.com/leopold1989/indigit-sat/issues/41) 的授权参数是各翼共同的 `cell_efficiency`。默认方案有两翼，两翼的 `cell_efficiency` 必须相同。命令行把这一共同效率写成 `solar_arrays.cell_efficiency`。`changed_inputs` 列出 `solar_arrays[0].cell_efficiency` 与 `solar_arrays[1].cell_efficiency`。这是一个效率，不是两个独立效率。`compare-factor --factor array_cell_efficiency` 遵守 SAT-REQ-005：保持初态，只把这个共同效率换成另一份方案的效率。装填因子、太阳吸收率、红外发射率、宽度、高度、厚度、法向、中心、长度单位、来源类别、帆板指向，以及翼的数量，必须相同。效率相同则拒绝。只改其中一翼则拒绝。两翼效率变得不同则拒绝。说明文字不参与单因素分类。
 
-这一效率进入帆板发电，比例是太阳常数乘平面面积乘 `cell_efficiency` 乘 `packing_factor` 乘入射余弦。它不是温度相关效率，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 `bus_load_w`。发电表面的热残差是吸收的太阳功率减去按这一效率算出的电功率；效率升高时，这一残差可以变小，温度包络可以跟着变。发电余量不作为热输入。地影样本的发电仍是 0 W，地影时长不使用电池效率，因此四项地影焦耳不随它改变。差值为 0 的量写入 `unchanged_quantities`。有差值的温度端留在对照表里。
+这一效率进入帆板发电，比例是太阳常数乘平面面积乘 `cell_efficiency` 乘 `packing_factor` 乘入射余弦。它不是温度相关效率，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 `bus_load_w`。发电表面的热残差是吸收的太阳功率减去按 `cell_efficiency` 与 `packing_factor` 算出的电功率；效率升高时，这一残差可以变小，温度包络可以跟着变。发电余量不作为热输入。地影样本的发电仍是 0 W，地影时长不使用电池效率，因此四项地影焦耳不随它改变。差值为 0 的量写入 `unchanged_quantities`。有差值的温度端留在对照表里。
 
 示例初态是方案 A。另一取值来自 `scheme-array-cell-efficiency`：两翼 `cell_efficiency` 从 0.3 改为 0.4，来源仍是 assumed。`packing_factor` 保持 0.9，`solar_absorptance` 保持 0.92，宽度保持 0.4 m，高度保持 0.3 m，帆板指向保持 `body_fixed`。`array_generation_w` 从 43.728951 W 变为 58.305268 W，辅助输出里的 `generated_power_w` 与它相同，`power_margin_w` 从 13.728951 W 变为 28.305268 W。差值都是 14.576317 W。绝对差至少 1 W 才发表这一单因素。合成的 `bus_load_w` 两侧都是 30 W，差值 0，不写入 `unchanged_quantities`。`temperature_envelope_low_k` 从 372.353197 K 变为 364.804170 K，差值 -7.549027 K。`temperature_envelope_high_k` 从 375.191071 K 变为 367.818986 K，差值 -7.372085 K。两端都有差值，留在对照表里。这些温度和瓦特是 simulated。
 
 四项地影焦耳差值为 0：`eclipse_load_energy_j`、`eclipse_generation_energy_j`、`battery_usable_energy_j`、`eclipse_energy_margin_j`。方案 A 在当前圆柱本影里地影时长为 0，前两项两侧都是 0.000000 J，后两项两侧都是 43200.000000 J。命令行用 `unchanged_quantities` 列出这四项，并写明差值为 0，不是变化。以方案 B 为初态再核一次时，地影时长大于 0，四项地影焦耳的差值仍是 0。该次核对里 `array_generation_w` 从 10.774676 W 变为 14.366235 W，`power_margin_w` 从 -19.225324 W 变为 -15.633765 W，差值都是 3.591559 W。温度低值保持 243.124013 K，差值 0，写入 `unchanged_quantities`。温度高值从 351.586066 K 变为 348.212119 K，差值 -3.373947 K，留在对照表。发表用的单因素命令仍以方案 A 为初态。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
 
-电源适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：授权的无量纲电池效率是各翼共同的 `cell_efficiency`，来源 assumed，装填因子、太阳吸收率、宽度、高度、厚度和法向保持不变，这一效率缩放发电，不是温度相关效率，也不是电池 I-V 曲线库。热适用域再写明：发电表面的热残差是吸收的太阳功率减去使用 `cell_efficiency` 的电功率，所以共同效率可以移动温度包络；电热仍使用合成的 `bus_load_w`；发电余量不是热输入。
+电源适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：授权的无量纲电池效率是各翼共同的 `cell_efficiency`，来源 assumed，装填因子、太阳吸收率、宽度、高度、厚度和法向保持不变，这一效率缩放发电，不是温度相关效率，也不是电池 I-V 曲线库。热适用域再写明：发电表面的热残差是吸收的太阳功率减去使用 `cell_efficiency` 与 `packing_factor` 的电功率，所以共同效率可以移动温度包络；电热仍使用合成的 `bus_load_w`；发电余量不是热输入。
+
+### 帆板装填因子
+
+每块帆板的 `packing_factor` 无量纲，范围是 (0, 1]。它写在帆板对象上，来源类别用该翼的 `source`。示例方案写 `assumed`。默认方案，包括方案 A 和方案 B，两翼都是 0.9。不改这一项时，已有对照的分类以及瓦特、温度和焦耳数与原先一致。
+
+议题 [#43](https://github.com/leopold1989/indigit-sat/issues/43) 的授权参数是各翼共同的 `packing_factor`。默认方案有两翼，两翼的 `packing_factor` 必须相同。命令行把这一共同装填因子写成 `solar_arrays.packing_factor`。`changed_inputs` 列出 `solar_arrays[0].packing_factor` 与 `solar_arrays[1].packing_factor`。这是一个装填因子，不是两个独立数值。`compare-factor --factor array_packing_factor` 遵守 SAT-REQ-005：保持初态，只把这个共同装填因子换成另一份方案的装填因子。电池效率、太阳吸收率、红外发射率、宽度、高度、厚度、法向、中心、长度单位、来源类别、帆板指向，以及翼的数量，必须相同。装填因子相同则拒绝。只改其中一翼则拒绝。两翼装填因子变得不同则拒绝。说明文字不参与单因素分类。
+
+这一装填因子进入帆板发电，比例是太阳常数乘平面面积乘 `cell_efficiency` 乘 `packing_factor` 乘入射余弦。它不是遮挡模型，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 `bus_load_w`。发电表面的热残差是吸收的太阳功率减去按 `cell_efficiency` 与 `packing_factor` 算出的电功率；装填因子降低时，转出的电功率变小，吸收残差可以变大，温度包络可以跟着变。发电余量不作为热输入。地影样本的发电仍是 0 W，地影时长不使用装填因子，因此四项地影焦耳不随它改变。差值为 0 的量写入 `unchanged_quantities`。有差值的温度端留在对照表里。
+
+示例初态是方案 A。另一取值来自 `scheme-array-packing-factor`：两翼 `packing_factor` 从 0.9 改为 0.7，来源仍是 assumed。`cell_efficiency` 保持 0.3，`solar_absorptance` 保持 0.92，宽度保持 0.4 m，高度保持 0.3 m，帆板指向保持 `body_fixed`。`array_generation_w` 从 43.728951 W 变为 34.011407 W，辅助输出里的 `generated_power_w` 与它相同，`power_margin_w` 从 13.728951 W 变为 4.011407 W。差值都是 -9.717545 W。绝对差至少 1 W 才发表这一单因素。合成的 `bus_load_w` 两侧都是 30 W，差值 0，不写入 `unchanged_quantities`。`temperature_envelope_low_k` 从 372.353197 K 变为 377.141725 K，差值 4.788528 K。`temperature_envelope_high_k` 从 375.191071 K 变为 379.874407 K，差值 4.683336 K。两端都有差值，留在对照表里。这些温度和瓦特是 simulated。
+
+四项地影焦耳差值为 0：`eclipse_load_energy_j`、`eclipse_generation_energy_j`、`battery_usable_energy_j`、`eclipse_energy_margin_j`。方案 A 在当前圆柱本影里地影时长为 0，前两项两侧都是 0.000000 J，后两项两侧都是 43200.000000 J。命令行用 `unchanged_quantities` 列出这四项，并写明差值为 0，不是变化。以方案 B 为初态再核一次时，地影时长大于 0，四项地影焦耳的差值仍是 0。该次核对里 `array_generation_w` 从 10.774676 W 变为 8.380304 W，`power_margin_w` 从 -19.225324 W 变为 -21.619696 W，差值都是 -2.394373 W。温度低值保持 243.124013 K，差值 0，写入 `unchanged_quantities`。温度高值从 351.586066 K 变为 353.782525 K，差值 2.196459 K，留在对照表。发表用的单因素命令仍以方案 A 为初态。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
+
+电源适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：授权的无量纲装填因子是各翼共同的 `packing_factor`，来源 assumed，范围 (0, 1]，电池效率、太阳吸收率、宽度、高度、厚度和法向保持不变，这一装填因子缩放发电，不是遮挡模型，也不是电池 I-V 曲线库。热适用域再写明：发电表面的热残差是吸收的太阳功率减去使用 `cell_efficiency` 与 `packing_factor` 的电功率，所以共同装填因子可以移动温度包络；电热仍使用合成的 `bus_load_w`；发电余量不是热输入。
 
 显示坐标不是权威。glTF 为 Y 轴向上，变换是 glTF (x, y, z) = (本体 x, −本体 z, 本体 y)，因此 glTF +Y 对应假定天顶。顶点用 float32，单位 m。文件元数据的 `scientific_status` 为 unverified，`output_marking` 为 simulated，`geometry_authority` 为 `parametric_scheme`。
 
@@ -252,13 +266,13 @@
 
 - 轨道高度：从方案里的球地球半径量到圆轨道半径，单位 m。
 - LTAN：升交点的地方时，单位 h。不是降交点，也不是星上时钟。
-- 本体尺寸、表面中心和法向：本体坐标，单位 m；法向无量纲。进入发电和热估算之前，法向先按 `assumptions.attitude_mode` 写进假定的 `nadir_body_axes`。发电表面再按 `assumptions.array_pointing` 选择入射法向。`body_fixed` 保持上一步的法向。`sun_facing` 在每个 ψ 换成该坐标里的太阳方向。发电只取该法向朝向太阳的一侧，所有者是标成发电的帆板。发电用的面积是该帆板的 `width_m` 乘 `height_m`，单位 m²。单因素只改各翼共同的 `width_m`，单位 m，高度保持初态。电池效率 `cell_efficiency` 无量纲，来源 assumed，默认两翼都是 0.3。单因素 `array_cell_efficiency` 只改各翼共同的这一效率。本体面和散热面不因帆板指向改法向。
+- 本体尺寸、表面中心和法向：本体坐标，单位 m；法向无量纲。进入发电和热估算之前，法向先按 `assumptions.attitude_mode` 写进假定的 `nadir_body_axes`。发电表面再按 `assumptions.array_pointing` 选择入射法向。`body_fixed` 保持上一步的法向。`sun_facing` 在每个 ψ 换成该坐标里的太阳方向。发电只取该法向朝向太阳的一侧，所有者是标成发电的帆板。发电用的面积是该帆板的 `width_m` 乘 `height_m`，单位 m²。单因素只改各翼共同的 `width_m`，单位 m，高度保持初态。电池效率 `cell_efficiency` 无量纲，来源 assumed，默认两翼都是 0.3。单因素 `array_cell_efficiency` 只改各翼共同的这一效率。装填因子 `packing_factor` 无量纲，来源 assumed，范围 (0, 1]，默认两翼都是 0.9。单因素 `array_packing_factor` 只改各翼共同的这一装填因子。本体面和散热面不因帆板指向改法向。
 - 太阳方向：本体坐标，见上文。
 - 日照负载：方案里的日照区间功率，单位 W，所有者是 `assumptions.sunlit_load_w`，来源示例为 assumed。它不是瓦特端口。
 - 轨道平均负载：派生的 `bus_load_w`，单位 W，标记 simulated。它等于日照负载乘已发表的日照分数，再加上地影负载乘地影分数。功率裕度是轨道平均发电减去这个合成负载。它不是第三个假定输入。
 - 地影负载：方案里的地影区间功率，单位 W，所有者是 `assumptions.eclipse_load_w`。地影焦耳只使用它。它不是瓦特端口；它通过合成后的 `bus_load_w` 影响瓦特账和温度包络。
 - 蓄电池：方案里的能量容量，单位 J，作用在一次地影区间。可用比例无量纲。地影负载抽取、地影发电、可用能量和余量的单位是 J，所有者分别是 `assumptions.eclipse_load_w`、发电帆板和 `assumptions.battery`。它们不进入瓦特合计。
-- 温度：一个节点，单位 K。向外辐射只计辐射器的发射率面积。该面积是散热面的 `width_m` 乘 `height_m`，单位 m²。散热面积单因素只改第一块散热面的 `width_m`，单位 m，高度保持初态。同一块面的 `ir_emissivity` 无量纲，同时用于热辐射和地球红外吸收；发射率单因素只改 `radiators[0].ir_emissivity`，默认 0.85。帆板平面面积进入吸收热残差，所以发电面积的单因素可以改变温度包络。发电表面的热残差还减去使用 `cell_efficiency` 的电功率，所以共同电池效率也可以改变温度包络。电热残差仍使用合成后的轨道平均 `bus_load_w`，发电余量不是热输入。缺温度保持缺失，不写成 0 K。
+- 温度：一个节点，单位 K。向外辐射只计辐射器的发射率面积。该面积是散热面的 `width_m` 乘 `height_m`，单位 m²。散热面积单因素只改第一块散热面的 `width_m`，单位 m，高度保持初态。同一块面的 `ir_emissivity` 无量纲，同时用于热辐射和地球红外吸收；发射率单因素只改 `radiators[0].ir_emissivity`，默认 0.85。帆板平面面积进入吸收热残差，所以发电面积的单因素可以改变温度包络。发电表面的热残差还减去使用 `cell_efficiency` 与 `packing_factor` 的电功率，所以共同电池效率或共同装填因子也可以改变温度包络。电热残差仍使用合成后的轨道平均 `bus_load_w`，发电余量不是热输入。缺温度保持缺失，不写成 0 K。
 
 ### 对照量的标记
 
@@ -299,7 +313,7 @@
 
 ### 适用域
 
-环境、几何、姿态、帆板指向、电源、蓄电池和热各自写一行适用域。每一行至少包括 `circular SSO approximation`、`no epoch` 和 `assumed nadir_body_axes`，并写上该模型在本切片已经声明的简化：圆轨道、球地球、圆柱本影、无半影、无大气、无精密星历、固定样本轨道平均、辐射器单节点、本体和帆板的红外辐射不计入散热。姿态一行再写明两个模式词、固定旋转、每个 ψ 用同一个旋转、无积分、无角速度、无控制力矩，以及网格仍在本体坐标。帆板指向一行再写明 `body_fixed` 与 `sun_facing`、每个 ψ 用太阳方向替换发电法向、两翼独立、无共用铰链、无驱动积分、无角速度、无作动力矩、表面中心不移动、本体面和散热面不改指向，以及网格仍用存储法向。电源一行写明轨道平均瓦特没有蓄电池项，地影样本仍贡献 0 W，这些瓦特也不再写成焦耳，`power_margin_w` 减去合成的 `bus_load_w`，`bus_load_w` 等于 `assumptions.sunlit_load_w` 乘已发表的日照分数再加 `assumptions.eclipse_load_w` 乘地影分数，这两段负载都不是瓦特端口、只通过合成负载改变功率裕度、都不改变发电，并写明发电表面的平面面积是 `width_m` 乘 `height_m`、授权尺寸是各翼共同的宽度且高度保持不变、这一面积是发电的几何输入、授权的无量纲电池效率是各翼共同的 `cell_efficiency` 且来源 assumed、它缩放发电而不是温度相关效率或电池 I-V 曲线库。蓄电池一行写明地影区间的焦耳收支在账本旁边，负载抽取使用 `assumptions.eclipse_load_w` 且不使用日照负载，默认方案里两段负载都是 30 W 因而合成的 `bus_load_w` 仍是 30 W，0 J 的地影发电、假定可用比例，以及余量不加入 `power_margin_w`，地影负载只通过合成负载影响瓦特账。热一行再写明平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、吸收使用同一面积、第一块散热面的 `ir_emissivity` 同时用于该面的热辐射和地球红外吸收、温度包络是这两项的净结果、授权光谱属性只改 `radiators[0].ir_emissivity` 并保持太阳吸收率、宽度、高度和法向、发电不使用散热面积、电热残差使用合成的 `bus_load_w`、日照负载和地影负载都不是热端口且只通过这一合成负载进入温度包络、发电表面的热残差是吸收的太阳功率减去使用 `cell_efficiency` 的电功率、共同电池效率因此可以移动温度包络、发电余量不是热输入、无涂覆库、无多节点热网络、无视角系数、无相互遮挡。这是工程记录，不是领域评审通过，也不把已登记文献变成验证参考。
+环境、几何、姿态、帆板指向、电源、蓄电池和热各自写一行适用域。每一行至少包括 `circular SSO approximation`、`no epoch` 和 `assumed nadir_body_axes`，并写上该模型在本切片已经声明的简化：圆轨道、球地球、圆柱本影、无半影、无大气、无精密星历、固定样本轨道平均、辐射器单节点、本体和帆板的红外辐射不计入散热。姿态一行再写明两个模式词、固定旋转、每个 ψ 用同一个旋转、无积分、无角速度、无控制力矩，以及网格仍在本体坐标。帆板指向一行再写明 `body_fixed` 与 `sun_facing`、每个 ψ 用太阳方向替换发电法向、两翼独立、无共用铰链、无驱动积分、无角速度、无作动力矩、表面中心不移动、本体面和散热面不改指向，以及网格仍用存储法向。电源一行写明轨道平均瓦特没有蓄电池项，地影样本仍贡献 0 W，这些瓦特也不再写成焦耳，`power_margin_w` 减去合成的 `bus_load_w`，`bus_load_w` 等于 `assumptions.sunlit_load_w` 乘已发表的日照分数再加 `assumptions.eclipse_load_w` 乘地影分数，这两段负载都不是瓦特端口、只通过合成负载改变功率裕度、都不改变发电，并写明发电表面的平面面积是 `width_m` 乘 `height_m`、授权尺寸是各翼共同的宽度且高度保持不变、这一面积是发电的几何输入、授权的无量纲电池效率是各翼共同的 `cell_efficiency` 且来源 assumed、它缩放发电而不是温度相关效率或电池 I-V 曲线库、授权的无量纲装填因子是各翼共同的 `packing_factor` 且来源 assumed、范围 (0, 1]、它缩放发电而不是遮挡模型或电池 I-V 曲线库。蓄电池一行写明地影区间的焦耳收支在账本旁边，负载抽取使用 `assumptions.eclipse_load_w` 且不使用日照负载，默认方案里两段负载都是 30 W 因而合成的 `bus_load_w` 仍是 30 W，0 J 的地影发电、假定可用比例，以及余量不加入 `power_margin_w`，地影负载只通过合成负载影响瓦特账。热一行再写明平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、吸收使用同一面积、第一块散热面的 `ir_emissivity` 同时用于该面的热辐射和地球红外吸收、温度包络是这两项的净结果、授权光谱属性只改 `radiators[0].ir_emissivity` 并保持太阳吸收率、宽度、高度和法向、发电不使用散热面积、电热残差使用合成的 `bus_load_w`、日照负载和地影负载都不是热端口且只通过这一合成负载进入温度包络、发电表面的热残差是吸收的太阳功率减去使用 `cell_efficiency` 与 `packing_factor` 的电功率、共同电池效率或共同装填因子因此可以移动温度包络、发电余量不是热输入、无涂覆库、无多节点热网络、无视角系数、无相互遮挡。这是工程记录，不是领域评审通过，也不把已登记文献变成验证参考。
 
 ### 成像访问演示
 
@@ -322,6 +336,6 @@
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。
 - UTC、TT、TDB、UT1、历元和 CCSDS 时间码。
 - GCRF、ITRF、TEME、地固坐标，以及任何星历参考系之间的转换。
-- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例、日照区间负载 `assumptions.sunlit_load_w`、地影区间负载 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸，以及各翼共同的 `cell_efficiency` 作为只改这一无量纲电池效率的对照量。轨道平均 `bus_load_w` 由这两段负载合成，不是单独冻结的假定输入。没有工作模式库，没有负载调度器，没有温度相关的电池效率，也没有电池 I-V 曲线库。成像访问演示里的本体转角和万向架角是假定时长上的插值，不是姿态控制律，也不进入冻结方案。
+- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例、日照区间负载 `assumptions.sunlit_load_w`、地影区间负载 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸，以及各翼共同的 `cell_efficiency` 作为只改这一无量纲电池效率的对照量，以及各翼共同的 `packing_factor` 作为只改这一无量纲装填因子的对照量。轨道平均 `bus_load_w` 由这两段负载合成，不是单独冻结的假定输入。没有工作模式库，没有负载调度器，没有温度相关的电池效率，也没有电池 I-V 曲线库，也没有遮挡模型。成像访问演示里的本体转角和万向架角是假定时长上的插值，不是姿态控制律，也不进入冻结方案。
 - 把已登记 SPICE 文本里的 km 或 km³/s² 换进方案。那些文件仍不进入冻结数值。
 - 假设常数的具体数字。它们继续按方案里的 `source` 记录；示例保持 `assumed`。

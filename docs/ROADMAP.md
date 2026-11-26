@@ -51,6 +51,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#41](https://github.com/leopold1989/indigit-sat/issues/41) 的第一增量把各翼共同的电池效率写成 SAT-REQ-005 授权参数。字段路径是 `solar_arrays.cell_efficiency`，无量纲，来源 assumed。默认方案两翼保持 0.3。`compare-factor --factor array_cell_efficiency` 以方案 A 为初态，只改这一共同效率，取值来自 `scheme-array-cell-efficiency` 的 0.4。`changed_inputs` 列出每一翼的 `cell_efficiency`。装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。轨道平均发电和 `power_margin_w` 因此出现差值。四项地影焦耳差值为 0，写入 `unchanged_quantities`。温度包络按实际差值留在对照表；差值为 0 的一端写入 `unchanged_quantities`。电热残差仍使用合成后的轨道平均 `bus_load_w`，不把发电余量当作热输入。这不是温度相关效率，也不是电池曲线库。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
 
+议题 [#43](https://github.com/leopold1989/indigit-sat/issues/43) 的第一增量把各翼共同的装填因子写成 SAT-REQ-005 授权参数。字段路径是 `solar_arrays.packing_factor`，无量纲，来源 assumed，范围 (0, 1]。默认方案两翼保持 0.9。`compare-factor --factor array_packing_factor` 以方案 A 为初态，只改这一共同装填因子，取值来自 `scheme-array-packing-factor` 的 0.7。`changed_inputs` 列出每一翼的 `packing_factor`。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。轨道平均发电和 `power_margin_w` 因此出现差值。四项地影焦耳差值为 0，写入 `unchanged_quantities`。温度包络按实际差值留在对照表；差值为 0 的一端写入 `unchanged_quantities`。电热残差仍使用合成后的轨道平均 `bus_load_w`，不把发电余量当作热输入。这不是遮挡模型，也不是电池曲线库。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。

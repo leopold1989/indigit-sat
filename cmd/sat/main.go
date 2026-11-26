@@ -52,13 +52,13 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
-  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|eclipse_load|sunlit_load [--out 对照.txt]
+  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_packing_factor|eclipse_load|sunlit_load [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat access --scheme 方案.json --access 访问.json [--out 访问.json]
   sat export-gltf --scheme 方案.json --out 方案.gltf
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
-同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池能量容量、第一块散热面的宽度、第一块散热面的红外发射率、第一块散热面的太阳吸收率、各翼共同的帆板宽度、各翼共同的电池效率、地影区间负载，或日照区间负载。面积是该宽度乘以保持不变的高度。红外发射率同时用于该散热面的热辐射和地球红外吸收。太阳吸收率只缩放该散热面的太阳直射吸收和反照吸收，不进入帆板发电或地影焦耳。电池效率无量纲，来源 assumed，两翼必须相同，只进入帆板发电；装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。它不是温度相关效率，也不是电池曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。轨道平均 bus_load_w 由日照负载与地影负载按已发表的日照分数合成。地影焦耳仍只使用地影区间负载。
+同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池能量容量、第一块散热面的宽度、第一块散热面的红外发射率、第一块散热面的太阳吸收率、各翼共同的帆板宽度、各翼共同的电池效率、各翼共同的装填因子、地影区间负载，或日照区间负载。面积是该宽度乘以保持不变的高度。红外发射率同时用于该散热面的热辐射和地球红外吸收。太阳吸收率只缩放该散热面的太阳直射吸收和反照吸收，不进入帆板发电或地影焦耳。电池效率无量纲，来源 assumed，两翼必须相同，只进入帆板发电；装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。它不是温度相关效率，也不是电池曲线库。装填因子无量纲，来源 assumed，范围 (0, 1]，两翼必须相同，只进入帆板发电；电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。它不是遮挡模型，也不是电池曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。轨道平均 bus_load_w 由日照负载与地影负载按已发表的日照分数合成。地影焦耳仍只使用地影区间负载。
 命令行会打印能量/功率账本，并在账本旁打印地影焦耳收支。这些焦耳数不加入 power_margin_w。glTF 只是参数方案的显示副本。
 sat access 发表一次成像访问的采样序列。本体姿态和相机万向架分开。目标、万向架限度和机动时长是 assumed。样本发电和样本功率裕度是 simulated，不是轨道平均账本。
 失败时不写出半成品，也不替换已有输出。
@@ -107,7 +107,7 @@ func cmdFactor(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	base := fs.String("base", "", "初态方案 JSON")
 	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
-	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、eclipse_load 或 sunlit_load")
+	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、eclipse_load 或 sunlit_load")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if err := fs.Parse(args); err != nil {
 		return 2

@@ -174,6 +174,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == ArrayPackingFactorPath {
+		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == EclipseLoadPath {
 		unchanged, err = unchangedEclipseLoadQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -252,7 +258,30 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 	if sharedArrayCellEfficiencyChange(a, b, changed) {
 		return ClassSingleFactor, ArrayCellEfficiencyPath
 	}
+	if sharedArrayPackingFactorChange(a, b, changed) {
+		return ClassSingleFactor, ArrayPackingFactorPath
+	}
 	return ClassScheme, ""
+}
+
+// sharedArrayPackingFactorChange 把各翼相同的 packing_factor 当成一个授权参数。
+// 只改其中一翼，或两翼装填因子变得不同，都不是这一因素。
+func sharedArrayPackingFactorChange(a, b core.Scheme, changed []string) bool {
+	n := len(a.SolarArrays)
+	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayPackingFactorPaths(n)) {
+		return false
+	}
+	basePacking := a.SolarArrays[0].PackingFactor
+	otherPacking := b.SolarArrays[0].PackingFactor
+	if basePacking == otherPacking {
+		return false
+	}
+	for i := range a.SolarArrays {
+		if a.SolarArrays[i].PackingFactor != basePacking || b.SolarArrays[i].PackingFactor != otherPacking {
+			return false
+		}
+	}
+	return true
 }
 
 // sharedArrayCellEfficiencyChange 把各翼相同的 cell_efficiency 当成一个授权参数。
@@ -332,6 +361,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayCellEfficiencyPath:
 		notes = append(notes, "仅发电表面共同的电池效率发生变化，各翼效率相同。这一效率进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是温度相关效率，也不是电池曲线库。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == ArrayPackingFactorPath:
+		notes = append(notes, "仅发电表面共同的装填因子发生变化，各翼装填因子相同。这一装填因子进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是遮挡模型，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
 		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w，也不使用日照负载。地影负载不是瓦特端口；它通过合成后的轨道平均 bus_load_w 改变 power_margin_w，温度包络也可能因此改变。array_generation_w 不随这一负载改变。差值为 0 的量列在 unchanged_quantities，不是变化；有差值的瓦特和温度留在对照表里。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == SunlitLoadPath:
@@ -504,6 +535,30 @@ func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []
 		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
 		if !ok {
 			return nil, fmt.Errorf("缺少发电、地影焦耳或温度包络 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
+}
+
+// unchangedArrayPackingFactorQuantities 只收录差值为 0 的温度包络和地影焦耳。
+// 发电和功率裕度应有差值，不在这张候选名单里。有差值的温度端留在对照表里。
+func unchangedArrayPackingFactorQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少温度包络或地影焦耳 %s", name)
 		}
 		if diff == 0 {
 			unchanged = append(unchanged, name)
