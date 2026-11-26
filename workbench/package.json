@@ -1,0 +1,12 @@
+{
+  "name": "indigit-sat-workbench",
+  "private": true,
+  "description": "TypeScript 工作台的工具链版本锁定。此目录没有界面实现。",
+  "devDependencies": {
+    "eslint": "10.15.0",
+    "typescript": "7.0.2"
+  },
+  "scripts": {
+    "versions": "tsc --version && eslint --version"
+  }
+}
