@@ -31,6 +31,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#21](https://github.com/leopold1989/indigit-sat/issues/21) 的第一增量把帆板指向写成冻结方案字段 `assumptions.array_pointing`，并让它进入能量账本。模式词是 `body_fixed` 与 `sun_facing`。前者保持姿态模式已经写进假定 `nadir_body_axes` 的存储法向。后者在每个 ψ 把发电帆板的法向换成该坐标里的太阳方向，日照样本上的入射余弦为 1，两翼独立指向同一方向。轨道平均发电和功率裕度因此出现差值。光照和每轨地影时长不使用这个指向。`compare-factor --factor array_pointing` 在方案 A 的初态上只改这一模式，取值来自 `scheme-array-pointing`。这不是六自由度，也不是姿态控制律，也不是帆板驱动机构。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+议题 [#23](https://github.com/leopold1989/indigit-sat/issues/23) 的第一增量把蓄电池能量容量和一次地影可用比例写成冻结方案字段 `assumptions.battery`。容量单位 J，可用比例无量纲，示例来源是 assumed。命令行在瓦特账本旁边给出地影区间的负载抽取、地影发电、可用能量和余量，单位 J，并给出 `carries` 或 `deficit`。地影发电按当前模型为 0 J。这些焦耳数不加入 `power_margin_w`。`compare-factor --factor battery_capacity` 以方案 B 为初态，只改容量，取值来自 `scheme-battery`。方案 A 在当前圆柱本影里地影时长为 0，所以不用它做这一单因素的初态。这不是充电控制器，不是充放电效率、温度模型、佩克特定律或健康状态，也不是六自由度。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -73,5 +75,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续切片：第一姿态方案参数 | [#17](https://github.com/leopold1989/indigit-sat/issues/17) | SAT-REQ-005、008 | 冻结姿态模式词，并让它进入能量账本。不是六自由度，不是姿态控制，不开阶段 F。写进文档不等于议题关闭 |
 | 工程检查：为 Go 测试与工作台检查加上 GitHub Actions | [#19](https://github.com/leopold1989/indigit-sat/issues/19) | SAT-REQ-004 | 拉取请求和 `main` 上运行 `go test ./...` 与工作台 `tsc`、`eslint`、`check-fixtures`。不是科学验收，不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：帆板指向作为能量账本的方案参数 | [#21](https://github.com/leopold1989/indigit-sat/issues/21) | SAT-REQ-005、008 | 冻结帆板指向词 `body_fixed` 与 `sun_facing`，并让它进入能量账本。同一初态只改这一项。不是六自由度，不是帆板驱动，不开阶段 F。写进文档不等于议题关闭 |
+| 后续切片：地影蓄电池能量携带作为可对照方案参数 | [#23](https://github.com/leopold1989/indigit-sat/issues/23) | SAT-REQ-005、008 | 冻结蓄电池能量容量和可用比例。地影焦耳收支写在瓦特账本旁边，不加入 `power_margin_w`。同一初态只改容量。不是充电控制器，不开阶段 F。写进文档不等于议题关闭 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

@@ -78,6 +78,16 @@ type Assumptions struct {
 	Albedo              Quantity      `json:"albedo"`
 	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
 	BusLoadW            Quantity      `json:"bus_load_w"`
+	Battery             Battery       `json:"battery"`
+}
+
+// Battery 是冻结的蓄电池能量容量和一次地影可用比例。
+// 容量单位 J。可用比例无量纲，是假定的一次地影可取出份额。
+// 它不是充电控制器，也不表示效率、温度、佩克特定律或健康状态已经验证。
+type Battery struct {
+	EnergyCapacityJ Quantity `json:"energy_capacity_j"`
+	UsableFraction  Quantity `json:"usable_fraction"`
+	Note            string   `json:"note"`
 }
 
 // AttitudeMode 是冻结的运动学模式词。它不是姿态控制输出，也不是六自由度状态。

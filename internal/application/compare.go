@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/battery"
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
@@ -22,6 +23,23 @@ const (
 type Row struct {
 	Name        string
 	Unit        string
+	Marking     string
+	A           float64
+	B           float64
+	Diff        float64
+	APresent    bool
+	BPresent    bool
+	DiffPresent bool
+}
+
+// EclipseRow 是账本旁地影焦耳项上方案 B 减方案 A 的一行。
+// 这些差不进入 power_margin_w。
+type EclipseRow struct {
+	Name        string
+	Unit        string
+	Role        string
+	Sign        string
+	Owner       string
 	Marking     string
 	A           float64
 	B           float64
@@ -56,6 +74,9 @@ type Comparison struct {
 	Rows              []Row
 	Auxiliary         []Row
 	Ledger            []LedgerRow
+	Eclipse           []EclipseRow
+	VerdictA          string
+	VerdictB          string
 	Notes             []string
 	A                 Result
 	B                 Result
@@ -85,6 +106,18 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 	if err := b.Ledger.Audit(); err != nil {
 		return Comparison{}, err
 	}
+	if err := a.Eclipse.Audit(); err != nil {
+		return Comparison{}, err
+	}
+	if err := b.Eclipse.Audit(); err != nil {
+		return Comparison{}, err
+	}
+	if err := battery.KnownVerdict(a.Eclipse.Verdict); err != nil {
+		return Comparison{}, err
+	}
+	if err := battery.KnownVerdict(b.Eclipse.Verdict); err != nil {
+		return Comparison{}, err
+	}
 	if !sameDomains(a.Domains, b.Domains) {
 		return Comparison{}, fmt.Errorf("两个方案的适用域不一致")
 	}
@@ -105,6 +138,10 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 	if err != nil {
 		return Comparison{}, err
 	}
+	eclipse, err := zipEclipse(a.Eclipse.Terms, b.Eclipse.Terms)
+	if err != nil {
+		return Comparison{}, err
+	}
 	return Comparison{
 		Class:             class,
 		SingleFactor:      factor,
@@ -112,6 +149,9 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 		Rows:              rows,
 		Auxiliary:         aux,
 		Ledger:            book,
+		Eclipse:           eclipse,
+		VerdictA:          a.Eclipse.Verdict,
+		VerdictB:          b.Eclipse.Verdict,
 		Notes:             compareNotes(class, changed, a.Notes, b.Notes),
 		A:                 a,
 		B:                 b,
@@ -165,7 +205,7 @@ func classify(changed []string) (string, string) {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode"
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value"
 }
 
 func compareNotes(class string, changed, aNotes, bNotes []string) []string {
@@ -186,6 +226,8 @@ func compareNotes(class string, changed, aNotes, bNotes []string) []string {
 		notes = append(notes, "仅姿态模式发生变化，其余物理输入相同。帆板入射使用写进假定 nadir_body_axes 的法向。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "assumptions.array_pointing.mode":
 		notes = append(notes, "仅帆板指向发生变化，其余物理输入相同。发电使用姿态模式写进假定 nadir_body_axes 之后、再按帆板指向选出的法向。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "assumptions.battery.energy_capacity_j.value":
+		notes = append(notes, "仅蓄电池能量容量发生变化，其余物理输入相同。地影焦耳余量使用可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
@@ -326,6 +368,43 @@ func zipLedger(a, b []ledger.Term) ([]LedgerRow, error) {
 			marking = "a:" + a[i].Marking + ",b:" + b[i].Marking
 		}
 		row := LedgerRow{
+			Name:     a[i].Name,
+			Unit:     a[i].Unit,
+			Role:     a[i].Role,
+			Sign:     a[i].Sign,
+			Owner:    a[i].Owner,
+			Marking:  marking,
+			A:        a[i].Value,
+			B:        b[i].Value,
+			APresent: a[i].Present,
+			BPresent: b[i].Present,
+		}
+		if a[i].Present && b[i].Present {
+			row.Diff = b[i].Value - a[i].Value
+			row.DiffPresent = true
+		}
+		rows[i] = row
+	}
+	return rows, nil
+}
+
+func zipEclipse(a, b []battery.Term) ([]EclipseRow, error) {
+	if len(a) == 0 || len(a) != len(b) {
+		return nil, fmt.Errorf("两个方案的地影能量行数不同")
+	}
+	rows := make([]EclipseRow, len(a))
+	for i := range a {
+		if a[i].Name != b[i].Name || a[i].Unit != b[i].Unit || a[i].Role != b[i].Role || a[i].Sign != b[i].Sign || a[i].Owner != b[i].Owner {
+			return nil, fmt.Errorf("地影能量行不一致: %s 与 %s", a[i].Name, b[i].Name)
+		}
+		if a[i].Unit != "J" || a[i].Role != battery.RoleEclipseJoule || a[i].Sign != battery.SignNotInPowerTotal || a[i].Name == "power_margin_w" {
+			return nil, fmt.Errorf("地影能量行 %s 进入了瓦特合计", a[i].Name)
+		}
+		marking := a[i].Marking
+		if a[i].Marking != b[i].Marking {
+			marking = "a:" + a[i].Marking + ",b:" + b[i].Marking
+		}
+		row := EclipseRow{
 			Name:     a[i].Name,
 			Unit:     a[i].Unit,
 			Role:     a[i].Role,

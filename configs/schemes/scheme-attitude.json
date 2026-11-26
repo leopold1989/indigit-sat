@@ -40,7 +40,12 @@
     "solar_declination_rad": {"value": 0, "unit": "rad", "source": "assumed"},
     "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
     "earth_ir_w_m2": {"value": 230, "unit": "W/m2", "source": "assumed"},
-    "bus_load_w": {"value": 30, "unit": "W", "source": "assumed"}
+    "bus_load_w": {"value": 30, "unit": "W", "source": "assumed"},
+    "battery": {
+      "energy_capacity_j": {"value": 54000, "unit": "J", "source": "assumed"},
+      "usable_fraction": {"value": 0.8, "unit": "1", "source": "assumed"},
+      "note": "假定的蓄电池能量容量，单位 J。可用比例是一次地影允许取出的份额，来源 assumed。不是充放电效率，不是温度模型，不是佩克特定律，也不是健康状态。地影焦耳收支不加入 power_margin_w。"
+    }
   },
   "body": {
     "size_m": {"x": 0.2, "y": 0.1, "z": 0.3, "unit": "m", "source": "assumed"},

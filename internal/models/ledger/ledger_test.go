@@ -87,6 +87,26 @@ func TestNonFiniteInputPublishesNoLedger(t *testing.T) {
 	}
 }
 
+func TestJouleTermIsRejectedFromTheWattLedger(t *testing.T) {
+	got, err := Compose(Inputs{SunlitFraction: 1, EclipseDurationS: 10, ArrayGenerationW: 2, BusLoadW: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got.Terms = append(got.Terms, Term{
+		Name:    "eclipse_load_energy_j",
+		Unit:    "J",
+		Role:    RolePowerPort,
+		Sign:    SignNegativeDraw,
+		Owner:   "assumptions.bus_load_w",
+		Marking: "simulated",
+		Value:   20,
+		Present: true,
+	})
+	if err := got.Audit(); err == nil {
+		t.Fatal("焦耳项不应进入功率账本")
+	}
+}
+
 func TestExtraWattPortFailsAudit(t *testing.T) {
 	got, err := Compose(Inputs{SunlitFraction: 1, ArrayGenerationW: 2, BusLoadW: 1})
 	if err != nil {

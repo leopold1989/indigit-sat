@@ -1,4 +1,4 @@
-import type { CompareCell, CompareRow, DomainLine, LedgerRow, ParsedCompare, RefinementRow } from "./types.ts";
+import type { CompareCell, CompareRow, DomainLine, EclipseEnergyRow, LedgerRow, ParsedCompare, RefinementRow } from "./types.ts";
 
 const REQUIRED_HEADER_KEYS = [
   "model_id",
@@ -32,7 +32,7 @@ const HEADER_KEYS = new Set<string>([...REQUIRED_HEADER_KEYS, ...OPTIONAL_HEADER
 
 /**
  * 把 `sat compare` 或 `sat compare-factor` 的文本拆成行。
- * 差值列、账本和细化差原样保留。这里不做减法，也不把功率端口加总。
+ * 差值列、账本、地影焦耳和细化差原样保留。这里不做减法，不把功率端口加总，也不把焦耳加进瓦特合计。
  */
 export function parseCompare(text: string): ParsedCompare {
   const lines = text.split(/\r?\n/);
@@ -99,6 +99,19 @@ export function parseCompare(text: string): ParsedCompare {
   }
   if (ledger.length === 0) throw new Error("账本为空");
 
+  if (lines[index] !== "eclipse_energy") throw new Error("缺少 eclipse_energy 段");
+  index += 1;
+  const eclipseEnergy: EclipseEnergyRow[] = [];
+  while (index < lines.length && (lines[index] ?? "").startsWith("eclipse_energy\t")) {
+    eclipseEnergy.push(parseEclipse(lines[index] ?? ""));
+    index += 1;
+  }
+  if (eclipseEnergy.length === 0) throw new Error("地影能量为空");
+  const verdictA = parseVerdict(lines[index] ?? "", "scheme_a");
+  index += 1;
+  const verdictB = parseVerdict(lines[index] ?? "", "scheme_b");
+  index += 1;
+
   if (lines[index] !== "refinement") throw new Error("缺少 refinement 段");
   index += 1;
   const refinement: RefinementRow[] = [];
@@ -153,6 +166,9 @@ export function parseCompare(text: string): ParsedCompare {
     auxiliary,
     domains,
     ledger,
+    eclipseEnergy,
+    eclipseVerdictA: verdictA,
+    eclipseVerdictB: verdictB,
     refinement,
     notes,
   };
@@ -216,6 +232,43 @@ function parseLedger(line: string): LedgerRow {
     schemeB: cell(parts[8] ?? ""),
     difference: cell(parts[9] ?? ""),
   };
+}
+
+function parseEclipse(line: string): EclipseEnergyRow {
+  const parts = line.split("\t");
+  if (parts.length !== 10) throw new Error(`地影能量列数不是 10: ${line}`);
+  const name = parts[1] ?? "";
+  const unit = parts[2] ?? "";
+  const role = parts[3] ?? "";
+  const sign = parts[4] ?? "";
+  const owner = parts[5] ?? "";
+  const marking = parts[6] ?? "";
+  if (name.length === 0 || unit !== "J" || role !== "eclipse_joule" || sign !== "not_in_power_total" || owner.length === 0 || marking !== "simulated") {
+    throw new Error(`地影能量行不符合账本旁的焦耳合同: ${line}`);
+  }
+  if (name === "power_margin_w") throw new Error("地影能量段含有 power_margin_w");
+  return {
+    name,
+    unit,
+    role,
+    sign,
+    owner,
+    marking,
+    schemeA: cell(parts[7] ?? ""),
+    schemeB: cell(parts[8] ?? ""),
+    difference: cell(parts[9] ?? ""),
+  };
+}
+
+function parseVerdict(line: string, side: "scheme_a" | "scheme_b"): string {
+  const parts = line.split("\t");
+  if (parts.length !== 4 || parts[0] !== "eclipse_verdict" || parts[1] !== side) {
+    throw new Error(`地影结论行无法识别: ${line}`);
+  }
+  const verdict = parts[2] ?? "";
+  if (verdict !== "carries" && verdict !== "deficit") throw new Error(`地影结论不是 carries 或 deficit: ${line}`);
+  if (parts[3] !== "simulated") throw new Error(`地影结论的标记不是 simulated: ${line}`);
+  return verdict;
 }
 
 function parseRefinement(line: string): RefinementRow {

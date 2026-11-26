@@ -71,6 +71,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
       anchor("对照", "#compare"),
       anchor("账本", "#ledger"),
+      anchor("地影能量", "#eclipse-energy"),
       anchor("单因素", "#factors"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
@@ -79,7 +80,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     h("div", { className: "side-group" }, [
       h("p", { className: "side-title", text: "模型层级" }),
       modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
-      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络和能量账本来自 Go 命令行。"),
+      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、能量账本和地影焦耳收支来自 Go 命令行。"),
       modelRow("刚体与姿态", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
@@ -200,7 +201,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing, fixture.factors.battery_capacity), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
@@ -228,6 +229,7 @@ function schemeCard(
     quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
     h("p", { className: "metric-line" }, [h("span", { text: "姿态模式" }), h("strong", { text: attitudeModeText(scheme) })]),
     h("p", { className: "metric-line" }, [h("span", { text: "帆板指向" }), h("strong", { text: arrayPointingText(scheme) })]),
+    h("p", { className: "metric-line" }, [h("span", { text: "蓄电池" }), h("strong", { text: batteryText(scheme) })]),
     h("p", { className: "hash", text: `冻结身份 ${identity.frozenIdentity || "未冻结"}` }),
     h("p", { className: "hash", text: `源文件 ${identity.sourceSha256 || "缺失"}` }),
     h("p", { className: "info", text: note }),
@@ -248,6 +250,18 @@ function modeTokenText(scheme: unknown, field: "attitude_mode" | "array_pointing
   const token = typeof mode.mode === "string" ? mode.mode : "缺失";
   const source = typeof mode.source === "string" ? mode.source : "缺失";
   return `${token} · ${source}`;
+}
+
+function batteryText(scheme: unknown): string {
+  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions.battery)) return "缺失";
+  const battery = scheme.assumptions.battery;
+  const capacity = isRecord(battery.energy_capacity_j) ? battery.energy_capacity_j : undefined;
+  const fraction = isRecord(battery.usable_fraction) ? battery.usable_fraction : undefined;
+  const capacityValue = capacity !== undefined && typeof capacity.value === "number" ? String(capacity.value) : "缺失";
+  const capacityUnit = capacity !== undefined && typeof capacity.unit === "string" ? capacity.unit : "缺失";
+  const fractionValue = fraction !== undefined && typeof fraction.value === "number" ? String(fraction.value) : "缺失";
+  const source = capacity !== undefined && typeof capacity.source === "string" ? capacity.source : "缺失";
+  return `${capacityValue} ${capacityUnit} · 可用比例 ${fractionValue} · ${source}`;
 }
 
 function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {

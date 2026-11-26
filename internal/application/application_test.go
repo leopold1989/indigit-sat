@@ -8,6 +8,7 @@ import (
 
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/battery"
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
@@ -132,7 +133,7 @@ func TestUnrealSunSyncDoesNotPublish(t *testing.T) {
 	if err == nil {
 		t.Fatal("没有实数倾角时不应返回结果")
 	}
-	if got.SchemeID != "" || len(got.Ledger.Terms) != 0 || len(got.SampleTimes) != 0 || len(got.Refinement) != 0 {
+	if got.SchemeID != "" || len(got.Ledger.Terms) != 0 || len(got.Eclipse.Terms) != 0 || got.Eclipse.Verdict != "" || len(got.SampleTimes) != 0 || len(got.Refinement) != 0 {
 		t.Fatal("失败运行留下了已接受状态")
 	}
 }
@@ -298,6 +299,9 @@ func TestDerivedFactorsAreSingleFactor(t *testing.T) {
 	}
 	if _, err := DeriveSingleFactor(base, other, FactorArrayPointing); err == nil {
 		t.Fatal("两份示例方案的帆板指向相同，不应派生")
+	}
+	if _, err := DeriveSingleFactor(base, other, FactorBatteryCapacity); err == nil {
+		t.Fatal("两份示例方案的蓄电池容量相同，不应派生")
 	}
 }
 
@@ -468,6 +472,136 @@ func TestArrayPointingChangesOnlyTheLedgerGeneration(t *testing.T) {
 			t.Fatalf("输出缺少 %q\n%s", want, text)
 		}
 	}
+}
+
+func TestBatteryCapacityChangesEclipseJoulesOnly(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
+	other, _ := load(t, "../../configs/schemes/scheme-battery.json")
+	if base.Assumptions.Battery.EnergyCapacityJ.Value != 54000 || other.Assumptions.Battery.EnergyCapacityJ.Value != 108000 {
+		t.Fatalf("容量 = %g %g", base.Assumptions.Battery.EnergyCapacityJ.Value, other.Assumptions.Battery.EnergyCapacityJ.Value)
+	}
+	if base.Assumptions.Battery.UsableFraction.Value != other.Assumptions.Battery.UsableFraction.Value {
+		t.Fatal("可用比例应当相同")
+	}
+	dawn, dawnHash := load(t, "../../configs/schemes/scheme-a.json")
+	dawnResult, err := Run(dawn, dawnHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dawnResult.Eclipse.Verdict != battery.VerdictCarries {
+		t.Fatalf("方案 A 无地影时结论 = %s", dawnResult.Eclipse.Verdict)
+	}
+	dawnLoad, _ := dawnResult.Eclipse.Value("eclipse_load_energy_j")
+	dawnGen, _ := dawnResult.Eclipse.Value("eclipse_generation_energy_j")
+	if dawnLoad != 0 || dawnGen != 0 {
+		t.Fatalf("方案 A 地影能量 = 抽取 %g，发电 %g", dawnLoad, dawnGen)
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorBatteryCapacity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorBatteryCapacity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != "assumptions.battery.energy_capacity_j.value" || !slices.Equal(cmp.Changed, []string{"assumptions.battery.energy_capacity_j.value"}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	if !slices.Equal(baseResult.SampleTimes, derivedResult.SampleTimes) {
+		t.Fatal("蓄电池单因素没有共享采样时刻")
+	}
+	for _, name := range []string{"orbit_altitude_m", "nodal_local_time_h", "illumination_sunlit_fraction", "eclipse_duration_s", "power_margin_w"} {
+		row := mustCompare(t, cmp.Rows, name)
+		if !row.DiffPresent || row.Diff != 0 {
+			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
+		}
+	}
+	wattMargin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if wattMargin.Unit != "W" || !wattMargin.DiffPresent || wattMargin.Diff != 0 {
+		t.Fatalf("功率裕度被容量改动: %+v", wattMargin)
+	}
+	for _, row := range cmp.Ledger {
+		if row.Unit == "J" || strings.Contains(row.Name, "energy_j") {
+			t.Fatalf("账本含有焦耳项 %s", row.Name)
+		}
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	usableJ := mustEclipse(t, cmp.Eclipse, "battery_usable_energy_j")
+	marginJ := mustEclipse(t, cmp.Eclipse, "eclipse_energy_margin_j")
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if loadJ.Unit != "J" || loadJ.Role != battery.RoleEclipseJoule || loadJ.Sign != battery.SignNotInPowerTotal || loadJ.Marking != "simulated" {
+		t.Fatalf("负载抽取行 = %+v", loadJ)
+	}
+	if !loadJ.DiffPresent || loadJ.Diff != 0 || math.Abs(loadJ.A-base.Assumptions.BusLoadW.Value*duration.A) > 1e-6 {
+		t.Fatalf("负载抽取 %g，时长 %g，差值 %g", loadJ.A, duration.A, loadJ.Diff)
+	}
+	if genJ.A != 0 || genJ.B != 0 || genJ.Diff != 0 {
+		t.Fatalf("地影发电不是 0: %+v", genJ)
+	}
+	if math.Abs(usableJ.A-54000*0.8) > 1e-9 || math.Abs(usableJ.B-108000*0.8) > 1e-9 || usableJ.Diff <= 0 {
+		t.Fatalf("可用能量 = %g %g %g", usableJ.A, usableJ.B, usableJ.Diff)
+	}
+	if math.Abs(marginJ.A-(usableJ.A+genJ.A-loadJ.A)) > 1e-6 || math.Abs(marginJ.Diff-(usableJ.Diff)) > 1e-6 {
+		t.Fatalf("余量 %g 差值 %g，可用差值 %g", marginJ.A, marginJ.Diff, usableJ.Diff)
+	}
+	if marginJ.A >= 0 || marginJ.B < 0 {
+		t.Fatalf("余量没有从亏缺变成可携带: %g %g", marginJ.A, marginJ.B)
+	}
+	if cmp.VerdictA != battery.VerdictDeficit || cmp.VerdictB != battery.VerdictCarries {
+		t.Fatalf("结论 = %s %s", cmp.VerdictA, cmp.VerdictB)
+	}
+	if math.Abs(wattMargin.A-(mustLedgerCompare(t, cmp.Ledger, "array_generation_w").A+mustLedgerCompare(t, cmp.Ledger, "bus_load_w").A)) > 1e-9 {
+		t.Fatal("功率裕度不是瓦特端口之和")
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"derived_factor: battery_capacity",
+		"derived_base: scheme-b",
+		"derived_other: scheme-battery",
+		"derived_source: canonical_bytes",
+		"changed_inputs: assumptions.battery.energy_capacity_j.value",
+		"仅蓄电池能量容量发生变化",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_verdict\tscheme_a\tdeficit\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"scientific_status: unverified",
+		"domain\tbattery\t",
+		"不进入 power_margin_w",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") {
+		t.Fatal("焦耳项进入了账本段")
+	}
+}
+
+func mustEclipse(t *testing.T, rows []EclipseRow, name string) EclipseRow {
+	t.Helper()
+	for _, row := range rows {
+		if row.Name == name {
+			return row
+		}
+	}
+	t.Fatalf("缺少地影能量行 %s", name)
+	return EclipseRow{}
 }
 
 func derivedIdentity(t *testing.T, s core.Scheme) string {

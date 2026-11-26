@@ -177,6 +177,25 @@ func validateAssumptions(a Assumptions) error {
 	if a.EarthIRWM2.Value < 0 || a.BusLoadW.Value < 0 {
 		return reject("assumptions", "地球红外和负载不能为负")
 	}
+	return validateBattery(a.Battery)
+}
+
+func validateBattery(b Battery) error {
+	if err := quantity("assumptions.battery.energy_capacity_j", b.EnergyCapacityJ, "J"); err != nil {
+		return err
+	}
+	if b.EnergyCapacityJ.Value < 0 {
+		return reject("assumptions.battery.energy_capacity_j.value", "不能为负")
+	}
+	if err := quantity("assumptions.battery.usable_fraction", b.UsableFraction, "1"); err != nil {
+		return err
+	}
+	if err := openUnitInterval("assumptions.battery.usable_fraction.value", b.UsableFraction.Value); err != nil {
+		return err
+	}
+	if strings.TrimSpace(b.Note) == "" {
+		return reject("assumptions.battery.note", "不能为空")
+	}
 	return nil
 }
 
