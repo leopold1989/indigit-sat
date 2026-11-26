@@ -738,6 +738,195 @@ func TestRadiatorWidthLeavesEclipseJoulesUnchangedWhenEclipseExists(t *testing.T
 	}
 }
 
+func TestArrayWidthChangesGenerationAndMargin(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-array-area.json")
+	if len(base.SolarArrays) != 2 || len(other.SolarArrays) != 2 {
+		t.Fatal("示例应各有两翼")
+	}
+	for i := range base.SolarArrays {
+		if base.SolarArrays[i].WidthM != 0.4 || other.SolarArrays[i].WidthM != 0.8 || base.SolarArrays[i].HeightM != 0.3 || other.SolarArrays[i].HeightM != base.SolarArrays[i].HeightM {
+			t.Fatalf("翼 %d 宽度 %g %g，高度 %g %g", i, base.SolarArrays[i].WidthM, other.SolarArrays[i].WidthM, base.SolarArrays[i].HeightM, other.SolarArrays[i].HeightM)
+		}
+		if base.SolarArrays[i].Source != core.SourceAssumed || other.SolarArrays[i].Source != core.SourceAssumed {
+			t.Fatal("示例帆板的来源不是 assumed")
+		}
+	}
+	mismatched := other
+	mismatched.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	mismatched.SolarArrays[0].HeightM = 0.2
+	if _, err := DeriveSingleFactor(base, mismatched, FactorArrayArea); err == nil {
+		t.Fatal("高度不一致时不应只改宽度")
+	}
+	unequal := other
+	unequal.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	unequal.SolarArrays[1].WidthM = 0.5
+	if _, err := DeriveSingleFactor(base, unequal, FactorArrayArea); err == nil {
+		t.Fatal("两翼宽度不同时不应当成一个尺寸")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorArrayArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range derived.SolarArrays {
+		if derived.SolarArrays[i].WidthM != 0.8 || derived.SolarArrays[i].HeightM != 0.3 {
+			t.Fatalf("派生尺寸 = %g × %g", derived.SolarArrays[i].WidthM, derived.SolarArrays[i].HeightM)
+		}
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorArrayArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantChanged := []string{"solar_arrays[0].width_m", "solar_arrays[1].width_m"}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != ArrayWidthPath || !slices.Equal(cmp.Changed, wantChanged) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	if !slices.Equal(baseResult.SampleTimes, derivedResult.SampleTimes) {
+		t.Fatal("帆板面积单因素没有共享采样时刻")
+	}
+	for _, name := range []string{"orbit_altitude_m", "nodal_local_time_h", "illumination_sunlit_fraction", "eclipse_duration_s"} {
+		row := mustCompare(t, cmp.Rows, name)
+		if !row.DiffPresent || row.Diff != 0 {
+			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
+		}
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if generation.Unit != "W" || margin.Unit != "W" || generation.Marking != "simulated" || margin.Marking != "simulated" {
+		t.Fatalf("发电或功率裕度标记不对: %+v %+v", generation, margin)
+	}
+	if !generation.DiffPresent || !margin.DiffPresent || math.Abs(generation.Diff) < 1 || math.Abs(margin.Diff) < 1 {
+		t.Fatalf("发电或功率裕度没有可读差值: %g %g", generation.Diff, margin.Diff)
+	}
+	if math.Abs(generation.Diff-margin.Diff) > 1e-9 {
+		t.Fatalf("功率裕度差 %g 与发电差 %g 不一致", margin.Diff, generation.Diff)
+	}
+	if generation.B <= generation.A {
+		t.Fatalf("加宽帆板没有提高发电: %g -> %g", generation.A, generation.B)
+	}
+	aux := mustCompare(t, cmp.Auxiliary, "generated_power_w")
+	if !aux.DiffPresent || math.Abs(aux.Diff-generation.Diff) > 1e-9 {
+		t.Fatalf("辅助发电差 %g 与账本发电差 %g 不一致", aux.Diff, generation.Diff)
+	}
+	if slices.Contains(cmp.UnchangedQuantities, "array_generation_w") || slices.Contains(cmp.UnchangedQuantities, "power_margin_w") || slices.Contains(cmp.UnchangedQuantities, "generated_power_w") {
+		t.Fatalf("变化的发电被写成不变: %v", cmp.UnchangedQuantities)
+	}
+	assertWatched(t, cmp)
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.width_m",
+		"derived_factor: array_area",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-area",
+		"derived_source: canonical_bytes",
+		"changed_inputs: solar_arrays[0].width_m solar_arrays[1].width_m",
+		"仅发电表面共同的宽度发生变化",
+		"若差值为 0，列在 unchanged_quantities，不是变化",
+		"scientific_status: unverified",
+		"domain\tpower\t",
+		"width_m times height_m",
+		"authorized geometric size for generation",
+		"shared solar-array width_m",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+	if len(cmp.UnchangedQuantities) > 0 && !strings.Contains(text, "unchanged_quantities: "+strings.Join(cmp.UnchangedQuantities, " ")) {
+		t.Fatalf("不变的量没有按原样打印: %v\n%s", cmp.UnchangedQuantities, text)
+	}
+}
+
+func TestArrayWidthReportsEclipseJoulesFromSchemeB(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
+	other, _ := load(t, "../../configs/schemes/scheme-array-area.json")
+	derived, err := DeriveSingleFactor(base, other, FactorArrayArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorArrayArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if duration.A <= 0 || duration.Diff != 0 {
+		t.Fatalf("方案 B 的地影时长 = %g，差值 %g", duration.A, duration.Diff)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if math.Abs(generation.Diff) < 1 || math.Abs(margin.Diff) < 1 {
+		t.Fatalf("有地影时发电或功率裕度没有可读差值: %g %g", generation.Diff, margin.Diff)
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if !low.DiffPresent || low.Diff != 0 || !high.DiffPresent || math.Abs(high.Diff) < 1 {
+		t.Fatalf("有地影时温度低值差值 %g，高值差值 %g", low.Diff, high.Diff)
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		row := mustEclipse(t, cmp.Eclipse, name)
+		if row.Unit != "J" || row.Diff != 0 || row.Marking != "simulated" {
+			t.Fatalf("有地影时 %s 的差值不是 0: %+v", name, row)
+		}
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	if loadJ.A <= 0 || genJ.A != 0 {
+		t.Fatalf("方案 B 的地影抽取 %g，地影发电 %g", loadJ.A, genJ.A)
+	}
+	assertWatched(t, cmp)
+}
+
+// assertWatched 核对温度包络和地影焦耳：差值为 0 才进入 unchanged_quantities。
+func assertWatched(t *testing.T, cmp Comparison) {
+	t.Helper()
+	watched := []string{
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+	}
+	for _, name := range watched {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			t.Fatalf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if diff == 0 && !listed {
+			t.Fatalf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if diff != 0 && listed {
+			t.Fatalf("%s 差值 %g 被写成不变", name, diff)
+		}
+	}
+}
+
 func mustEclipse(t *testing.T, rows []EclipseRow, name string) EclipseRow {
 	t.Helper()
 	for _, row := range rows {

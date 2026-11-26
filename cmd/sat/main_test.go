@@ -316,6 +316,44 @@ func TestCompareRadiatorFactor(t *testing.T) {
 	}
 }
 
+func TestCompareArrayAreaFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-area.json",
+		"--factor", "array_area",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.width_m",
+		"changed_inputs: solar_arrays[0].width_m solar_arrays[1].width_m",
+		"derived_factor: array_area",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-area",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tpower\t",
+		"width_m times height_m",
+		"authorized geometric size for generation",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
 func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
 	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
 	if err != nil {

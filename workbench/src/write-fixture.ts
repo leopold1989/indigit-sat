@@ -16,6 +16,7 @@ const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8"
 const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
 const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
+const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
 const exportB = readFileSync(join(fixtures, "export-b.txt"), "utf8");
 const schemeAText = readFileSync(join(repo, "configs", "schemes", "scheme-a.json"), "utf8");
@@ -46,6 +47,7 @@ const fixture: DisplayFixture = {
     array_pointing: { cli_text: arrayPointingText, compare: parseCompare(arrayPointingText) },
     battery_capacity: { cli_text: batteryText, compare: parseCompare(batteryText) },
     radiator_area: { cli_text: radiatorText, compare: parseCompare(radiatorText) },
+    array_area: { cli_text: arrayAreaText, compare: parseCompare(arrayAreaText) },
   },
 };
 
