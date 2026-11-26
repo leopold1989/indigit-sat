@@ -25,6 +25,12 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 阶段 C 的 Go 核心先提供可对照的方案对象、冻结的单位与配置，以及一条运行两个方案并显示其差值的命令行。阶段 E 的 TypeScript 工作台只呈现这一对照。姿态控制建模、CCSDS 交换和精密星历留待后续阶段。docs/references/ 与 docs/REFERENCES.md 的登记仍只是输入；模型未经科学核对前，界面保持未验证。
 
+## 几何与显示
+
+权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
+
+第一切片已开始从冻结配置导出这种网格，并给出未验证估算。这不是科学核对，也不表示议题已经关闭。
+
 ## 工作规则
 
 ### 科学验收不是开发门
@@ -45,16 +51,17 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 任务记录
 
-后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。下列七个议题已经开放。
+后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。下列八个议题已经开放。
 
 | 议题 | 链接 | 关系 | 验收要点 |
 |---|---|---|---|
 | 锁定并记录 Go 与 TypeScript 开发版本 | [#4](https://github.com/leopold1989/indigit-sat/issues/4) | 实现基线 | 与 2026-11-26 读到的 Go 1.27.4、TypeScript 7.0.2、ESLint 10.15.0 一致，或改成另一个已发布稳定版。不实现物理核心 |
 | 阶段 B：冻结单位、坐标与时间合同（含 LTAN 与 LTDN） | [#5](https://github.com/leopold1989/indigit-sat/issues/5) | 阶段 B，SAT-REQ-001 | 写明单位、坐标、时间，以及升交 LTAN 或降交 LTDN。未冻结时阶段 C 把该量标成待定，不等待 SAT-REQ-007 |
 | 数据政策：公开来源优先，仿真数据必须标明 | [#6](https://github.com/leopold1989/indigit-sat/issues/6) | SAT-REQ-009 | 先用公开来源。仿真数据标 simulated，不写成 measured，不作验证参考。缺失保持缺失 |
-| 阶段 C：第一切片的方案对象、冻结配置与两方案差值 | [#7](https://github.com/leopold1989/indigit-sat/issues/7) | 阶段 C，SAT-REQ-004、005、008 | Go 方案对象、可冻结配置、命令行显示两方案差值。不开工条件不含阶段 F |
+| 阶段 C：第一切片的方案对象、冻结配置与两方案差值 | [#7](https://github.com/leopold1989/indigit-sat/issues/7) | 阶段 C，SAT-REQ-004、005、008 | Go 方案对象、可冻结配置、命令行显示两方案差值，并导出 glTF。不开工条件不含阶段 F。写进文档不等于议题关闭 |
 | 第一切片工作台信息架构（先文档） | [#8](https://github.com/leopold1989/indigit-sat/issues/8) | docs/WORKBENCH.md，SAT-REQ-006 | 分区、对照、追溯、未验证和 simulated 标记。不实现工作台，不改写 prototype/ |
 | 阶段 E：TypeScript 工作台只呈现第一切片对照 | [#9](https://github.com/leopold1989/indigit-sat/issues/9) | 阶段 E，SAT-REQ-006、008 | 只呈现 Go 的对照结果。未验证标记保持。仿真数据在界面上标明 |
 | 科学验收不作为早期开发门，未验证标记保持 | [#10](https://github.com/leopold1989/indigit-sat/issues/10) | 阶段 F，SAT-REQ-007、008 | 阶段 C 与第一切片不因科学验收未完成而停工。未核对模型、仿真和示例界面不写成科学结论 |
+| 几何与显示：参数化为权威，glTF 加 Three.js 显示 | [#11](https://github.com/leopold1989/indigit-sat/issues/11) | 几何路线，SAT-REQ-004、008 | 文档写明分层。第一切片不引入 FreeCAD 或 Blender。冻结配置可复现几何并导出网格 |
 
-技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 与 `toolchain`）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。物理核心、命令行求解和工作台界面都尚未编写。
+技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。工作台界面尚未编写。这些输出不是科学验收。
