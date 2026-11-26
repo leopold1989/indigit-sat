@@ -126,6 +126,7 @@ const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
+const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
@@ -134,6 +135,7 @@ const batteryOnly = parseCompare(batteryText);
 const radiatorOnly = parseCompare(radiatorText);
 const arrayAreaOnly = parseCompare(arrayAreaText);
 const eclipseLoadOnly = parseCompare(eclipseLoadText);
+const radiatorEmissivityOnly = parseCompare(radiatorEmissivityText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
@@ -142,6 +144,7 @@ expect(fixture.factors.battery_capacity.cli_text === batteryText && JSON.stringi
 expect(fixture.factors.radiator_area.cli_text === radiatorText && JSON.stringify(fixture.factors.radiator_area.compare) === JSON.stringify(radiatorOnly), "散热面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(fixture.factors.array_area.compare) === JSON.stringify(arrayAreaOnly), "帆板面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.eclipse_load.cli_text === eclipseLoadText && JSON.stringify(fixture.factors.eclipse_load.compare) === JSON.stringify(eclipseLoadOnly), "地影负载单因素夹具与命令行文本不一致");
+expect(fixture.factors.radiator_emissivity.cli_text === radiatorEmissivityText && JSON.stringify(fixture.factors.radiator_emissivity.compare) === JSON.stringify(radiatorEmissivityOnly), "散热发射率单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -312,7 +315,44 @@ expect(eclipseLoadOnly.eclipseVerdictA === "deficit" && eclipseLoadOnly.eclipseV
 expect(eclipseLoadOnly.eclipseEnergy.every((row) => row.unit === "J" && row.role === "eclipse_joule" && row.sign === "not_in_power_total" && row.marking === "simulated"), "地影负载的焦耳合同不对");
 const eclipseLoadDomain = eclipseLoadOnly.domains.find((item) => item.model === "battery");
 expect(eclipseLoadDomain?.text.includes("assumptions.eclipse_load_w") === true && eclipseLoadDomain.text.includes("not added to power_margin_w") === true && eclipseLoadDomain.text.includes("not a charge controller") === true, "蓄电池适用域没有写明地影负载");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,eclipse_load", "授权因素的显示顺序不对");
+expect(radiatorEmissivityOnly.differenceClass === "single_factor" && radiatorEmissivityOnly.singleFactor === "radiators[0].ir_emissivity" && JSON.stringify(radiatorEmissivityOnly.changedInputs) === JSON.stringify(["radiators[0].ir_emissivity"]), "散热发射率对照不是单因素");
+expect(radiatorEmissivityOnly.derivedFactor === "radiator_emissivity" && radiatorEmissivityOnly.derivedBase === "scheme-a" && radiatorEmissivityOnly.derivedOther === "scheme-radiator-emissivity" && radiatorEmissivityOnly.derivedSource === "canonical_bytes", "散热发射率派生说明不对");
+expect(radiatorEmissivityOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "散热发射率单因素没有使用主对照的同一组样本时刻");
+expect(radiatorEmissivityOnly.scientificStatus === "unverified" && radiatorEmissivityOnly.outputMarking === "simulated", "散热发射率对照的标记不对");
+expect(radiatorEmissivityOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "散热发射率账本不是纯瓦特或温度账");
+expect(radiatorEmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "散热发射率里不变的量没有按命令行列出");
+const emissivityLow = radiatorEmissivityOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const emissivityHigh = radiatorEmissivityOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+expect(emissivityLow?.marking === "simulated" && emissivityLow.unit === "K" && emissivityLow.schemeA.raw === "372.353197" && emissivityLow.schemeB.raw === "425.174605" && emissivityLow.difference.raw === "52.821408", "温度低值没有出现命令行给出的差值");
+expect(emissivityHigh?.marking === "simulated" && emissivityHigh.unit === "K" && emissivityHigh.schemeA.raw === "375.191071" && emissivityHigh.schemeB.raw === "428.415055" && emissivityHigh.difference.raw === "53.223985", "温度高值没有出现命令行给出的差值");
+const emissivityGeneration = radiatorEmissivityOnly.ledger.find((item) => item.name === "array_generation_w");
+const emissivityMargin = radiatorEmissivityOnly.ledger.find((item) => item.name === "power_margin_w");
+const emissivityAux = radiatorEmissivityOnly.auxiliary.find((item) => item.name === "generated_power_w");
+expect(emissivityGeneration?.difference.raw === "0.000000" && emissivityGeneration.schemeA.raw === "43.728951" && emissivityGeneration.schemeB.raw === "43.728951", "散热发射率改变了帆板发电");
+expect(emissivityMargin?.difference.raw === "0.000000" && emissivityMargin.schemeA.raw === "13.728951" && emissivityMargin.schemeB.raw === "13.728951" && emissivityMargin.role === "system_total", "散热发射率改变了功率裕度");
+expect(emissivityAux?.difference.raw === "0.000000" && emissivityAux.marking === "simulated", "辅助发电被发射率改动");
+expect(radiatorEmissivityOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "散热发射率改变了地影焦耳");
+const emissivityUnchanged = unchangedNames(radiatorEmissivityOnly.unchangedQuantities);
+for (const name of emissivityUnchanged) {
+  const found = findQuantity(radiatorEmissivityOnly, name);
+  expect(found !== undefined && found.difference.raw === "0.000000", `${name} 没有命令行差值 0`);
+  if (found !== undefined) {
+    expect(differenceText(emissivityUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
+  }
+}
+expect(isListedUnchanged(emissivityUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(emissivityUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(
+  emissivityLow !== undefined && differenceText(emissivityUnchanged, "temperature_envelope_low_k", emissivityLow.difference) === "52.821408",
+  "温度低值的差值被写成了不变",
+);
+expect(
+  emissivityGeneration !== undefined && differenceText(emissivityUnchanged, "array_generation_w", emissivityGeneration.difference) === "不变",
+  "差值为 0 的发电没有写成不变",
+);
+expect(radiatorEmissivityOnly.notes.some((note) => note.includes("同时用于该散热面的热辐射和地球红外吸收") && note.includes("净结果")), "输出没有写明发射率同时用于热辐射和地球红外吸收");
+const emissivityDomain = radiatorEmissivityOnly.domains.find((item) => item.model === "thermal");
+expect(emissivityDomain?.text.includes("used both for that radiator's heat rejection and for its Earth-infrared absorption") === true && emissivityDomain.text.includes("published temperature envelope is the net") === true && emissivityDomain.text.includes("no view factor") === true && emissivityDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明发射率的两项用途");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,eclipse_load,radiator_emissivity", "授权因素的显示顺序不对");
 for (const view of FACTOR_VIEWS) {
   expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
 }

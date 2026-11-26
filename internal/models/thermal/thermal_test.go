@@ -57,6 +57,47 @@ func TestDoublingRadiatorAreaLowersTheBalance(t *testing.T) {
 	}
 }
 
+func TestEmissivityEntersRejectionAndEarthInfrared(t *testing.T) {
+	// 天顶法向的天底分量为 0，地球红外吸收不随发射率改变，温度只随热辐射项变化。
+	zenith := func(eps float64) Envelope {
+		return SteadyEnvelope([]geometry.Surface{{
+			Name:         "rad",
+			Role:         geometry.RoleRadiator,
+			Area:         0.2,
+			Normal:       umath.Vec3{Z: -1},
+			IREmissivity: eps,
+		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	}
+	highEps := zenith(0.85)
+	lowEps := zenith(0.5)
+	if !highEps.LowPresent || !lowEps.LowPresent {
+		t.Fatal("恒定负载应给出温度")
+	}
+	want := highEps.LowK * math.Pow(0.85/0.5, 0.25)
+	if math.Abs(lowEps.LowK-want) > 1e-6 || math.Abs(lowEps.HighK-want) > 1e-6 {
+		t.Fatalf("天顶面降低发射率后温度 %g %g，只计热辐射的公式值 %g", lowEps.LowK, lowEps.HighK, want)
+	}
+	// 朝向天底时，同一发射率还乘进地球红外吸收。净温度不是只改热辐射的那个比例。
+	nadir := func(eps float64) Envelope {
+		return SteadyEnvelope([]geometry.Surface{{
+			Name:         "rad",
+			Role:         geometry.RoleRadiator,
+			Area:         0.2,
+			Normal:       umath.Vec3{Z: 1},
+			IREmissivity: eps,
+		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	}
+	nadirHigh := nadir(0.85)
+	nadirLow := nadir(0.5)
+	rejectionOnly := nadirHigh.LowK * math.Pow(0.85/0.5, 0.25)
+	if !nadirHigh.LowPresent || !nadirLow.LowPresent {
+		t.Fatal("朝向天底的恒定热流应给出温度")
+	}
+	if math.Abs(nadirLow.LowK-rejectionOnly) < 1e-6 {
+		t.Fatalf("朝向天底时净温度 %g 不应等于只改热辐射的 %g", nadirLow.LowK, rejectionOnly)
+	}
+}
+
 func TestMissingRadiatorStaysMissing(t *testing.T) {
 	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
 	if env.LowPresent || env.HighPresent {

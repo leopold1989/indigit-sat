@@ -316,6 +316,50 @@ func TestCompareRadiatorFactor(t *testing.T) {
 	}
 }
 
+func TestCompareRadiatorEmissivityFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-radiator-emissivity.json",
+		"--factor", "radiator_emissivity",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: radiators[0].ir_emissivity",
+		"changed_inputs: radiators[0].ir_emissivity",
+		"derived_factor: radiator_emissivity",
+		"derived_base: scheme-a",
+		"derived_other: scheme-radiator-emissivity",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"同时用于该散热面的热辐射和地球红外吸收",
+		"净结果",
+		"若差值为 0，列在 unchanged_quantities，不是变化",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\ttemperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"used both for that radiator's heat rejection and for its Earth-infrared absorption",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
 func TestCompareArrayAreaFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{
