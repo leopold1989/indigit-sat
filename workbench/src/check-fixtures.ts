@@ -136,6 +136,7 @@ const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"),
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
 const radiatorSolarAbsorptanceText = readFileSync(join(fixtures, "compare-radiator-solar-absorptance.txt"), "utf8");
 const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
+const solarDeclinationText = readFileSync(join(fixtures, "compare-solar-declination.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
@@ -162,6 +163,8 @@ const sunlitLoadOnly = parseCompare(sunlitLoadText);
 expect(fixture.factors.radiator_emissivity.cli_text === radiatorEmissivityText && JSON.stringify(fixture.factors.radiator_emissivity.compare) === JSON.stringify(radiatorEmissivityOnly), "散热发射率单因素夹具与命令行文本不一致");
 expect(fixture.factors.radiator_solar_absorptance.cli_text === radiatorSolarAbsorptanceText && JSON.stringify(fixture.factors.radiator_solar_absorptance.compare) === JSON.stringify(radiatorSolarAbsorptanceOnly), "太阳吸收率单因素夹具与命令行文本不一致");
 expect(fixture.factors.sunlit_load.cli_text === sunlitLoadText && JSON.stringify(fixture.factors.sunlit_load.compare) === JSON.stringify(sunlitLoadOnly), "日照负载单因素夹具与命令行文本不一致");
+const solarDeclinationOnly = parseCompare(solarDeclinationText);
+expect(fixture.factors.solar_declination.cli_text === solarDeclinationText && JSON.stringify(fixture.factors.solar_declination.compare) === JSON.stringify(solarDeclinationOnly), "太阳赤纬单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -451,6 +454,43 @@ expect(
   "未被点名的日照分数 0 被改写成了不变",
 );
 expect(sunlitLoadOnly.notes.some((note) => note.includes("按 illumination_sunlit_fraction 合成") && note.includes("eclipse_load_energy_j 与 eclipse_energy_margin_j 差值为 0")), "输出没有写明日照负载的合成和不变的地影焦耳");
+expect(solarDeclinationOnly.differenceClass === "single_factor" && solarDeclinationOnly.singleFactor === "assumptions.solar_declination_rad.value" && JSON.stringify(solarDeclinationOnly.changedInputs) === JSON.stringify(["assumptions.solar_declination_rad.value"]), "太阳赤纬对照不是单因素");
+expect(solarDeclinationOnly.derivedFactor === "solar_declination" && solarDeclinationOnly.derivedBase === "scheme-a" && solarDeclinationOnly.derivedOther === "scheme-solar-declination" && solarDeclinationOnly.derivedSource === "canonical_bytes", "太阳赤纬派生说明不对");
+expect(solarDeclinationOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "太阳赤纬单因素没有使用主对照的同一组样本时刻");
+expect(solarDeclinationOnly.scientificStatus === "unverified" && solarDeclinationOnly.outputMarking === "simulated", "太阳赤纬对照的标记不对");
+expect(solarDeclinationOnly.unchangedQuantities === "eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "太阳赤纬里不变的量没有按命令行列出");
+const declinationGeneration = solarDeclinationOnly.ledger.find((item) => item.name === "array_generation_w");
+const declinationMargin = solarDeclinationOnly.ledger.find((item) => item.name === "power_margin_w");
+const declinationBus = solarDeclinationOnly.auxiliary.find((item) => item.name === "bus_load_w");
+const declinationSun = solarDeclinationOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
+const declinationEclipse = solarDeclinationOnly.rows.find((item) => item.name === "eclipse_duration_s");
+const declinationLow = solarDeclinationOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const declinationHigh = solarDeclinationOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const declinationLoadJ = solarDeclinationOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
+const declinationMarginJ = solarDeclinationOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
+expect(declinationGeneration?.difference.raw === "-1.239718" && declinationGeneration.schemeA.raw === "43.728951" && declinationGeneration.schemeB.raw === "42.489233", "太阳赤纬没有让帆板发电出现命令行给出的差值");
+expect(declinationMargin?.difference.raw === "-1.239718" && declinationMargin.schemeA.raw === "13.728951" && declinationMargin.schemeB.raw === "12.489233", "太阳赤纬没有让功率裕度出现命令行给出的差值");
+expect(declinationSun?.difference.raw === "0.000000" && declinationSun.schemeA.raw === "1.000000" && declinationSun.schemeB.raw === "1.000000", "方案 A 的日照分数被赤纬改动");
+expect(declinationEclipse?.difference.raw === "0.000000" && declinationEclipse.schemeA.raw === "0.000000" && declinationEclipse.schemeB.raw === "0.000000", "方案 A 的地影时长被赤纬改动");
+expect(declinationBus?.marking === "simulated" && declinationBus.schemeA.raw === "30.000000" && declinationBus.schemeB.raw === "30.000000" && declinationBus.difference.raw === "0.000000", "方案 A 的合成负载被赤纬改动");
+expect(declinationLow?.schemeA.raw === "372.353197" && declinationLow.schemeB.raw === "371.232818" && declinationLow.difference.raw === "-1.120379" && declinationLow.marking === "simulated", "温度低值没有出现命令行给出的差值");
+expect(declinationHigh?.schemeA.raw === "375.191071" && declinationHigh.schemeB.raw === "377.106795" && declinationHigh.difference.raw === "1.915725" && declinationHigh.marking === "simulated", "温度高值没有出现命令行给出的差值");
+expect(declinationLoadJ?.difference.raw === "0.000000" && declinationLoadJ.schemeA.raw === "0.000000" && declinationMarginJ?.difference.raw === "0.000000" && declinationMarginJ.schemeA.raw === "43200.000000", "方案 A 的地影焦耳被赤纬改动");
+const declinationUnchanged = unchangedNames(solarDeclinationOnly.unchangedQuantities);
+expect(isListedUnchanged(declinationUnchanged, "eclipse_load_energy_j") === true && isListedUnchanged(declinationUnchanged, "eclipse_energy_margin_j") === true, "差值为 0 的地影焦耳没有列入不变的量");
+expect(isListedUnchanged(declinationUnchanged, "array_generation_w") === false && isListedUnchanged(declinationUnchanged, "power_margin_w") === false && isListedUnchanged(declinationUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(declinationUnchanged, "temperature_envelope_high_k") === false, "有差值的发电或温度被列入不变的量");
+expect(isListedUnchanged(declinationUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(declinationUnchanged, "eclipse_duration_s") === false && isListedUnchanged(declinationUnchanged, "orbit_altitude_m") === false && isListedUnchanged(declinationUnchanged, "bus_load_w") === false, "差值为 0 的日照分数、地影时长、高度或合成负载被改写成不变");
+expect(
+  declinationSun !== undefined && differenceText(declinationUnchanged, "illumination_sunlit_fraction", declinationSun.difference) === "0",
+  "未被点名的日照分数 0 被改写成了不变",
+);
+expect(
+  declinationEclipse !== undefined && differenceText(declinationUnchanged, "eclipse_duration_s", declinationEclipse.difference) === "0",
+  "未被点名的地影时长 0 被改写成了不变",
+);
+expect(solarDeclinationOnly.notes.some((note) => note.includes("不是精密星历，不是带日期的季节模型，也不引入历元") && note.includes("合成母线负载的公式不改")), "输出没有写明赤纬不是历元并且不改合成公式");
+const declinationDomain = solarDeclinationOnly.domains.find((item) => item.model === "environment");
+expect(declinationDomain?.text.includes("assumed solar_declination_rad in rad enters that existing beta mapping") === true && declinationDomain.text.includes("not an epoch") === true, "环境适用域没有写明假定赤纬");
 expect(radiatorEmissivityOnly.differenceClass === "single_factor" && radiatorEmissivityOnly.singleFactor === "radiators[0].ir_emissivity" && JSON.stringify(radiatorEmissivityOnly.changedInputs) === JSON.stringify(["radiators[0].ir_emissivity"]), "散热发射率对照不是单因素");
 expect(radiatorEmissivityOnly.derivedFactor === "radiator_emissivity" && radiatorEmissivityOnly.derivedBase === "scheme-a" && radiatorEmissivityOnly.derivedOther === "scheme-radiator-emissivity" && radiatorEmissivityOnly.derivedSource === "canonical_bytes", "散热发射率派生说明不对");
 expect(radiatorEmissivityOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "散热发射率单因素没有使用主对照的同一组样本时刻");
@@ -525,7 +565,7 @@ expect(
 expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
 const absorptanceDomain = radiatorSolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
 expect(absorptanceDomain?.text.includes("scales that face's direct solar absorption and its albedo absorption") === true && absorptanceDomain.text.includes("does not scale Earth-infrared absorption or electrical generation") === true && absorptanceDomain.text.includes("radiator_solar_absorptance changes only radiators[0].solar_absorptance") === true && absorptanceDomain.text.includes("no view factor") === true && absorptanceDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明太阳吸收率");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load", "授权因素的显示顺序不对");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素的显示顺序不对");
 for (const view of FACTOR_VIEWS) {
   expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
 }

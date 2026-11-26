@@ -536,6 +536,53 @@ func TestCompareArrayPackingFactor(t *testing.T) {
 	}
 }
 
+func TestCompareSolarDeclinationFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-solar-declination.json",
+		"--factor", "solar_declination",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.solar_declination_rad.value",
+		"changed_inputs: assumptions.solar_declination_rad.value",
+		"derived_factor: solar_declination",
+		"derived_base: scheme-a",
+		"derived_other: scheme-solar-declination",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.489233\t-1.239718",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.489233\t-1.239718",
+		"value\tillumination_sunlit_fraction\t1\tsimulated\t1.000000\t1.000000\t0.000000",
+		"value\teclipse_duration_s\ts\tsimulated\t0.000000\t0.000000\t0.000000",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\ttemperature_envelope_low_k\tK\tsimulated\t372.353197\t371.232818\t-1.120379",
+		"value\ttemperature_envelope_high_k\tK\tsimulated\t375.191071\t377.106795\t1.915725",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"不是精密星历，不是带日期的季节模型，也不引入历元",
+		"bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"no epoch",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "unchanged_quantities: illumination_sunlit_fraction") || strings.Contains(text, " eclipse_duration_s ") || strings.Contains(text, " orbit_altitude_m ") {
+		t.Fatal("差值为 0 的日照分数、地影时长或高度被改写成不变")
+	}
+}
+
 func TestCompareEclipseLoadFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

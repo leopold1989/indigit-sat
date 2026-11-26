@@ -192,6 +192,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == SolarDeclinationPath {
+		unchanged, err = unchangedSolarDeclinationQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	return Comparison{
 		Class:               class,
 		SingleFactor:        factor,
@@ -328,7 +334,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -367,6 +373,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w，也不使用日照负载。地影负载不是瓦特端口；它通过合成后的轨道平均 bus_load_w 改变 power_margin_w，温度包络也可能因此改变。array_generation_w 不随这一负载改变。差值为 0 的量列在 unchanged_quantities，不是变化；有差值的瓦特和温度留在对照表里。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == SunlitLoadPath:
 		notes = append(notes, "仅日照区间负载发生变化，其余物理输入相同。轨道平均 bus_load_w 由日照负载与地影负载按 illumination_sunlit_fraction 合成，所以 power_margin_w 出现差值。发电不随这一负载改变。地影焦耳只使用 eclipse_load_w，eclipse_load_energy_j 与 eclipse_energy_margin_j 差值为 0，列在 unchanged_quantities。温度包络若因合成后的平均负载进入电热残差而变化，按对照表读取；差值为 0 则列入不变的量。没有被点名且差值为 0 的量不改写成不变。这不是工作模式库，也不是负载调度器。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == SolarDeclinationPath:
+		notes = append(notes, "仅太阳赤纬发生变化，其余物理输入相同。这一赤纬是 assumed，单位 rad，进入已有的 LTAN β 公式。它不是精密星历，不是带日期的季节模型，也不引入历元。日照分数、地影时长、轨道平均发电、功率裕度、合成后的 bus_load_w、地影焦耳和温度包络按实际差值读取。地影焦耳若因几何地影时长改变而改变，留在对照表。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长和轨道高度即使差值为 0 也不改写成不变。合成母线负载的公式不改。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
@@ -503,6 +511,33 @@ func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse [
 		"temperature_envelope_high_k",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
+}
+
+// unchangedSolarDeclinationQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 不在这张候选名单里，即使差值为 0 也不改写成不变。
+func unchangedSolarDeclinationQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
 	}
 	var unchanged []string
 	for _, name := range names {

@@ -22,6 +22,7 @@ const (
 	FactorArrayPackingFactor       = "array_packing_factor"
 	FactorEclipseLoad              = "eclipse_load"
 	FactorSunlitLoad               = "sunlit_load"
+	FactorSolarDeclination         = "solar_declination"
 )
 
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
@@ -55,6 +56,10 @@ const EclipseLoadPath = "assumptions.eclipse_load_w.value"
 
 // SunlitLoadPath 是日照区间负载的授权路径。changed_inputs 只列出这一项。
 const SunlitLoadPath = "assumptions.sunlit_load_w.value"
+
+// SolarDeclinationPath 是太阳赤纬的授权路径。changed_inputs 只列出这一项。
+// 单位 rad，来源 assumed。它进入已有的 LTAN β 公式，不是精密星历，也不是带历元的季节模型。
+const SolarDeclinationPath = "assumptions.solar_declination_rad.value"
 
 // readableJoule 是 eclipse_load 可以发表前，地影负载抽取和地影能量余量的绝对差至少要达到的焦耳数。
 // 这与 radiator_area 的 1 K、array_area 的 1 W 同一用意：差值得读，才发布这一单因素。
@@ -178,8 +183,13 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.SunlitLoadW.Value = other.Assumptions.SunlitLoadW.Value
 		derived.Assumptions.SunlitLoadW.Note = other.Assumptions.SunlitLoadW.Note
+	case FactorSolarDeclination:
+		if err := solarDeclinationFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.SolarDeclinationRad.Value = other.Assumptions.SolarDeclinationRad.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、eclipse_load 或 sunlit_load")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、eclipse_load、sunlit_load 或 solar_declination")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -255,6 +265,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 			return Comparison{}, err
 		}
 	}
+	if factor == FactorSolarDeclination {
+		if err := solarDeclinationMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
 	cmp.DerivedFactor = factor
 	cmp.DerivedBase = baseScheme.ID
 	cmp.DerivedOther = otherScheme.ID
@@ -314,9 +329,103 @@ func factorPath(factor string) string {
 		return EclipseLoadPath
 	case FactorSunlitLoad:
 		return SunlitLoadPath
+	case FactorSolarDeclination:
+		return SolarDeclinationPath
 	default:
 		return ""
 	}
+}
+
+// solarDeclinationFactor 确认 other 只提供新的太阳赤纬数值。
+// 单位必须是 rad，来源类别必须与初态相同。这一赤纬不是精密星历，也不带历元。
+func solarDeclinationFactor(base, other core.Scheme) error {
+	left := base.Assumptions.SolarDeclinationRad
+	right := other.Assumptions.SolarDeclinationRad
+	if left.Unit != "rad" || right.Unit != left.Unit {
+		return fmt.Errorf("太阳赤纬单位不一致，不能只改数值")
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("太阳赤纬的来源类别不一致，不能只改数值")
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("太阳赤纬没有变化")
+	}
+	return nil
+}
+
+// solarDeclinationMoved 要求至少一类结果出现可读差，才发表这一单因素。
+// 可读是指 array_generation_w 或 power_margin_w 的绝对差至少 1 W，
+// 或温度包络某一端的绝对差至少 1 K，
+// 或 illumination_sunlit_fraction、eclipse_duration_s 的差值不为 0。
+// 差值为 0 的发电、功率裕度、温度端和地影焦耳列入 unchanged_quantities。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func solarDeclinationMoved(cmp Comparison) error {
+	readable := false
+	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		if (name == "array_generation_w" || name == "power_margin_w") && math.Abs(diff) >= readableWatt {
+			readable = true
+		}
+		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		if math.Abs(diff) >= readableKelvin {
+			readable = true
+		}
+		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
+			return err
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		if diff != 0 {
+			readable = true
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	for _, name := range []string{"orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	if !readable {
+		return fmt.Errorf("太阳赤纬没有让发电、功率裕度、温度包络、日照分数或地影时长出现可读差值")
+	}
+	return nil
+}
+
+func declinationListing(name string, diff float64, unchanged []string) error {
+	listed := slices.Contains(unchanged, name)
+	if diff == 0 && !listed {
+		return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+	}
+	if diff != 0 && listed {
+		return fmt.Errorf("%s 有差值，却被写成不变", name)
+	}
+	return nil
 }
 
 // sunlitLoadFactor 确认 other 只提供新的日照区间负载数值。
