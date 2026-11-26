@@ -48,7 +48,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/s
 
 ## 工作台
 
-`workbench/` 只呈现上面的对照和 glTF。进入该目录后：
+`workbench/` 只呈现上面的对照和 glTF。单因素夹具在页面上用六个按钮切换：轨道高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池容量、散热面积。左侧「单因素夹具」指向同一组。每一份对照分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。进入该目录后：
 
 ```bash
 npm ci

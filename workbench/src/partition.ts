@@ -1,0 +1,132 @@
+import { displayCliNumber, quantityLabel } from "./labels.ts";
+import type { CompareCell, CompareRow, LedgerRow, ParsedCompare } from "./types.ts";
+
+/** 已在 main 上的授权单因素。顺序就是工作台的切换顺序。这里不增加新因素。 */
+export const FACTOR_VIEWS = [
+  { key: "altitude", label: "轨道高度", title: "只改轨道高度" },
+  { key: "ltan", label: "升交点地方时 LTAN", title: "只改升交点地方时 LTAN" },
+  { key: "attitude", label: "姿态模式", title: "只改姿态模式" },
+  { key: "array_pointing", label: "帆板指向", title: "只改帆板指向" },
+  { key: "battery_capacity", label: "蓄电池容量", title: "只改蓄电池能量容量" },
+  { key: "radiator_area", label: "散热面积", title: "只改散热面宽度" },
+] as const;
+
+export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
+
+export const TEMPERATURE_QUANTITIES = ["temperature_envelope_low_k", "temperature_envelope_high_k"] as const;
+
+export function factorPanelId(key: FactorKey): string {
+  return `factor-${key}`;
+}
+
+export function factorTabId(key: FactorKey): string {
+  return `factor-tab-${key}`;
+}
+
+export function factorKeyFromHash(hash: string): FactorKey | undefined {
+  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  return FACTOR_VIEWS.find((view) => factorPanelId(view.key) === id)?.key;
+}
+
+export function isFactorKey(value: string | undefined): value is FactorKey {
+  return FACTOR_VIEWS.some((view) => view.key === value);
+}
+
+/** 按命令行原文拆名。空字符串表示这一对照没有 unchanged_quantities 行。 */
+export function unchangedNames(text: string): string[] {
+  if (text.length === 0) return [];
+  return text.split(" ").filter((item) => item.length > 0);
+}
+
+export function isListedUnchanged(unchanged: readonly string[], name: string): boolean {
+  return unchanged.includes(name);
+}
+
+/**
+ * 命令行 unchanged_quantities 点名的差值写成「不变」。
+ * 不读取数字：原文为 0 但没有被点名的格子仍显示命令行数字。
+ */
+export function differenceText(unchanged: readonly string[], name: string, cell: CompareCell): string {
+  if (isListedUnchanged(unchanged, name)) return "不变";
+  return displayCliNumber(cell.raw, cell.present);
+}
+
+/** ledger 里单位已经是 W 的行。温度是 K，地影能量是 J，不进这张表。 */
+export function wattLedgerRows(rows: LedgerRow[]): LedgerRow[] {
+  return rows.filter((row) => row.unit === "W");
+}
+
+export function temperatureLedgerRows(rows: LedgerRow[]): LedgerRow[] {
+  return TEMPERATURE_QUANTITIES.flatMap((name) => {
+    const row = rows.find((item) => item.name === name);
+    return row === undefined ? [] : [row];
+  });
+}
+
+export function temperatureRows(rows: CompareRow[]): CompareRow[] {
+  return TEMPERATURE_QUANTITIES.flatMap((name) => {
+    const row = rows.find((item) => item.name === name);
+    return row === undefined ? [] : [row];
+  });
+}
+
+export function otherValueRows(rows: CompareRow[]): CompareRow[] {
+  const temperature = new Set<string>(TEMPERATURE_QUANTITIES);
+  return rows.filter((row) => !temperature.has(row.name));
+}
+
+export interface QuantityCells {
+  unit: string;
+  marking: string;
+  schemeA: CompareCell;
+  schemeB: CompareCell;
+  difference: CompareCell;
+}
+
+/** 按命令行段的顺序找同名格子：value、auxiliary、ledger、eclipse_energy。不计算。 */
+export function findQuantity(compare: ParsedCompare, name: string): QuantityCells | undefined {
+  const fromCompare = [...compare.rows, ...compare.auxiliary].find((row) => row.name === name);
+  if (fromCompare !== undefined) return fromCompare;
+  const fromLedger = compare.ledger.find((row) => row.name === name);
+  if (fromLedger !== undefined) return fromLedger;
+  return compare.eclipseEnergy.find((row) => row.name === name);
+}
+
+export interface ListedUnchanged {
+  name: string;
+  label: string;
+  unit: string;
+  marking: string;
+  schemeA: CompareCell;
+  schemeB: CompareCell;
+  /** 命令行差值原文。界面不把它显示成变化。 */
+  differenceRaw: string;
+}
+
+const MISSING_CELL: CompareCell = { raw: "missing", present: false };
+
+export function listedUnchanged(compare: ParsedCompare): ListedUnchanged[] {
+  return unchangedNames(compare.unchangedQuantities).map((name) => {
+    const found = findQuantity(compare, name);
+    if (found === undefined) {
+      return {
+        name,
+        label: quantityLabel(name),
+        unit: "缺失",
+        marking: "缺失",
+        schemeA: MISSING_CELL,
+        schemeB: MISSING_CELL,
+        differenceRaw: "missing",
+      };
+    }
+    return {
+      name,
+      label: quantityLabel(name),
+      unit: found.unit,
+      marking: found.marking,
+      schemeA: found.schemeA,
+      schemeB: found.schemeB,
+      differenceRaw: found.difference.raw,
+    };
+  });
+}
