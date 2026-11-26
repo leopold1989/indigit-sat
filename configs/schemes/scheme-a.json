@@ -22,6 +22,11 @@
   "assumptions": {
     "note": "这些数是写明的设计假设，只用来驱动未验证估算。它们不是测量，也不是从 docs/references 解出的数值。单位见数据合同，数值仍是 assumed。",
     "attitude": "nadir_body_axes",
+    "attitude_mode": {
+      "mode": "nadir_pointing",
+      "source": "assumed",
+      "note": "假定的天底指向：本体轴与 nadir_body_axes 重合，表面法向不旋转。不是姿态控制输出，也不是六自由度状态。"
+    },
     "earth_radius_m": {"value": 6378137, "unit": "m", "source": "assumed"},
     "mu_m3_s2": {"value": 3.986004418e14, "unit": "m3/s2", "source": "assumed"},
     "j2": {"value": 0.00108263, "unit": "1", "source": "assumed"},

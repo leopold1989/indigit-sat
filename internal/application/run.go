@@ -9,6 +9,7 @@ import (
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
+	"github.com/leopold1989/indigit-sat/internal/models/attitude"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
@@ -110,19 +111,23 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	}
 	solar := s.Assumptions.SolarConstantWM2.Value
 	load := s.Assumptions.BusLoadW.Value
-	generated, err := power.OrbitAverageWattsN(model.Surfaces, est, solar, baseGrid.Count)
+	surfaces, err := attitude.Express(model.Surfaces, s.Assumptions.AttitudeMode.Mode)
 	if err != nil {
 		return Result{}, err
 	}
-	fineGenerated, err := power.OrbitAverageWattsN(model.Surfaces, est, solar, fineN)
+	generated, err := power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count)
 	if err != nil {
 		return Result{}, err
 	}
-	env, err := thermal.SteadyEnvelopeN(model.Surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count)
+	fineGenerated, err := power.OrbitAverageWattsN(surfaces, est, solar, fineN)
 	if err != nil {
 		return Result{}, err
 	}
-	fineEnv, err := thermal.SteadyEnvelopeN(model.Surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN)
+	env, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count)
+	if err != nil {
+		return Result{}, err
+	}
+	fineEnv, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN)
 	if err != nil {
 		return Result{}, err
 	}
@@ -181,7 +186,11 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "generated_power_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: generated, Present: true},
 		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: load, Present: true},
 	}
-	var notes []string
+	modeNote, err := attitude.Summary(s.Assumptions.AttitudeMode.Mode)
+	if err != nil {
+		return Result{}, err
+	}
+	notes := []string{modeNote + "来源类别是 " + s.Assumptions.AttitudeMode.Source + "。"}
 	if !env.LowPresent || !env.HighPresent {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
@@ -217,6 +226,7 @@ func domains() ([]DomainLine, error) {
 	lines := []DomainLine{
 		{Model: "environment", Text: environment.Applicability()},
 		{Model: "geometry", Text: geometry.Applicability()},
+		{Model: "attitude", Text: attitude.Applicability()},
 		{Model: "power", Text: power.Applicability()},
 		{Model: "thermal", Text: thermal.Applicability()},
 	}

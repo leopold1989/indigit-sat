@@ -107,6 +107,7 @@ export interface DisplayFixture {
   factors: {
     altitude: FactorFixture;
     ltan: FactorFixture;
+    attitude: FactorFixture;
   };
 }
 

@@ -13,6 +13,7 @@ import {
   showsSimulatedBadge,
   VIEWPORT_LIGHT_NOTE,
 } from "./labels.ts";
+import { isRecord } from "./json.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import type { CompareCell, CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
@@ -199,7 +200,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
@@ -225,10 +226,19 @@ function schemeCard(
     h("p", { className: "scheme-name", text: `${name} · ${id}` }),
     quantityLine("轨道高度", altitude, side, scientificStatus),
     quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
+    h("p", { className: "metric-line" }, [h("span", { text: "姿态模式" }), h("strong", { text: attitudeModeText(scheme) })]),
     h("p", { className: "hash", text: `冻结身份 ${identity.frozenIdentity || "未冻结"}` }),
     h("p", { className: "hash", text: `源文件 ${identity.sourceSha256 || "缺失"}` }),
     h("p", { className: "info", text: note }),
   ]);
+}
+
+function attitudeModeText(scheme: unknown): string {
+  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions.attitude_mode)) return "缺失";
+  const mode = scheme.assumptions.attitude_mode;
+  const token = typeof mode.mode === "string" ? mode.mode : "缺失";
+  const source = typeof mode.source === "string" ? mode.source : "缺失";
+  return `${token} · ${source}`;
 }
 
 function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {

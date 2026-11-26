@@ -40,6 +40,7 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   items.push(ltanItem(schemeA));
   items.push(ltanItem(schemeB));
   pushPaired(items, schemeA, attitudeItem(schemeA), schemeB, attitudeItem(schemeB));
+  pushPaired(items, schemeA, attitudeModeItem(schemeA), schemeB, attitudeModeItem(schemeB));
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
@@ -103,6 +104,30 @@ function attitudeItem(side: SideBundle): Draft {
     unit: "缺失",
     frame: "nadir_body_axes：假定 +X 沿迹，+Y 轨道法向，+Z 天底。原点在本体几何中心。方案字段没有单独的 source 词，数据合同写明这套轴是假定。",
     origin: `${schemePath(side)}#assumptions.attitude。${NO_REGISTRY}`,
+  };
+}
+
+function attitudeModeItem(side: SideBundle): Draft {
+  const raw = assumptionRecord(side).attitude_mode;
+  if (!isRecord(raw) || typeof raw.mode !== "string") {
+    return {
+      label: "姿态模式",
+      valueText: "缺失",
+      source: "缺失",
+      unit: "缺失",
+      frame: "缺失",
+      origin: `${schemePath(side)}#assumptions.attitude_mode。${NO_REGISTRY}`,
+    };
+  }
+  const source = typeof raw.source === "string" ? raw.source : "缺失";
+  const note = typeof raw.note === "string" ? raw.note : "";
+  return {
+    label: "姿态模式",
+    valueText: note.length > 0 ? `${raw.mode}。${note}` : raw.mode,
+    source,
+    unit: "缺失",
+    frame: "模式词写在假定的 nadir_body_axes 里。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体 (x, y, z) 写成 (x, z, -y)。不是姿态控制，也不是六自由度。",
+    origin: `${schemePath(side)}#assumptions.attitude_mode。${NO_REGISTRY}`,
   };
 }
 

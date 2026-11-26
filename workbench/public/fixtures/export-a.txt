@@ -4,7 +4,7 @@ output_marking: simulated
 geometry_authority: parametric_scheme
 model_id: scheme-gltf/v0
 scheme_id: scheme-a
-frozen_identity: sha256:0f54bb40191860e0ab3c30fcf4732764241b96efa81e3ad61356aa8cb2d6a2d5
-source_sha256: sha256:f6984cc9d2b52c405828c4dc816e2f4fc7921450fd683ced7028fd588d142583
+frozen_identity: sha256:9b32e0f67856f5425024003418c358b9ff0057cc272de4ab04a6b2255ac38e73
+source_sha256: sha256:8db71e2d9f9bad31b9359d45f1b17ca3ba4485ca457c116c0267075f4974b929
 gltf: workbench/public/fixtures/scheme-a.gltf
 bytes: 15204

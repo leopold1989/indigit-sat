@@ -81,6 +81,29 @@ func TestRejectsFrozenNodeKindAndWrongUnit(t *testing.T) {
 	}
 }
 
+func TestRejectsUnknownAttitudeMode(t *testing.T) {
+	s := exampleScheme(t)
+	if s.Assumptions.Attitude != AttitudeNadirBodyAxes || s.Assumptions.AttitudeMode.Mode != AttitudeModeNadirPointing {
+		t.Fatalf("示例姿态 = %s %s", s.Assumptions.Attitude, s.Assumptions.AttitudeMode.Mode)
+	}
+	if s.Assumptions.AttitudeMode.Source != SourceAssumed {
+		t.Fatalf("示例姿态模式来源 = %s", s.Assumptions.AttitudeMode.Source)
+	}
+	s.Assumptions.AttitudeMode.Mode = "controlled"
+	if err := Validate(s); err == nil {
+		t.Fatal("姿态控制词不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.AttitudeMode.Mode = AttitudeModeVelocityRollToZenith
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Assumptions.AttitudeMode.Source = "simulated"
+	if err := Validate(s); err == nil {
+		t.Fatal("姿态模式来源不能写成 simulated")
+	}
+}
+
 func TestRejectsNonUnitNormal(t *testing.T) {
 	s := exampleScheme(t)
 	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}

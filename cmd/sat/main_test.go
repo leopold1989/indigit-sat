@@ -153,6 +153,40 @@ func TestCompareFactorCommands(t *testing.T) {
 	}
 }
 
+func TestCompareAttitudeFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-attitude.json",
+		"--factor", "attitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.attitude_mode.mode",
+		"changed_inputs: assumptions.attitude_mode.mode",
+		"derived_factor: attitude",
+		"derived_base: scheme-a",
+		"derived_other: scheme-attitude",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tattitude\t",
+		"velocity_roll_to_zenith",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
 func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
 	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
 	if err != nil {
