@@ -61,7 +61,7 @@ type Inputs struct {
 
 // SignConvention 是打印和文档共用的符号说明。
 func SignConvention() string {
-	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取、地影发电、可用能量和余量写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
+	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用账本里的 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
 }
 
 // Compose 组装账本。审计不通过时返回空账，不带回半份合计。

@@ -170,6 +170,39 @@ func TestRejectsBatteryCapacityAndFraction(t *testing.T) {
 	}
 }
 
+func TestRejectsEclipseLoad(t *testing.T) {
+	s := exampleScheme(t)
+	if s.Assumptions.EclipseLoadW.Unit != "W" || s.Assumptions.EclipseLoadW.Source != SourceAssumed {
+		t.Fatalf("示例地影负载 = %+v", s.Assumptions.EclipseLoadW)
+	}
+	if s.Assumptions.EclipseLoadW.Value != s.Assumptions.BusLoadW.Value {
+		t.Fatalf("默认地影负载 %g 与轨道平均负载 %g 不一致", s.Assumptions.EclipseLoadW.Value, s.Assumptions.BusLoadW.Value)
+	}
+	s.Assumptions.EclipseLoadW.Unit = "kW"
+	if err := Validate(s); err == nil {
+		t.Fatal("kW 不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.EclipseLoadW.Value = -1
+	if err := Validate(s); err == nil {
+		t.Fatal("负的地影负载不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.EclipseLoadW.Value = 0
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Assumptions.EclipseLoadW.Source = "simulated"
+	if err := Validate(s); err == nil {
+		t.Fatal("地影负载来源不能写成 simulated")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.EclipseLoadW.Note = "  "
+	if err := Validate(s); err == nil {
+		t.Fatal("空的地影负载说明应被拒绝")
+	}
+}
+
 func TestRejectsNonUnitNormal(t *testing.T) {
 	s := exampleScheme(t)
 	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}

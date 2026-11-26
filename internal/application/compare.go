@@ -156,6 +156,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == EclipseLoadPath {
+		unchanged, err = unchangedEclipseLoadQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	return Comparison{
 		Class:               class,
 		SingleFactor:        factor,
@@ -246,7 +252,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m"
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == EclipseLoadPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -273,6 +279,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一辐射器单节点稳态。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayWidthPath:
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
+		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w。array_generation_w、power_margin_w 和温度包络若差值为 0，列在 unchanged_quantities，不是变化。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
@@ -343,6 +351,31 @@ func unchangedRadiatorQuantities(rows, aux []Row, book []LedgerRow, eclipse []Ec
 		}
 	}
 	return names, nil
+}
+
+// unchangedEclipseLoadQuantities 只收录差值为 0 的发电、功率裕度、温度包络，
+// 以及不随地影负载改变的地影发电和可用能量。有差值的量留在对照表里。
+func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
 }
 
 // unchangedArrayAreaQuantities 只收录差值为 0 的温度包络和地影焦耳。

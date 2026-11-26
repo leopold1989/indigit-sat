@@ -39,6 +39,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#29](https://github.com/leopold1989/indigit-sat/issues/29) 的第一增量把各翼共同的宽度写成 SAT-REQ-005 授权的几何尺寸。字段路径是 `solar_arrays.width_m`，单位 m。默认方案的两翼 `width_m` 必须相同。平面面积是 `width_m` 乘保持不变的 `height_m`，单位 m²。`compare-factor --factor array_area` 以方案 A 为初态，只改这一共同宽度，取值来自 `scheme-array-area`。轨道平均发电和 `power_margin_w` 因此出现差值。温度包络可以跟着变；差值为 0 的量写入 `unchanged_quantities`。地影焦耳不随这一面积改变。这仍是辐射器单节点稳态包络，不是六自由度，也不是帆板驱动。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+议题 [#31](https://github.com/leopold1989/indigit-sat/issues/31) 的第一增量把地影区间负载写成冻结字段 `assumptions.eclipse_load_w`，单位 W，来源 assumed。它只进入地影焦耳账，不进入 `power_margin_w`，也不进入温度包络。默认方案把它设成与 `bus_load_w` 相同的 30 W，已有对照的分类和地影焦耳因此保持不变。`compare-factor --factor eclipse_load` 以方案 B 为初态，只改 `assumptions.eclipse_load_w.value`，取值来自 `scheme-eclipse-load` 的 60 W。方案 A 在当前圆柱本影里地影时长为 0，所以不用它做这一单因素的初态。`eclipse_load_energy_j` 与 `eclipse_energy_margin_j` 因此出现差值。差值为 0 的发电、功率裕度和温度包络写入 `unchanged_quantities`。这不是充电控制器，也不是多圈荷电状态。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -85,5 +87,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续切片：散热器面积作为温度包络的方案参数 | [#25](https://github.com/leopold1989/indigit-sat/issues/25) | SAT-REQ-005、008 | 授权几何尺寸是 `radiators[0].width_m`，单位 m。面积是该宽度乘以保持不变的高度。温度包络因此变化。发电、功率裕度和地影焦耳不变化。仍是辐射器单节点稳态包络，不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：细化工作台的方案对照结构 | [#27](https://github.com/leopold1989/indigit-sat/issues/27) | 阶段 E，SAT-REQ-006 | 六个已有单因素可切换。对照分成瓦特账本、地影焦耳与 eclipse_verdict、温度包络、unchanged_quantities。被点名且差值为 0 的量写成不变。不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：帆板面积作为发电对照的方案参数 | [#29](https://github.com/leopold1989/indigit-sat/issues/29) | SAT-REQ-005、008 | 授权几何尺寸是各翼共同的 `width_m`，单位 m。面积是该宽度乘以保持不变的高度。发电和功率裕度因此变化。差值为 0 的温度或地影焦耳写入 unchanged_quantities。仍是单节点热模型，不开阶段 F。写进文档不等于议题关闭 |
+| 后续切片：地影负载作为地影焦耳对照的方案参数 | [#31](https://github.com/leopold1989/indigit-sat/issues/31) | SAT-REQ-005、008 | 授权字段是 `assumptions.eclipse_load_w`，单位 W。只进入地影焦耳账。默认等于 `bus_load_w`，已有焦耳数不变。初态用方案 B，因为方案 A 地影时长为 0。不开阶段 F。写进文档不等于议题关闭 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

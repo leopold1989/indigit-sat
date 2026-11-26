@@ -81,6 +81,8 @@ func TestApplicabilityKeepsJoulesOutOfTheWattTotal(t *testing.T) {
 		"not Peukert",
 		"not state of health",
 		"not a charge controller",
+		"assumptions.eclipse_load_w",
+		"equal to bus_load_w",
 	} {
 		if !strings.Contains(text, phrase) {
 			t.Fatalf("适用域缺少 %q", phrase)

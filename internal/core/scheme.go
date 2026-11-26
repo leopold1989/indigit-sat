@@ -78,7 +78,19 @@ type Assumptions struct {
 	Albedo              Quantity      `json:"albedo"`
 	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
 	BusLoadW            Quantity      `json:"bus_load_w"`
+	EclipseLoadW        EclipseLoad   `json:"eclipse_load_w"`
 	Battery             Battery       `json:"battery"`
+}
+
+// EclipseLoad 是只写入地影焦耳账的负载。单位 W。
+// 它不进入轨道平均 power_margin_w，也不进入温度包络。
+// 示例方案的默认值与 bus_load_w 相同，因此不改这一项时地影焦耳与原先一致。
+// Note 不能为空。说明文字不参与单因素分类。
+type EclipseLoad struct {
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit"`
+	Source string  `json:"source"`
+	Note   string  `json:"note"`
 }
 
 // Battery 是冻结的蓄电池能量容量和一次地影可用比例。

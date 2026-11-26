@@ -10,6 +10,7 @@ export const FACTOR_VIEWS = [
   { key: "battery_capacity", label: "蓄电池容量", title: "只改蓄电池能量容量" },
   { key: "radiator_area", label: "散热面积", title: "只改散热面宽度" },
   { key: "array_area", label: "帆板面积", title: "只改帆板共同宽度" },
+  { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];

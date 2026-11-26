@@ -177,7 +177,23 @@ func validateAssumptions(a Assumptions) error {
 	if a.EarthIRWM2.Value < 0 || a.BusLoadW.Value < 0 {
 		return reject("assumptions", "地球红外和负载不能为负")
 	}
+	if err := validateEclipseLoad(a.EclipseLoadW); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
+}
+
+func validateEclipseLoad(q EclipseLoad) error {
+	if err := quantity("assumptions.eclipse_load_w", Quantity{Value: q.Value, Unit: q.Unit, Source: q.Source}, "W"); err != nil {
+		return err
+	}
+	if q.Value < 0 {
+		return reject("assumptions.eclipse_load_w.value", "不能为负")
+	}
+	if strings.TrimSpace(q.Note) == "" {
+		return reject("assumptions.eclipse_load_w.note", "不能为空")
+	}
+	return nil
 }
 
 func validateBattery(b Battery) error {

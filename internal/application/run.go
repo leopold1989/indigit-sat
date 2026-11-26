@@ -114,6 +114,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	}
 	solar := s.Assumptions.SolarConstantWM2.Value
 	load := s.Assumptions.BusLoadW.Value
+	eclipseLoad := s.Assumptions.EclipseLoadW.Value
 	surfaces, err := attitude.Express(model.Surfaces, s.Assumptions.AttitudeMode.Mode)
 	if err != nil {
 		return Result{}, err
@@ -164,7 +165,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	eclipse, err := battery.Evaluate(load, eclipseDuration, generationJ, s.Assumptions.Battery.EnergyCapacityJ.Value, s.Assumptions.Battery.UsableFraction.Value)
+	eclipse, err := battery.Evaluate(eclipseLoad, eclipseDuration, generationJ, s.Assumptions.Battery.EnergyCapacityJ.Value, s.Assumptions.Battery.UsableFraction.Value)
 	if err != nil {
 		return Result{}, err
 	}
@@ -200,6 +201,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "eclipse_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction, Present: true},
 		{Name: "generated_power_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: generated, Present: true},
 		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: load, Present: true},
+		{Name: "eclipse_load_w", Unit: "W", Marking: s.Assumptions.EclipseLoadW.Source, Value: eclipseLoad, Present: true},
 		{Name: "battery_energy_capacity_j", Unit: "J", Marking: s.Assumptions.Battery.EnergyCapacityJ.Source, Value: s.Assumptions.Battery.EnergyCapacityJ.Value, Present: true},
 		{Name: "battery_usable_fraction", Unit: "1", Marking: s.Assumptions.Battery.UsableFraction.Source, Value: s.Assumptions.Battery.UsableFraction.Value, Present: true},
 	}
