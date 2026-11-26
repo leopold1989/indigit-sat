@@ -37,13 +37,15 @@ func TestWhitespaceChangesSourceHashOnly(t *testing.T) {
 	}
 }
 
-func TestRejectsLTANInFile(t *testing.T) {
+func TestRejectsPendingAndLTDN(t *testing.T) {
 	raw, err := os.ReadFile("../../../configs/schemes/scheme-a.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad := strings.Replace(string(raw), `"node_kind": "pending"`, `"node_kind": "ltan"`, 1)
-	if _, err := Decode([]byte(bad)); err == nil {
-		t.Fatal("文件中的 ltan 应被拒绝")
+	for _, kind := range []string{"pending", "ltdn", "LTAN"} {
+		bad := strings.Replace(string(raw), `"node_kind": "ltan"`, `"node_kind": "`+kind+`"`, 1)
+		if _, err := Decode([]byte(bad)); err == nil {
+			t.Fatalf("文件中的 %s 应被拒绝", kind)
+		}
 	}
 }

@@ -30,6 +30,7 @@ type Result struct {
 	SourceSHA256     string
 	ScientificStatus string
 	OutputMarking    string
+	NodeKind         string
 	ModelID          string
 	Values           []Marked
 	Auxiliary        []Marked
@@ -74,7 +75,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 
 	values := []Marked{
 		{Name: "orbit_altitude_m", Unit: "m", Marking: s.Orbit.AltitudeM.Source, Value: s.Orbit.AltitudeM.Value, Present: true},
-		{Name: "nodal_local_time_h", Unit: "h", Marking: core.NodeKindPending, Value: s.Orbit.NodalLocalTimeH.Value, Present: true},
+		{Name: "nodal_local_time_h", Unit: "h", Marking: s.Orbit.NodalLocalTimeH.NodeKind, Value: s.Orbit.NodalLocalTimeH.Value, Present: true},
 		{Name: "illumination_sunlit_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.SunlitFraction, Present: true},
 		{Name: "eclipse_duration_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction * est.PeriodS, Present: true},
 		{Name: "power_margin_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: margin, Present: true},
@@ -102,6 +103,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		SourceSHA256:     sourceSHA256,
 		ScientificStatus: core.ScientificStatusUnverified,
 		OutputMarking:    core.OutputMarkingSimulated,
+		NodeKind:         s.Orbit.NodalLocalTimeH.NodeKind,
 		ModelID:          core.EstimateModelID,
 		Values:           values,
 		Auxiliary:        auxiliary,

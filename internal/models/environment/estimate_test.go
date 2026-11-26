@@ -13,7 +13,7 @@ func TestSunDirectionAtNoon(t *testing.T) {
 }
 
 func TestEclipseFormulaAtBetaZero(t *testing.T) {
-	// 数字来自本文件所写公式的独立演算，不是在轨测量。
+	// 小时参数是 LTAN。数字来自本文件所写公式的独立演算，不是在轨测量。
 	est, err := Evaluate(Inputs{
 		AltitudeM:           500000,
 		NodalLocalTimeH:     12,

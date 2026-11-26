@@ -7,7 +7,7 @@ const (
 	SchemaV0                   = "indigit-sat.scheme/v0"
 	ScientificStatusUnverified = "unverified"
 	OutputMarkingSimulated     = "simulated"
-	NodeKindPending            = "pending"
+	NodeKindLTAN               = "ltan"
 	AttitudeNadirBodyAxes      = "nadir_body_axes"
 	ThermalExposed             = "exposed"
 	ThermalOccluded            = "occluded"
@@ -49,7 +49,8 @@ type Orbit struct {
 	NodalLocalTimeH NodalLocalTime `json:"nodal_local_time_h"`
 }
 
-// NodalLocalTime 的节点种类在 SAT-REQ-001 冻结前只能是 pending。
+// NodalLocalTime 是升交点地方时 LTAN。NodeKind 只能是 ltan。
+// LTDN 不是本切片的方案输入。
 type NodalLocalTime struct {
 	Value    float64 `json:"value"`
 	Unit     string  `json:"unit"`

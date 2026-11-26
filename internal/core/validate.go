@@ -120,11 +120,11 @@ func validateOrbit(o Orbit) error {
 	if err := requireSource("orbit.nodal_local_time_h.source", n.Source); err != nil {
 		return err
 	}
-	if n.NodeKind != NodeKindPending {
-		return reject("orbit.nodal_local_time_h.node_kind", "SAT-REQ-001 未冻结，只能是 pending，不能写成 LTAN 或 LTDN")
+	if n.NodeKind != NodeKindLTAN {
+		return reject("orbit.nodal_local_time_h.node_kind", "第一切片只能是 ltan（升交点地方时 LTAN）。LTDN 不是方案输入，pending 不再接受")
 	}
 	if strings.TrimSpace(n.Note) == "" {
-		return reject("orbit.nodal_local_time_h.note", "必须写明节点种类仍待定")
+		return reject("orbit.nodal_local_time_h.note", "不能为空")
 	}
 	if !umath.Finite(n.Value) || n.Value < 0 || n.Value >= 24 {
 		return reject("orbit.nodal_local_time_h.value", "必须在 [0, 24) 小时")

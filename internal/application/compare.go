@@ -100,11 +100,11 @@ func compareNotes(class string, changed, aNotes, bNotes []string) []string {
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
-		notes = append(notes, "高度与节点地方时同时变化。差值是方案差值，不是单因素结论。")
+		notes = append(notes, "高度与升交点地方时 LTAN 同时变化。差值是方案差值，不是单因素结论。")
 	case alt && node:
-		notes = append(notes, "高度与节点地方时同时变化，并且还有其他输入变化。差值是方案差值，不是单因素结论。")
+		notes = append(notes, "高度与升交点地方时 LTAN 同时变化，并且还有其他输入变化。差值是方案差值，不是单因素结论。")
 	default:
-		notes = append(notes, "输入变化不只有一项轨道高度或节点地方时。差值作为方案差值。")
+		notes = append(notes, "输入变化不只有一项轨道高度或升交点地方时 LTAN。差值作为方案差值。")
 	}
 	for _, note := range aNotes {
 		notes = append(notes, "scheme_a: "+note)

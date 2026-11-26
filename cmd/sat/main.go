@@ -49,7 +49,7 @@ func usage(w io.Writer) {
   sat run --scheme 方案.json
   sat export-gltf --scheme 方案.json --out 方案.gltf
 
-差值是未验证估算。计算量标记为 simulated。节点地方时的种类为 pending。
+差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
 glTF 只是参数方案的显示副本。
 `)
 }
