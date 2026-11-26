@@ -1,0 +1,61 @@
+import { quantityLabel, SIMULATED_QUANTITIES } from "./labels.ts";
+import type { DisplayFixture, EvidenceRow } from "./types.ts";
+
+export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
+  const status = fixture.compare.scientificStatus === "unverified" ? "未验证" : fixture.compare.scientificStatus;
+  const rows: EvidenceRow[] = [
+    {
+      item: "轨道高度",
+      source: "方案 orbit.altitude_m。来源类别见追溯。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "升交点地方时 LTAN（词 ltan）",
+      source: "方案 orbit.nodal_local_time_h。小时的来源类别是 assumed。LTDN 不是方案输入。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "示例常数（地球半径、引力参数、J2、太阳同步周期、太阳常数、赤纬、反照率、地球红外、负载）",
+      source: "方案 assumptions。数值保持方案所写，不用 docs/references 替换。",
+      mark: "assumed",
+      status,
+    },
+  ];
+  for (const name of SIMULATED_QUANTITIES) {
+    rows.push({
+      item: quantityLabel(name),
+      source: "Go 命令行 compare 的显示夹具",
+      mark: "simulated",
+      status,
+    });
+  }
+  rows.push(
+    {
+      item: "glTF 网格",
+      source: "Go 命令行 export-gltf 的显示夹具。几何权威是参数化方案。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "已登记公开来源",
+      source: "docs/REFERENCES.md 与 docs/references/。本屏数字不取自这里。",
+      mark: "公开登记",
+      status,
+    },
+    {
+      item: "质量、质心、惯量",
+      source: "本切片方案没有这些输入。",
+      mark: "缺失",
+      status,
+    },
+    {
+      item: "电源台架与热物性实测",
+      source: "数据合同当前没有这些输入。",
+      mark: "缺失",
+      status,
+    },
+  );
+  return rows;
+}

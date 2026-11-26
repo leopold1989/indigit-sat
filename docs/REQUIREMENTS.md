@@ -24,7 +24,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 物理核心、命令行和可复算/可回放实验的实现语言为 Go，对应路线图阶段 C。SAT-REQ-006 的主工作台为 TypeScript（ESLint），由 prototype/ 演进。C++20、CMake/CTest 与 Qt 6 不再作为拟议基线；Qt 可选且延后。上述选择不改变单位、端口、冻结配置、失败原子性和命令行复算等验收原则。
 
-开发版本锁定为 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）、TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json` 与 `package-lock.json`）。2026-11-26 读取：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版 go1.27.4；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日另有仍列为稳定的 Go 1.26.11，本仓库不并列锁定。Go 1.27.4 会去掉与 `go` 行相同的 `toolchain` 指令；保留该指令时，默认的 `go test` 在进入测试前退出，因此 `go.mod` 不重复写 `toolchain go1.27.4`。这一锁定只约束工具链。第一切片已有未验证估算、命令行差值和 glTF 导出。工作台界面尚未编写。这些输出不是科学验收。
+开发版本锁定为 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）、TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json` 与 `package-lock.json`）。2026-11-26 读取：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版 go1.27.4；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日另有仍列为稳定的 Go 1.26.11，本仓库不并列锁定。Go 1.27.4 会去掉与 `go` 行相同的 `toolchain` 指令；保留该指令时，默认的 `go test` 在进入测试前退出，因此 `go.mod` 不重复写 `toolchain go1.27.4`。这一锁定只约束工具链。第一切片已有未验证估算、命令行差值和 glTF 导出。工作台在 `workbench/`，只呈现这些输出。这些输出不是科学验收。
 
 第一切片按 SAT-REQ-008 执行：Go 核心与命令行先完成可对照方案和两个方案的差值，TypeScript 工作台只呈现这一结果。信息架构草案见 docs/WORKBENCH.md。
 

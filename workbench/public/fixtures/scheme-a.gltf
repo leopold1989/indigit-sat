@@ -1,0 +1,515 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "indigit-sat",
+    "extras": {
+      "scientific_status": "unverified",
+      "output_marking": "simulated",
+      "geometry_authority": "parametric_scheme",
+      "scheme_id": "scheme-a",
+      "frozen_identity": "sha256:0f54bb40191860e0ab3c30fcf4732764241b96efa81e3ad61356aa8cb2d6a2d5",
+      "units": "m",
+      "position_encoding": "float32",
+      "body_frame": "+X along-track assumed, +Y orbit normal assumed, +Z nadir assumed",
+      "gltf_axis_map": "gltf_xyz = (body_x, -body_z, body_y)",
+      "display_color_note": "baseColorFactor 只用于显示，不是太阳吸收率或发射率",
+      "model_id": "scheme-gltf/v0"
+    }
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "scheme-a",
+      "children": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "extras": {
+        "scientific_status": "unverified",
+        "output_marking": "simulated",
+        "geometry_authority": "parametric_scheme",
+        "scheme_id": "scheme-a",
+        "frozen_identity": "sha256:0f54bb40191860e0ab3c30fcf4732764241b96efa81e3ad61356aa8cb2d6a2d5",
+        "units": "m",
+        "position_encoding": "float32",
+        "body_frame": "+X along-track assumed, +Y orbit normal assumed, +Z nadir assumed",
+        "gltf_axis_map": "gltf_xyz = (body_x, -body_z, body_y)",
+        "display_color_note": "baseColorFactor 只用于显示，不是太阳吸收率或发射率",
+        "model_id": "scheme-gltf/v0"
+      }
+    },
+    {
+      "name": "body",
+      "mesh": 0
+    },
+    {
+      "name": "wing_pos_y",
+      "mesh": 1
+    },
+    {
+      "name": "wing_neg_y",
+      "mesh": 2
+    },
+    {
+      "name": "zenith_radiator",
+      "mesh": 3
+    }
+  ],
+  "meshes": [
+    {
+      "name": "body",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 1,
+            "POSITION": 0
+          },
+          "indices": 2,
+          "material": 0,
+          "mode": 4,
+          "extras": {
+            "role": "body",
+            "name": "body",
+            "area_m2": 0.22000000000000003,
+            "area_note": "面积由假定尺寸计算，不是测量，也不是三角形求和",
+            "faces": [
+              {
+                "name": "+X",
+                "area_m2": 0.03,
+                "normal_body": [
+                  1,
+                  0,
+                  0
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "exposed"
+              },
+              {
+                "name": "-X",
+                "area_m2": 0.03,
+                "normal_body": [
+                  -1,
+                  0,
+                  0
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "exposed"
+              },
+              {
+                "name": "+Y",
+                "area_m2": 0.06,
+                "normal_body": [
+                  0,
+                  1,
+                  0
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "exposed"
+              },
+              {
+                "name": "-Y",
+                "area_m2": 0.06,
+                "normal_body": [
+                  0,
+                  -1,
+                  0
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "exposed"
+              },
+              {
+                "name": "+Z",
+                "area_m2": 0.020000000000000004,
+                "normal_body": [
+                  0,
+                  0,
+                  1
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "exposed"
+              },
+              {
+                "name": "-Z",
+                "area_m2": 0.020000000000000004,
+                "normal_body": [
+                  0,
+                  0,
+                  -1
+                ],
+                "solar_absorptance": 0.5,
+                "ir_emissivity": 0.8,
+                "thermal_role": "occluded"
+              }
+            ],
+            "scientific_status": "unverified",
+            "output_marking": "simulated"
+          }
+        }
+      ]
+    },
+    {
+      "name": "wing_pos_y",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 4,
+            "POSITION": 3
+          },
+          "indices": 5,
+          "material": 1,
+          "mode": 4,
+          "extras": {
+            "role": "solar_array",
+            "name": "wing_pos_y",
+            "area_m2": 0.12,
+            "area_note": "面积是宽乘高，不是测量。网格厚度只用于显示",
+            "normal_body": [
+              0,
+              1,
+              0
+            ],
+            "solar_absorptance": 0.92,
+            "ir_emissivity": 0.85,
+            "cell_efficiency": 0.3,
+            "packing_factor": 0.9,
+            "scientific_status": "unverified",
+            "output_marking": "simulated"
+          }
+        }
+      ]
+    },
+    {
+      "name": "wing_neg_y",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 7,
+            "POSITION": 6
+          },
+          "indices": 8,
+          "material": 1,
+          "mode": 4,
+          "extras": {
+            "role": "solar_array",
+            "name": "wing_neg_y",
+            "area_m2": 0.12,
+            "area_note": "面积是宽乘高，不是测量。网格厚度只用于显示",
+            "normal_body": [
+              0,
+              -1,
+              0
+            ],
+            "solar_absorptance": 0.92,
+            "ir_emissivity": 0.85,
+            "cell_efficiency": 0.3,
+            "packing_factor": 0.9,
+            "scientific_status": "unverified",
+            "output_marking": "simulated"
+          }
+        }
+      ]
+    },
+    {
+      "name": "zenith_radiator",
+      "primitives": [
+        {
+          "attributes": {
+            "NORMAL": 10,
+            "POSITION": 9
+          },
+          "indices": 11,
+          "material": 2,
+          "mode": 4,
+          "extras": {
+            "role": "radiator",
+            "name": "zenith_radiator",
+            "area_m2": 0.2,
+            "area_note": "面积是宽乘高，不是测量。网格厚度只用于显示",
+            "normal_body": [
+              0,
+              0,
+              -1
+            ],
+            "solar_absorptance": 0.2,
+            "ir_emissivity": 0.85,
+            "scientific_status": "unverified",
+            "output_marking": "simulated"
+          }
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "body",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.55,
+          0.62,
+          0.68,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      "extras": {
+        "note": "baseColorFactor 只用于显示，不是太阳吸收率或发射率"
+      }
+    },
+    {
+      "name": "solar_array",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.08,
+          0.16,
+          0.38,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      "extras": {
+        "note": "baseColorFactor 只用于显示，不是太阳吸收率或发射率"
+      }
+    },
+    {
+      "name": "radiator",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.82,
+          0.84,
+          0.86,
+          1
+        ],
+        "metallicFactor": 0,
+        "roughnessFactor": 0.6
+      },
+      "extras": {
+        "note": "baseColorFactor 只用于显示，不是太阳吸收率或发射率"
+      }
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.10000000149011612,
+        -0.15000000596046448,
+        -0.05000000074505806
+      ],
+      "max": [
+        0.10000000149011612,
+        0.15000000596046448,
+        0.05000000074505806
+      ]
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 3,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.20000000298023224,
+        -0.15000000596046448,
+        0.05000000074505806
+      ],
+      "max": [
+        0.20000000298023224,
+        0.15000000596046448,
+        0.05999999865889549
+      ]
+    },
+    {
+      "bufferView": 4,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 5,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 6,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.20000000298023224,
+        -0.15000000596046448,
+        -0.05999999865889549
+      ],
+      "max": [
+        0.20000000298023224,
+        0.15000000596046448,
+        -0.05000000074505806
+      ]
+    },
+    {
+      "bufferView": 7,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 8,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 9,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.20000000298023224,
+        0.15000000596046448,
+        -0.25
+      ],
+      "max": [
+        0.20000000298023224,
+        0.15800000727176666,
+        0.25
+      ]
+    },
+    {
+      "bufferView": 10,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 576,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 648,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 936,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1224,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1296,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1584,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1872,
+      "byteLength": 72,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 1944,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 2232,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 2520,
+      "byteLength": 72,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "data:application/octet-stream;base64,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AAAAAAAAAIAAAIC/AAAAAAAAAIAAAIC/AAAAgAAAAAAAAIA/AAAAgAAAAAAAAIA/AAAAgAAAAAAAAIA/AAAAgAAAAAAAAIA/AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAzcxMvpqZGT4AAIA+zcxMPpqZGT4AAIA+zcxMPsHKIT4AAIA+zcxMvsHKIT4AAIA+zcxMvpqZGT4AAIC+zcxMvsHKIT4AAIC+zcxMPsHKIT4AAIC+zcxMPpqZGT4AAIC+zcxMPpqZGT4AAIC+zcxMPsHKIT4AAIC+zcxMPsHKIT4AAIA+zcxMPpqZGT4AAIA+zcxMvpqZGT4AAIC+zcxMvpqZGT4AAIA+zcxMvsHKIT4AAIA+zcxMvsHKIT4AAIC+zcxMvsHKIT4AAIC+zcxMvsHKIT4AAIA+zcxMPsHKIT4AAIA+zcxMPsHKIT4AAIC+zcxMvpqZGT4AAIC+zcxMPpqZGT4AAIC+zcxMPpqZGT4AAIA+zcxMvpqZGT4AAIA+AAAAgAAAAIAAAIA/AAAAgAAAAIAAAIA/AAAAgAAAAIAAAIA/AAAAgAAAAIAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAvwAAAAAAAACAAACAvwAAAAAAAACAAACAvwAAAAAAAACAAACAvwAAAAAAAACAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAgAAAgL8AAACAAAAAgAAAgL8AAACAAAAAgAAAgL8AAACAAAAAgAAAgL8AAACAAAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcA",
+      "byteLength": 2592
+    }
+  ]
+}

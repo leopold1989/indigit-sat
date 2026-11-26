@@ -25,7 +25,7 @@ flowchart TD
 
 ## 分层与拟议文件目录
 
-仓库根目录已有 Go module（`go.mod`），语言版本锁定为 Go 1.27.4。`workbench/` 目前只有 TypeScript 7.0.2 与 ESLint 10.15.0 的版本锁定，没有界面实现。`cmd/sat` 与 `internal/` 已放置第一切片：未验证的方案估算、两方案差值和 glTF 导出。当前界面仍在 `prototype/`。第一切片的操作台分区见 `docs/WORKBENCH.md`。
+仓库根目录已有 Go module（`go.mod`），语言版本锁定为 Go 1.27.4。`workbench/` 锁定 TypeScript 7.0.2 与 ESLint 10.15.0，并呈现第一切片对照。界面读取 Go 命令行已经写出的夹具，不在浏览器里求解。`cmd/sat` 与 `internal/` 已放置第一切片：未验证的方案估算、两方案差值和 glTF 导出。`prototype/` 仍是交互原型。第一切片的操作台分区见 `docs/WORKBENCH.md`。
 
 | 层 | 拟议目录 | 职责 |
 |---|---|---|
@@ -37,7 +37,7 @@ flowchart TD
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较 |
 | 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
 | CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心 |
-| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint；订阅不可变已接受状态并编辑草稿。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
+| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片只呈现 Go 命令行的方案对照和 glTF。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
 | 测试 | 各 Go 包内 `*_test.go`；跨包复算夹具可放 tests/ | 解析基准、模型契约、步长细化、失败原子性、数据来源、独立对照 |
 | 资料 | data/, docs/references/, docs/evidence/ | 按许可、来源和 SHA 归档；大型文件外置 |
 
@@ -56,7 +56,7 @@ flowchart TD
 
 开发工具链已锁定：Go 1.27.4（`go.mod` 的 `go 1.27.4`），TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。2026-11-26 分别取自 go.dev 当前稳定版与 npm dist-tag `latest`。第三方模型、几何工具和 GPU 计算接口仍须先核实许可证和复现实验。当前交互原型使用原生 HTML/CSS/JavaScript 与原创示意图，无运行时依赖；它是工作台的界面来源，不是数值核心。
 
-几何路线见议题 #11。权威几何是带单位的冻结参数。Go 导出 glTF，供日后 Three.js 显示。不引入 FreeCAD、Blender 或 Python 运行时。`.blend` 与 Three.js 场景图都不是权威。第一切片的估算和网格保持未验证；计算值标记为 simulated。拒绝输入时不写出网格或差值。
+几何路线见议题 #11。权威几何是带单位的冻结参数。Go 导出 glTF，`workbench/` 用 Three.js 显示。不引入 FreeCAD、Blender 或 Python 运行时。`.blend` 与 Three.js 场景图都不是权威。第一切片的估算和网格保持未验证；计算值标记为 simulated。拒绝输入时不写出网格或差值。
 
 ## 首批验证原则
 
