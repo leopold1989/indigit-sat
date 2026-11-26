@@ -132,6 +132,7 @@ const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8"
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
+const radiatorSolarAbsorptanceText = readFileSync(join(fixtures, "compare-radiator-solar-absorptance.txt"), "utf8");
 const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
@@ -142,6 +143,7 @@ const radiatorOnly = parseCompare(radiatorText);
 const arrayAreaOnly = parseCompare(arrayAreaText);
 const eclipseLoadOnly = parseCompare(eclipseLoadText);
 const radiatorEmissivityOnly = parseCompare(radiatorEmissivityText);
+const radiatorSolarAbsorptanceOnly = parseCompare(radiatorSolarAbsorptanceText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
@@ -152,6 +154,7 @@ expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(f
 expect(fixture.factors.eclipse_load.cli_text === eclipseLoadText && JSON.stringify(fixture.factors.eclipse_load.compare) === JSON.stringify(eclipseLoadOnly), "地影负载单因素夹具与命令行文本不一致");
 const sunlitLoadOnly = parseCompare(sunlitLoadText);
 expect(fixture.factors.radiator_emissivity.cli_text === radiatorEmissivityText && JSON.stringify(fixture.factors.radiator_emissivity.compare) === JSON.stringify(radiatorEmissivityOnly), "散热发射率单因素夹具与命令行文本不一致");
+expect(fixture.factors.radiator_solar_absorptance.cli_text === radiatorSolarAbsorptanceText && JSON.stringify(fixture.factors.radiator_solar_absorptance.compare) === JSON.stringify(radiatorSolarAbsorptanceOnly), "太阳吸收率单因素夹具与命令行文本不一致");
 expect(fixture.factors.sunlit_load.cli_text === sunlitLoadText && JSON.stringify(fixture.factors.sunlit_load.compare) === JSON.stringify(sunlitLoadOnly), "日照负载单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
@@ -403,7 +406,44 @@ expect(
 expect(radiatorEmissivityOnly.notes.some((note) => note.includes("同时用于该散热面的热辐射和地球红外吸收") && note.includes("净结果")), "输出没有写明发射率同时用于热辐射和地球红外吸收");
 const emissivityDomain = radiatorEmissivityOnly.domains.find((item) => item.model === "thermal");
 expect(emissivityDomain?.text.includes("used both for that radiator's heat rejection and for its Earth-infrared absorption") === true && emissivityDomain.text.includes("published temperature envelope is the net") === true && emissivityDomain.text.includes("no view factor") === true && emissivityDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明发射率的两项用途");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,eclipse_load,radiator_emissivity,sunlit_load", "授权因素的显示顺序不对");
+expect(radiatorSolarAbsorptanceOnly.differenceClass === "single_factor" && radiatorSolarAbsorptanceOnly.singleFactor === "radiators[0].solar_absorptance" && JSON.stringify(radiatorSolarAbsorptanceOnly.changedInputs) === JSON.stringify(["radiators[0].solar_absorptance"]), "太阳吸收率对照不是单因素");
+expect(radiatorSolarAbsorptanceOnly.derivedFactor === "radiator_solar_absorptance" && radiatorSolarAbsorptanceOnly.derivedBase === "scheme-a" && radiatorSolarAbsorptanceOnly.derivedOther === "scheme-radiator-solar-absorptance" && radiatorSolarAbsorptanceOnly.derivedSource === "canonical_bytes", "太阳吸收率派生说明不对");
+expect(radiatorSolarAbsorptanceOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "太阳吸收率单因素没有使用主对照的同一组样本时刻");
+expect(radiatorSolarAbsorptanceOnly.scientificStatus === "unverified" && radiatorSolarAbsorptanceOnly.outputMarking === "simulated", "太阳吸收率对照的标记不对");
+expect(radiatorSolarAbsorptanceOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "太阳吸收率账本不是纯瓦特或温度账");
+expect(radiatorSolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j temperature_envelope_low_k", "太阳吸收率里不变的量没有按命令行列出");
+const absorptanceLow = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const absorptanceHigh = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+expect(absorptanceLow?.marking === "simulated" && absorptanceLow.unit === "K" && absorptanceLow.schemeA.raw === "372.353197" && absorptanceLow.schemeB.raw === "372.353197" && absorptanceLow.difference.raw === "0.000000", "温度低值不应随太阳吸收率改变");
+expect(absorptanceHigh?.marking === "simulated" && absorptanceHigh.unit === "K" && absorptanceHigh.schemeA.raw === "375.191071" && absorptanceHigh.schemeB.raw === "381.750740" && absorptanceHigh.difference.raw === "6.559669", "温度高值没有出现命令行给出的差值");
+const absorptanceGeneration = radiatorSolarAbsorptanceOnly.ledger.find((item) => item.name === "array_generation_w");
+const absorptanceMargin = radiatorSolarAbsorptanceOnly.ledger.find((item) => item.name === "power_margin_w");
+const absorptanceAux = radiatorSolarAbsorptanceOnly.auxiliary.find((item) => item.name === "generated_power_w");
+expect(absorptanceGeneration?.difference.raw === "0.000000" && absorptanceGeneration.schemeA.raw === "43.728951" && absorptanceGeneration.schemeB.raw === "43.728951", "太阳吸收率改变了帆板发电");
+expect(absorptanceMargin?.difference.raw === "0.000000" && absorptanceMargin.schemeA.raw === "13.728951" && absorptanceMargin.schemeB.raw === "13.728951" && absorptanceMargin.role === "system_total", "太阳吸收率改变了功率裕度");
+expect(absorptanceAux?.difference.raw === "0.000000" && absorptanceAux.marking === "simulated", "辅助发电被太阳吸收率改动");
+expect(radiatorSolarAbsorptanceOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "太阳吸收率改变了地影焦耳");
+const absorptanceUnchanged = unchangedNames(radiatorSolarAbsorptanceOnly.unchangedQuantities);
+for (const name of absorptanceUnchanged) {
+  const found = findQuantity(radiatorSolarAbsorptanceOnly, name);
+  expect(found !== undefined && found.difference.raw === "0.000000", `${name} 没有命令行差值 0`);
+  if (found !== undefined) {
+    expect(differenceText(absorptanceUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
+  }
+}
+expect(isListedUnchanged(absorptanceUnchanged, "temperature_envelope_low_k") === true && isListedUnchanged(absorptanceUnchanged, "temperature_envelope_high_k") === false, "温度包络的不变端和变化端列错了");
+expect(
+  absorptanceHigh !== undefined && differenceText(absorptanceUnchanged, "temperature_envelope_high_k", absorptanceHigh.difference) === "6.559669",
+  "温度高值的差值被写成了不变",
+);
+expect(
+  absorptanceLow !== undefined && differenceText(absorptanceUnchanged, "temperature_envelope_low_k", absorptanceLow.difference) === "不变",
+  "差值为 0 的温度低值没有写成不变",
+);
+expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
+const absorptanceDomain = radiatorSolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
+expect(absorptanceDomain?.text.includes("scales that face's direct solar absorption and its albedo absorption") === true && absorptanceDomain.text.includes("does not scale Earth-infrared absorption or electrical generation") === true && absorptanceDomain.text.includes("radiator_solar_absorptance changes only radiators[0].solar_absorptance") === true && absorptanceDomain.text.includes("no view factor") === true && absorptanceDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明太阳吸收率");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load", "授权因素的显示顺序不对");
 for (const view of FACTOR_VIEWS) {
   expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
 }

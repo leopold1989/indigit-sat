@@ -170,6 +170,18 @@
 
 帆板发电不使用这一发射率。因此 `array_generation_w`、辅助输出里的 `generated_power_w`、`power_margin_w` 和地影焦耳项不随它改变。命令行用 `unchanged_quantities` 列出这些量，并写明差值为 0，不是变化。若其中某一项有差值，它留在对照表里，不写入 `unchanged_quantities`。方案 A 在当前圆柱本影里地影时长为 0，地影焦耳两侧都是 0 J。以方案 B 为初态再核一次时，地影时长大于 0，地影焦耳的差值仍是 0。发表用的单因素命令仍以方案 A 为初态。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+### 散热面太阳吸收率
+
+第一块散热面的 `solar_absorptance` 无量纲，范围是 [0, 1]。示例方案写在散热面的 `source` 上，类别是 `assumed`。默认方案，包括方案 A 和方案 B，保持 0.2。不改这一项时，已有对照的分类以及温度、瓦特和焦耳数与原先一致。不改宽度、高度、法向或 `ir_emissivity`。
+
+议题 [#39](https://github.com/leopold1989/indigit-sat/issues/39) 的授权光谱属性是 `radiators[0].solar_absorptance`。`compare-factor --factor radiator_solar_absorptance` 遵守 SAT-REQ-005：保持初态，只把这个吸收率换成另一份方案的吸收率。红外发射率、宽度、高度、厚度、法向、中心、长度单位、来源类别，以及其余散热面，必须相同。吸收率相同则拒绝。说明文字不参与单因素分类。`changed_inputs` 只有这一条路径。
+
+这一吸收率只缩放该散热面的太阳直射吸收和反照吸收。反照吸收还乘该面朝向天底的分量。分量为 0 时，这块面自己的反照吸收不随吸收率改变。它不缩放地球红外吸收，也不进入帆板发电。入射余弦为 0 的样本不因吸收率改变热流，所以温度包络可以只有低值或高值出现差值。差值为 0 的一端写入 `unchanged_quantities`。没有视角系数，没有多节点热网络，也没有涂覆库。
+
+示例初态是方案 A。另一取值来自 `scheme-radiator-solar-absorptance`：`solar_absorptance` 从 0.2 改为 0.6，来源仍是 assumed。先试方案 A。示例散热面法向是假定天顶，天底分量为 0。温度高值已经出现至少 1 K 的差，所以不改用方案 B，也不改法向或面积。`temperature_envelope_low_k` 保持 372.353197 K，差值 0.000000 K，写入 `unchanged_quantities`。`temperature_envelope_high_k` 从 375.191071 K 变为 381.750740 K，差值 6.559669 K。这些温度仍是 simulated，科学状态 unverified。
+
+帆板发电不使用这一吸收率。因此 `array_generation_w` 保持 43.728951 W，辅助输出里的 `generated_power_w` 与它相同，`power_margin_w` 保持 13.728951 W。四项地影焦耳差值为 0：`eclipse_load_energy_j`、`eclipse_generation_energy_j`、`battery_usable_energy_j`、`eclipse_energy_margin_j`。命令行用 `unchanged_quantities` 列出这些量，并写明差值为 0，不是变化。方案 A 在当前圆柱本影里地影时长为 0，地影负载抽取和地影发电两侧都是 0 J，可用能量和余量两侧都是 43200.000000 J。以方案 B 为初态再核一次时，地影时长大于 0，地影焦耳的差值仍是 0，温度高值仍出现差值。发表用的单因素命令仍以方案 A 为初态。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ### 帆板平面面积
 
 每块帆板的平面面积同样是 `width_m` 乘 `height_m`，单位 m²。厚度不进入这个面积。带厚度的网格表面积不是这个面积，也不是发电用的面积。
