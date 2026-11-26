@@ -41,6 +41,12 @@
     "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
     "earth_ir_w_m2": {"value": 230, "unit": "W/m2", "source": "assumed"},
     "bus_load_w": {"value": 30, "unit": "W", "source": "assumed"},
+    "eclipse_load_w": {
+      "value": 30,
+      "unit": "W",
+      "source": "assumed",
+      "note": "地影区间使用的负载，单位 W，来源 assumed。只进入地影焦耳账，不进入轨道平均 power_margin_w，也不进入温度包络。示例默认与 bus_load_w 相同，所以不改这一项时地影焦耳与原先一致。不是充电控制器，也不是多圈荷电状态。"
+    },
     "battery": {
       "energy_capacity_j": {"value": 54000, "unit": "J", "source": "assumed"},
       "usable_fraction": {"value": 0.8, "unit": "1", "source": "assumed"},

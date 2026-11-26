@@ -130,6 +130,7 @@ export interface DisplayFixture {
     battery_capacity: FactorFixture;
     radiator_area: FactorFixture;
     array_area: FactorFixture;
+    eclipse_load: FactorFixture;
   };
 }
 

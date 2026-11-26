@@ -354,6 +354,64 @@ func TestCompareArrayAreaFactor(t *testing.T) {
 	}
 }
 
+func TestCompareEclipseLoadFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-eclipse-load.json",
+		"--factor", "eclipse_load",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.eclipse_load_w.value",
+		"changed_inputs: assumptions.eclipse_load_w.value",
+		"derived_factor: eclipse_load",
+		"derived_base: scheme-b",
+		"derived_other: scheme-eclipse-load",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tbattery\t",
+		"assumptions.eclipse_load_w",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") || strings.Contains(text, "pending") {
+		t.Fatal("对照把焦耳项或 pending 印进了账本")
+	}
+}
+
+func TestEclipseLoadFactorRejectsZeroEclipse(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-eclipse-load.json",
+		"--factor", "eclipse_load",
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("地影时长为 0 时不应发表对照\n%s", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "地影时长必须大于 0") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+}
+
 func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
 	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
 	if err != nil {

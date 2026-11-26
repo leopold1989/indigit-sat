@@ -30,6 +30,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity > workbench/public/fixtures/compare-battery.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator.json --factor radiator_area > workbench/public/fixtures/compare-radiator.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-area.json --factor array_area > workbench/public/fixtures/compare-array-area.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load > workbench/public/fixtures/compare-eclipse-load.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf > workbench/public/fixtures/export-a.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
 ```
@@ -38,7 +39,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的七个按钮，或左侧「单因素夹具」，在下面七份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的八个按钮，或左侧「单因素夹具」，在下面八份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -49,5 +50,6 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 蓄电池容量 | `compare-battery.txt` | `--factor battery_capacity`，初态方案 B |
 | 散热面积 | `compare-radiator.txt` | `--factor radiator_area`，初态方案 A |
 | 帆板面积 | `compare-array-area.txt` | `--factor array_area`，初态方案 A。锚点 `#factor-array_area` |
+| 地影负载 | `compare-eclipse-load.txt` | `--factor eclipse_load`，初态方案 B。锚点 `#factor-eclipse_load` |
 
 选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，也不重算温度。

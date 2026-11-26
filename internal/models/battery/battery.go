@@ -42,7 +42,9 @@ type Balance struct {
 
 // Evaluate 组装地影能量。审计不通过时不返回半份收支。
 //
-// loadW 是方案负载，单位 W。eclipseDurationS 是几何地影时长，单位 s。
+// loadW 是地影区间负载 assumptions.eclipse_load_w，单位 W。
+// 它不是轨道平均账本里的 bus_load_w。二者在默认方案里数值相同。
+// eclipseDurationS 是几何地影时长，单位 s。
 // generationJ 是同一地影区间里的发电能量，单位 J。当前发电模型在地影样本上为 0 W，
 // 所以调用方传入的发电能量是 0。capacityJ 与 usableFraction 来自冻结方案。
 func Evaluate(loadW, eclipseDurationS, generationJ, capacityJ, usableFraction float64) (Balance, error) {
@@ -64,7 +66,7 @@ func Evaluate(loadW, eclipseDurationS, generationJ, capacityJ, usableFraction fl
 	}
 	out := Balance{
 		Terms: []Term{
-			term("eclipse_load_energy_j", "assumptions.bus_load_w", loadJ),
+			term("eclipse_load_energy_j", "assumptions.eclipse_load_w", loadJ),
 			term("eclipse_generation_energy_j", "solar_arrays", generationJ),
 			term("battery_usable_energy_j", "assumptions.battery", usableJ),
 			term("eclipse_energy_margin_j", "assumptions.battery", marginJ),

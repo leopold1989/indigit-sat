@@ -16,6 +16,7 @@ const (
 	FactorBatteryCapacity = "battery_capacity"
 	FactorRadiatorArea    = "radiator_area"
 	FactorArrayArea       = "array_area"
+	FactorEclipseLoad     = "eclipse_load"
 )
 
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
@@ -25,6 +26,13 @@ const ArrayWidthPath = "solar_arrays.width_m"
 // readableWatt 是 array_area 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
 // 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
 const readableWatt = 1
+
+// EclipseLoadPath 是地影区间负载的授权路径。changed_inputs 只列出这一项。
+const EclipseLoadPath = "assumptions.eclipse_load_w.value"
+
+// readableJoule 是 eclipse_load 可以发表前，地影负载抽取和地影能量余量的绝对差至少要达到的焦耳数。
+// 这与 radiator_area 的 1 K、array_area 的 1 W 同一用意：差值得读，才发布这一单因素。
+const readableJoule = 1
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
 // 数值来自 other。单位、来源和其余物理输入保持 base。
@@ -104,8 +112,14 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		for i := range derived.SolarArrays {
 			derived.SolarArrays[i].WidthM = other.SolarArrays[i].WidthM
 		}
+	case FactorEclipseLoad:
+		if err := eclipseLoadFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.EclipseLoadW.Value = other.Assumptions.EclipseLoadW.Value
+		derived.Assumptions.EclipseLoadW.Note = other.Assumptions.EclipseLoadW.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area 或 array_area")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、array_area 或 eclipse_load")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -138,6 +152,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorArrayArea {
 		if err := arrayGenerationMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorEclipseLoad {
+		if err := eclipseLoadJoulesMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -188,9 +207,55 @@ func factorPath(factor string) string {
 		return "radiators[0].width_m"
 	case FactorArrayArea:
 		return ArrayWidthPath
+	case FactorEclipseLoad:
+		return EclipseLoadPath
 	default:
 		return ""
 	}
+}
+
+// eclipseLoadFactor 确认 other 只提供新的地影区间负载数值。
+// 单位和来源类别必须与初态相同。说明文字不参与分类。
+func eclipseLoadFactor(base, other core.Scheme) error {
+	left := base.Assumptions.EclipseLoadW
+	right := other.Assumptions.EclipseLoadW
+	if left.Unit != right.Unit {
+		return fmt.Errorf("地影负载单位不一致，不能只改数值")
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("地影负载的来源类别不一致，不能只改数值")
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("地影区间负载没有变化")
+	}
+	return nil
+}
+
+// eclipseLoadJoulesMoved 要求初态地影时长大于 0，并且地影负载抽取和余量都出现可读差值。
+// 可读是指绝对差至少 1 J。差得不够，或初态没有地影时，不发布这一单因素。
+func eclipseLoadJoulesMoved(cmp Comparison) error {
+	var duration float64
+	found := false
+	for _, row := range cmp.Rows {
+		if row.Name == "eclipse_duration_s" && row.APresent {
+			duration = row.A
+			found = true
+			break
+		}
+	}
+	if !found || duration <= 0 {
+		return fmt.Errorf("地影负载对照的初态地影时长必须大于 0")
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableJoule {
+			return fmt.Errorf("地影负载没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
 }
 
 // arrayWidthPaths 是每一翼 width_m 的路径，按对照分类使用的顺序排列。

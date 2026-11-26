@@ -35,6 +35,12 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
       status,
     },
     {
+      item: "地影区间负载",
+      source: "方案 assumptions.eclipse_load_w。示例来源类别是 assumed。只进入地影焦耳账。不是充电控制器，也不是多圈荷电状态。",
+      mark: "assumed",
+      status,
+    },
+    {
       item: "示例常数（地球半径、引力参数、J2、太阳同步周期、太阳常数、赤纬、反照率、地球红外、负载）",
       source: "方案 assumptions。数值保持方案所写，不用 docs/references 替换。",
       mark: "assumed",

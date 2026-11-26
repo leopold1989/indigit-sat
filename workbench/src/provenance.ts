@@ -47,6 +47,7 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
+  pushPaired(items, schemeA, eclipseLoadItem(schemeA), schemeB, eclipseLoadItem(schemeB));
   pushPaired(items, schemeA, bodySizeItem(schemeA), schemeB, bodySizeItem(schemeB));
   pushNamedList(items, schemeA, schemeB, "faces", "本体面", faceDraft);
   pushNamedList(items, schemeA, schemeB, "solar_arrays", "帆板", arrayDraft);
@@ -155,6 +156,21 @@ function arrayPointingItem(side: SideBundle): Draft {
     unit: "缺失",
     frame: "作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持存储法向。sun_facing 在每个 ψ 把发电法向换成该坐标里的太阳方向。不是帆板驱动，也不是六自由度。",
     origin: `${schemePath(side)}#assumptions.array_pointing。${NO_REGISTRY}`,
+  };
+}
+
+function eclipseLoadItem(side: SideBundle): Draft {
+  const quantity = readQuantity(assumptionRecord(side).eclipse_load_w);
+  const raw = assumptionRecord(side).eclipse_load_w;
+  const note = isRecord(raw) && typeof raw.note === "string" ? raw.note : "";
+  const value = quantity === null ? "缺失" : `${quantity.value} ${quantity.unit}`;
+  return {
+    label: "地影负载",
+    valueText: note.length > 0 && quantity !== null ? `${value}。${note}` : value,
+    source: quantity?.source ?? "缺失",
+    unit: quantity?.unit ?? "缺失",
+    frame: "只用于一次地影的焦耳账，所有者是 assumptions.eclipse_load_w。不进入轨道平均 power_margin_w，也不进入温度包络。不是充电控制器，也不是多圈荷电状态。",
+    origin: `${schemePath(side)}#assumptions.eclipse_load_w。${NO_REGISTRY}`,
   };
 }
 

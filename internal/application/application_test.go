@@ -548,7 +548,13 @@ func TestBatteryCapacityChangesEclipseJoulesOnly(t *testing.T) {
 	if loadJ.Unit != "J" || loadJ.Role != battery.RoleEclipseJoule || loadJ.Sign != battery.SignNotInPowerTotal || loadJ.Marking != "simulated" {
 		t.Fatalf("负载抽取行 = %+v", loadJ)
 	}
-	if !loadJ.DiffPresent || loadJ.Diff != 0 || math.Abs(loadJ.A-base.Assumptions.BusLoadW.Value*duration.A) > 1e-6 {
+	if base.Assumptions.EclipseLoadW.Value != base.Assumptions.BusLoadW.Value {
+		t.Fatal("默认地影负载应与轨道平均负载相同，地影焦耳才与原先一致")
+	}
+	if loadJ.Owner != "assumptions.eclipse_load_w" {
+		t.Fatalf("负载抽取所有者 = %s", loadJ.Owner)
+	}
+	if !loadJ.DiffPresent || loadJ.Diff != 0 || math.Abs(loadJ.A-base.Assumptions.EclipseLoadW.Value*duration.A) > 1e-6 {
 		t.Fatalf("负载抽取 %g，时长 %g，差值 %g", loadJ.A, duration.A, loadJ.Diff)
 	}
 	if genJ.A != 0 || genJ.B != 0 || genJ.Diff != 0 {
@@ -899,6 +905,158 @@ func TestArrayWidthReportsEclipseJoulesFromSchemeB(t *testing.T) {
 		t.Fatalf("方案 B 的地影抽取 %g，地影发电 %g", loadJ.A, genJ.A)
 	}
 	assertWatched(t, cmp)
+}
+
+func TestEclipseLoadChangesEclipseJoulesOnly(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
+	other, _ := load(t, "../../configs/schemes/scheme-eclipse-load.json")
+	if base.Assumptions.EclipseLoadW.Value != 30 || other.Assumptions.EclipseLoadW.Value != 60 {
+		t.Fatalf("地影负载 = %g %g", base.Assumptions.EclipseLoadW.Value, other.Assumptions.EclipseLoadW.Value)
+	}
+	if base.Assumptions.BusLoadW.Value != other.Assumptions.BusLoadW.Value || base.Assumptions.EclipseLoadW.Source != core.SourceAssumed {
+		t.Fatal("轨道平均负载或来源不应跟着变")
+	}
+	dawn, _ := load(t, "../../configs/schemes/scheme-a.json")
+	if _, err := DeriveSingleFactor(dawn, other, FactorEclipseLoad); err != nil {
+		t.Fatal(err)
+	}
+	same := other
+	same.Assumptions.EclipseLoadW.Value = base.Assumptions.EclipseLoadW.Value
+	if _, err := DeriveSingleFactor(base, same, FactorEclipseLoad); err == nil {
+		t.Fatal("地影负载没有变化时不应派生")
+	}
+	wrongUnit := other
+	wrongUnit.Assumptions.EclipseLoadW.Unit = "kW"
+	if _, err := DeriveSingleFactor(base, wrongUnit, FactorEclipseLoad); err == nil {
+		t.Fatal("单位不一致时不应只改数值")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorEclipseLoad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Assumptions.EclipseLoadW.Value != 60 || derived.Assumptions.BusLoadW.Value != 30 {
+		t.Fatalf("派生负载 = 地影 %g，轨道平均 %g", derived.Assumptions.EclipseLoadW.Value, derived.Assumptions.BusLoadW.Value)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorEclipseLoad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != EclipseLoadPath || !slices.Equal(cmp.Changed, []string{EclipseLoadPath}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if duration.A <= 0 || duration.Diff != 0 {
+		t.Fatalf("初态地影时长 = %g，差值 %g", duration.A, duration.Diff)
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	usableJ := mustEclipse(t, cmp.Eclipse, "battery_usable_energy_j")
+	marginJ := mustEclipse(t, cmp.Eclipse, "eclipse_energy_margin_j")
+	if loadJ.Owner != "assumptions.eclipse_load_w" || loadJ.Unit != "J" || loadJ.Role != battery.RoleEclipseJoule || loadJ.Sign != battery.SignNotInPowerTotal || loadJ.Marking != "simulated" {
+		t.Fatalf("负载抽取行 = %+v", loadJ)
+	}
+	if !loadJ.DiffPresent || math.Abs(loadJ.Diff) < 1 || math.Abs(loadJ.A-30*duration.A) > 1e-6 || math.Abs(loadJ.B-60*duration.A) > 1e-6 {
+		t.Fatalf("负载抽取 %g -> %g，差值 %g，时长 %g", loadJ.A, loadJ.B, loadJ.Diff, duration.A)
+	}
+	if !marginJ.DiffPresent || math.Abs(marginJ.Diff) < 1 || math.Abs(marginJ.Diff+loadJ.Diff) > 1e-6 {
+		t.Fatalf("余量差值 %g 与抽取差值 %g 没有对消", marginJ.Diff, loadJ.Diff)
+	}
+	if genJ.Diff != 0 || usableJ.Diff != 0 || genJ.A != 0 || genJ.B != 0 {
+		t.Fatalf("地影发电或可用能量被改动: %+v %+v", genJ, usableJ)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if generation.Diff != 0 || margin.Diff != 0 || margin.Unit != "W" {
+		t.Fatalf("发电或功率裕度被地影负载改动: %+v %+v", generation, margin)
+	}
+	if math.Abs(margin.A-(generation.A+mustLedgerCompare(t, cmp.Ledger, "bus_load_w").A)) > 1e-9 {
+		t.Fatal("功率裕度不是发电减轨道平均负载")
+	}
+	for _, row := range cmp.Ledger {
+		if row.Unit == "J" || strings.Contains(row.Name, "energy_j") {
+			t.Fatalf("账本含有焦耳项 %s", row.Name)
+		}
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if low.Diff != 0 || high.Diff != 0 {
+		t.Fatalf("温度包络被地影负载改动: %g %g", low.Diff, high.Diff)
+	}
+	auxLoad := mustCompare(t, cmp.Auxiliary, "eclipse_load_w")
+	if auxLoad.Marking != "assumed" || auxLoad.Diff != 30 {
+		t.Fatalf("辅助地影负载 = %+v", auxLoad)
+	}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "temperature_envelope_low_k", "temperature_envelope_high_k", "eclipse_generation_energy_j", "battery_usable_energy_j"}
+	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
+		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
+	}
+	if slices.Contains(cmp.UnchangedQuantities, "eclipse_load_energy_j") || slices.Contains(cmp.UnchangedQuantities, "eclipse_energy_margin_j") {
+		t.Fatal("有差值的地影焦耳被写成不变")
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.eclipse_load_w.value",
+		"derived_factor: eclipse_load",
+		"derived_base: scheme-b",
+		"derived_other: scheme-eclipse-load",
+		"derived_source: canonical_bytes",
+		"changed_inputs: assumptions.eclipse_load_w.value",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j",
+		"仅地影区间负载发生变化",
+		"若差值为 0，列在 unchanged_quantities，不是变化",
+		"不进入 power_margin_w",
+		"不是充电控制器，也不是多圈荷电状态",
+		"scientific_status: unverified",
+		"domain\tbattery\t",
+		"assumptions.eclipse_load_w",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") {
+		t.Fatal("焦耳项进入了账本段")
+	}
+}
+
+func TestEclipseLoadOnSchemeADoesNotPublish(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-eclipse-load.json")
+	derived, err := DeriveSingleFactor(base, other, FactorEclipseLoad)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mustRow(t, baseResult.Values, "eclipse_duration_s") != 0 {
+		t.Fatal("方案 A 的地影时长应为 0")
+	}
+	if _, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorEclipseLoad); err == nil {
+		t.Fatal("地影时长为 0 时不应发表地影负载对照")
+	}
 }
 
 // assertWatched 核对温度包络和地影焦耳：差值为 0 才进入 unchanged_quantities。
