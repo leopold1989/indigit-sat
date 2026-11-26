@@ -75,7 +75,7 @@ func Validate(s Scheme) error {
 		if err := unitInterval(path+".cell_efficiency", array.CellEfficiency); err != nil {
 			return err
 		}
-		if err := unitInterval(path+".packing_factor", array.PackingFactor); err != nil {
+		if err := openUnitInterval(path+".packing_factor", array.PackingFactor); err != nil {
 			return err
 		}
 		if err := requireSource(path+".source", array.Source); err != nil {
