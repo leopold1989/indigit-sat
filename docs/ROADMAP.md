@@ -51,7 +51,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 工具链
 
-开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。
+开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。拉取请求和对 `main` 的推送由 [.github/workflows/engineering.yml](../.github/workflows/engineering.yml) 运行 `go test ./...`，以及工作台的 `npm ci`、`tsc`、`eslint`、`check-fixtures`。这是工程检查。工作流通过不表示科学验收，也不开始阶段 F。见议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19)。
 
 ### 任务记录
 
@@ -69,5 +69,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 几何与显示：参数化为权威，glTF 加 Three.js 显示 | [#11](https://github.com/leopold1989/indigit-sat/issues/11) | 几何路线，SAT-REQ-004、008 | 文档写明分层。第一切片不引入 FreeCAD 或 Blender。冻结配置可复现几何并导出网格 |
 | 阶段 D：多子系统组合与能量账本 | [#15](https://github.com/leopold1989/indigit-sat/issues/15) | 阶段 D，SAT-REQ-002、003、004、005 | 能量/功率账本、适用域、一轨采样与时间细化、失败原子性。不是科学验收，不因此关闭议题 |
 | 后续切片：第一姿态方案参数 | [#17](https://github.com/leopold1989/indigit-sat/issues/17) | SAT-REQ-005、008 | 冻结姿态模式词，并让它进入能量账本。不是六自由度，不是姿态控制，不开阶段 F。写进文档不等于议题关闭 |
+| 工程检查：为 Go 测试与工作台检查加上 GitHub Actions | [#19](https://github.com/leopold1989/indigit-sat/issues/19) | SAT-REQ-004 | 拉取请求和 `main` 上运行 `go test ./...` 与工作台 `tsc`、`eslint`、`check-fixtures`。不是科学验收，不开阶段 F。写进文档不等于议题关闭 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。
