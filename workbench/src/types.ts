@@ -94,6 +94,8 @@ export interface ParsedCompare {
   eclipseVerdictB: string;
   refinement: RefinementRow[];
   notes: string[];
+  /** 命令行 unchanged_quantities 的原文。空字符串表示这一对照没有该行。 */
+  unchangedQuantities: string;
 }
 
 export interface DisplayFixture {
@@ -126,6 +128,7 @@ export interface DisplayFixture {
     attitude: FactorFixture;
     array_pointing: FactorFixture;
     battery_capacity: FactorFixture;
+    radiator_area: FactorFixture;
   };
 }
 

@@ -40,10 +40,11 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator.json --factor radiator_area
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
 ```
 
-两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`，帆板指向都是 `body_fixed`，蓄电池容量都是假定的 54000 J，可用比例都是 0.8。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A 时，只改高度，只改升交点地方时 LTAN，只改姿态模式，或只改帆板指向。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。帆板指向的另一取值来自 `scheme-array-pointing.json` 的 `sun_facing`。它在每个 ψ 把发电法向换成假定 `nadir_body_axes` 里的太阳方向，日照样本上的入射余弦为 1，账本上的轨道平均发电和功率裕度因此出现差值。光照和地影不使用这个指向。蓄电池容量的另一取值来自 `scheme-battery.json` 的 108000 J。因为方案 A 在当前圆柱本影里地影时长为 0，这一单因素以方案 B 为初态，只改容量。命令行在能量/功率账本旁边打印地影焦耳收支。这些焦耳数不加入 `power_margin_w`。账本、地影焦耳、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制，也不是帆板驱动，也不是充电控制器。失败的对照或导出不写出半成品。
+两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`，帆板指向都是 `body_fixed`，蓄电池容量都是假定的 54000 J，可用比例都是 0.8。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A 时，只改高度，只改升交点地方时 LTAN，只改姿态模式，或只改帆板指向。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。帆板指向的另一取值来自 `scheme-array-pointing.json` 的 `sun_facing`。它在每个 ψ 把发电法向换成假定 `nadir_body_axes` 里的太阳方向，日照样本上的入射余弦为 1，账本上的轨道平均发电和功率裕度因此出现差值。光照和地影不使用这个指向。蓄电池容量的另一取值来自 `scheme-battery.json` 的 108000 J。因为方案 A 在当前圆柱本影里地影时长为 0，这一单因素以方案 B 为初态，只改容量。命令行在能量/功率账本旁边打印地影焦耳收支。这些焦耳数不加入 `power_margin_w`。散热面积的另一取值来自 `scheme-radiator.json` 的 `radiators[0].width_m` = 1 m。这一单因素以方案 A 为初态，只改这一宽度，高度保持 0.4 m，面积从 0.2 m² 变为 0.4 m²。温度包络因此出现差值。轨道平均发电、`power_margin_w` 和地影焦耳项不随这一面积改变，命令行写明差值为 0。账本、地影焦耳、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制，也不是帆板驱动，也不是充电控制器，也不是热有限元。失败的对照或导出不写出半成品。
 
 ## 工作台
 

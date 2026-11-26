@@ -29,6 +29,34 @@ func TestRadiatorBalanceUsesStefanBoltzmann(t *testing.T) {
 	}
 }
 
+func TestDoublingRadiatorAreaLowersTheBalance(t *testing.T) {
+	// 只有负载时，面积加倍使平衡温度按 2^(-1/4) 下降。这不是热真空试验。
+	base := SteadyEnvelope([]geometry.Surface{{
+		Name:         "rad",
+		Role:         geometry.RoleRadiator,
+		Area:         0.2,
+		Normal:       umath.Vec3{Z: -1},
+		IREmissivity: 0.85,
+	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
+	wide := SteadyEnvelope([]geometry.Surface{{
+		Name:         "rad",
+		Role:         geometry.RoleRadiator,
+		Area:         0.4,
+		Normal:       umath.Vec3{Z: -1},
+		IREmissivity: 0.85,
+	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
+	if !base.LowPresent || !wide.LowPresent {
+		t.Fatal("恒定负载应给出温度")
+	}
+	want := base.LowK / math.Pow(2, 0.25)
+	if math.Abs(wide.LowK-want) > 1e-6 || math.Abs(wide.HighK-want) > 1e-6 {
+		t.Fatalf("加倍面积后温度 %g %g，公式值 %g", wide.LowK, wide.HighK, want)
+	}
+	if base.LowK-wide.LowK < 1 {
+		t.Fatalf("面积加倍没有让温度下降至少 1 K: %g -> %g", base.LowK, wide.LowK)
+	}
+}
+
 func TestMissingRadiatorStaysMissing(t *testing.T) {
 	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
 	if env.LowPresent || env.HighPresent {

@@ -303,6 +303,9 @@ func TestDerivedFactorsAreSingleFactor(t *testing.T) {
 	if _, err := DeriveSingleFactor(base, other, FactorBatteryCapacity); err == nil {
 		t.Fatal("两份示例方案的蓄电池容量相同，不应派生")
 	}
+	if _, err := DeriveSingleFactor(base, other, FactorRadiatorArea); err == nil {
+		t.Fatal("两份示例方案的散热面宽度相同，不应派生")
+	}
 }
 
 func TestAttitudeModeChangesOnlyTheLedgerGeneration(t *testing.T) {
@@ -590,6 +593,148 @@ func TestBatteryCapacityChangesEclipseJoulesOnly(t *testing.T) {
 	}
 	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") {
 		t.Fatal("焦耳项进入了账本段")
+	}
+}
+
+func TestRadiatorWidthChangesOnlyTheTemperatureEnvelope(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-radiator.json")
+	if len(base.Radiators) != 1 || len(other.Radiators) != 1 {
+		t.Fatal("示例应各有一块散热面")
+	}
+	if base.Radiators[0].WidthM != 0.5 || other.Radiators[0].WidthM != 1 || base.Radiators[0].HeightM != 0.4 || other.Radiators[0].HeightM != base.Radiators[0].HeightM {
+		t.Fatalf("宽度 %g %g，高度 %g %g", base.Radiators[0].WidthM, other.Radiators[0].WidthM, base.Radiators[0].HeightM, other.Radiators[0].HeightM)
+	}
+	if base.Radiators[0].Source != core.SourceAssumed || other.Radiators[0].Source != core.SourceAssumed {
+		t.Fatal("示例散热面的来源不是 assumed")
+	}
+	mismatched := other
+	mismatched.Radiators = append([]core.Radiator(nil), other.Radiators...)
+	mismatched.Radiators[0].HeightM = 0.2
+	if _, err := DeriveSingleFactor(base, mismatched, FactorRadiatorArea); err == nil {
+		t.Fatal("高度不一致时不应只改宽度")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorRadiatorArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Radiators[0].WidthM != 1 || derived.Radiators[0].HeightM != 0.4 {
+		t.Fatalf("派生尺寸 = %g × %g", derived.Radiators[0].WidthM, derived.Radiators[0].HeightM)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorRadiatorArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != "radiators[0].width_m" || !slices.Equal(cmp.Changed, []string{"radiators[0].width_m"}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	if !slices.Equal(baseResult.SampleTimes, derivedResult.SampleTimes) {
+		t.Fatal("散热面积单因素没有共享采样时刻")
+	}
+	for _, name := range []string{"orbit_altitude_m", "nodal_local_time_h", "illumination_sunlit_fraction", "eclipse_duration_s", "power_margin_w"} {
+		row := mustCompare(t, cmp.Rows, name)
+		if !row.DiffPresent || row.Diff != 0 {
+			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
+		}
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if low.Unit != "K" || high.Unit != "K" || low.Marking != "simulated" || high.Marking != "simulated" {
+		t.Fatalf("温度行 = %+v %+v", low, high)
+	}
+	if !low.DiffPresent || !high.DiffPresent || math.Abs(low.Diff) < 1 || math.Abs(high.Diff) < 1 {
+		t.Fatalf("温度包络没有可读差值: 低 %g 高 %g", low.Diff, high.Diff)
+	}
+	if low.B >= low.A || high.B >= high.A {
+		t.Fatalf("加宽散热面没有降低温度: 低 %g -> %g，高 %g -> %g", low.A, low.B, high.A, high.B)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if generation.Diff != 0 || margin.Diff != 0 || margin.Unit != "W" {
+		t.Fatalf("发电或功率裕度被面积改动: %+v %+v", generation, margin)
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		row := mustEclipse(t, cmp.Eclipse, name)
+		if row.Unit != "J" || row.Diff != 0 || row.Marking != "simulated" {
+			t.Fatalf("%s 被面积改动: %+v", name, row)
+		}
+	}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
+		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: radiators[0].width_m",
+		"derived_factor: radiator_area",
+		"derived_base: scheme-a",
+		"derived_other: scheme-radiator",
+		"derived_source: canonical_bytes",
+		"changed_inputs: radiators[0].width_m",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"仅第一块散热面的宽度发生变化",
+		"差值为 0，不是变化",
+		"scientific_status: unverified",
+		"domain\tthermal\t",
+		"width_m times height_m",
+		"body and array infrared emission is not counted as heat rejection",
+		"不是热有限元",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestRadiatorWidthLeavesEclipseJoulesUnchangedWhenEclipseExists(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
+	other, _ := load(t, "../../configs/schemes/scheme-radiator.json")
+	derived, err := DeriveSingleFactor(base, other, FactorRadiatorArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorRadiatorArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if duration.A <= 0 || duration.Diff != 0 {
+		t.Fatalf("方案 B 的地影时长 = %g，差值 %g", duration.A, duration.Diff)
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	marginJ := mustEclipse(t, cmp.Eclipse, "eclipse_energy_margin_j")
+	if loadJ.A <= 0 || loadJ.Diff != 0 || genJ.Diff != 0 || marginJ.Diff != 0 {
+		t.Fatalf("有地影时焦耳被面积改动: 抽取 %+v 发电 %+v 余量 %+v", loadJ, genJ, marginJ)
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	if !low.DiffPresent || math.Abs(low.Diff) < 1 {
+		t.Fatalf("有地影时温度包络没有可读差值: %g", low.Diff)
 	}
 }
 

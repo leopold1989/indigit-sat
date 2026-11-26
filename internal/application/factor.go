@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -12,6 +13,7 @@ const (
 	FactorAttitude        = "attitude"
 	FactorArrayPointing   = "array_pointing"
 	FactorBatteryCapacity = "battery_capacity"
+	FactorRadiatorArea    = "radiator_area"
 )
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
@@ -78,8 +80,14 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.Battery.EnergyCapacityJ.Value = other.Assumptions.Battery.EnergyCapacityJ.Value
 		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
+	case FactorRadiatorArea:
+		if err := radiatorWidthFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Radiators = append([]core.Radiator(nil), base.Radiators...)
+		derived.Radiators[0].WidthM = other.Radiators[0].WidthM
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing 或 battery_capacity")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity 或 radiator_area")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -101,12 +109,40 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
 		return Comparison{}, fmt.Errorf("派生对照不是单因素")
 	}
+	if factor == FactorRadiatorArea {
+		if err := radiatorEnvelopeMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
 	cmp.DerivedFactor = factor
 	cmp.DerivedBase = baseScheme.ID
 	cmp.DerivedOther = otherScheme.ID
 	cmp.DerivedSource = "canonical_bytes"
 	cmp.Notes = append(cmp.Notes, "这一对照从既有方案派生：初态是 "+baseScheme.ID+"，只改一项授权参数，采样时刻与两侧相同。取值来自 "+otherScheme.ID+"。")
 	return cmp, nil
+}
+
+// radiatorEnvelopeMoved 要求温度包络的低值和高值都出现可读差值。
+// 可读是指绝对差至少 1 K。差值为 0 时不发布这一单因素。
+func radiatorEnvelopeMoved(cmp Comparison) error {
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		var row Row
+		found := false
+		for _, item := range cmp.Rows {
+			if item.Name == name {
+				row = item
+				found = true
+				break
+			}
+		}
+		if !found || !row.DiffPresent || math.Abs(row.Diff) < 1 {
+			return fmt.Errorf("散热面积没有让温度包络出现可读差值")
+		}
+	}
+	if len(cmp.UnchangedQuantities) == 0 {
+		return fmt.Errorf("散热面积对照没有写明不变的发电、功率裕度和地影焦耳")
+	}
+	return nil
 }
 
 func factorPath(factor string) string {
@@ -121,9 +157,45 @@ func factorPath(factor string) string {
 		return "assumptions.array_pointing.mode"
 	case FactorBatteryCapacity:
 		return "assumptions.battery.energy_capacity_j.value"
+	case FactorRadiatorArea:
+		return "radiators[0].width_m"
 	default:
 		return ""
 	}
+}
+
+// radiatorWidthFactor 确认 other 只提供第一块散热面的新宽度。
+// 面积是 width_m 乘 height_m。高度保持初态，所以这一宽度是改变面积所必需的那一个几何尺寸。
+func radiatorWidthFactor(base, other core.Scheme) error {
+	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
+		return fmt.Errorf("没有散热面，不能只改面积")
+	}
+	if len(base.Radiators) != len(other.Radiators) {
+		return fmt.Errorf("散热面数量不一致，不能只改第一块的宽度")
+	}
+	for i := range base.Radiators {
+		left := base.Radiators[i]
+		right := other.Radiators[i]
+		if i == 0 {
+			if left.LengthUnit != right.LengthUnit {
+				return fmt.Errorf("散热面长度单位不一致，不能只改宽度")
+			}
+			if left.HeightM != right.HeightM {
+				return fmt.Errorf("散热面高度不一致，不能只改决定面积的宽度")
+			}
+			if left.Source != right.Source {
+				return fmt.Errorf("散热面的来源类别不一致，不能只改宽度")
+			}
+			if left.WidthM == right.WidthM {
+				return fmt.Errorf("散热面宽度没有变化")
+			}
+			right.WidthM = left.WidthM
+		}
+		if left != right {
+			return fmt.Errorf("除第一块散热面的宽度外还有几何或光学差异，不能只改面积")
+		}
+	}
+	return nil
 }
 
 // CanonicalSource 是派生方案规范 JSON 的 SHA-256。

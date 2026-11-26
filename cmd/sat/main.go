@@ -49,12 +49,12 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
-  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity [--out 对照.txt]
+  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|radiator_area [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat export-gltf --scheme 方案.json --out 方案.gltf
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
-同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向或蓄电池能量容量。
+同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池能量容量，或第一块散热面的宽度。面积是该宽度乘以保持不变的高度。
 命令行会打印能量/功率账本，并在账本旁打印地影焦耳收支。这些焦耳数不加入 power_margin_w。glTF 只是参数方案的显示副本。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -102,7 +102,7 @@ func cmdFactor(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	base := fs.String("base", "", "初态方案 JSON")
 	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
-	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing 或 battery_capacity")
+	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity 或 radiator_area")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if err := fs.Parse(args); err != nil {
 		return 2
