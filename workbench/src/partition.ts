@@ -10,6 +10,7 @@ export const FACTOR_VIEWS = [
   { key: "battery_capacity", label: "蓄电池容量", title: "只改蓄电池能量容量" },
   { key: "radiator_area", label: "散热面积", title: "只改散热面宽度" },
   { key: "array_area", label: "帆板面积", title: "只改帆板共同宽度" },
+  { key: "array_cell_efficiency", label: "电池效率", title: "只改帆板共同电池效率" },
   { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
   { key: "radiator_emissivity", label: "散热发射率", title: "只改散热面红外发射率" },
   { key: "radiator_solar_absorptance", label: "太阳吸收率", title: "只改散热面太阳吸收率" },
