@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/leopold1989/indigit-sat/internal/adapters/atomicfile"
 	"github.com/leopold1989/indigit-sat/internal/adapters/gltf"
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/application"
@@ -29,6 +30,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "compare":
 		return cmdCompare(args[1:], stdout, stderr)
+	case "compare-factor":
+		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
 		return cmdRun(args[1:], stdout, stderr)
 	case "export-gltf":
@@ -45,12 +48,15 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
-  sat compare --a 方案A.json --b 方案B.json
-  sat run --scheme 方案.json
+  sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
+  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan [--out 对照.txt]
+  sat run --scheme 方案.json [--out 运行.txt]
   sat export-gltf --scheme 方案.json --out 方案.gltf
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
-glTF 只是参数方案的显示副本。
+同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数。
+命令行会打印能量/功率账本。glTF 只是参数方案的显示副本。
+失败时不写出半成品，也不替换已有输出。
 `)
 }
 
@@ -59,6 +65,7 @@ func cmdCompare(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	a := fs.String("a", "", "方案 A 的 JSON")
 	b := fs.String("b", "", "方案 B 的 JSON")
+	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -87,14 +94,62 @@ func cmdCompare(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
 		return 1
 	}
-	fmt.Fprint(stdout, application.FormatCompare(cmp))
-	return 0
+	return publish(application.FormatCompare(cmp), *out, stdout, stderr)
+}
+
+func cmdFactor(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("compare-factor", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	base := fs.String("base", "", "初态方案 JSON")
+	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
+	factor := fs.String("factor", "", "altitude 或 ltan")
+	out := fs.String("out", "", "可选的对照文本。失败时不写出")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *base == "" || *other == "" || *factor == "" {
+		usage(stderr)
+		return 2
+	}
+	baseScheme, baseHash, err := loadScheme(*base, stderr)
+	if err != nil {
+		return 1
+	}
+	otherScheme, _, err := loadScheme(*other, stderr)
+	if err != nil {
+		return 1
+	}
+	derived, err := application.DeriveSingleFactor(baseScheme, otherScheme, *factor)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 1
+	}
+	derivedHash, err := application.CanonicalSource(derived)
+	if err != nil {
+		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+		return 1
+	}
+	baseResult, err := application.Run(baseScheme, baseHash)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	derivedResult, err := application.Run(derived, derivedHash)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	cmp, err := application.CompareDerived(baseScheme, otherScheme, derived, baseResult, derivedResult, *factor)
+	if err != nil {
+		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+		return 1
+	}
+	return publish(application.FormatCompare(cmp), *out, stdout, stderr)
 }
 
 func cmdRun(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("scheme", "", "方案 JSON")
+	out := fs.String("out", "", "可选的运行文本。失败时不写出")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -110,7 +165,17 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	fmt.Fprint(stdout, application.FormatRun(result))
+	return publish(application.FormatRun(result), *out, stdout, stderr)
+}
+
+func publish(text, outPath string, stdout, stderr io.Writer) int {
+	if outPath != "" {
+		if err := atomicfile.Write(outPath, []byte(text)); err != nil {
+			fmt.Fprintf(stderr, "写出失败: %s\n", err)
+			return 1
+		}
+	}
+	fmt.Fprint(stdout, text)
 	return 0
 }
 

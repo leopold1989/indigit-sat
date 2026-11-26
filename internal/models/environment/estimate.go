@@ -11,7 +11,7 @@ import (
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 )
 
-// SamplesPerOrbit 是轨道平均的固定样本数。它是方法参数，不是测量。
+// SamplesPerOrbit 是发表用轨道平均的固定样本数。它是方法参数，不是测量，也不是精度门。
 const SamplesPerOrbit = 360
 
 // Inputs 都来自已校验的方案。半径、引力参数和 J2 在方案里是假设，不是已验收常数。
@@ -141,10 +141,4 @@ func InEclipse(psi, halfAngle float64) bool {
 		p += 2 * math.Pi
 	}
 	return math.Abs(p) > math.Pi-halfAngle
-}
-
-// Psi 返回第 i 个轨道样本的角度，范围在 (−π, π)。
-func Psi(i int) float64 {
-	step := 2 * math.Pi / SamplesPerOrbit
-	return -math.Pi + (float64(i)+0.5)*step
 }

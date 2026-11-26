@@ -1,5 +1,6 @@
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
+import { auditNodes, factorSection } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
 import {
   differenceColumnLabel,
@@ -68,6 +69,8 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
       anchor("对照", "#compare"),
+      anchor("账本", "#ledger"),
+      anchor("单因素", "#factors"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
       anchor("证据", "#evidence"),
@@ -75,7 +78,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     h("div", { className: "side-group" }, [
       h("p", { className: "side-title", text: "模型层级" }),
       modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
-      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络来自 Go 命令行。"),
+      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络和能量账本来自 Go 命令行。"),
       modelRow("刚体与姿态", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
@@ -104,7 +107,8 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
       ["changed_inputs", changed],
     ]),
     comparisonTable("对照量", "命令行 value 段。差值是方案 B 减方案 A。每个数字旁边都有科学状态。", compare.rows, compare.scientificStatus, column),
-    comparisonTable("辅助输出", "命令行 auxiliary 段。差值仍是方案 B 减方案 A。仍是未验证估算。", compare.auxiliary, compare.scientificStatus, column),
+    comparisonTable("辅助输出", "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。", compare.auxiliary, compare.scientificStatus, column),
+    ...auditNodes(compare),
     h("h2", { text: "命令行注释" }),
     h(
       "ul",
@@ -195,7 +199,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,

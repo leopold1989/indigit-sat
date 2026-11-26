@@ -210,6 +210,8 @@ h3 { font-size: 16px; }
 .meta dd { margin: 0; overflow-wrap: anywhere; }
 
 .sheet { margin-top: 16px; }
+.domain-text { overflow-wrap: anywhere; min-width: 18rem; }
+.factor-block { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--border); }
 .sheet h2, .notes { margin-bottom: 8px; }
 .sheet-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 720px; }

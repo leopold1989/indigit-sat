@@ -3,11 +3,13 @@ package application
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
 const (
@@ -29,21 +31,63 @@ type Row struct {
 	DiffPresent bool
 }
 
+// LedgerRow 是账本上方案 B 减方案 A 的一行。
+type LedgerRow struct {
+	Name        string
+	Unit        string
+	Role        string
+	Sign        string
+	Owner       string
+	Marking     string
+	A           float64
+	B           float64
+	Diff        float64
+	APresent    bool
+	BPresent    bool
+	DiffPresent bool
+}
+
 // Comparison 是两个已运行方案的差值。Class 不是科学结论。
+// 派生字段只在单因素派生对照里填写。
 type Comparison struct {
-	Class        string
-	SingleFactor string
-	Changed      []string
-	Rows         []Row
-	Auxiliary    []Row
-	Notes        []string
-	A            Result
-	B            Result
+	Class             string
+	SingleFactor      string
+	Changed           []string
+	Rows              []Row
+	Auxiliary         []Row
+	Ledger            []LedgerRow
+	Notes             []string
+	A                 Result
+	B                 Result
+	SamplesPerOrbit   int
+	RefinementSamples int
+	SampleSpan        string
+	SampleFormula     string
+	SampleTimesSHA256 string
+	SamplePsiFirst    float64
+	SamplePsiLast     float64
+	Domains           []DomainLine
+	DerivedFactor     string
+	DerivedBase       string
+	DerivedOther      string
+	DerivedSource     string
 }
 
 // Compare 列出物理输入差，并按 SAT-REQ-005 区分单因素和方案差值。
 // 方案编号、名称和说明文字不参与这个区分。
 func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comparison, error) {
+	if err := sameSampleGrid(a, b); err != nil {
+		return Comparison{}, err
+	}
+	if err := a.Ledger.Audit(); err != nil {
+		return Comparison{}, err
+	}
+	if err := b.Ledger.Audit(); err != nil {
+		return Comparison{}, err
+	}
+	if !sameDomains(a.Domains, b.Domains) {
+		return Comparison{}, fmt.Errorf("两个方案的适用域不一致")
+	}
 	changed, err := changedInputs(aScheme, bScheme)
 	if err != nil {
 		return Comparison{}, err
@@ -57,16 +101,57 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 	if err != nil {
 		return Comparison{}, err
 	}
+	book, err := zipLedger(a.Ledger.Terms, b.Ledger.Terms)
+	if err != nil {
+		return Comparison{}, err
+	}
 	return Comparison{
-		Class:        class,
-		SingleFactor: factor,
-		Changed:      changed,
-		Rows:         rows,
-		Auxiliary:    aux,
-		Notes:        compareNotes(class, changed, a.Notes, b.Notes),
-		A:            a,
-		B:            b,
+		Class:             class,
+		SingleFactor:      factor,
+		Changed:           changed,
+		Rows:              rows,
+		Auxiliary:         aux,
+		Ledger:            book,
+		Notes:             compareNotes(class, changed, a.Notes, b.Notes),
+		A:                 a,
+		B:                 b,
+		SamplesPerOrbit:   a.SamplesPerOrbit,
+		RefinementSamples: a.RefinementSamples,
+		SampleSpan:        a.SampleSpan,
+		SampleFormula:     a.SampleFormula,
+		SampleTimesSHA256: a.SampleTimesSHA256,
+		SamplePsiFirst:    a.SamplePsiFirst,
+		SamplePsiLast:     a.SamplePsiLast,
+		Domains:           a.Domains,
 	}, nil
+}
+
+func sameSampleGrid(a, b Result) error {
+	if len(a.SampleTimes) == 0 || a.SamplesPerOrbit != len(a.SampleTimes) || !slices.Equal(a.SampleTimes, b.SampleTimes) {
+		return fmt.Errorf("对照没有共享采样时刻")
+	}
+	if a.SamplesPerOrbit != b.SamplesPerOrbit || a.SampleTimesSHA256 == "" || a.SampleTimesSHA256 != b.SampleTimesSHA256 || a.SampleFormula != b.SampleFormula || a.SampleSpan != b.SampleSpan {
+		return fmt.Errorf("对照没有共享采样时刻")
+	}
+	if a.RefinementSamples <= a.SamplesPerOrbit || a.RefinementSamples != b.RefinementSamples {
+		return fmt.Errorf("时间细化样本不一致")
+	}
+	if len(a.Refinement) == 0 || len(b.Refinement) == 0 {
+		return fmt.Errorf("缺少时间细化证据")
+	}
+	return nil
+}
+
+func sameDomains(a, b []DomainLine) bool {
+	if len(a) == 0 || len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func classify(changed []string) (string, string) {
@@ -208,6 +293,40 @@ func zipRows(a, b []Marked) ([]Row, error) {
 		row := Row{
 			Name:     a[i].Name,
 			Unit:     a[i].Unit,
+			Marking:  marking,
+			A:        a[i].Value,
+			B:        b[i].Value,
+			APresent: a[i].Present,
+			BPresent: b[i].Present,
+		}
+		if a[i].Present && b[i].Present {
+			row.Diff = b[i].Value - a[i].Value
+			row.DiffPresent = true
+		}
+		rows[i] = row
+	}
+	return rows, nil
+}
+
+func zipLedger(a, b []ledger.Term) ([]LedgerRow, error) {
+	if len(a) == 0 || len(a) != len(b) {
+		return nil, fmt.Errorf("两个方案的账本行数不同")
+	}
+	rows := make([]LedgerRow, len(a))
+	for i := range a {
+		if a[i].Name != b[i].Name || a[i].Unit != b[i].Unit || a[i].Role != b[i].Role || a[i].Sign != b[i].Sign || a[i].Owner != b[i].Owner {
+			return nil, fmt.Errorf("账本行不一致: %s 与 %s", a[i].Name, b[i].Name)
+		}
+		marking := a[i].Marking
+		if a[i].Marking != b[i].Marking {
+			marking = "a:" + a[i].Marking + ",b:" + b[i].Marking
+		}
+		row := LedgerRow{
+			Name:     a[i].Name,
+			Unit:     a[i].Unit,
+			Role:     a[i].Role,
+			Sign:     a[i].Sign,
+			Owner:    a[i].Owner,
 			Marking:  marking,
 			A:        a[i].Value,
 			B:        b[i].Value,

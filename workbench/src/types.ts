@@ -13,6 +13,34 @@ export interface CompareRow {
   difference: CompareCell;
 }
 
+export interface DomainLine {
+  model: string;
+  text: string;
+}
+
+export interface LedgerRow {
+  name: string;
+  unit: string;
+  role: string;
+  sign: string;
+  owner: string;
+  marking: string;
+  schemeA: CompareCell;
+  schemeB: CompareCell;
+  difference: CompareCell;
+}
+
+export interface RefinementRow {
+  name: string;
+  unit: string;
+  scheme: string;
+  baseSamples: string;
+  fineSamples: string;
+  base: CompareCell;
+  fine: CompareCell;
+  absDelta: CompareCell;
+}
+
 export interface SchemeSide {
   id: string;
   frozenIdentity: string;
@@ -31,8 +59,24 @@ export interface ParsedCompare {
   schemeA: SchemeSide;
   schemeB: SchemeSide;
   changedInputs: string[];
+  derivedFactor: string;
+  derivedBase: string;
+  derivedOther: string;
+  derivedSource: string;
+  samplesPerOrbit: string;
+  sampleSpan: string;
+  sharedSampleTimes: string;
+  samplePsiFormula: string;
+  sampleTimesSha256: string;
+  samplePsiFirstRad: string;
+  samplePsiLastRad: string;
+  refinementSamples: string;
+  refinementMarking: string;
   rows: CompareRow[];
   auxiliary: CompareRow[];
+  domains: DomainLine[];
+  ledger: LedgerRow[];
+  refinement: RefinementRow[];
   notes: string[];
 }
 
@@ -60,6 +104,15 @@ export interface DisplayFixture {
   scheme_b: unknown;
   scheme_a_text: string;
   scheme_b_text: string;
+  factors: {
+    altitude: FactorFixture;
+    ltan: FactorFixture;
+  };
+}
+
+export interface FactorFixture {
+  cli_text: string;
+  compare: ParsedCompare;
 }
 
 export interface ProvenanceItem {

@@ -46,6 +46,12 @@ expect(parsed.outputMarking === "simulated", "output_marking 不是 simulated");
 expect(parsed.nodeKind === "ltan", "node_kind 不是 ltan");
 expect(parsed.betaMapping === "ltan", "beta_mapping 不是 ltan");
 expect(parsed.differenceClass === "scheme", "示例对照的 difference_class 不是 scheme");
+expect(parsed.samplesPerOrbit === "360", "发表样本数不是 360");
+expect(parsed.refinementSamples === "720", "细化样本数不是 720");
+expect(parsed.sampleSpan === "one_nodal_orbit", "采样没有覆盖一轨");
+expect(parsed.sharedSampleTimes === "psi", "共享采样时刻不是 ψ");
+expect(parsed.refinementMarking === "simulated", "时间细化标记不是 simulated");
+expect(/^sha256:[0-9a-f]{64}$/.test(parsed.sampleTimesSha256), "样本时刻哈希不是计算出的 sha256");
 expect(!cliText.includes("pending"), "命令行文本仍含 pending");
 expect(!cliText.includes("ltdn"), "命令行文本把 ltdn 当成了输入词");
 expect(showsSimulatedBadge(parsed), "本屏有仿真输出，应显示 simulated 标记");
@@ -63,13 +69,58 @@ for (const name of SIMULATED_QUANTITIES) {
   }
 }
 
+const phrases = ["circular SSO approximation", "no epoch", "assumed nadir_body_axes"];
+for (const model of ["environment", "geometry", "power", "thermal"]) {
+  const domain = parsed.domains.find((item) => item.model === model);
+  expect(domain !== undefined, `缺少 ${model} 的适用域`);
+  for (const phrase of phrases) {
+    expect(domain?.text.includes(phrase) === true, `${model} 的适用域缺少 ${phrase}`);
+  }
+}
+const ledgerMargin = parsed.ledger.find((item) => item.name === "power_margin_w");
+const valueMargin = parsed.rows.find((item) => item.name === "power_margin_w");
+expect(ledgerMargin?.role === "system_total" && ledgerMargin.sign === "sum_of_power_ports", "功率裕度不是系统合计");
+expect(ledgerMargin !== undefined && valueMargin !== undefined && ledgerMargin.schemeA.raw === valueMargin.schemeA.raw && ledgerMargin.schemeB.raw === valueMargin.schemeB.raw && ledgerMargin.difference.raw === valueMargin.difference.raw, "账本合计与对照表功率裕度不是同一格原文");
+const ledgerLoad = parsed.ledger.find((item) => item.name === "bus_load_w");
+expect(ledgerLoad?.sign === "negative_draw" && ledgerLoad.schemeA.raw === "-30.000000" && ledgerLoad.schemeB.raw === "-30.000000", "账本负载不是记负号的命令行原文");
+const ledgerGeneration = parsed.ledger.find((item) => item.name === "array_generation_w");
+const auxiliaryGeneration = parsed.auxiliary.find((item) => item.name === "generated_power_w");
+expect(ledgerGeneration?.role === "power_port" && ledgerGeneration.sign === "positive_supply", "帆板发电不是正的功率端口");
+expect(ledgerGeneration !== undefined && auxiliaryGeneration !== undefined && ledgerGeneration.schemeA.raw === auxiliaryGeneration.schemeA.raw && ledgerGeneration.schemeB.raw === auxiliaryGeneration.schemeB.raw, "账本发电与辅助发电不是同一格原文");
+expect(parsed.ledger.every((row) => row.marking === "simulated"), "账本有一项不是 simulated");
+expect(parsed.ledger.some((row) => row.name === "illumination_sunlit_fraction" && row.role === "context" && row.sign === "not_in_power_total" && row.unit === "1"), "光照没有作为背景量留在账本里");
+expect(parsed.ledger.some((row) => row.name === "eclipse_duration_s" && row.unit === "s" && row.sign === "not_in_power_total"), "地影没有留在账本里");
+expect(parsed.ledger.some((row) => row.name === "temperature_envelope_low_k" && row.role === "thermal" && row.unit === "K"), "温度低值没有留在账本里");
+expect(parsed.refinement.some((row) => row.name === "temperature_envelope_low_k" && row.baseSamples === "360" && row.fineSamples === "720"), "温度细化没有使用 360 和 720");
+
+const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
+const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
+const altitude = parseCompare(altitudeText);
+const ltanOnly = parseCompare(ltanText);
+expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
+expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
+expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
+expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
+expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
+expect(ltanOnly.derivedFactor === "ltan" && ltanOnly.derivedSource === "canonical_bytes", "LTAN 派生说明不对");
+expect(altitude.schemeB.frozenIdentity === altitude.schemeB.sourceSha256 && ltanOnly.schemeB.frozenIdentity === ltanOnly.schemeB.sourceSha256, "派生方案的源哈希应等于其规范字节的冻结身份");
+expect(altitude.sampleTimesSha256 === parsed.sampleTimesSha256 && ltanOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "单因素对照没有使用主对照的同一组样本时刻");
+const altitudeRow = altitude.rows.find((item) => item.name === "orbit_altitude_m");
+const altitudeLtan = altitude.rows.find((item) => item.name === "nodal_local_time_h");
+expect(altitudeRow?.difference.raw === "100000.000000" && altitudeLtan?.difference.raw === "0.000000", "高度单因素把 LTAN 也改了");
+const ltanAltitude = ltanOnly.rows.find((item) => item.name === "orbit_altitude_m");
+const ltanRow = ltanOnly.rows.find((item) => item.name === "nodal_local_time_h");
+expect(ltanAltitude?.difference.raw === "0.000000" && ltanRow?.difference.raw === "4.500000", "LTAN 单因素把高度也改了");
+expect(altitude.scientificStatus === "unverified" && ltanOnly.outputMarking === "simulated", "单因素对照的标记不对");
+expect(altitude.ledger.every((row) => row.marking === "simulated") && ltanOnly.ledger.every((row) => row.marking === "simulated"), "单因素账本不是 simulated");
+
 const ltan = parsed.rows.find((item) => item.name === "nodal_local_time_h");
 expect(ltan?.marking === "ltan", "节点地方时标记不是 ltan");
 expect(ltan !== undefined && marksBesideNumber(parsed.scientificStatus, ltan.marking).includes("ltan"), "LTAN 单元格没有 ltan");
-const altitude = parsed.rows.find((item) => item.name === "orbit_altitude_m");
-expect(altitude?.marking === "assumed", "轨道高度标记不是 assumed");
-expect(altitude?.difference.raw === "100000.000000", "高度差值没有保留命令行原文");
-expect(altitude !== undefined && displayCliNumber(altitude.difference.raw, altitude.difference.present) === "100000", "高度差值显示被重算或改写");
+const schemeAltitude = parsed.rows.find((item) => item.name === "orbit_altitude_m");
+expect(schemeAltitude?.marking === "assumed", "轨道高度标记不是 assumed");
+expect(schemeAltitude?.difference.raw === "100000.000000", "高度差值没有保留命令行原文");
+expect(schemeAltitude !== undefined && displayCliNumber(schemeAltitude.difference.raw, schemeAltitude.difference.present) === "100000", "高度差值显示被重算或改写");
 
 const missing = parseCompare(missingSample());
 const missingRow = missing.rows[0];
@@ -99,6 +150,8 @@ expect(geometryRelation(fixture.scheme_a, fixture.scheme_b).includes("本体、�
 const evidence = buildEvidence(fixture);
 expect(evidence.every((row) => row.status === "未验证"), "证据科学状态不是未验证");
 expect(evidence.some((row) => row.item === "光照" && row.mark === "simulated"), "光照证据不是 simulated");
+expect(evidence.some((row) => row.item === "能量/功率账本" && row.mark === "simulated"), "账本证据不是 simulated");
+expect(evidence.some((row) => row.item === "一轨采样与时间细化" && row.mark === "simulated"), "时间细化证据不是 simulated");
 expect(evidence.some((row) => row.item.startsWith("升交点地方时") && row.mark === "assumed"), "LTAN 证据标记不对");
 expect(evidence.some((row) => row.mark === "公开登记"), "缺少公开登记行");
 expect(evidence.some((row) => row.item.startsWith("质量") && row.mark === "缺失"), "缺失项被填上了");
@@ -148,10 +201,25 @@ function missingSample(): string {
     "scheme_b.frozen_identity: sha256:cc",
     "scheme_b.source_sha256: sha256:dd",
     "changed_inputs: none",
+    "samples_per_orbit: 360",
+    "sample_span: one_nodal_orbit",
+    "shared_sample_times: psi",
+    "sample_psi_formula: psi=-pi+(i+0.5)*2*pi/360",
+    "sample_times_sha256: sha256:ee",
+    "sample_psi_first_rad: -3.132866",
+    "sample_psi_last_rad: 3.132866",
+    "refinement_samples: 720",
+    "refinement_marking: simulated",
     "column\tquantity\tunit\tmarking\tscheme_a\tscheme_b\tdifference",
     "value\ttemperature_envelope_low_k\tK\tsimulated\tmissing\tmissing\tmissing",
     "auxiliary",
     "auxiliary\tbus_load_w\tW\tassumed\t1.000000\t1.000000\t0.000000",
+    "applicability",
+    "domain\tenvironment\tcircular SSO approximation; no epoch; assumed nadir_body_axes",
+    "ledger",
+    "ledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\tradiators\tsimulated\tmissing\tmissing\tmissing",
+    "refinement",
+    "refinement\ttemperature_envelope_low_k\tK\tscheme_a\t360\t720\tmissing\tmissing\tmissing",
     "note: 缺值保持缺失。",
     "",
   ].join("\n");

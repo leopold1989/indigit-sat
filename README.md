@@ -12,7 +12,7 @@
 - [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
 - [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。界面在 [workbench/](workbench/README.md)，只呈现命令行结果。
 - [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
-- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值，并导出 glTF。用法见下文。
+- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本和单因素对照，并导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 
@@ -35,10 +35,12 @@
 ```bash
 go test ./...
 go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
 ```
 
-两份示例同时改变轨道高度和节点地方时。打印出的差值是方案差值，不是单因素结论。
+两份示例同时改变轨道高度和节点地方时。`compare` 打印的差值是方案差值，不是单因素结论。上面两条 `compare-factor` 从这两份方案派生：初态是方案 A，只改高度，或只改升交点地方时 LTAN。命令行同时打印能量/功率账本。账本、光照、地影、功率裕度和温度包络仍是 simulated。失败的对照或导出不写出半成品。
 
 ## 工作台
 

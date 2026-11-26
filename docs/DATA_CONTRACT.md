@@ -96,8 +96,9 @@
 轨道内的时间：
 
 - 平均运动 n = √(μ / a³)，周期 2π/n，单位 s。
-- 每轨 360 个固定样本。这是方法参数，不是精度门。
-- 第 i 个样本的 ψ = −π + (i + 0.5) × 2π/360，i 从 0 到 359。
+- 发表用的轨道平均每轨 360 个固定样本。时间细化再用 720 个样本，并记录绝对差。两者都是方法参数，不是精度门。
+- 第 i 个样本的 ψ = −π + (i + 0.5) × 2π/N。发表路径的 N 是 360，细化路径的 N 是 720。i 从 0 到 N−1。
+- 方案对照使用同一组 ψ。这是共享采样时刻。它不是 UTC，本切片也没有历元。高度不同时轨道周期可以不同，对照仍对齐 ψ，而不是对齐一条绝对时间轴。
 - |ψ| 大于 π − φ 时记为地影内。φ 是圆柱本影半角，cos φ = √(h (2R + h)) / (a cos β)。无半影，无大气。β 的符号不改变这个地影分数。这些是估算的定义，结果标记为 simulated。
 
 ### 作用点
@@ -122,6 +123,29 @@
 | glTF 元数据 | m（顶点） | `scientific_status` 为 unverified，`output_marking` 为 simulated |
 
 方案的 `scientific_status` 只能是 `unverified`。`output_marking` 只能是 `simulated`，表示计算输出的标记，不把输入来源改成 simulated。
+
+### 能量与功率账本
+
+命令行把光照、地影、帆板发电、负载、功率裕度和温度包络组成一份账。每一项都有名称、上表里的单位词和符号。账本上的数标记为 simulated。方案输入里的负载仍然按它自己的 `source` 留在辅助输出里；账本里的对应端口是 simulated。
+
+功率以送入母线为正。
+
+| 名称 | 单位 | 角色 | 符号 | 所有者 |
+|---|---|---|---|---|
+| `illumination_sunlit_fraction` | 1 | `context` | `not_in_power_total` | 环境。日照时间分数，不进入瓦特合计 |
+| `eclipse_duration_s` | s | `context` | `not_in_power_total` | 环境。每轨地影时长，不进入瓦特合计 |
+| `array_generation_w` | W | `power_port` | `positive_supply` | 标成发电的帆板。轨道平均电功率 |
+| `bus_load_w` | W | `power_port` | `negative_draw` | `assumptions.bus_load_w`。账本记方案负载的相反数 |
+| `power_margin_w` | W | `system_total` | `sum_of_power_ports` | 账本。只等于各 `power_port` 之和 |
+| `temperature_envelope_low_k`、`temperature_envelope_high_k` | K | `thermal` | `not_in_power_total` | 辐射器。单节点稳态包络，不进入瓦特合计 |
+
+系统功率合计只加角色为 `power_port` 的项。`power_margin_w` 就是这个合计，不再加一次。光照、地影和温度不是瓦特端口。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。缺温度保持缺失，不写成 0 K，也不改功率合计。
+
+热模型里的电功率残差只进入热流。它不是账本上的第二个发电端口。
+
+### 适用域
+
+环境、几何、电源和热各自写一行适用域。每一行至少包括 `circular SSO approximation`、`no epoch` 和 `assumed nadir_body_axes`，并写上该模型在本切片已经声明的简化：圆轨道、球地球、圆柱本影、无半影、无大气、无精密星历、固定样本轨道平均、无蓄电池、辐射器单节点、本体和帆板的红外辐射不计入散热。这是工程记录，不是领域评审通过，也不把已登记文献变成验证参考。
 
 ### 本切片不冻结的内容
 
