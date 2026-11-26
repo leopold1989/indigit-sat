@@ -104,6 +104,34 @@ func TestRejectsUnknownAttitudeMode(t *testing.T) {
 	}
 }
 
+func TestRejectsUnknownArrayPointing(t *testing.T) {
+	s := exampleScheme(t)
+	if s.Assumptions.ArrayPointing.Mode != ArrayPointingBodyFixed {
+		t.Fatalf("示例帆板指向 = %s", s.Assumptions.ArrayPointing.Mode)
+	}
+	if s.Assumptions.ArrayPointing.Source != SourceAssumed {
+		t.Fatalf("示例帆板指向来源 = %s", s.Assumptions.ArrayPointing.Source)
+	}
+	s.Assumptions.ArrayPointing.Mode = "tracking_law"
+	if err := Validate(s); err == nil {
+		t.Fatal("帆板控制词不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.ArrayPointing.Mode = ArrayPointingSunFacing
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Assumptions.ArrayPointing.Source = "simulated"
+	if err := Validate(s); err == nil {
+		t.Fatal("帆板指向来源不能写成 simulated")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.ArrayPointing.Note = "  "
+	if err := Validate(s); err == nil {
+		t.Fatal("空的帆板指向说明应被拒绝")
+	}
+}
+
 func TestRejectsNonUnitNormal(t *testing.T) {
 	s := exampleScheme(t)
 	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}

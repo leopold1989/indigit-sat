@@ -9,6 +9,7 @@ import (
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
+	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/attitude"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
@@ -115,19 +116,20 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	generated, err := power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count)
+	pointing := s.Assumptions.ArrayPointing.Mode
+	generated, err := power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count, pointing)
 	if err != nil {
 		return Result{}, err
 	}
-	fineGenerated, err := power.OrbitAverageWattsN(surfaces, est, solar, fineN)
+	fineGenerated, err := power.OrbitAverageWattsN(surfaces, est, solar, fineN, pointing)
 	if err != nil {
 		return Result{}, err
 	}
-	env, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count)
+	env, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
 	if err != nil {
 		return Result{}, err
 	}
-	fineEnv, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN)
+	fineEnv, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing)
 	if err != nil {
 		return Result{}, err
 	}
@@ -190,7 +192,14 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	notes := []string{modeNote + "来源类别是 " + s.Assumptions.AttitudeMode.Source + "。"}
+	pointNote, err := arraypoint.Summary(pointing)
+	if err != nil {
+		return Result{}, err
+	}
+	notes := []string{
+		modeNote + "来源类别是 " + s.Assumptions.AttitudeMode.Source + "。",
+		pointNote + "来源类别是 " + s.Assumptions.ArrayPointing.Source + "。",
+	}
 	if !env.LowPresent || !env.HighPresent {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
@@ -227,6 +236,7 @@ func domains() ([]DomainLine, error) {
 		{Model: "environment", Text: environment.Applicability()},
 		{Model: "geometry", Text: geometry.Applicability()},
 		{Model: "attitude", Text: attitude.Applicability()},
+		{Model: "array_pointing", Text: arraypoint.Applicability()},
 		{Model: "power", Text: power.Applicability()},
 		{Model: "thermal", Text: thermal.Applicability()},
 	}

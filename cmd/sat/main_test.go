@@ -187,6 +187,47 @@ func TestCompareAttitudeFactor(t *testing.T) {
 	}
 }
 
+func TestCompareArrayPointingFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-pointing.json",
+		"--factor", "array_pointing",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.array_pointing.mode",
+		"changed_inputs: assumptions.array_pointing.mode",
+		"derived_factor: array_pointing",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-pointing",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tarray_pointing\t",
+		"sun_facing",
+		"body_fixed",
+		"shared_sample_times: psi",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatalf("对照把 pending 印进了输出")
+	}
+}
+
 func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
 	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
 	if err != nil {

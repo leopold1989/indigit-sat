@@ -45,18 +45,19 @@ export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   ];
 }
 
-export function factorSection(altitude: FactorFixture, ltan: FactorFixture, attitude: FactorFixture): HTMLElement {
+export function factorSection(altitude: FactorFixture, ltan: FactorFixture, attitude: FactorFixture, arrayPointing: FactorFixture): HTMLElement {
   return h("section", { className: "panel", attrs: { id: "factors" } }, [
     h("div", { className: "heading" }, [
       h("div", {}, [
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
-        h("p", { text: "下面三份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。姿态模式只改变写进假定 nadir_body_axes 的法向，浏览器不重算发电。" }),
+        h("p", { text: "下面四份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。姿态模式只改变写进假定 nadir_body_axes 的法向。帆板指向只改发电表面在该坐标里的入射法向。浏览器不重算发电。" }),
       ]),
     ]),
     factorBlock("只改轨道高度", altitude),
     factorBlock("只改升交点地方时 LTAN", ltan),
     factorBlock("只改姿态模式", attitude),
+    factorBlock("只改帆板指向", arrayPointing),
   ]);
 }
 

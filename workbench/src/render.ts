@@ -200,7 +200,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
@@ -227,6 +227,7 @@ function schemeCard(
     quantityLine("轨道高度", altitude, side, scientificStatus),
     quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
     h("p", { className: "metric-line" }, [h("span", { text: "姿态模式" }), h("strong", { text: attitudeModeText(scheme) })]),
+    h("p", { className: "metric-line" }, [h("span", { text: "帆板指向" }), h("strong", { text: arrayPointingText(scheme) })]),
     h("p", { className: "hash", text: `冻结身份 ${identity.frozenIdentity || "未冻结"}` }),
     h("p", { className: "hash", text: `源文件 ${identity.sourceSha256 || "缺失"}` }),
     h("p", { className: "info", text: note }),
@@ -234,8 +235,16 @@ function schemeCard(
 }
 
 function attitudeModeText(scheme: unknown): string {
-  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions.attitude_mode)) return "缺失";
-  const mode = scheme.assumptions.attitude_mode;
+  return modeTokenText(scheme, "attitude_mode");
+}
+
+function arrayPointingText(scheme: unknown): string {
+  return modeTokenText(scheme, "array_pointing");
+}
+
+function modeTokenText(scheme: unknown, field: "attitude_mode" | "array_pointing"): string {
+  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions[field])) return "缺失";
+  const mode = scheme.assumptions[field];
   const token = typeof mode.mode === "string" ? mode.mode : "缺失";
   const source = typeof mode.source === "string" ? mode.source : "缺失";
   return `${token} · ${source}`;

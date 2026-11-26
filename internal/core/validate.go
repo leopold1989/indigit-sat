@@ -142,6 +142,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := validateAttitudeMode(a.AttitudeMode); err != nil {
 		return err
 	}
+	if err := validateArrayPointing(a.ArrayPointing); err != nil {
+		return err
+	}
 	checks := []struct {
 		path string
 		q    Quantity
@@ -188,6 +191,21 @@ func validateAttitudeMode(m AttitudeMode) error {
 	}
 	if strings.TrimSpace(m.Note) == "" {
 		return reject("assumptions.attitude_mode.note", "不能为空")
+	}
+	return nil
+}
+
+func validateArrayPointing(m ArrayPointing) error {
+	switch m.Mode {
+	case ArrayPointingBodyFixed, ArrayPointingSunFacing:
+	default:
+		return reject("assumptions.array_pointing.mode", "只能是 body_fixed 或 sun_facing")
+	}
+	if err := requireSource("assumptions.array_pointing.source", m.Source); err != nil {
+		return err
+	}
+	if strings.TrimSpace(m.Note) == "" {
+		return reject("assumptions.array_pointing.note", "不能为空")
 	}
 	return nil
 }

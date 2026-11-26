@@ -27,6 +27,11 @@
       "source": "assumed",
       "note": "假定的固定滚转：本体向量 (x, y, z) 在 nadir_body_axes 中写成 (x, z, -y)，即绕沿迹 +X 的右手旋转 −π/2，本体 +Y 指向假定天顶。每个 ψ 用同一个旋转。不是姿态控制，也不是六自由度。"
     },
+    "array_pointing": {
+      "mode": "body_fixed",
+      "source": "assumed",
+      "note": "帆板法向保持方案里写下的本体法向，再按姿态模式写进假定的 nadir_body_axes。不是帆板驱动，也不是六自由度。"
+    },
     "earth_radius_m": {"value": 6378137, "unit": "m", "source": "assumed"},
     "mu_m3_s2": {"value": 3.986004418e14, "unit": "m3/s2", "source": "assumed"},
     "j2": {"value": 0.00108263, "unit": "1", "source": "assumed"},

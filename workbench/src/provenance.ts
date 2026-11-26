@@ -41,6 +41,7 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   items.push(ltanItem(schemeB));
   pushPaired(items, schemeA, attitudeItem(schemeA), schemeB, attitudeItem(schemeB));
   pushPaired(items, schemeA, attitudeModeItem(schemeA), schemeB, attitudeModeItem(schemeB));
+  pushPaired(items, schemeA, arrayPointingItem(schemeA), schemeB, arrayPointingItem(schemeB));
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
@@ -128,6 +129,30 @@ function attitudeModeItem(side: SideBundle): Draft {
     unit: "缺失",
     frame: "模式词写在假定的 nadir_body_axes 里。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体 (x, y, z) 写成 (x, z, -y)。不是姿态控制，也不是六自由度。",
     origin: `${schemePath(side)}#assumptions.attitude_mode。${NO_REGISTRY}`,
+  };
+}
+
+function arrayPointingItem(side: SideBundle): Draft {
+  const raw = assumptionRecord(side).array_pointing;
+  if (!isRecord(raw) || typeof raw.mode !== "string") {
+    return {
+      label: "帆板指向",
+      valueText: "缺失",
+      source: "缺失",
+      unit: "缺失",
+      frame: "缺失",
+      origin: `${schemePath(side)}#assumptions.array_pointing。${NO_REGISTRY}`,
+    };
+  }
+  const source = typeof raw.source === "string" ? raw.source : "缺失";
+  const note = typeof raw.note === "string" ? raw.note : "";
+  return {
+    label: "帆板指向",
+    valueText: note.length > 0 ? `${raw.mode}。${note}` : raw.mode,
+    source,
+    unit: "缺失",
+    frame: "作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持存储法向。sun_facing 在每个 ψ 把发电法向换成该坐标里的太阳方向。不是帆板驱动，也不是六自由度。",
+    origin: `${schemePath(side)}#assumptions.array_pointing。${NO_REGISTRY}`,
   };
 }
 
