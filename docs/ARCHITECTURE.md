@@ -33,11 +33,11 @@ flowchart TD
 | 核心 | internal/core/ | 第一切片保存可冻结方案、单位与来源校验，以及规范 JSON 的冻结身份。不读文件，不做光照或温度估算。积分与事件仍待后续 |
 | 环境与时间 | internal/models/environment/ | 第一切片按 DATA_CONTRACT 的 LTAN 与圆轨道估算计算，输出未验证。不接入 UTC、TT、TDB 或星历参考系 |
 | 几何 | internal/models/geometry/ | 带单位的本体、帆板、散热面。权威几何是这些参数，不是导出的网格 |
-| 系统模型 | internal/models/attitude/、internal/models/arraypoint/、internal/models/power/、internal/models/battery/、internal/models/thermal/、internal/models/ledger/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量。第一切片的电源、热和能量/功率账本是未验证估算。姿态包只把冻结的模式词写成假定 nadir_body_axes 里的法向。帆板指向包再选择发电表面的入射法向：`body_fixed` 保持该法向，`sun_facing` 在每个 ψ 换成太阳方向。二者都不是姿态控制，也不是六自由度积分，也不是帆板驱动。账本合计只加功率端口。蓄电池包在账本旁计算一次地影的焦耳收支，不把这些焦耳加入 `power_margin_w`。热包仍是辐射器单节点稳态包络；SAT-REQ-005 只改第一块散热面的 `width_m`，面积是该宽度乘以保持不变的高度，温度包络因此变化，发电、功率裕度和地影焦耳不变化。SAT-REQ-005 的 `radiator_emissivity` 只改第一块散热面的 `ir_emissivity`，默认保持 0.85；这一发射率同时用于该面的热辐射和地球红外吸收，温度包络是净结果。发电表面的平面面积是 `width_m` 乘 `height_m`；SAT-REQ-005 的 `array_area` 只改各翼共同的 `width_m`，高度保持不变，这一面积进入发电，轨道平均发电和功率裕度因此变化。地影焦耳账使用 `assumptions.eclipse_load_w`。SAT-REQ-005 的 `sunlit_load` 只改 `assumptions.sunlit_load_w`。轨道平均 `bus_load_w` 由日照负载与地影负载按已发表的日照分数合成，标记 simulated，不再是独立假定输入。默认两段都是 30 W，所以不改它们时瓦特、温度和焦耳数不变。只改地影负载或只改日照负载都会通过这一合成负载进入瓦特账，并可能进入温度包络。地影焦耳仍只使用地影负载 |
+| 系统模型 | internal/models/attitude/、internal/models/arraypoint/、internal/models/power/、internal/models/battery/、internal/models/thermal/、internal/models/ledger/、internal/models/imaging/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量。第一切片的电源、热和能量/功率账本是未验证估算。姿态包只把冻结的模式词写成假定 nadir_body_axes 里的法向。帆板指向包再选择发电表面的入射法向：`body_fixed` 保持该法向，`sun_facing` 在每个 ψ 换成太阳方向。二者都不是姿态控制，也不是六自由度积分，也不是帆板驱动。账本合计只加功率端口。蓄电池包在账本旁计算一次地影的焦耳收支，不把这些焦耳加入 `power_margin_w`。热包仍是辐射器单节点稳态包络；SAT-REQ-005 只改第一块散热面的 `width_m`，面积是该宽度乘以保持不变的高度，温度包络因此变化，发电、功率裕度和地影焦耳不变化。SAT-REQ-005 的 `radiator_emissivity` 只改第一块散热面的 `ir_emissivity`，默认保持 0.85；这一发射率同时用于该面的热辐射和地球红外吸收，温度包络是净结果。发电表面的平面面积是 `width_m` 乘 `height_m`；SAT-REQ-005 的 `array_area` 只改各翼共同的 `width_m`，高度保持不变，这一面积进入发电，轨道平均发电和功率裕度因此变化。地影焦耳账使用 `assumptions.eclipse_load_w`。SAT-REQ-005 的 `sunlit_load` 只改 `assumptions.sunlit_load_w`。轨道平均 `bus_load_w` 由日照负载与地影负载按已发表的日照分数合成，标记 simulated，不再是独立假定输入。默认两段都是 30 W，所以不改它们时瓦特、温度和焦耳数不变。只改地影负载或只改日照负载都会通过这一合成负载进入瓦特账，并可能进入温度包络。地影焦耳仍只使用地影负载。成像包发表一次访问的采样：本体姿态和万向架分开，样本瓦特不进入轨道平均账本，不是姿态控制，也不是六自由度 |
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较 |
 | 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
-| CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心 |
-| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片只呈现 Go 命令行的方案对照和 glTF。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
+| CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心。`access` 发表一次成像访问的采样序列，不改轨道平均账本 |
+| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片呈现 Go 命令行的方案对照、glTF，以及一次成像访问的采样播放。播放中的插值只用于显示。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
 | 测试 | 各 Go 包内 `*_test.go`；跨包复算夹具可放 tests/ | 解析基准、模型契约、步长细化、失败原子性、数据来源、独立对照 |
 | 资料 | data/, docs/references/, docs/evidence/ | 按许可、来源和 SHA 归档；大型文件外置 |
 

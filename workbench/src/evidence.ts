@@ -89,6 +89,30 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
   );
   rows.push(
     {
+      item: "成像访问的目标、万向架限度和机动时长",
+      source: "configs/access/imaging-access-b.json。来源类别是 assumed。不是历元，也不是姿态控制。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "成像访问样本发电与功率裕度",
+      source: "Go 命令行 sat access 的采样。同一 ψ 的巡航姿态对照也在序列里。不是轨道平均账本。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "成像访问地面示意格网",
+      source: "Go 采样序列里的 schematic_map。不是测量影像。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "足迹分辨率",
+      source: "成像访问没有已验证的地面采样距离。",
+      mark: "缺失",
+      status,
+    },
+    {
       item: "glTF 网格",
       source: "Go 命令行 export-gltf 的显示夹具。几何权威是参数化方案。",
       mark: "simulated",

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/leopold1989/indigit-sat/internal/adapters/accessjson"
 	"github.com/leopold1989/indigit-sat/internal/adapters/atomicfile"
 	"github.com/leopold1989/indigit-sat/internal/adapters/gltf"
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
@@ -34,6 +35,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
 		return cmdRun(args[1:], stdout, stderr)
+	case "access":
+		return cmdAccess(args[1:], stdout, stderr)
 	case "export-gltf":
 		return cmdExport(args[1:], stdout, stderr)
 	case "help", "-h", "--help":
@@ -51,11 +54,13 @@ func usage(w io.Writer) {
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|radiator_area|radiator_emissivity|array_area|eclipse_load|sunlit_load [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
+  sat access --scheme 方案.json --access 访问.json [--out 访问.json]
   sat export-gltf --scheme 方案.json --out 方案.gltf
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
 同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池能量容量、第一块散热面的宽度、第一块散热面的红外发射率、各翼共同的帆板宽度、地影区间负载，或日照区间负载。面积是该宽度乘以保持不变的高度。红外发射率同时用于该散热面的热辐射和地球红外吸收。轨道平均 bus_load_w 由日照负载与地影负载按已发表的日照分数合成。地影焦耳仍只使用地影区间负载。
 命令行会打印能量/功率账本，并在账本旁打印地影焦耳收支。这些焦耳数不加入 power_margin_w。glTF 只是参数方案的显示副本。
+sat access 发表一次成像访问的采样序列。本体姿态和相机万向架分开。目标、万向架限度和机动时长是 assumed。样本发电和样本功率裕度是 simulated，不是轨道平均账本。
 失败时不写出半成品，也不替换已有输出。
 `)
 }
@@ -177,6 +182,40 @@ func publish(text, outPath string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprint(stdout, text)
 	return 0
+}
+
+func cmdAccess(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("access", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	schemePath := fs.String("scheme", "", "方案 JSON")
+	accessPath := fs.String("access", "", "成像访问的假定输入 JSON")
+	out := fs.String("out", "", "可选的序列 JSON。失败时不写出")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *schemePath == "" || *accessPath == "" {
+		usage(stderr)
+		return 2
+	}
+	scheme, hash, err := loadScheme(*schemePath, stderr)
+	if err != nil {
+		return 1
+	}
+	access, err := accessjson.Load(*accessPath)
+	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) {
+			fmt.Fprintf(stderr, "读取失败: %s\n", err)
+		} else {
+			fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		}
+		return 1
+	}
+	body, err := application.PublishImagingAccess(scheme, hash, access)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publish(string(body), *out, stdout, stderr)
 }
 
 func cmdExport(args []string, stdout, stderr io.Writer) int {

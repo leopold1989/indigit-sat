@@ -1,0 +1,139 @@
+import { h } from "./dom.ts";
+import type { AccessDocument } from "./parse-access.ts";
+
+export interface AccessMount {
+  canvas: HTMLCanvasElement;
+  status: HTMLElement;
+  readout: HTMLElement;
+  beatLabel: HTMLElement;
+  play: HTMLButtonElement;
+  pause: HTMLButtonElement;
+  replay: HTMLButtonElement;
+  beatButtons: HTMLButtonElement[];
+  gltfUrl: string;
+}
+
+export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { section: HTMLElement; mount: AccessMount } {
+  const canvas = h("canvas", {
+    attrs: {
+      "aria-label": "成像访问演示。地球、轨道弧、太阳、地影、本体和视线都来自 Go 采样。simulated，未验证。",
+    },
+  });
+  const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取成像访问序列…" });
+  const readout = h("p", { className: "access-readout", attrs: { role: "status" }, text: "" });
+  const beatLabel = h("p", { className: "info", attrs: { role: "status" }, text: "" });
+  const play = h("button", { text: "播放", attrs: { type: "button" } });
+  const pause = h("button", { className: "ghost", text: "暂停", attrs: { type: "button" } });
+  const replay = h("button", { className: "ghost", text: "重播", attrs: { type: "button" } });
+  const beatButtons = doc.beats.map((beat) =>
+    h("button", {
+      className: "ghost",
+      text: beatLabelText(beat.id),
+      attrs: { type: "button", "aria-pressed": "false" },
+    }),
+  );
+  const summary = doc.summary;
+  const section = h("section", { className: "panel", attrs: { id: "access" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "工作台演示 / 一次成像访问" }),
+        h("h2", { text: "成像过境" }),
+        h("p", { text: "一次近地轨道成像访问。持续绕地只是过境前后的背景。本体姿态和相机万向架分开。浏览器只播放 Go 的采样，不另解轨道、姿态或成像几何。" }),
+      ]),
+    ]),
+    h("p", { className: "notice", text: `${doc.lighting.label}。未验证 unverified · simulated。足迹分辨率缺失，不是已验证的 GSD。` }),
+    h("dl", { className: "meta" }, [
+      pair("方案", doc.scheme_id),
+      pair("访问", doc.access_id),
+      pair("scientific_status", doc.scientific_status),
+      pair("output_marking", doc.output_marking),
+      pair("node_kind", doc.node_kind),
+      pair("光照结论", doc.lighting.label),
+    ]),
+    h("h3", { text: "稳住中点 · Go 摘要" }),
+    h("p", { className: "info", text: "这些是采样序列里稳住中点的已发表数字，不是轨道平均账本。播放时下面的读数改用当时的样本，仍不在浏览器里重算。" }),
+    h("div", { className: "access-summary" }, [
+      metric("离底角", `${fixed(summary.off_nadir_rad, 3)} rad`, "未验证 · simulated"),
+      metric("万向架沿迹 / 跨轨", `${fixed(summary.gimbal_along_rad, 3)} / ${fixed(summary.gimbal_cross_rad, 3)} rad`, "assumed 限度内"),
+      metric("本体转角", `${fixed(summary.body_slew_rad, 3)} rad`, "与视线分开"),
+      metric("本体 +Z 与视线", `${fixed(summary.body_boresight_separation_rad, 3)} rad`, "万向架偏转"),
+      metric("样本发电", `${fixed(summary.sample_generation_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_generation_w, 3)} W · 变化 ${fixed(summary.generation_change_w, 3)} W`),
+      metric("样本功率裕度", `${fixed(summary.sample_power_margin_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_power_margin_w, 3)} W · 变化 ${fixed(summary.power_margin_change_w, 3)} W`),
+    ]),
+    h("div", { className: "access-tabs" }, [...beatButtons, play, pause, replay]),
+    beatLabel,
+    h("div", { className: "viewport access-viewport" }, [canvas]),
+    status,
+    readout,
+    h("p", { className: "info", text: "蓝弧是日照，琥珀弧是地影。白线是视线，短线是本体 +Z。地面格网是示意，不是测量影像。视口里的太阳方向光只沿已发表的太阳方向摆放。" }),
+    h("details", {}, [
+      h("summary", { text: "假定输入" }),
+      h(
+        "ul",
+        { className: "notes" },
+        doc.assumed.map((item) => h("li", { text: `${item.name} = ${String(item.value)} ${item.unit} · ${item.source}。${item.note}` })),
+      ),
+    ]),
+    h("details", {}, [
+      h("summary", { text: "适用域与注释" }),
+      h("p", { className: "info", text: doc.applicability }),
+      h("p", { className: "info", text: doc.frame_note }),
+      h("p", { className: "info", text: doc.footprint_note }),
+      h("p", { className: "info", text: doc.display.note }),
+      h(
+        "ul",
+        { className: "notes" },
+        doc.notes.map((note) => h("li", { text: note })),
+      ),
+    ]),
+  ]);
+  return {
+    section,
+    mount: { canvas, status, readout, beatLabel, play, pause, replay, beatButtons, gltfUrl },
+  };
+}
+
+export function renderAccessError(message: string): HTMLElement {
+  return h("section", { className: "panel", attrs: { id: "access" } }, [
+    h("h2", { text: "成像过境" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+    h("p", { text: "工作台不另解这次访问。" }),
+  ]);
+}
+
+export function writeReadout(readout: HTMLElement, beat: string, phase: string, lines: string[]): void {
+  readout.textContent = [`拍：${beat}`, `阶段：${phase}`, ...lines].join("\n");
+}
+
+function beatLabelText(id: string): string {
+  switch (id) {
+    case "wide":
+      return "远景";
+    case "slew":
+      return "机动";
+    case "settle":
+      return "稳住";
+    case "magnify":
+      return "放大";
+    case "pullback":
+      return "拉回";
+    default:
+      return id;
+  }
+}
+
+function pair(term: string, value: string): HTMLElement {
+  return h("div", {}, [h("dt", { text: term }), h("dd", { text: value })]);
+}
+
+function metric(label: string, value: string, mark: string): HTMLElement {
+  return h("p", { className: "metric-line" }, [
+    h("span", { text: label }),
+    h("strong", { text: value }),
+    h("small", { text: mark }),
+  ]);
+}
+
+function fixed(value: number, digits: number): string {
+  return value.toFixed(digits);
+}
