@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	FactorAltitude = "altitude"
-	FactorLTAN     = "ltan"
-	FactorAttitude = "attitude"
+	FactorAltitude      = "altitude"
+	FactorLTAN          = "ltan"
+	FactorAttitude      = "attitude"
+	FactorArrayPointing = "array_pointing"
 )
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
@@ -46,8 +47,23 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.AttitudeMode.Mode = other.Assumptions.AttitudeMode.Mode
 		derived.Assumptions.AttitudeMode.Note = other.Assumptions.AttitudeMode.Note
+	case FactorArrayPointing:
+		if other.Assumptions.Attitude != base.Assumptions.Attitude {
+			return core.Scheme{}, fmt.Errorf("本体坐标不一致，不能只改帆板指向")
+		}
+		if other.Assumptions.AttitudeMode.Mode != base.Assumptions.AttitudeMode.Mode {
+			return core.Scheme{}, fmt.Errorf("姿态模式不一致，不能只改帆板指向")
+		}
+		if other.Assumptions.ArrayPointing.Source != base.Assumptions.ArrayPointing.Source {
+			return core.Scheme{}, fmt.Errorf("帆板指向的来源类别不一致，不能只改模式词")
+		}
+		if other.Assumptions.ArrayPointing.Mode == base.Assumptions.ArrayPointing.Mode {
+			return core.Scheme{}, fmt.Errorf("帆板指向没有变化")
+		}
+		derived.Assumptions.ArrayPointing.Mode = other.Assumptions.ArrayPointing.Mode
+		derived.Assumptions.ArrayPointing.Note = other.Assumptions.ArrayPointing.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan 或 attitude")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude 或 array_pointing")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -85,6 +101,8 @@ func factorPath(factor string) string {
 		return "orbit.nodal_local_time_h.value"
 	case FactorAttitude:
 		return "assumptions.attitude_mode.mode"
+	case FactorArrayPointing:
+		return "assumptions.array_pointing.mode"
 	default:
 		return ""
 	}

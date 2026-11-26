@@ -1,0 +1,100 @@
+{
+  "schema": "indigit-sat.scheme/v0",
+  "id": "scheme-array-pointing",
+  "name": "帆板指向对照",
+  "note": "几何、轨道、姿态模式和其余假设与方案 A 相同。帆板指向改为 sun_facing，供 compare-factor 在同一初态上只改这一项。每个 ψ 把发电法向换成假定 nadir_body_axes 里的太阳方向。不是帆板驱动，也不是六自由度。",
+  "scientific_status": "unverified",
+  "output_marking": "simulated",
+  "orbit": {
+    "altitude_m": {
+      "value": 500000,
+      "unit": "m",
+      "source": "assumed"
+    },
+    "nodal_local_time_h": {
+      "value": 6,
+      "unit": "h",
+      "source": "assumed",
+      "node_kind": "ltan",
+      "note": "第一切片的节点地方时是升交点地方时 LTAN。这个小时是 assumed，不是测量。LTDN 不是本字段。"
+    }
+  },
+  "assumptions": {
+    "note": "这些数是写明的设计假设，只用来驱动未验证估算。它们不是测量，也不是从 docs/references 解出的数值。单位见数据合同，数值仍是 assumed。",
+    "attitude": "nadir_body_axes",
+    "attitude_mode": {
+      "mode": "nadir_pointing",
+      "source": "assumed",
+      "note": "假定的天底指向：本体轴与 nadir_body_axes 重合，表面法向不旋转。不是姿态控制输出，也不是六自由度状态。"
+    },
+    "array_pointing": {
+      "mode": "sun_facing",
+      "source": "assumed",
+      "note": "每个 ψ 把发电帆板的法向换成假定 nadir_body_axes 里的太阳方向，日照样本上的入射余弦为 1。两翼独立指向同一太阳方向，不是共用铰链。表面中心不移动。地影样本发电仍为 0。不是帆板驱动，也不是六自由度。"
+    },
+    "earth_radius_m": {"value": 6378137, "unit": "m", "source": "assumed"},
+    "mu_m3_s2": {"value": 3.986004418e14, "unit": "m3/s2", "source": "assumed"},
+    "j2": {"value": 0.00108263, "unit": "1", "source": "assumed"},
+    "sun_sync_period_s": {"value": 31556925.2, "unit": "s", "source": "assumed"},
+    "solar_constant_w_m2": {"value": 1361, "unit": "W/m2", "source": "assumed"},
+    "solar_declination_rad": {"value": 0, "unit": "rad", "source": "assumed"},
+    "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
+    "earth_ir_w_m2": {"value": 230, "unit": "W/m2", "source": "assumed"},
+    "bus_load_w": {"value": 30, "unit": "W", "source": "assumed"}
+  },
+  "body": {
+    "size_m": {"x": 0.2, "y": 0.1, "z": 0.3, "unit": "m", "source": "assumed"},
+    "faces": [
+      {"name": "+X", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-X", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "+Y", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-Y", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "+Z", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-Z", "solar_absorptance": 0.5, "ir_emissivity": 0.8, "thermal_role": "occluded", "source": "assumed"}
+    ]
+  },
+  "solar_arrays": [
+    {
+      "name": "wing_pos_y",
+      "length_unit": "m",
+      "width_m": 0.4,
+      "height_m": 0.3,
+      "thickness_m": 0.01,
+      "normal_body": [0, 1, 0],
+      "center_body_m": [0, 0.055, 0],
+      "solar_absorptance": 0.92,
+      "ir_emissivity": 0.85,
+      "cell_efficiency": 0.3,
+      "packing_factor": 0.9,
+      "source": "assumed"
+    },
+    {
+      "name": "wing_neg_y",
+      "length_unit": "m",
+      "width_m": 0.4,
+      "height_m": 0.3,
+      "thickness_m": 0.01,
+      "normal_body": [0, -1, 0],
+      "center_body_m": [0, -0.055, 0],
+      "solar_absorptance": 0.92,
+      "ir_emissivity": 0.85,
+      "cell_efficiency": 0.3,
+      "packing_factor": 0.9,
+      "source": "assumed"
+    }
+  ],
+  "radiators": [
+    {
+      "name": "zenith_radiator",
+      "length_unit": "m",
+      "width_m": 0.5,
+      "height_m": 0.4,
+      "thickness_m": 0.008,
+      "normal_body": [0, 0, -1],
+      "center_body_m": [0, 0, -0.154],
+      "solar_absorptance": 0.2,
+      "ir_emissivity": 0.85,
+      "source": "assumed"
+    }
+  ]
+}

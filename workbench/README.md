@@ -26,6 +26,7 @@ go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/s
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude > workbench/public/fixtures/compare-altitude.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan > workbench/public/fixtures/compare-ltan.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude > workbench/public/fixtures/compare-attitude.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing > workbench/public/fixtures/compare-array-pointing.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf > workbench/public/fixtures/export-a.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
 ```

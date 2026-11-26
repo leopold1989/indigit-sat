@@ -7,11 +7,11 @@ beta_mapping: ltan
 difference_class: scheme
 single_factor: none
 scheme_a.id: scheme-a
-scheme_a.frozen_identity: sha256:9b32e0f67856f5425024003418c358b9ff0057cc272de4ab04a6b2255ac38e73
-scheme_a.source_sha256: sha256:8db71e2d9f9bad31b9359d45f1b17ca3ba4485ca457c116c0267075f4974b929
+scheme_a.frozen_identity: sha256:6981e467f5d1d188383f3b8caeb237648d07a821a51c3f7c6ed370a10412fd55
+scheme_a.source_sha256: sha256:15805ee4470e62845dd8975d0f18b19dceea6089e2b19540ceeb3e7fe2c3162f
 scheme_b.id: scheme-b
-scheme_b.frozen_identity: sha256:99fea518801bb2fa655e46d39882106d92dc598632e2c71828395e2393223ab7
-scheme_b.source_sha256: sha256:0d13b3bfdd767df86195b5c889c99caca7c9bd9578a51abfc64c9d1392f7efee
+scheme_b.frozen_identity: sha256:257b41b2564fb3aa136028462e4acb5b907791e74a7226ee8b649aafb9e770e2
+scheme_b.source_sha256: sha256:6c702f73eff6948613632f7df4aacc4542f72d5bb0b16990b5954a9e51d17c9b
 changed_inputs: orbit.altitude_m.value orbit.nodal_local_time_h.value
 samples_per_orbit: 360
 sample_span: one_nodal_orbit
@@ -39,10 +39,11 @@ auxiliary	generated_power_w	W	simulated	43.728951	10.774676	-32.954275
 auxiliary	bus_load_w	W	assumed	30.000000	30.000000	0.000000
 applicability
 domain	environment	circular SSO approximation; no epoch; assumed nadir_body_axes; spherical Earth; cylindrical umbra; no penumbra; no atmosphere; no precise ephemeris; J2 sun-synchronous inclination as written in this package; LTAN beta mapping; LTDN is not computed
-domain	geometry	circular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; the mesh is not the geometry authority; attitude mode does not rewrite these body-frame normals or the exported mesh
+domain	geometry	circular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; the mesh is not the geometry authority; attitude mode and array pointing do not rewrite these body-frame normals or the exported mesh
 domain	attitude	circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed kinematic attitude mode, not a 6-DOF state and not a control law; nadir_pointing keeps body axes coincident with nadir_body_axes; velocity_roll_to_zenith maps body (x, y, z) to nadir_body_axes (x, z, -y), a constant right-handed rotation of -pi/2 about +X, so body +Y points to assumed zenith; the same rotation at every psi sample; no attitude integrator; no angular rate; no control torque; surface centers are not moved; the glTF mesh stays in the body frame; eclipse geometry does not use this rotation
-domain	power	circular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; normals are already expressed in assumed nadir_body_axes by the attitude mode; no battery
-domain	thermal	circular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; solar cosine and the nadir-facing component use normals already expressed in assumed nadir_body_axes by the attitude mode; Earth infrared uses thermal emissivity and that nadir-facing component only
+domain	array_pointing	circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed array pointing, not a gimbal mechanism, not a 6-DOF state, and not a control law; applied after the attitude mode has written stored normals into assumed nadir_body_axes; body_fixed keeps each generating-surface normal as that stored normal; sun_facing replaces each generating-surface normal at every psi sample with the sun direction (cos beta sin psi, sin beta, -cos beta cos psi), so the incidence cosine is 1 on sunlit samples; both wings point independently at that same sun direction; this is not a shared hinge; surface centers are not moved; body faces and radiators are not repointed; eclipse geometry does not use this pointing and eclipse samples still contribute 0 W; thermal solar cosine and the nadir component of generating surfaces use the same replaced normal, including on eclipse samples; the glTF mesh stays in the body frame with the stored normals; no array-drive integrator; no angular rate; no actuator torque
+domain	power	circular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; normals are already expressed in assumed nadir_body_axes by the attitude mode, then selected by array pointing; body_fixed keeps those normals; sun_facing uses the sun direction so the incidence cosine is 1 outside eclipse; no battery
+domain	thermal	circular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; solar cosine and the nadir-facing component use normals already expressed in assumed nadir_body_axes by the attitude mode; generating surfaces then use array pointing, so sun_facing replaces their normal with the sun direction at every psi sample, including eclipse samples; body faces and radiators are not repointed; Earth infrared uses thermal emissivity and that nadir-facing component only
 ledger
 ledger	illumination_sunlit_fraction	1	context	not_in_power_total	environment	simulated	1.000000	0.644458	-0.355542
 ledger	eclipse_duration_s	s	context	not_in_power_total	environment	simulated	0.000000	2062.580341	2062.580341
@@ -70,6 +71,7 @@ note: beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω�
 note: 光照是日照时间分数，单位 1。地影是每轨地影时长，单位 s。二者是 simulated。
 note: 轨道部分只使用圆轨道、球地球、圆柱本影和 J2 太阳同步倾角，没有半影、大气或精密星历。
 note: 姿态参考系仍是假定的对地本体轴 nadir_body_axes：+X 沿迹，+Y 轨道法向，+Z 天底。attitude_mode 是冻结的运动学模式词，不是姿态控制，也不是六自由度。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体向量 (x, y, z) 写成 (x, z, -y)，本体 +Y 指向假定天顶。地影不使用这个旋转。glTF 网格仍在本体坐标。
+note: array_pointing 是冻结的帆板指向词，作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持那些存储法向。sun_facing 在每个 ψ 把发电表面的法向换成同一坐标里的太阳方向，日照样本上的入射余弦为 1；两翼独立指向同一方向，不是共用铰链。本体面和散热面不改指向。地影几何不使用这个指向，地影样本发电仍为 0。表面中心不移动。glTF 仍使用存储法向。这不是帆板驱动，也不是六自由度。
 note: 温度是辐射器单节点稳态包络，单位 K，不是热有限元。本体和帆板的红外辐射没有计入散热。
 note: 地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。
 note: 功率裕度是轨道平均发电减去假定负载，单位 W，不含蓄电池，不能说明地影期间能否供电。
@@ -82,4 +84,6 @@ note: 权威几何是方案参数，单位 m。glTF 只是显示副本，元数�
 note: 本切片没有历元，也不使用 UTC、TT、TDB 或 UT1。
 note: 高度与升交点地方时 LTAN 同时变化。差值是方案差值，不是单因素结论。
 note: scheme_a: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。
+note: scheme_a: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。
 note: scheme_b: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。
+note: scheme_b: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。

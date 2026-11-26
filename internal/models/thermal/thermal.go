@@ -11,6 +11,7 @@ import (
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
+	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 )
@@ -30,8 +31,8 @@ type Envelope struct {
 
 // SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成辐射器平衡温度。
 // 热流不是正数，或没有辐射器发射面积时，对应温度保持缺失。
-func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64) Envelope {
-	out, err := SteadyEnvelopeN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit)
+func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, pointing string) Envelope {
+	out, err := SteadyEnvelopeN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit, pointing)
 	if err != nil {
 		return Envelope{}
 	}
@@ -39,9 +40,13 @@ func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar
 }
 
 // SteadyEnvelopeN 用调用方给出的一轨样本数做同一包络。
-func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int) (Envelope, error) {
+// pointing 选择发电表面的入射法向。本体面和散热面不因这个词改指向。
+func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int, pointing string) (Envelope, error) {
 	if samples < 1 {
 		return Envelope{}, fmt.Errorf("样本数必须为正")
+	}
+	if _, err := arraypoint.IncidenceNormal(pointing, true, umath.Vec3{Y: 1}, environment.SunDirection(0, 0)); err != nil {
+		return Envelope{}, err
 	}
 	epsA := 0.0
 	for _, surface := range surfaces {
@@ -57,7 +62,10 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 	maxQ := math.Inf(-1)
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
-		q, clamped := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad)
+		q, clamped, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
+		if err != nil {
+			return Envelope{}, err
+		}
 		if clamped {
 			out.ClampedArrayHeat = true
 		}
@@ -86,7 +94,7 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 	return out, nil
 }
 
-func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64) (float64, bool) {
+func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, bool, error) {
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
 	q := busLoad
@@ -95,11 +103,15 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 		if surface.Role == geometry.RoleBody && surface.ThermalRole == core.ThermalOccluded {
 			continue
 		}
-		cos := surface.Normal.Dot(sun)
+		normal, err := arraypoint.IncidenceNormal(pointing, surface.GeneratesPower, surface.Normal, sun)
+		if err != nil {
+			return 0, false, err
+		}
+		cos := normal.Dot(sun)
 		if cos < 0 {
 			cos = 0
 		}
-		nadir := surface.Normal.Z
+		nadir := normal.Z
 		if nadir < 0 {
 			nadir = 0
 		}
@@ -120,5 +132,5 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 		}
 		q += earthIR * surface.Area * surface.IREmissivity * nadir
 	}
-	return q, clamped
+	return q, clamped, nil
 }

@@ -13,6 +13,7 @@ const cliText = readFileSync(join(fixtures, "compare.txt"), "utf8");
 const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
 const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
 const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8");
+const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
 const exportB = readFileSync(join(fixtures, "export-b.txt"), "utf8");
 const schemeAText = readFileSync(join(repo, "configs", "schemes", "scheme-a.json"), "utf8");
@@ -40,6 +41,7 @@ const fixture: DisplayFixture = {
     altitude: { cli_text: altitudeText, compare: parseCompare(altitudeText) },
     ltan: { cli_text: ltanText, compare: parseCompare(ltanText) },
     attitude: { cli_text: attitudeText, compare: parseCompare(attitudeText) },
+    array_pointing: { cli_text: arrayPointingText, compare: parseCompare(arrayPointingText) },
   },
 };
 

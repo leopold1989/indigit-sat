@@ -38,10 +38,11 @@ go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/s
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
 ```
 
-两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A，只改高度，只改升交点地方时 LTAN，或只改姿态模式。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。命令行同时打印能量/功率账本。账本、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制。失败的对照或导出不写出半成品。
+两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`，帆板指向都是 `body_fixed`。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A，只改高度，只改升交点地方时 LTAN，只改姿态模式，或只改帆板指向。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。帆板指向的另一取值来自 `scheme-array-pointing.json` 的 `sun_facing`。它在每个 ψ 把发电法向换成假定 `nadir_body_axes` 里的太阳方向，日照样本上的入射余弦为 1，账本上的轨道平均发电和功率裕度因此出现差值。光照和地影不使用这个指向。命令行同时打印能量/功率账本。账本、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制，也不是帆板驱动。失败的对照或导出不写出半成品。
 
 ## 工作台
 

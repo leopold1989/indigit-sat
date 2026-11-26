@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
@@ -18,7 +19,7 @@ func TestRadiatorBalanceUsesStefanBoltzmann(t *testing.T) {
 		Normal:       umath.Vec3{Y: 1},
 		IREmissivity: 1,
 	}}
-	env := SteadyEnvelope(surfaces, environment.Estimate{}, 0, 0, 0, 100)
+	env := SteadyEnvelope(surfaces, environment.Estimate{}, 0, 0, 0, 100, core.ArrayPointingBodyFixed)
 	want := math.Pow(100/stefanBoltzmann, 0.25)
 	if !env.LowPresent || !env.HighPresent {
 		t.Fatal("恒定热流应给出温度")
@@ -29,7 +30,7 @@ func TestRadiatorBalanceUsesStefanBoltzmann(t *testing.T) {
 }
 
 func TestMissingRadiatorStaysMissing(t *testing.T) {
-	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30)
+	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
 	if env.LowPresent || env.HighPresent {
 		t.Fatal("没有辐射器时温度应保持缺失")
 	}

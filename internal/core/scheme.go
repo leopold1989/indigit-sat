@@ -11,6 +11,8 @@ const (
 	AttitudeNadirBodyAxes            = "nadir_body_axes"
 	AttitudeModeNadirPointing        = "nadir_pointing"
 	AttitudeModeVelocityRollToZenith = "velocity_roll_to_zenith"
+	ArrayPointingBodyFixed           = "body_fixed"
+	ArrayPointingSunFacing           = "sun_facing"
 	ThermalExposed                   = "exposed"
 	ThermalOccluded                  = "occluded"
 	SourceOfficialSpec               = "official_spec"
@@ -63,23 +65,32 @@ type NodalLocalTime struct {
 
 // Assumptions 是估算用的设计假设。它们不是测量，也不是已验收的环境合同。
 type Assumptions struct {
-	Note                string       `json:"note"`
-	Attitude            string       `json:"attitude"`
-	AttitudeMode        AttitudeMode `json:"attitude_mode"`
-	EarthRadiusM        Quantity     `json:"earth_radius_m"`
-	MuM3S2              Quantity     `json:"mu_m3_s2"`
-	J2                  Quantity     `json:"j2"`
-	SunSyncPeriodS      Quantity     `json:"sun_sync_period_s"`
-	SolarConstantWM2    Quantity     `json:"solar_constant_w_m2"`
-	SolarDeclinationRad Quantity     `json:"solar_declination_rad"`
-	Albedo              Quantity     `json:"albedo"`
-	EarthIRWM2          Quantity     `json:"earth_ir_w_m2"`
-	BusLoadW            Quantity     `json:"bus_load_w"`
+	Note                string        `json:"note"`
+	Attitude            string        `json:"attitude"`
+	AttitudeMode        AttitudeMode  `json:"attitude_mode"`
+	ArrayPointing       ArrayPointing `json:"array_pointing"`
+	EarthRadiusM        Quantity      `json:"earth_radius_m"`
+	MuM3S2              Quantity      `json:"mu_m3_s2"`
+	J2                  Quantity      `json:"j2"`
+	SunSyncPeriodS      Quantity      `json:"sun_sync_period_s"`
+	SolarConstantWM2    Quantity      `json:"solar_constant_w_m2"`
+	SolarDeclinationRad Quantity      `json:"solar_declination_rad"`
+	Albedo              Quantity      `json:"albedo"`
+	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
+	BusLoadW            Quantity      `json:"bus_load_w"`
 }
 
 // AttitudeMode 是冻结的运动学模式词。它不是姿态控制输出，也不是六自由度状态。
 // Attitude 仍是假定的本体坐标 nadir_body_axes。Mode 选择法向如何写进那套坐标。
 type AttitudeMode struct {
+	Mode   string `json:"mode"`
+	Source string `json:"source"`
+	Note   string `json:"note"`
+}
+
+// ArrayPointing 是冻结的帆板指向词。它作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。
+// 它不是帆板驱动机构，也不是姿态控制律。body_fixed 继续使用存储法向。
+type ArrayPointing struct {
 	Mode   string `json:"mode"`
 	Source string `json:"source"`
 	Note   string `json:"note"`

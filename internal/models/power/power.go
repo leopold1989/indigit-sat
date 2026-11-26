@@ -6,14 +6,17 @@ package power
 import (
 	"fmt"
 
+	umath "github.com/leopold1989/indigit-sat/internal/math"
+	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 )
 
 // OrbitAverageWatts 对发表用的固定样本取轨道平均。地影样本的发电为 0。
 // 只统计 GeneratesPower 的表面，并且只使用其法向一侧。
-func OrbitAverageWatts(surfaces []geometry.Surface, est environment.Estimate, solarConstant float64) float64 {
-	got, err := OrbitAverageWattsN(surfaces, est, solarConstant, environment.SamplesPerOrbit)
+// pointing 是冻结的帆板指向词。body_fixed 使用已经写进假定 nadir_body_axes 的存储法向。
+func OrbitAverageWatts(surfaces []geometry.Surface, est environment.Estimate, solarConstant float64, pointing string) float64 {
+	got, err := OrbitAverageWattsN(surfaces, est, solarConstant, environment.SamplesPerOrbit, pointing)
 	if err != nil {
 		return 0
 	}
@@ -22,9 +25,12 @@ func OrbitAverageWatts(surfaces []geometry.Surface, est environment.Estimate, so
 
 // OrbitAverageWattsN 用调用方给出的一轨样本数做同一平均。
 // samples 小于 1 时返回错误，不把空样本当成 0 瓦的已接受结果。
-func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, solarConstant float64, samples int) (float64, error) {
+func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, solarConstant float64, samples int, pointing string) (float64, error) {
 	if samples < 1 {
 		return 0, fmt.Errorf("样本数必须为正")
+	}
+	if _, err := arraypoint.IncidenceNormal(pointing, true, umath.Vec3{Y: 1}, environment.SunDirection(0, 0)); err != nil {
+		return 0, err
 	}
 	sum := 0.0
 	for i := 0; i < samples; i++ {
@@ -37,7 +43,11 @@ func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, s
 			if !surface.GeneratesPower {
 				continue
 			}
-			cos := surface.Normal.Dot(sun)
+			normal, err := arraypoint.IncidenceNormal(pointing, true, surface.Normal, sun)
+			if err != nil {
+				return 0, err
+			}
+			cos := normal.Dot(sun)
 			if cos <= 0 {
 				continue
 			}
