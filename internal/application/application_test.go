@@ -1916,6 +1916,221 @@ func TestArrayPackingFactorKeepsEclipseJoulesOnSchemeB(t *testing.T) {
 	assertWatched(t, cmp)
 }
 
+func TestSolarDeclinationOnSchemeA(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-solar-declination.json")
+	schemeB, _ := load(t, "../../configs/schemes/scheme-b.json")
+	if base.Assumptions.SolarDeclinationRad.Value != 0 || schemeB.Assumptions.SolarDeclinationRad.Value != 0 || other.Assumptions.SolarDeclinationRad.Value != 0.4 {
+		t.Fatalf("赤纬 = %g %g %g", base.Assumptions.SolarDeclinationRad.Value, schemeB.Assumptions.SolarDeclinationRad.Value, other.Assumptions.SolarDeclinationRad.Value)
+	}
+	if base.Assumptions.SolarDeclinationRad.Unit != "rad" || other.Assumptions.SolarDeclinationRad.Unit != "rad" || base.Assumptions.SolarDeclinationRad.Source != core.SourceAssumed || other.Assumptions.SolarDeclinationRad.Source != core.SourceAssumed {
+		t.Fatal("赤纬的单位或来源不是 rad / assumed")
+	}
+	if base.Orbit.AltitudeM.Value != other.Orbit.AltitudeM.Value || base.Orbit.NodalLocalTimeH.Value != other.Orbit.NodalLocalTimeH.Value || base.Assumptions.AttitudeMode != other.Assumptions.AttitudeMode || base.Assumptions.ArrayPointing != other.Assumptions.ArrayPointing {
+		t.Fatal("对照改动了高度、LTAN、姿态或帆板指向")
+	}
+	measured := other
+	measured.Assumptions.SolarDeclinationRad.Source = core.SourceMeasured
+	if _, err := DeriveSingleFactor(base, measured, FactorSolarDeclination); err == nil {
+		t.Fatal("来源类别不一致时不应只改赤纬")
+	}
+	degrees := other
+	degrees.Assumptions.SolarDeclinationRad.Unit = "deg"
+	if _, err := DeriveSingleFactor(base, degrees, FactorSolarDeclination); err == nil {
+		t.Fatal("单位不一致时不应只改赤纬")
+	}
+	same := other
+	same.Assumptions.SolarDeclinationRad.Value = 0
+	if _, err := DeriveSingleFactor(base, same, FactorSolarDeclination); err == nil {
+		t.Fatal("赤纬没有变化时不应派生")
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiny := other
+	tiny.Assumptions.SolarDeclinationRad.Value = 1e-4
+	tinyDerived, err := DeriveSingleFactor(base, tiny, FactorSolarDeclination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinySum, err := CanonicalSource(tinyDerived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinyResult, err := Run(tinyDerived, tinySum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CompareDerived(base, tiny, tinyDerived, baseResult, tinyResult, FactorSolarDeclination); err == nil {
+		t.Fatal("发电、功率裕度、温度、日照分数和地影时长都没有可读差时不应发表赤纬对照")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorSolarDeclination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Assumptions.SolarDeclinationRad.Value != 0.4 || derived.Orbit.AltitudeM != base.Orbit.AltitudeM || derived.Orbit.NodalLocalTimeH.Value != base.Orbit.NodalLocalTimeH.Value || derived.Assumptions.AttitudeMode != base.Assumptions.AttitudeMode || derived.Assumptions.ArrayPointing != base.Assumptions.ArrayPointing {
+		t.Fatal("派生方案改动了赤纬以外的轨道或姿态")
+	}
+	if derived.SolarArrays[0] != base.SolarArrays[0] || derived.Radiators[0] != base.Radiators[0] {
+		t.Fatal("派生方案改动了帆板或散热面")
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorSolarDeclination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != SolarDeclinationPath || !slices.Equal(cmp.Changed, []string{SolarDeclinationPath}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if cell(true, generation.A) != "43.728951" || cell(true, generation.B) != "42.489233" || cell(true, generation.Diff) != "-1.239718" || generation.Marking != "simulated" {
+		t.Fatalf("发电 = %s %s %s", cell(true, generation.A), cell(true, generation.B), cell(true, generation.Diff))
+	}
+	if cell(true, margin.A) != "13.728951" || cell(true, margin.B) != "12.489233" || cell(true, margin.Diff) != "-1.239718" || margin.Marking != "simulated" {
+		t.Fatalf("功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
+	}
+	sun := mustCompare(t, cmp.Rows, "illumination_sunlit_fraction")
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if sun.Diff != 0 || duration.Diff != 0 || sun.A != 1 || duration.A != 0 {
+		t.Fatalf("方案 A 的日照分数 %g %g，地影时长 %g %g", sun.A, sun.Diff, duration.A, duration.Diff)
+	}
+	if slices.Contains(cmp.UnchangedQuantities, "illumination_sunlit_fraction") || slices.Contains(cmp.UnchangedQuantities, "eclipse_duration_s") || slices.Contains(cmp.UnchangedQuantities, "orbit_altitude_m") || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
+		t.Fatalf("差值为 0 的日照、地影、高度或合成负载被改写成不变: %v", cmp.UnchangedQuantities)
+	}
+	bus := mustCompare(t, cmp.Auxiliary, "bus_load_w")
+	if bus.Diff != 0 || bus.A != 30 || bus.Marking != "simulated" {
+		t.Fatalf("合成负载 = %+v", bus)
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if cell(true, low.A) != "372.353197" || cell(true, low.B) != "371.232818" || cell(true, low.Diff) != "-1.120379" {
+		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
+	}
+	if cell(true, high.A) != "375.191071" || cell(true, high.B) != "377.106795" || cell(true, high.Diff) != "1.915725" {
+		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
+	}
+	wantUnchanged := []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
+		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
+	}
+	for _, name := range wantUnchanged {
+		row := mustEclipse(t, cmp.Eclipse, name)
+		if row.Diff != 0 || row.Unit != "J" || row.Marking != "simulated" {
+			t.Fatalf("%s = %+v", name, row)
+		}
+	}
+	assertWatched(t, cmp)
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.solar_declination_rad.value",
+		"changed_inputs: assumptions.solar_declination_rad.value",
+		"derived_factor: solar_declination",
+		"derived_base: scheme-a",
+		"derived_other: scheme-solar-declination",
+		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.489233\t-1.239718",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.489233\t-1.239718",
+		"value\tillumination_sunlit_fraction\t1\tsimulated\t1.000000\t1.000000\t0.000000",
+		"value\teclipse_duration_s\ts\tsimulated\t0.000000\t0.000000\t0.000000",
+		"value\ttemperature_envelope_low_k\tK\tsimulated\t372.353197\t371.232818\t-1.120379",
+		"value\ttemperature_envelope_high_k\tK\tsimulated\t375.191071\t377.106795\t1.915725",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"不是精密星历，不是带日期的季节模型，也不引入历元",
+		"bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)",
+		"assumed solar_declination_rad in rad enters that existing beta mapping",
+		"scientific_status: unverified",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q", want)
+		}
+	}
+}
+
+func TestSolarDeclinationMovesEclipseJoulesOnSchemeB(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
+	other, _ := load(t, "../../configs/schemes/scheme-solar-declination.json")
+	derived, err := DeriveSingleFactor(base, other, FactorSolarDeclination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Orbit.AltitudeM.Value != base.Orbit.AltitudeM.Value || derived.Orbit.NodalLocalTimeH.Value != base.Orbit.NodalLocalTimeH.Value {
+		t.Fatal("方案 B 核对改动了高度或 LTAN")
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorSolarDeclination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	sun := mustCompare(t, cmp.Rows, "illumination_sunlit_fraction")
+	if cell(true, duration.A) != "2062.580341" || cell(true, duration.B) != "2053.036056" || cell(true, duration.Diff) != "-9.544285" {
+		t.Fatalf("地影时长 = %s %s %s", cell(true, duration.A), cell(true, duration.B), cell(true, duration.Diff))
+	}
+	if cell(true, sun.A) != "0.644458" || cell(true, sun.B) != "0.646103" || cell(true, sun.Diff) != "0.001645" {
+		t.Fatalf("日照分数 = %s %s %s", cell(true, sun.A), cell(true, sun.B), cell(true, sun.Diff))
+	}
+	if slices.Contains(cmp.UnchangedQuantities, "illumination_sunlit_fraction") || slices.Contains(cmp.UnchangedQuantities, "eclipse_duration_s") || slices.Contains(cmp.UnchangedQuantities, "orbit_altitude_m") || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
+		t.Fatalf("日照、地影、高度或合成负载被改写成不变: %v", cmp.UnchangedQuantities)
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	marginJ := mustEclipse(t, cmp.Eclipse, "eclipse_energy_margin_j")
+	if cell(true, loadJ.A) != "61877.410238" || cell(true, loadJ.B) != "61591.081691" || cell(true, loadJ.Diff) != "-286.328547" || slices.Contains(cmp.UnchangedQuantities, "eclipse_load_energy_j") {
+		t.Fatalf("地影抽取 = %s %s %s，不变量 %v", cell(true, loadJ.A), cell(true, loadJ.B), cell(true, loadJ.Diff), cmp.UnchangedQuantities)
+	}
+	if cell(true, marginJ.A) != "-18677.410238" || cell(true, marginJ.B) != "-18391.081691" || cell(true, marginJ.Diff) != "286.328547" {
+		t.Fatalf("地影余量 = %s %s %s", cell(true, marginJ.A), cell(true, marginJ.B), cell(true, marginJ.Diff))
+	}
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	usable := mustEclipse(t, cmp.Eclipse, "battery_usable_energy_j")
+	if genJ.Diff != 0 || usable.Diff != 0 || !slices.Contains(cmp.UnchangedQuantities, "eclipse_generation_energy_j") || !slices.Contains(cmp.UnchangedQuantities, "battery_usable_energy_j") {
+		t.Fatalf("地影发电 %g，可用能量 %g，不变量 %v", genJ.Diff, usable.Diff, cmp.UnchangedQuantities)
+	}
+	bus := mustCompare(t, cmp.Auxiliary, "bus_load_w")
+	if bus.Diff != 0 || bus.A != 30 {
+		t.Fatalf("两段负载相等时合成负载不应随日照分数改变: %+v", bus)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if cell(true, generation.A) != "10.774676" || cell(true, generation.B) != "11.423648" || cell(true, generation.Diff) != "0.648972" {
+		t.Fatalf("有地影时发电 = %s %s %s", cell(true, generation.A), cell(true, generation.B), cell(true, generation.Diff))
+	}
+	if cell(true, margin.A) != "-19.225324" || cell(true, margin.B) != "-18.576352" || cell(true, margin.Diff) != "0.648972" {
+		t.Fatalf("有地影时功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if cell(true, low.A) != "243.124013" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") {
+		t.Fatalf("有地影时温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
+	}
+	if cell(true, high.A) != "351.586066" || cell(true, high.B) != "353.241248" || cell(true, high.Diff) != "1.655182" || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
+	}
+	assertWatched(t, cmp)
+}
+
 func TestEclipseLoadChangesEclipseJoulesOnly(t *testing.T) {
 	base, baseHash := load(t, "../../configs/schemes/scheme-b.json")
 	other, _ := load(t, "../../configs/schemes/scheme-eclipse-load.json")

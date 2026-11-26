@@ -16,6 +16,7 @@ export const FACTOR_VIEWS = [
   { key: "radiator_emissivity", label: "散热发射率", title: "只改散热面红外发射率" },
   { key: "radiator_solar_absorptance", label: "太阳吸收率", title: "只改散热面太阳吸收率" },
   { key: "sunlit_load", label: "日照负载", title: "只改日照区间负载" },
+  { key: "solar_declination", label: "太阳赤纬", title: "只改假定太阳赤纬" },
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
