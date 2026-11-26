@@ -65,6 +65,7 @@ export const FIXTURE_COMMANDS = [
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator.json --factor radiator_area",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf",
 ] as const;

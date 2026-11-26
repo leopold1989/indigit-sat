@@ -68,30 +68,31 @@ type LedgerRow struct {
 // Comparison 是两个已运行方案的差值。Class 不是科学结论。
 // 派生字段只在单因素派生对照里填写。
 type Comparison struct {
-	Class             string
-	SingleFactor      string
-	Changed           []string
-	Rows              []Row
-	Auxiliary         []Row
-	Ledger            []LedgerRow
-	Eclipse           []EclipseRow
-	VerdictA          string
-	VerdictB          string
-	Notes             []string
-	A                 Result
-	B                 Result
-	SamplesPerOrbit   int
-	RefinementSamples int
-	SampleSpan        string
-	SampleFormula     string
-	SampleTimesSHA256 string
-	SamplePsiFirst    float64
-	SamplePsiLast     float64
-	Domains           []DomainLine
-	DerivedFactor     string
-	DerivedBase       string
-	DerivedOther      string
-	DerivedSource     string
+	Class               string
+	SingleFactor        string
+	Changed             []string
+	Rows                []Row
+	Auxiliary           []Row
+	Ledger              []LedgerRow
+	Eclipse             []EclipseRow
+	VerdictA            string
+	VerdictB            string
+	Notes               []string
+	A                   Result
+	B                   Result
+	SamplesPerOrbit     int
+	RefinementSamples   int
+	SampleSpan          string
+	SampleFormula       string
+	SampleTimesSHA256   string
+	SamplePsiFirst      float64
+	SamplePsiLast       float64
+	Domains             []DomainLine
+	DerivedFactor       string
+	DerivedBase         string
+	DerivedOther        string
+	DerivedSource       string
+	UnchangedQuantities []string
 }
 
 // Compare 列出物理输入差，并按 SAT-REQ-005 区分单因素和方案差值。
@@ -142,27 +143,35 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 	if err != nil {
 		return Comparison{}, err
 	}
+	var unchanged []string
+	if class == ClassSingleFactor && factor == "radiators[0].width_m" {
+		unchanged, err = unchangedRadiatorQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	return Comparison{
-		Class:             class,
-		SingleFactor:      factor,
-		Changed:           changed,
-		Rows:              rows,
-		Auxiliary:         aux,
-		Ledger:            book,
-		Eclipse:           eclipse,
-		VerdictA:          a.Eclipse.Verdict,
-		VerdictB:          b.Eclipse.Verdict,
-		Notes:             compareNotes(class, changed, a.Notes, b.Notes),
-		A:                 a,
-		B:                 b,
-		SamplesPerOrbit:   a.SamplesPerOrbit,
-		RefinementSamples: a.RefinementSamples,
-		SampleSpan:        a.SampleSpan,
-		SampleFormula:     a.SampleFormula,
-		SampleTimesSHA256: a.SampleTimesSHA256,
-		SamplePsiFirst:    a.SamplePsiFirst,
-		SamplePsiLast:     a.SamplePsiLast,
-		Domains:           a.Domains,
+		Class:               class,
+		SingleFactor:        factor,
+		Changed:             changed,
+		Rows:                rows,
+		Auxiliary:           aux,
+		Ledger:              book,
+		Eclipse:             eclipse,
+		VerdictA:            a.Eclipse.Verdict,
+		VerdictB:            b.Eclipse.Verdict,
+		Notes:               compareNotes(class, changed, a.Notes, b.Notes),
+		A:                   a,
+		B:                   b,
+		SamplesPerOrbit:     a.SamplesPerOrbit,
+		RefinementSamples:   a.RefinementSamples,
+		SampleSpan:          a.SampleSpan,
+		SampleFormula:       a.SampleFormula,
+		SampleTimesSHA256:   a.SampleTimesSHA256,
+		SamplePsiFirst:      a.SamplePsiFirst,
+		SamplePsiLast:       a.SamplePsiLast,
+		Domains:             a.Domains,
+		UnchangedQuantities: unchanged,
 	}, nil
 }
 
@@ -205,7 +214,7 @@ func classify(changed []string) (string, string) {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value"
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m"
 }
 
 func compareNotes(class string, changed, aNotes, bNotes []string) []string {
@@ -228,6 +237,8 @@ func compareNotes(class string, changed, aNotes, bNotes []string) []string {
 		notes = append(notes, "仅帆板指向发生变化，其余物理输入相同。发电使用姿态模式写进假定 nadir_body_axes 之后、再按帆板指向选出的法向。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "assumptions.battery.energy_capacity_j.value":
 		notes = append(notes, "仅蓄电池能量容量发生变化，其余物理输入相同。地影焦耳余量使用可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "radiators[0].width_m":
+		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一辐射器单节点稳态。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:
@@ -276,6 +287,52 @@ func changedInputs(a, b core.Scheme) ([]string, error) {
 	}
 	sort.Strings(changed)
 	return changed, nil
+}
+
+func unchangedRadiatorQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+	}
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少应保持不变的量 %s", name)
+		}
+		if diff != 0 {
+			return nil, fmt.Errorf("散热面积改变了不该随面积变化的量 %s", name)
+		}
+	}
+	return names, nil
+}
+
+func quantityDiff(name string, rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) (float64, bool) {
+	for _, row := range rows {
+		if row.Name == name {
+			return row.Diff, row.DiffPresent
+		}
+	}
+	for _, row := range aux {
+		if row.Name == name {
+			return row.Diff, row.DiffPresent
+		}
+	}
+	for _, row := range book {
+		if row.Name == name {
+			return row.Diff, row.DiffPresent
+		}
+	}
+	for _, row := range eclipse {
+		if row.Name == name {
+			return row.Diff, row.DiffPresent
+		}
+	}
+	return 0, false
 }
 
 func ignoreInput(path string) bool {

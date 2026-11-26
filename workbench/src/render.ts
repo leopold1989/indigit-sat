@@ -201,7 +201,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing, fixture.factors.battery_capacity), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing, fixture.factors.battery_capacity, fixture.factors.radiator_area), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,

@@ -51,13 +51,13 @@ export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   ];
 }
 
-export function factorSection(altitude: FactorFixture, ltan: FactorFixture, attitude: FactorFixture, arrayPointing: FactorFixture, battery: FactorFixture): HTMLElement {
+export function factorSection(altitude: FactorFixture, ltan: FactorFixture, attitude: FactorFixture, arrayPointing: FactorFixture, battery: FactorFixture, radiator: FactorFixture): HTMLElement {
   return h("section", { className: "panel", attrs: { id: "factors" } }, [
     h("div", { className: "heading" }, [
       h("div", {}, [
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
-        h("p", { text: "下面五份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。姿态模式只改变写进假定 nadir_body_axes 的法向。帆板指向只改发电表面在该坐标里的入射法向。蓄电池容量只改冻结的能量容量；地影焦耳余量因此变化，瓦特合计不加入这些焦耳。方案 A 的圆柱本影时长为 0，所以蓄电池单因素以方案 B 为初态。浏览器不重算发电，也不把容量乘可用比例。" }),
+        h("p", { text: "下面六份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。姿态模式只改变写进假定 nadir_body_axes 的法向。帆板指向只改发电表面在该坐标里的入射法向。蓄电池容量只改冻结的能量容量；地影焦耳余量因此变化，瓦特合计不加入这些焦耳。方案 A 的圆柱本影时长为 0，所以蓄电池单因素以方案 B 为初态。散热面积只改第一块散热面的 width_m，高度不变；温度包络因此变化。命令行若列出 unchanged_quantities，这些量的差值是 0，不是变化。浏览器不重算温度，不把宽度乘高度，也不重算发电或地影焦耳。" }),
       ]),
     ]),
     factorBlock("只改轨道高度", altitude),
@@ -65,7 +65,13 @@ export function factorSection(altitude: FactorFixture, ltan: FactorFixture, atti
     factorBlock("只改姿态模式", attitude),
     factorBlock("只改帆板指向", arrayPointing),
     factorBlock("只改蓄电池能量容量", battery),
+    factorBlock("只改散热面宽度", radiator),
   ]);
+}
+
+function unchangedMeta(text: string): HTMLElement[] {
+  if (text.length === 0) return [];
+  return [h("dt", { text: "unchanged_quantities" }), h("dd", { text })];
 }
 
 function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
@@ -85,6 +91,7 @@ function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
       h("dd", { text: changed }),
       h("dt", { text: "shared_sample_times" }),
       h("dd", { text: compare.sharedSampleTimes }),
+      ...unchangedMeta(compare.unchangedQuantities),
     ]),
     valueTable(compare),
     ledgerTable(compare),

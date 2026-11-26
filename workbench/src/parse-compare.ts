@@ -26,7 +26,7 @@ const REQUIRED_HEADER_KEYS = [
   "refinement_marking",
 ] as const;
 
-const OPTIONAL_HEADER_KEYS = ["derived_factor", "derived_base", "derived_other", "derived_source"] as const;
+const OPTIONAL_HEADER_KEYS = ["derived_factor", "derived_base", "derived_other", "derived_source", "unchanged_quantities"] as const;
 
 const HEADER_KEYS = new Set<string>([...REQUIRED_HEADER_KEYS, ...OPTIONAL_HEADER_KEYS]);
 
@@ -171,6 +171,7 @@ export function parseCompare(text: string): ParsedCompare {
     eclipseVerdictB: verdictB,
     refinement,
     notes,
+    unchangedQuantities: header.get("unchanged_quantities") ?? "",
   };
 }
 
