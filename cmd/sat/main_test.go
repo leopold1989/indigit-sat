@@ -441,6 +441,53 @@ func TestCompareArrayAreaFactor(t *testing.T) {
 	}
 }
 
+func TestCompareArrayCellEfficiencyFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-cell-efficiency.json",
+		"--factor", "array_cell_efficiency",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.cell_efficiency",
+		"changed_inputs: solar_arrays[0].cell_efficiency solar_arrays[1].cell_efficiency",
+		"derived_factor: array_cell_efficiency",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-cell-efficiency",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t58.305268\t14.576317",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t28.305268\t14.576317",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\ttemperature_envelope_low_k\tK\tsimulated\t372.353197\t364.804170\t-7.549027",
+		"value\ttemperature_envelope_high_k\tK\tsimulated\t375.191071\t367.818986\t-7.372085",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"不把发电余量当作热输入",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"domain\tpower\t",
+		"shared solar-array cell_efficiency",
+		"generation leftover is not a heat input",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
 func TestCompareEclipseLoadFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

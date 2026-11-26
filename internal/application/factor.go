@@ -18,6 +18,7 @@ const (
 	FactorRadiatorEmissivity       = "radiator_emissivity"
 	FactorRadiatorSolarAbsorptance = "radiator_solar_absorptance"
 	FactorArrayArea                = "array_area"
+	FactorArrayCellEfficiency      = "array_cell_efficiency"
 	FactorEclipseLoad              = "eclipse_load"
 	FactorSunlitLoad               = "sunlit_load"
 )
@@ -25,6 +26,10 @@ const (
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
 // 默认方案有两翼，两翼的 width_m 必须相同。changed_inputs 仍列出每一翼的 width_m。
 const ArrayWidthPath = "solar_arrays.width_m"
+
+// ArrayCellEfficiencyPath 是发电表面共同电池效率的授权路径。
+// 默认方案有两翼，两翼的 cell_efficiency 必须相同。changed_inputs 仍列出每一翼的 cell_efficiency。
+const ArrayCellEfficiencyPath = "solar_arrays.cell_efficiency"
 
 // readableKelvin 是温度单因素可以发表前，温度包络某一端的绝对差至少要达到的开尔文数。
 // radiator_area 与 radiator_emissivity 要求低值和高值都达到。radiator_solar_absorptance 要求低值或高值达到。
@@ -140,6 +145,14 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		for i := range derived.SolarArrays {
 			derived.SolarArrays[i].WidthM = other.SolarArrays[i].WidthM
 		}
+	case FactorArrayCellEfficiency:
+		if err := arrayCellEfficiencyFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
+		for i := range derived.SolarArrays {
+			derived.SolarArrays[i].CellEfficiency = other.SolarArrays[i].CellEfficiency
+		}
 	case FactorEclipseLoad:
 		if err := eclipseLoadFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -153,7 +166,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		derived.Assumptions.SunlitLoadW.Value = other.Assumptions.SunlitLoadW.Value
 		derived.Assumptions.SunlitLoadW.Note = other.Assumptions.SunlitLoadW.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、eclipse_load 或 sunlit_load")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、eclipse_load 或 sunlit_load")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -178,6 +191,10 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayWidthPaths(len(baseScheme.SolarArrays))) {
 			return Comparison{}, fmt.Errorf("派生对照不是单因素")
 		}
+	} else if factor == FactorArrayCellEfficiency {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayCellEfficiencyPaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
 	} else if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
 		return Comparison{}, fmt.Errorf("派生对照不是单因素")
 	}
@@ -198,6 +215,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorArrayArea {
 		if err := arrayGenerationMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorArrayCellEfficiency {
+		if err := arrayCellEfficiencyMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -262,6 +284,8 @@ func factorPath(factor string) string {
 		return RadiatorSolarAbsorptancePath
 	case FactorArrayArea:
 		return ArrayWidthPath
+	case FactorArrayCellEfficiency:
+		return ArrayCellEfficiencyPath
 	case FactorEclipseLoad:
 		return EclipseLoadPath
 	case FactorSunlitLoad:
@@ -391,6 +415,93 @@ func arrayWidthPaths(n int) []string {
 	}
 	slices.Sort(paths)
 	return paths
+}
+
+// arrayCellEfficiencyPaths 是每一翼 cell_efficiency 的路径，按对照分类使用的顺序排列。
+func arrayCellEfficiencyPaths(n int) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("solar_arrays[%d].cell_efficiency", i)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// arrayCellEfficiencyMoved 要求轨道平均发电和功率裕度都出现至少 1 W 的绝对差。
+// 四项地影焦耳必须差值为 0，并已列入 unchanged_quantities。
+// 温度包络差值为 0 时必须列入不变的量；有差值时留在对照表。
+func arrayCellEfficiencyMoved(cmp Comparison) error {
+	for _, name := range []string{"array_generation_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableWatt {
+			return fmt.Errorf("电池效率没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("电池效率不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if moved == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if moved != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
+}
+
+// arrayCellEfficiencyFactor 确认 other 只提供发电表面的新共同电池效率。
+// 无量纲，来源类别必须与初态相同。两翼效率必须相同，不是两个独立数值。
+// 装填因子、太阳吸收率、宽度、高度、厚度、法向和其余几何或光学属性保持初态。
+func arrayCellEfficiencyFactor(base, other core.Scheme) error {
+	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
+		return fmt.Errorf("没有发电表面，不能只改电池效率")
+	}
+	if len(base.SolarArrays) != len(other.SolarArrays) {
+		return fmt.Errorf("发电表面数量不一致，不能只改共同电池效率")
+	}
+	baseEfficiency := base.SolarArrays[0].CellEfficiency
+	otherEfficiency := other.SolarArrays[0].CellEfficiency
+	sawChange := false
+	sawSame := false
+	for i := range base.SolarArrays {
+		left := base.SolarArrays[i]
+		right := other.SolarArrays[i]
+		if left.CellEfficiency != baseEfficiency || right.CellEfficiency != otherEfficiency {
+			return fmt.Errorf("两翼电池效率不相同，不能改成两个独立数值")
+		}
+		if left.CellEfficiency == right.CellEfficiency {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		right.CellEfficiency = left.CellEfficiency
+		if left != right {
+			return fmt.Errorf("除发电表面的共同电池效率外还有几何或光学差异，不能只改电池效率")
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("电池效率没有变化")
+	}
+	if sawSame {
+		return fmt.Errorf("各翼电池效率必须一起改变，不能只改其中一翼")
+	}
+	return nil
 }
 
 // arrayGenerationMoved 要求轨道平均发电和功率裕度都出现可读差值。
