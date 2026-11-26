@@ -7,7 +7,7 @@
 - [交互原型](prototype/index.html)：浏览器打开即可，可切换系统/子系统/实验/证据，编辑假设参数及预演运行状态。
 - [视觉规范](DESIGN.md)：组件、布局，以及由该 HTML 原型演进的 TypeScript 浏览器工作台。
 - [需求草案](docs/REQUIREMENTS.md)、[总体架构](docs/ARCHITECTURE.md)、[数据合同](docs/DATA_CONTRACT.md)。
-- [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。
+- [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 

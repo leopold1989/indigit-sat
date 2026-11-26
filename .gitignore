@@ -7,3 +7,4 @@ node_modules/
 *.log
 *.tmp
 __pycache__/
+docs/references/.cache/
