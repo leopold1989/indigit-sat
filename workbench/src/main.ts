@@ -1,5 +1,7 @@
+import { mountAccess } from "./access-view.ts";
 import { mountGltf } from "./gltf-view.ts";
-import { loadDisplayFixture } from "./load-fixture.ts";
+import { loadDisplayFixture, publicUrl } from "./load-fixture.ts";
+import { parseAccessDocument } from "./parse-access.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
 import "./styles.css";
 
@@ -10,11 +12,32 @@ if (!(root instanceof HTMLElement)) {
 
 try {
   const fixture = await loadDisplayFixture();
-  const mounts = renderWorkbench(root, fixture);
-  for (const mount of mounts) {
+  const access = await loadAccess();
+  const view = renderWorkbench(root, fixture, access);
+  for (const mount of view.gltf) {
     void mountGltf(mount);
+  }
+  if (view.access && "doc" in access) {
+    void mountAccess(view.access, access.doc);
+  }
+  const hash = window.location.hash;
+  if (hash.length > 1) {
+    document.querySelector(hash)?.scrollIntoView();
   }
 } catch (error) {
   const message = error instanceof Error ? error.message : "无法读取显示夹具";
   renderLoadError(root, message);
+}
+
+async function loadAccess(): Promise<{ doc: ReturnType<typeof parseAccessDocument>; gltfUrl: string } | { error: string }> {
+  try {
+    const url = publicUrl("fixtures/imaging-access.json");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
+    const doc = parseAccessDocument(await response.json());
+    return { doc, gltfUrl: publicUrl(`fixtures/${doc.scheme_id}.gltf`) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "无法读取成像访问序列";
+    return { error: message };
+  }
 }

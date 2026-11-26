@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { parseAccessDocument } from "./parse-access.ts";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -509,6 +510,36 @@ expect(evidence.some((row) => row.item === "姿态模式" && row.mark === "assum
 expect(evidence.some((row) => row.item === "帆板指向" && row.mark === "assumed"), "帆板指向证据标记不对");
 expect(evidence.some((row) => row.mark === "公开登记"), "缺少公开登记行");
 expect(evidence.some((row) => row.item.startsWith("质量") && row.mark === "缺失"), "缺失项被填上了");
+expect(evidence.some((row) => row.item === "成像访问的目标、万向架限度和机动时长" && row.mark === "assumed"), "成像访问假定输入没有标成 assumed");
+expect(evidence.some((row) => row.item === "成像访问样本发电与功率裕度" && row.mark === "simulated"), "成像访问样本功率没有标成 simulated");
+expect(evidence.some((row) => row.item === "成像访问地面示意格网" && row.mark === "simulated"), "示意格网没有标成 simulated");
+expect(evidence.some((row) => row.item === "足迹分辨率" && row.mark === "缺失"), "足迹分辨率被写成了已验证的 GSD");
+
+const access = parseAccessDocument(JSON.parse(readFileSync(join(fixtures, "imaging-access.json"), "utf8")));
+expect(access.scheme_id === "scheme-b" && access.scientific_status === "unverified" && access.output_marking === "simulated", "成像访问夹具标记不对");
+expect(access.footprint_resolution === "missing", "成像访问夹具把足迹分辨率写成了数值");
+expect(access.lighting.geometry_reachable && access.lighting.lighting_poor && access.lighting.label.includes("光照差"), "成像访问应写明几何可达但光照差");
+expect(access.schematic_map.marking === "simulated" && access.schematic_map.note.includes("不是测量影像"), "示意格网说明不对");
+expect(Math.abs(access.summary.generation_change_w) > 0.2, "本体机动没有带来可读的发电变化");
+expect(access.summary.power_margin_change_w === access.summary.generation_change_w && access.summary.not_orbit_average_ledger, "样本裕度变化应等于发电变化，且不是轨道平均账本");
+const alongLimit = access.assumed.find((item) => item.name === "gimbal_limit_along_rad");
+const crossLimit = access.assumed.find((item) => item.name === "gimbal_limit_cross_rad");
+expect(alongLimit !== undefined && crossLimit !== undefined && alongLimit.source === "assumed" && crossLimit.source === "assumed", "万向架限度不是 assumed");
+const phases = new Set(access.samples.map((sample) => sample.phase));
+for (const phase of ["cruise_before", "slew_to_imaging", "settle", "slew_to_cruise", "cruise_after"]) {
+  expect(phases.has(phase), `成像访问缺少阶段 ${phase}`);
+}
+expect(access.beats.map((beat) => beat.id).join(",") === "wide,slew,settle,magnify,pullback", "成像访问不是五拍");
+expect(
+  access.samples.some((sample) => sample.phase === "settle" && sample.gimbal_saturated && sample.body_slew_rad > 0.05 && sample.body_boresight_separation_rad > 0.05),
+  "稳住时本体没有补足万向架，或视线与本体 +Z 重合",
+);
+for (const sample of access.samples) {
+  expect(alongLimit !== undefined && Math.abs(sample.gimbal_along_rad) <= alongLimit.value + 1e-9, "万向架沿迹角超出限度");
+  expect(crossLimit !== undefined && Math.abs(sample.gimbal_cross_rad) <= crossLimit.value + 1e-9, "万向架跨轨角超出限度");
+  expect(Math.abs(sample.sample_power_margin_w - (sample.sample_generation_w - sample.interval_load_w)) < 1e-6, "样本功率裕度与发表的发电、负载不一致");
+  expect(sample.not_orbit_average_ledger && sample.power_marking === "simulated", "样本功率标记不对");
+}
 expect(evidence.every((row) => row.mark === "公开登记" || row.mark === "assumed" || row.mark === "simulated" || row.mark === "缺失"), "证据标记超出允许的词");
 
 for (const [file, side] of [

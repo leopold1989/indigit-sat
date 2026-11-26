@@ -507,6 +507,81 @@ func TestMismatchedBusLoadRecordIsRejected(t *testing.T) {
 	}
 }
 
+func TestAccessCLIPublishesSequence(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "access.json")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"access",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		`"command": "sat access"`,
+		`"scientific_status": "unverified"`,
+		`"output_marking": "simulated"`,
+		`"scheme_id": "scheme-b"`,
+		`"node_kind": "ltan"`,
+		`"footprint_resolution": "missing"`,
+		`"source": "assumed"`,
+		"几何可达，但目标在地影里，光照差",
+		"not_orbit_average_ledger",
+		"no epoch",
+		"no 6-DOF integrator",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q", want)
+		}
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != text {
+		t.Fatal("写出的序列与 stdout 不一致")
+	}
+	committed, err := os.ReadFile("../../workbench/public/fixtures/imaging-access.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(committed) != text {
+		t.Fatal("workbench 显示夹具不是 sat access 的输出")
+	}
+}
+
+func TestAccessCLIRejectsWrongScheme(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "access.json")
+	if err := os.WriteFile(out, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"access",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatal("方案编号不一致时不应发表序列")
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "kept" {
+		t.Fatal("拒绝后改写了已有输出")
+	}
+}
+
 func TestEclipseLoadFactorRejectsZeroEclipse(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

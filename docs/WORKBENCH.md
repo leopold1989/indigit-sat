@@ -95,6 +95,14 @@
 
 加载实现在 [workbench/](../workbench/README.md)。本文仍是信息架构，不是那份实现，也不改写 `prototype/`，也不引入 FreeCAD、Blender 或 Python。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)、[#8](https://github.com/leopold1989/indigit-sat/issues/8) 与 [#9](https://github.com/leopold1989/indigit-sat/issues/9)。
 
+## 成像过境
+
+工作台有一节播放一次成像访问。数值、姿态、万向架角、视线、足迹和样本功率都来自 Go 的 `sat access` 序列。浏览器加载该方案已经导出的 glTF，把网格放到序列给出的位置和本体轴上。样本之间可以插值，用来把播放看顺；读数仍用已发表样本。插值不是第二套轨道、姿态或成像几何。
+
+五拍是序列里的播放日程：远景、机动、稳住、沿视线放大、拉回巡航。远景里的轨道弧用序列给出的地影旗着色。稳住一拍读出离底角和目标光照。若序列写明几何可达但光照差，界面照写。放大一拍只沿已发表的相机点移动，并画出示意格网。格网标记 simulated，不是测量影像。足迹分辨率保持缺失，不写成已验证的 GSD。
+
+若序列给出样本发电和样本功率裕度相对巡航姿态的变化，界面显示这组已发表的瓦特。它们不是轨道平均账本，界面不把它们加进 `power_margin_w`。目标位置、万向架限度和机动时长保持 assumed。科学状态保持未验证。这不是飞行运行控制台。写进这里不等于议题 [#34](https://github.com/leopold1989/indigit-sat/issues/34) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ## 本草案不规定的内容
 
 坐标与时间以 DATA_CONTRACT 的第一切片合同为准，本文不另写一套，也不规定求解步骤、步长、图的标尺或误差门槛。本文不替换 `prototype/`。实现见 `workbench/`，那份界面不是科学核对。Qt 不在本切片。变现不是这一层的内容。

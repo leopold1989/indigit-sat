@@ -7,6 +7,7 @@ package power
 
 import (
 	"fmt"
+	"math"
 
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
@@ -103,6 +104,30 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 func validatePointing(pointing string) error {
 	_, err := arraypoint.IncidenceNormal(pointing, true, umath.Vec3{Y: 1}, environment.SunDirection(0, 0))
 	return err
+}
+
+// InstantWatts 是一个 ψ 上的发电，单位 W。
+// 地影样本为 0。法向必须已经在假定的 nadir_body_axes 里。
+// 万向架不进入这里：只有调用方旋转后的本体法向会改变 body_fixed 的入射。
+func InstantWatts(surfaces []geometry.Surface, sun umath.Vec3, solarConstant float64, pointing string, inEclipse bool) (float64, error) {
+	if err := validatePointing(pointing); err != nil {
+		return 0, err
+	}
+	if !inEclipse && (!sun.Finite() || math.Abs(sun.Len()-1) > 1e-6) {
+		return 0, fmt.Errorf("太阳方向不是单位向量")
+	}
+	sum := 0.0
+	for _, surface := range surfaces {
+		watts, err := contributionW(surface, sun, solarConstant, pointing, inEclipse)
+		if err != nil {
+			return 0, err
+		}
+		sum += watts
+	}
+	if !umath.Finite(sum) {
+		return 0, fmt.Errorf("样本发电不是有限数")
+	}
+	return sum, nil
 }
 
 // contributionW 是一块表面在一个样本上的发电。地影样本贡献 0 W。

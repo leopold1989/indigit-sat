@@ -33,6 +33,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load > workbench/public/fixtures/compare-eclipse-load.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-emissivity.json --factor radiator_emissivity > workbench/public/fixtures/compare-radiator-emissivity.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load > workbench/public/fixtures/compare-sunlit-load.txt
+go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json --out workbench/public/fixtures/imaging-access.json
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf > workbench/public/fixtures/export-a.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
 ```
@@ -57,3 +58,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 日照负载 | `compare-sunlit-load.txt` | `--factor sunlit_load`，初态方案 B。锚点 `#factor-sunlit_load` |
 
 选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把日照负载与地影负载合成轨道平均负载，也不重算温度。
+
+## 成像过境
+
+`public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。页面锚点是 `#access`。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。

@@ -2,6 +2,8 @@ import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
 import { auditNodes, factorSection, quantitySheet } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
+import type { AccessDocument } from "./parse-access.ts";
+import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
 import {
   differenceIntro,
   displayCliNumber,
@@ -27,7 +29,11 @@ export function renderLoadError(root: HTMLElement, message: string): void {
   );
 }
 
-export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): GltfMount[] {
+export function renderWorkbench(
+  root: HTMLElement,
+  fixture: DisplayFixture,
+  access: { doc: AccessDocument; gltfUrl: string } | { error: string },
+): { gltf: GltfMount[]; access: AccessMount | null } {
   const compare = fixture.compare;
   const provenance = buildProvenance(fixture);
   const evidence = buildEvidence(fixture);
@@ -73,6 +79,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
       anchor("温度包络", "#temperature"),
       anchor("不变的量", "#unchanged"),
       anchor("单因素", "#factors"),
+      anchor("成像过境", "#access"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
       anchor("证据", "#evidence"),
@@ -87,7 +94,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
       h("p", { className: "side-title", text: "模型层级" }),
       modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
       modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、能量账本和地影焦耳收支来自 Go 命令行。"),
-      modelRow("刚体与姿态", "后续", "不在第一切片。没有编辑或求解入口。"),
+      modelRow("刚体与姿态", "演示", "成像过境只播放 Go 的本体姿态和万向架采样。不是姿态控制，也不是六自由度。"),
       modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
@@ -210,6 +217,8 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     ]),
   ]);
 
+  const accessSection = "doc" in access ? renderAccessSection(access.doc, access.gltfUrl) : { section: renderAccessError(access.error), mount: null };
+
   const footer = h("footer", { className: "footer" }, [
     h("span", { text: "数值来自 Go 命令行夹具。浏览器不求解。" }),
     h("span", { text: "SI · 第一切片 · prototype/ 仍是交互原型" }),
@@ -219,13 +228,13 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors), accessSection.section, geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
   );
 
-  return [mountA.mount, mountB.mount];
+  return { gltf: [mountA.mount, mountB.mount], access: accessSection.mount };
 }
 
 function schemeCard(
