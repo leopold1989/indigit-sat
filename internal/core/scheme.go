@@ -1,0 +1,129 @@
+// Package core 保存第一切片的不可变方案定义。
+// 它不读文件，也不做光照或温度估算。
+package core
+
+// 这些字符串是本切片的合同词，不是科学验收结论。
+const (
+	SchemaV0                   = "indigit-sat.scheme/v0"
+	ScientificStatusUnverified = "unverified"
+	OutputMarkingSimulated     = "simulated"
+	NodeKindPending            = "pending"
+	AttitudeNadirBodyAxes      = "nadir_body_axes"
+	ThermalExposed             = "exposed"
+	ThermalOccluded            = "occluded"
+	SourceOfficialSpec         = "official_spec"
+	SourceMeasured             = "measured"
+	SourceCalibrated           = "calibrated"
+	SourceEstimated            = "estimated"
+	SourceAssumed              = "assumed"
+	EstimateModelID            = "sso-trade-estimate/v0"
+	GltfModelID                = "scheme-gltf/v0"
+)
+
+// Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
+// 导出的网格只是它的显示副本。
+type Scheme struct {
+	Schema           string       `json:"schema"`
+	ID               string       `json:"id"`
+	Name             string       `json:"name"`
+	Note             string       `json:"note"`
+	ScientificStatus string       `json:"scientific_status"`
+	OutputMarking    string       `json:"output_marking"`
+	Orbit            Orbit        `json:"orbit"`
+	Assumptions      Assumptions  `json:"assumptions"`
+	Body             Body         `json:"body"`
+	SolarArrays      []SolarArray `json:"solar_arrays"`
+	Radiators        []Radiator   `json:"radiators"`
+}
+
+// Quantity 是带单位和来源的标量。缺字段由校验拒绝，不用零值顶上。
+type Quantity struct {
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit"`
+	Source string  `json:"source"`
+}
+
+// Orbit 只含本切片要对照的两项轨道输入。
+type Orbit struct {
+	AltitudeM       Quantity       `json:"altitude_m"`
+	NodalLocalTimeH NodalLocalTime `json:"nodal_local_time_h"`
+}
+
+// NodalLocalTime 的节点种类在 SAT-REQ-001 冻结前只能是 pending。
+type NodalLocalTime struct {
+	Value    float64 `json:"value"`
+	Unit     string  `json:"unit"`
+	Source   string  `json:"source"`
+	NodeKind string  `json:"node_kind"`
+	Note     string  `json:"note"`
+}
+
+// Assumptions 是估算用的设计假设。它们不是测量，也不是已验收的环境合同。
+type Assumptions struct {
+	Note                string   `json:"note"`
+	Attitude            string   `json:"attitude"`
+	EarthRadiusM        Quantity `json:"earth_radius_m"`
+	MuM3S2              Quantity `json:"mu_m3_s2"`
+	J2                  Quantity `json:"j2"`
+	SunSyncPeriodS      Quantity `json:"sun_sync_period_s"`
+	SolarConstantWM2    Quantity `json:"solar_constant_w_m2"`
+	SolarDeclinationRad Quantity `json:"solar_declination_rad"`
+	Albedo              Quantity `json:"albedo"`
+	EarthIRWM2          Quantity `json:"earth_ir_w_m2"`
+	BusLoadW            Quantity `json:"bus_load_w"`
+}
+
+// Body 是长方体本体。六个面的法向由面名决定，不在文件里另写一套。
+type Body struct {
+	SizeM SizeM      `json:"size_m"`
+	Faces []BodyFace `json:"faces"`
+}
+
+// SizeM 的单位字段必须是 m。
+type SizeM struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Z      float64 `json:"z"`
+	Unit   string  `json:"unit"`
+	Source string  `json:"source"`
+}
+
+// BodyFace 记录光学和热属性。ThermalRole 为 occluded 时，估算不把它算进吸收。
+type BodyFace struct {
+	Name             string  `json:"name"`
+	SolarAbsorptance float64 `json:"solar_absorptance"`
+	IREmissivity     float64 `json:"ir_emissivity"`
+	ThermalRole      string  `json:"thermal_role"`
+	Source           string  `json:"source"`
+}
+
+// SolarArray 是单面帆板。发电只使用 normal_body 那一面。
+// 宽、高、厚和中心都使用 length_unit，本切片只接受 m。
+type SolarArray struct {
+	Name             string     `json:"name"`
+	LengthUnit       string     `json:"length_unit"`
+	WidthM           float64    `json:"width_m"`
+	HeightM          float64    `json:"height_m"`
+	ThicknessM       float64    `json:"thickness_m"`
+	NormalBody       [3]float64 `json:"normal_body"`
+	CenterBodyM      [3]float64 `json:"center_body_m"`
+	SolarAbsorptance float64    `json:"solar_absorptance"`
+	IREmissivity     float64    `json:"ir_emissivity"`
+	CellEfficiency   float64    `json:"cell_efficiency"`
+	PackingFactor    float64    `json:"packing_factor"`
+	Source           string     `json:"source"`
+}
+
+// Radiator 是散热面。温度包络只使用这些面的发射率面积，不是有限元网格。
+type Radiator struct {
+	Name             string     `json:"name"`
+	LengthUnit       string     `json:"length_unit"`
+	WidthM           float64    `json:"width_m"`
+	HeightM          float64    `json:"height_m"`
+	ThicknessM       float64    `json:"thickness_m"`
+	NormalBody       [3]float64 `json:"normal_body"`
+	CenterBodyM      [3]float64 `json:"center_body_m"`
+	SolarAbsorptance float64    `json:"solar_absorptance"`
+	IREmissivity     float64    `json:"ir_emissivity"`
+	Source           string     `json:"source"`
+}

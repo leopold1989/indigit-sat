@@ -25,16 +25,17 @@ flowchart TD
 
 ## 分层与拟议文件目录
 
-仓库根目录已有 Go module（`go.mod`），工具链锁定为 Go 1.27.4。`workbench/` 目前只有 TypeScript 7.0.2 与 ESLint 10.15.0 的版本锁定，没有界面实现。`cmd/` 与 `internal/` 尚未创建。当前界面仍在 `prototype/`。第一切片的操作台分区见 `docs/WORKBENCH.md`。
+仓库根目录已有 Go module（`go.mod`），语言版本锁定为 Go 1.27.4。`workbench/` 目前只有 TypeScript 7.0.2 与 ESLint 10.15.0 的版本锁定，没有界面实现。`cmd/sat` 与 `internal/` 已放置第一切片：未验证的方案估算、两方案差值和 glTF 导出。当前界面仍在 `prototype/`。第一切片的操作台分区见 `docs/WORKBENCH.md`。
 
 | 层 | 拟议目录 | 职责 |
 |---|---|---|
-| 数学/公共基础 | internal/math/ | 类型、单位、有限性、参考系及合约 |
-| 核心 | internal/core/ | 状态、端口、组件注册、积分与事件；不依赖界面或数据文件格式。主数值路径只在此 Go 核心 |
-| 环境与时间 | internal/models/environment/ | 根据批准合同接入环境及参考时标；具体科学模型待文献 |
-| 系统模型 | internal/models/attitude/、internal/models/power/、internal/models/thermal/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量 |
+| 数学/公共基础 | internal/math/ | 第一切片只有向量和有限性检查。参考系合同仍待阶段 B |
+| 核心 | internal/core/ | 第一切片保存可冻结方案、单位与来源校验，以及规范 JSON 的冻结身份。不读文件，不做光照或温度估算。积分与事件仍待后续 |
+| 环境与时间 | internal/models/environment/ | 根据批准合同接入环境及参考时标。第一切片只有未验证的圆轨道估算；具体科学模型待文献 |
+| 几何 | internal/models/geometry/ | 带单位的本体、帆板、散热面。权威几何是这些参数，不是导出的网格 |
+| 系统模型 | internal/models/attitude/、internal/models/power/、internal/models/thermal/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量。第一切片的电源和热是未验证估算，姿态控制尚未实现 |
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较 |
-| 适配 | internal/adapters/ | 数据文件解析与报告转换、输入来源映射；外部库依赖在接口层 |
+| 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
 | CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心 |
 | 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint；订阅不可变已接受状态并编辑草稿。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
 | 测试 | 各 Go 包内 `*_test.go`；跨包复算夹具可放 tests/ | 解析基准、模型契约、步长细化、失败原子性、数据来源、独立对照 |
@@ -53,7 +54,9 @@ flowchart TD
 
 已确认基线：物理核心、命令行和可复算/可回放实验使用 Go；浏览器工作台继续使用 TypeScript，并以 ESLint 检查，由当前 prototype/ 的 HTML 界面演进而来。主数值求解路径放在 Go。C++20、CMake/CTest 与 Qt 6 不再作为拟议基线。Qt 若采用，仅为可选且延后的界面，不是主工作台，也不进入核心目录。
 
-开发工具链已锁定：Go 1.27.4（`go.mod` 的 `toolchain go1.27.4`），TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json`）。2026-11-26 分别取自 go.dev 当前稳定版与 npm dist-tag `latest`。第三方模型、几何工具和 GPU 计算接口仍须先核实许可证和复现实验。当前交互原型使用原生 HTML/CSS/JavaScript 与原创示意图，无运行时依赖；它是工作台的界面来源，不是数值核心。物理核心和命令行求解尚未编写。
+开发工具链已锁定：Go 1.27.4（`go.mod` 的 `go 1.27.4`），TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。2026-11-26 分别取自 go.dev 当前稳定版与 npm dist-tag `latest`。第三方模型、几何工具和 GPU 计算接口仍须先核实许可证和复现实验。当前交互原型使用原生 HTML/CSS/JavaScript 与原创示意图，无运行时依赖；它是工作台的界面来源，不是数值核心。
+
+几何路线见议题 #11。权威几何是带单位的冻结参数。Go 导出 glTF，供日后 Three.js 显示。不引入 FreeCAD、Blender 或 Python 运行时。`.blend` 与 Three.js 场景图都不是权威。第一切片的估算和网格保持未验证；计算值标记为 simulated。拒绝输入时不写出网格或差值。
 
 ## 首批验证原则
 

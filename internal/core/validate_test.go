@@ -1,0 +1,106 @@
+package core
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"testing"
+)
+
+func TestExampleSchemeValidAndReplayable(t *testing.T) {
+	raw := readExample(t, "../../configs/schemes/scheme-a.json")
+	s, err := decodeForTest(t, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+	id1, c1, err := Identity(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id2, c2, err := Identity(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id1 != id2 || !bytes.Equal(c1, c2) {
+		t.Fatal("同一方案的冻结身份应该相同")
+	}
+	again, err := decodeForTest(t, c1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id3, _, err := Identity(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id3 != id1 {
+		t.Fatalf("重新解析规范 JSON 后身份变化: %s %s", id1, id3)
+	}
+	if HashBytes(raw) == HashBytes(append(append([]byte{}, raw...), '\n')) {
+		t.Fatal("源文件多一个换行后，字节哈希仍应变化")
+	}
+}
+
+func TestRejectsFrozenNodeKindAndWrongUnit(t *testing.T) {
+	s := exampleScheme(t)
+	s.Orbit.NodalLocalTimeH.NodeKind = "ltan"
+	err := Validate(s)
+	var input *InputError
+	if !errors.As(err, &input) {
+		t.Fatalf("LTAN 应被拒绝，得到 %v", err)
+	}
+	s = exampleScheme(t)
+	s.Orbit.AltitudeM.Unit = "km"
+	if err := Validate(s); !errors.As(err, &input) {
+		t.Fatalf("km 应被拒绝，得到 %v", err)
+	}
+	s = exampleScheme(t)
+	s.ScientificStatus = "verified"
+	if err := Validate(s); err == nil {
+		t.Fatal("verified 不应被接受")
+	}
+	s = exampleScheme(t)
+	s.OutputMarking = "measured"
+	if err := Validate(s); err == nil {
+		t.Fatal("计算标记 measured 不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Orbit.AltitudeM.Source = SourceMeasured
+	if err := Validate(s); err != nil {
+		t.Fatalf("输入来源 measured 本身可以记录: %v", err)
+	}
+}
+
+func TestRejectsNonUnitNormal(t *testing.T) {
+	s := exampleScheme(t)
+	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}
+	if err := Validate(s); err == nil {
+		t.Fatal("未归一的法向应被拒绝")
+	}
+}
+
+func exampleScheme(t *testing.T) Scheme {
+	t.Helper()
+	s, err := decodeForTest(t, readExample(t, "../../configs/schemes/scheme-a.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func readExample(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func decodeForTest(t *testing.T, raw []byte) (Scheme, error) {
+	t.Helper()
+	// 测试直接走编码包，避免 core 依赖适配器。
+	return unmarshalScheme(raw)
+}

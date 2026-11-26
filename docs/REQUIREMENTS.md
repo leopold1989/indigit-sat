@@ -24,7 +24,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 物理核心、命令行和可复算/可回放实验的实现语言为 Go，对应路线图阶段 C。SAT-REQ-006 的主工作台为 TypeScript（ESLint），由 prototype/ 演进。C++20、CMake/CTest 与 Qt 6 不再作为拟议基线；Qt 可选且延后。上述选择不改变单位、端口、冻结配置、失败原子性和命令行复算等验收原则。
 
-开发版本锁定为 Go 1.27.4（仓库根 `go.mod` 的 `go` 与 `toolchain`）、TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json` 与 `package-lock.json`）。2026-11-26 读取：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版 go1.27.4；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日另有仍列为稳定的 Go 1.26.11，本仓库不并列锁定。这一锁定只约束工具链。物理核心、数值求解和工作台界面都尚未编写。
+开发版本锁定为 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）、TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json` 与 `package-lock.json`）。2026-11-26 读取：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版 go1.27.4；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日另有仍列为稳定的 Go 1.26.11，本仓库不并列锁定。Go 1.27.4 会去掉与 `go` 行相同的 `toolchain` 指令；保留该指令时，默认的 `go test` 在进入测试前退出，因此 `go.mod` 不重复写 `toolchain go1.27.4`。这一锁定只约束工具链。第一切片已有未验证估算、命令行差值和 glTF 导出。工作台界面尚未编写。这些输出不是科学验收。
 
 第一切片按 SAT-REQ-008 执行：Go 核心与命令行先完成可对照方案和两个方案的差值，TypeScript 工作台只呈现这一结果。信息架构草案见 docs/WORKBENCH.md。
 
@@ -49,6 +49,14 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 光照、地影、功率裕度和温度包络是待比较的量。定义、单位和计算合同留在阶段 B，与算法和误差门槛一并冻结。所有者描述该参数时，并列写了降交点地方时和缩写 LTAN。按通义，LTAN 是升交点地方时，LTDN 是降交点地方时。选用升交还是降交，由 SAT-REQ-001 的坐标与时间合同冻结。
 
 Go 核心先提供三件事：可对照的方案对象、冻结的单位与配置、一条运行两个方案并显示其差值的命令行。TypeScript 浏览器工作台只呈现这一对照，不在浏览器中放置主数值求解。姿态控制建模、CCSDS 交换和精密星历留待后续，不作为本切片的验收。
+
+### 几何与显示
+
+权威几何是 Go 核心里带单位、可冻结的参数化方案数据。以后若需要交换实体，可以另加 STEP。权威几何不是 `.blend`，也不是 Three.js 场景图。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
+
+Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF 或等价网格。TypeScript 工作台以后只用 Three.js 显示对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时。二者若使用，只作为后期的作者工具或演示；其 Python 脚本不进入 Go / TypeScript 主栈。
+
+本切片可以导出这种网格，并给出未验证估算。网格和估算都还不是科学核对。写进本节不等于议题关闭。
 
 并列运行两个方案并显示差值。要把差值归因于单一因素时，遵守 SAT-REQ-005：同一实验初态与输入，只修改一项授权参数，并在共享采样时刻比较。高度和节点地方时同时变化时，结果只作为方案差值；单因素归因按 SAT-REQ-005 分开对照。
 
