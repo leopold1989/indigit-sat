@@ -165,7 +165,7 @@ func classify(changed []string) (string, string) {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value"
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode"
 }
 
 func compareNotes(class string, changed, aNotes, bNotes []string) []string {
@@ -182,6 +182,8 @@ func compareNotes(class string, changed, aNotes, bNotes []string) []string {
 	switch {
 	case class == ClassNone:
 		notes = append(notes, "没有可比较的物理输入差。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "assumptions.attitude_mode.mode":
+		notes = append(notes, "仅姿态模式发生变化，其余物理输入相同。帆板入射使用写进假定 nadir_body_axes 的法向。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
 	case alt && node && len(changed) == 2:

@@ -4,20 +4,22 @@ package core
 
 // 这些字符串是本切片的合同词，不是科学验收结论。
 const (
-	SchemaV0                   = "indigit-sat.scheme/v0"
-	ScientificStatusUnverified = "unverified"
-	OutputMarkingSimulated     = "simulated"
-	NodeKindLTAN               = "ltan"
-	AttitudeNadirBodyAxes      = "nadir_body_axes"
-	ThermalExposed             = "exposed"
-	ThermalOccluded            = "occluded"
-	SourceOfficialSpec         = "official_spec"
-	SourceMeasured             = "measured"
-	SourceCalibrated           = "calibrated"
-	SourceEstimated            = "estimated"
-	SourceAssumed              = "assumed"
-	EstimateModelID            = "sso-trade-estimate/v0"
-	GltfModelID                = "scheme-gltf/v0"
+	SchemaV0                         = "indigit-sat.scheme/v0"
+	ScientificStatusUnverified       = "unverified"
+	OutputMarkingSimulated           = "simulated"
+	NodeKindLTAN                     = "ltan"
+	AttitudeNadirBodyAxes            = "nadir_body_axes"
+	AttitudeModeNadirPointing        = "nadir_pointing"
+	AttitudeModeVelocityRollToZenith = "velocity_roll_to_zenith"
+	ThermalExposed                   = "exposed"
+	ThermalOccluded                  = "occluded"
+	SourceOfficialSpec               = "official_spec"
+	SourceMeasured                   = "measured"
+	SourceCalibrated                 = "calibrated"
+	SourceEstimated                  = "estimated"
+	SourceAssumed                    = "assumed"
+	EstimateModelID                  = "sso-trade-estimate/v0"
+	GltfModelID                      = "scheme-gltf/v0"
 )
 
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
@@ -61,17 +63,26 @@ type NodalLocalTime struct {
 
 // Assumptions 是估算用的设计假设。它们不是测量，也不是已验收的环境合同。
 type Assumptions struct {
-	Note                string   `json:"note"`
-	Attitude            string   `json:"attitude"`
-	EarthRadiusM        Quantity `json:"earth_radius_m"`
-	MuM3S2              Quantity `json:"mu_m3_s2"`
-	J2                  Quantity `json:"j2"`
-	SunSyncPeriodS      Quantity `json:"sun_sync_period_s"`
-	SolarConstantWM2    Quantity `json:"solar_constant_w_m2"`
-	SolarDeclinationRad Quantity `json:"solar_declination_rad"`
-	Albedo              Quantity `json:"albedo"`
-	EarthIRWM2          Quantity `json:"earth_ir_w_m2"`
-	BusLoadW            Quantity `json:"bus_load_w"`
+	Note                string       `json:"note"`
+	Attitude            string       `json:"attitude"`
+	AttitudeMode        AttitudeMode `json:"attitude_mode"`
+	EarthRadiusM        Quantity     `json:"earth_radius_m"`
+	MuM3S2              Quantity     `json:"mu_m3_s2"`
+	J2                  Quantity     `json:"j2"`
+	SunSyncPeriodS      Quantity     `json:"sun_sync_period_s"`
+	SolarConstantWM2    Quantity     `json:"solar_constant_w_m2"`
+	SolarDeclinationRad Quantity     `json:"solar_declination_rad"`
+	Albedo              Quantity     `json:"albedo"`
+	EarthIRWM2          Quantity     `json:"earth_ir_w_m2"`
+	BusLoadW            Quantity     `json:"bus_load_w"`
+}
+
+// AttitudeMode 是冻结的运动学模式词。它不是姿态控制输出，也不是六自由度状态。
+// Attitude 仍是假定的本体坐标 nadir_body_axes。Mode 选择法向如何写进那套坐标。
+type AttitudeMode struct {
+	Mode   string `json:"mode"`
+	Source string `json:"source"`
+	Note   string `json:"note"`
 }
 
 // Body 是长方体本体。六个面的法向由面名决定，不在文件里另写一套。

@@ -139,6 +139,9 @@ func validateAssumptions(a Assumptions) error {
 	if a.Attitude != AttitudeNadirBodyAxes {
 		return reject("assumptions.attitude", "本切片只接受 nadir_body_axes")
 	}
+	if err := validateAttitudeMode(a.AttitudeMode); err != nil {
+		return err
+	}
 	checks := []struct {
 		path string
 		q    Quantity
@@ -170,6 +173,21 @@ func validateAssumptions(a Assumptions) error {
 	}
 	if a.EarthIRWM2.Value < 0 || a.BusLoadW.Value < 0 {
 		return reject("assumptions", "地球红外和负载不能为负")
+	}
+	return nil
+}
+
+func validateAttitudeMode(m AttitudeMode) error {
+	switch m.Mode {
+	case AttitudeModeNadirPointing, AttitudeModeVelocityRollToZenith:
+	default:
+		return reject("assumptions.attitude_mode.mode", "只能是 nadir_pointing 或 velocity_roll_to_zenith")
+	}
+	if err := requireSource("assumptions.attitude_mode.source", m.Source); err != nil {
+		return err
+	}
+	if strings.TrimSpace(m.Note) == "" {
+		return reject("assumptions.attitude_mode.note", "不能为空")
 	}
 	return nil
 }

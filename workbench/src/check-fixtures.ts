@@ -70,7 +70,7 @@ for (const name of SIMULATED_QUANTITIES) {
 }
 
 const phrases = ["circular SSO approximation", "no epoch", "assumed nadir_body_axes"];
-for (const model of ["environment", "geometry", "power", "thermal"]) {
+for (const model of ["environment", "geometry", "attitude", "power", "thermal"]) {
   const domain = parsed.domains.find((item) => item.model === model);
   expect(domain !== undefined, `缺少 ${model} 的适用域`);
   for (const phrase of phrases) {
@@ -95,10 +95,13 @@ expect(parsed.refinement.some((row) => row.name === "temperature_envelope_low_k"
 
 const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
 const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
+const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
+const attitudeOnly = parseCompare(attitudeText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
+expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -113,6 +116,21 @@ const ltanRow = ltanOnly.rows.find((item) => item.name === "nodal_local_time_h")
 expect(ltanAltitude?.difference.raw === "0.000000" && ltanRow?.difference.raw === "4.500000", "LTAN 单因素把高度也改了");
 expect(altitude.scientificStatus === "unverified" && ltanOnly.outputMarking === "simulated", "单因素对照的标记不对");
 expect(altitude.ledger.every((row) => row.marking === "simulated") && ltanOnly.ledger.every((row) => row.marking === "simulated"), "单因素账本不是 simulated");
+expect(attitudeOnly.differenceClass === "single_factor" && attitudeOnly.singleFactor === "assumptions.attitude_mode.mode" && JSON.stringify(attitudeOnly.changedInputs) === JSON.stringify(["assumptions.attitude_mode.mode"]), "姿态对照不是单因素");
+expect(attitudeOnly.derivedFactor === "attitude" && attitudeOnly.derivedBase === "scheme-a" && attitudeOnly.derivedOther === "scheme-attitude" && attitudeOnly.derivedSource === "canonical_bytes", "姿态派生说明不对");
+expect(attitudeOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "姿态单因素没有使用主对照的同一组样本时刻");
+expect(attitudeOnly.scientificStatus === "unverified" && attitudeOnly.outputMarking === "simulated", "姿态对照的标记不对");
+expect(attitudeOnly.ledger.every((row) => row.marking === "simulated"), "姿态账本不是 simulated");
+const attitudeAltitude = attitudeOnly.rows.find((item) => item.name === "orbit_altitude_m");
+const attitudeLtan = attitudeOnly.rows.find((item) => item.name === "nodal_local_time_h");
+const attitudeSun = attitudeOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
+const attitudeEclipse = attitudeOnly.rows.find((item) => item.name === "eclipse_duration_s");
+expect(attitudeAltitude?.difference.raw === "0.000000" && attitudeLtan?.difference.raw === "0.000000", "姿态单因素改了轨道输入");
+expect(attitudeSun?.difference.raw === "0.000000" && attitudeEclipse?.difference.raw === "0.000000", "姿态模式改变了光照或地影");
+const attitudeGeneration = attitudeOnly.ledger.find((item) => item.name === "array_generation_w");
+const attitudeMargin = attitudeOnly.ledger.find((item) => item.name === "power_margin_w");
+expect(attitudeGeneration?.role === "power_port" && attitudeGeneration.sign === "positive_supply" && attitudeGeneration.difference.present && attitudeGeneration.difference.raw !== "0.000000", "姿态模式没有改变账本发电");
+expect(attitudeMargin?.role === "system_total" && attitudeMargin.difference.raw === attitudeGeneration?.difference.raw, "姿态模式的功率裕度差不是发电差");
 
 const ltan = parsed.rows.find((item) => item.name === "nodal_local_time_h");
 expect(ltan?.marking === "ltan", "节点地方时标记不是 ltan");
@@ -141,6 +159,7 @@ for (const [id, textKey, side] of [
 
 const provenance = buildProvenance(fixture);
 expect(provenance.some((item) => item.label === "升交点地方时 LTAN" && item.valueText.includes("node_kind ltan") && item.source === "assumed"), "LTAN 追溯不是 ltan / assumed");
+expect(provenance.some((item) => item.label === "姿态模式" && item.valueText.includes("nadir_pointing") && item.source === "assumed"), "姿态模式追溯不是 nadir_pointing / assumed");
 expect(provenance.filter((item) => item.label === "地球半径").every((item) => item.source === "assumed"), "地球半径来源不是 assumed");
 expect(provenance.every((item) => item.uncertainty === "缺失"), "不确定度未知时必须保持缺失");
 expect(provenance.every((item) => item.frozenState === "已冻结" && item.frozenIdentity.includes("sha256:")), "冻结身份没有从命令行带上");
@@ -153,6 +172,7 @@ expect(evidence.some((row) => row.item === "光照" && row.mark === "simulated")
 expect(evidence.some((row) => row.item === "能量/功率账本" && row.mark === "simulated"), "账本证据不是 simulated");
 expect(evidence.some((row) => row.item === "一轨采样与时间细化" && row.mark === "simulated"), "时间细化证据不是 simulated");
 expect(evidence.some((row) => row.item.startsWith("升交点地方时") && row.mark === "assumed"), "LTAN 证据标记不对");
+expect(evidence.some((row) => row.item === "姿态模式" && row.mark === "assumed"), "姿态模式证据标记不对");
 expect(evidence.some((row) => row.mark === "公开登记"), "缺少公开登记行");
 expect(evidence.some((row) => row.item.startsWith("质量") && row.mark === "缺失"), "缺失项被填上了");
 expect(evidence.every((row) => row.mark === "公开登记" || row.mark === "assumed" || row.mark === "simulated" || row.mark === "缺失"), "证据标记超出允许的词");

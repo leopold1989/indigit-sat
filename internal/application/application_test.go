@@ -72,6 +72,11 @@ func TestTwoSchemeDifferenceIsNotSingleFactor(t *testing.T) {
 	if cmp.Class != ClassScheme {
 		t.Fatalf("分类 = %s，变化 = %v", cmp.Class, cmp.Changed)
 	}
+	for _, path := range cmp.Changed {
+		if strings.Contains(path, "attitude") {
+			t.Fatalf("方案 A 与方案 B 的姿态应当相同: %v", cmp.Changed)
+		}
+	}
 	text := FormatCompare(cmp)
 	for _, want := range []string{
 		"scientific_status: unverified",
@@ -288,6 +293,88 @@ func TestDerivedFactorsAreSingleFactor(t *testing.T) {
 	if _, err := DeriveSingleFactor(base, other, "both"); err == nil {
 		t.Fatal("未授权参数不应派生")
 	}
+	if _, err := DeriveSingleFactor(base, other, FactorAttitude); err == nil {
+		t.Fatal("两份示例方案的姿态模式相同，不应派生")
+	}
+}
+
+func TestAttitudeModeChangesOnlyTheLedgerGeneration(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-attitude.json")
+	if base.Assumptions.AttitudeMode.Mode != "nadir_pointing" || other.Assumptions.AttitudeMode.Mode != "velocity_roll_to_zenith" {
+		t.Fatalf("模式 = %s %s", base.Assumptions.AttitudeMode.Mode, other.Assumptions.AttitudeMode.Mode)
+	}
+	if base.Assumptions.Attitude != "nadir_body_axes" || other.Assumptions.Attitude != base.Assumptions.Attitude {
+		t.Fatal("替代模式离开了假定的 nadir_body_axes")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorAttitude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorAttitude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != "assumptions.attitude_mode.mode" || !slices.Equal(cmp.Changed, []string{"assumptions.attitude_mode.mode"}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	if !slices.Equal(baseResult.SampleTimes, derivedResult.SampleTimes) {
+		t.Fatal("姿态单因素没有共享采样时刻")
+	}
+	for _, name := range []string{"orbit_altitude_m", "nodal_local_time_h", "illumination_sunlit_fraction", "eclipse_duration_s"} {
+		row := mustCompare(t, cmp.Rows, name)
+		if !row.DiffPresent || row.Diff != 0 {
+			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
+		}
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if generation.Marking != "simulated" || margin.Marking != "simulated" {
+		t.Fatalf("账本标记 = %s %s", generation.Marking, margin.Marking)
+	}
+	if !generation.DiffPresent || !margin.DiffPresent {
+		t.Fatal("发电或功率裕度差值缺失")
+	}
+	if math.Abs(generation.Diff) <= 1 {
+		t.Fatalf("姿态模式没有在账本上形成可见的发电差: %g", generation.Diff)
+	}
+	if math.Abs(generation.Diff-margin.Diff) > 1e-9 {
+		t.Fatalf("功率裕度差 %g 与发电差 %g 不一致", margin.Diff, generation.Diff)
+	}
+	if generation.A <= generation.B {
+		t.Fatalf("天底指向发电 %g 没有高于固定滚转 %g", generation.A, generation.B)
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"derived_factor: attitude",
+		"derived_base: scheme-a",
+		"derived_other: scheme-attitude",
+		"derived_source: canonical_bytes",
+		"changed_inputs: assumptions.attitude_mode.mode",
+		"仅姿态模式发生变化",
+		"velocity_roll_to_zenith",
+		"nadir_pointing",
+		"scientific_status: unverified",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"不是姿态控制，也不是六自由度",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
 }
 
 func derivedIdentity(t *testing.T, s core.Scheme) string {
@@ -328,6 +415,17 @@ func mustRow(t *testing.T, rows []Marked, name string) float64 {
 	}
 	t.Fatalf("缺少 %s", name)
 	return 0
+}
+
+func mustLedgerCompare(t *testing.T, rows []LedgerRow, name string) LedgerRow {
+	t.Helper()
+	for _, row := range rows {
+		if row.Name == name {
+			return row
+		}
+	}
+	t.Fatalf("缺少账本行 %s", name)
+	return LedgerRow{}
 }
 
 func mustCompare(t *testing.T, rows []Row, name string) Row {

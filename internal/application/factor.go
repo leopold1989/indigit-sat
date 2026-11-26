@@ -9,6 +9,7 @@ import (
 const (
 	FactorAltitude = "altitude"
 	FactorLTAN     = "ltan"
+	FactorAttitude = "attitude"
 )
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
@@ -33,8 +34,20 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 			return core.Scheme{}, fmt.Errorf("升交点地方时没有变化")
 		}
 		derived.Orbit.NodalLocalTimeH.Value = other.Orbit.NodalLocalTimeH.Value
+	case FactorAttitude:
+		if other.Assumptions.Attitude != base.Assumptions.Attitude {
+			return core.Scheme{}, fmt.Errorf("本体坐标不一致，不能只改姿态模式")
+		}
+		if other.Assumptions.AttitudeMode.Source != base.Assumptions.AttitudeMode.Source {
+			return core.Scheme{}, fmt.Errorf("姿态模式的来源类别不一致，不能只改模式词")
+		}
+		if other.Assumptions.AttitudeMode.Mode == base.Assumptions.AttitudeMode.Mode {
+			return core.Scheme{}, fmt.Errorf("姿态模式没有变化")
+		}
+		derived.Assumptions.AttitudeMode.Mode = other.Assumptions.AttitudeMode.Mode
+		derived.Assumptions.AttitudeMode.Note = other.Assumptions.AttitudeMode.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude 或 ltan")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan 或 attitude")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -70,6 +83,8 @@ func factorPath(factor string) string {
 		return "orbit.altitude_m.value"
 	case FactorLTAN:
 		return "orbit.nodal_local_time_h.value"
+	case FactorAttitude:
+		return "assumptions.attitude_mode.mode"
 	default:
 		return ""
 	}
