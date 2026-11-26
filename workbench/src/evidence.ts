@@ -29,6 +29,12 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
       status,
     },
     {
+      item: "蓄电池能量容量与可用比例",
+      source: "方案 assumptions.battery。示例来源类别是 assumed。不是充放电效率、温度模型、佩克特定律或健康状态。",
+      mark: "assumed",
+      status,
+    },
+    {
       item: "示例常数（地球半径、引力参数、J2、太阳同步周期、太阳常数、赤纬、反照率、地球红外、负载）",
       source: "方案 assumptions。数值保持方案所写，不用 docs/references 替换。",
       mark: "assumed",
@@ -47,6 +53,12 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
     {
       item: "能量/功率账本",
       source: "Go 命令行 ledger 段。系统合计只加功率端口。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "地影焦耳收支",
+      source: "Go 命令行 eclipse_energy 段。不加入 power_margin_w。",
       mark: "simulated",
       status,
     },

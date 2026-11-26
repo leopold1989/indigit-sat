@@ -228,6 +228,50 @@ func TestCompareArrayPointingFactor(t *testing.T) {
 	}
 }
 
+func TestCompareBatteryFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-battery.json",
+		"--factor", "battery_capacity",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.energy_capacity_j.value",
+		"changed_inputs: assumptions.battery.energy_capacity_j.value",
+		"derived_factor: battery_capacity",
+		"derived_base: scheme-b",
+		"derived_other: scheme-battery",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_verdict\tscheme_a\tdeficit\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tbattery\t",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_generation_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") || strings.Contains(text, "ledger\tbattery_usable_energy_j") || strings.Contains(text, "pending") {
+		t.Fatal("对照把焦耳项或 pending 印进了账本")
+	}
+}
+
 func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
 	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
 	if err != nil {

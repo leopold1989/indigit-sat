@@ -42,6 +42,8 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   pushPaired(items, schemeA, attitudeItem(schemeA), schemeB, attitudeItem(schemeB));
   pushPaired(items, schemeA, attitudeModeItem(schemeA), schemeB, attitudeModeItem(schemeB));
   pushPaired(items, schemeA, arrayPointingItem(schemeA), schemeB, arrayPointingItem(schemeB));
+  pushPaired(items, schemeA, batteryCapacityItem(schemeA), schemeB, batteryCapacityItem(schemeB));
+  pushPaired(items, schemeA, batteryFractionItem(schemeA), schemeB, batteryFractionItem(schemeB));
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
@@ -153,6 +155,34 @@ function arrayPointingItem(side: SideBundle): Draft {
     unit: "缺失",
     frame: "作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持存储法向。sun_facing 在每个 ψ 把发电法向换成该坐标里的太阳方向。不是帆板驱动，也不是六自由度。",
     origin: `${schemePath(side)}#assumptions.array_pointing。${NO_REGISTRY}`,
+  };
+}
+
+function batteryCapacityItem(side: SideBundle): Draft {
+  const battery = assumptionRecord(side).battery;
+  const quantity = isRecord(battery) ? readQuantity(battery.energy_capacity_j) : null;
+  const note = isRecord(battery) && typeof battery.note === "string" ? battery.note : "";
+  const value = quantity === null ? "缺失" : `${quantity.value} ${quantity.unit}`;
+  return {
+    label: "蓄电池能量容量",
+    valueText: note.length > 0 && quantity !== null ? `${value}。${note}` : value,
+    source: quantity?.source ?? "缺失",
+    unit: quantity?.unit ?? "缺失",
+    frame: "方案里的储能，作用在一次地影区间。可用能量由命令行用容量乘可用比例写出。不是充电控制器。",
+    origin: `${schemePath(side)}#assumptions.battery.energy_capacity_j。${NO_REGISTRY}`,
+  };
+}
+
+function batteryFractionItem(side: SideBundle): Draft {
+  const battery = assumptionRecord(side).battery;
+  const quantity = isRecord(battery) ? readQuantity(battery.usable_fraction) : null;
+  return {
+    label: "蓄电池可用比例",
+    valueText: quantity === null ? "缺失" : `${quantity.value} ${quantity.unit}`,
+    source: quantity?.source ?? "缺失",
+    unit: quantity?.unit ?? "缺失",
+    frame: "一次地影允许取出的假定份额。不是充放电效率，不是温度降额，不是佩克特定律，也不是健康状态。",
+    origin: `${schemePath(side)}#assumptions.battery.usable_fraction。${NO_REGISTRY}`,
   };
 }
 

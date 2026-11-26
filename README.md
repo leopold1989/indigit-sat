@@ -12,7 +12,7 @@
 - [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
 - [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。界面在 [workbench/](workbench/README.md)，只呈现命令行结果。
 - [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
-- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本和单因素对照，并导出 glTF。用法见下文。
+- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 
@@ -39,10 +39,11 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
 ```
 
-两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`，帆板指向都是 `body_fixed`。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A，只改高度，只改升交点地方时 LTAN，只改姿态模式，或只改帆板指向。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。帆板指向的另一取值来自 `scheme-array-pointing.json` 的 `sun_facing`。它在每个 ψ 把发电法向换成假定 `nadir_body_axes` 里的太阳方向，日照样本上的入射余弦为 1，账本上的轨道平均发电和功率裕度因此出现差值。光照和地影不使用这个指向。命令行同时打印能量/功率账本。账本、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制，也不是帆板驱动。失败的对照或导出不写出半成品。
+两份示例同时改变轨道高度和节点地方时，姿态模式都是假定的 `nadir_pointing`，帆板指向都是 `body_fixed`，蓄电池容量都是假定的 54000 J，可用比例都是 0.8。`compare` 打印的差值是方案差值，不是单因素结论。上面的 `compare-factor` 从这些方案派生：初态是方案 A 时，只改高度，只改升交点地方时 LTAN，只改姿态模式，或只改帆板指向。姿态模式的另一取值来自 `scheme-attitude.json` 的 `velocity_roll_to_zenith`。它把本体 +Y 转到假定天顶，使帆板发电和功率裕度出现差值。帆板指向的另一取值来自 `scheme-array-pointing.json` 的 `sun_facing`。它在每个 ψ 把发电法向换成假定 `nadir_body_axes` 里的太阳方向，日照样本上的入射余弦为 1，账本上的轨道平均发电和功率裕度因此出现差值。光照和地影不使用这个指向。蓄电池容量的另一取值来自 `scheme-battery.json` 的 108000 J。因为方案 A 在当前圆柱本影里地影时长为 0，这一单因素以方案 B 为初态，只改容量。命令行在能量/功率账本旁边打印地影焦耳收支。这些焦耳数不加入 `power_margin_w`。账本、地影焦耳、光照、地影、功率裕度、温度包络和 glTF 仍是 simulated。这不是六自由度，也不是姿态控制，也不是帆板驱动，也不是充电控制器。失败的对照或导出不写出半成品。
 
 ## 工作台
 

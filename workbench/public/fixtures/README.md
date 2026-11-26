@@ -5,7 +5,7 @@
 - 不是测量数据。
 - 不是验证参考。
 - `scientific_status` 为 `unverified`。
-- 光照、地影、功率裕度、温度包络、能量/功率账本和 glTF 标记为 `simulated`。
+- 光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 `simulated`。
 - 几何权威仍是参数化方案，不是 glTF，也不是 Three.js 场景图。
 
-`compare.txt` 是 `go run ./cmd/sat compare` 的原文。`compare-altitude.txt`、`compare-ltan.txt`、`compare-attitude.txt` 与 `compare-array-pointing.txt` 是 `compare-factor` 的原文。`compare.json` 是这些原文加上两份方案 JSON 的结构化副本，浏览器不根据它重算，也不把账本端口加总。`scheme-a.gltf` 与 `scheme-b.gltf` 是 `export-gltf` 写出的网格。姿态模式和帆板指向不写入网格顶点。
+`compare.txt` 是 `go run ./cmd/sat compare` 的原文。`compare-altitude.txt`、`compare-ltan.txt`、`compare-attitude.txt`、`compare-array-pointing.txt` 与 `compare-battery.txt` 是 `compare-factor` 的原文。`compare.json` 是这些原文加上两份方案 JSON 的结构化副本，浏览器不根据它重算，不把账本端口加总，也不把地影焦耳加进功率裕度。`scheme-a.gltf` 与 `scheme-b.gltf` 是 `export-gltf` 写出的网格。姿态模式、帆板指向和蓄电池容量不写入网格顶点。

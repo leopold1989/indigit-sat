@@ -102,3 +102,32 @@ func TestSunFacingRaisesGenerationWhenStoredNormalMissesTheSun(t *testing.T) {
 		t.Fatal("未知指向应拒绝")
 	}
 }
+
+func TestEclipseGenerationEnergyStaysZero(t *testing.T) {
+	surfaces := []geometry.Surface{{
+		Name:           "zenith",
+		Role:           geometry.RoleSolarArray,
+		Area:           1,
+		Normal:         umath.Vec3{Z: -1},
+		CellEfficiency: 1,
+		PackingFactor:  1,
+		GeneratesPower: true,
+	}}
+	full, err := EclipseGenerationEnergyJ(surfaces, environment.Estimate{EclipseHalfAngleRad: math.Pi}, 1361, environment.SamplesPerOrbit, core.ArrayPointingSunFacing, 1800)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full != 0 {
+		t.Fatalf("整轨地影的发电能量应为 0 J，得到 %g", full)
+	}
+	none, err := EclipseGenerationEnergyJ(surfaces, environment.Estimate{}, 1361, environment.SamplesPerOrbit, core.ArrayPointingBodyFixed, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if none != 0 {
+		t.Fatalf("没有地影时发电能量应为 0 J，得到 %g", none)
+	}
+	if _, err := EclipseGenerationEnergyJ(surfaces, environment.Estimate{}, 1361, 0, core.ArrayPointingBodyFixed, 10); err == nil {
+		t.Fatal("空样本不应给出地影发电能量")
+	}
+}

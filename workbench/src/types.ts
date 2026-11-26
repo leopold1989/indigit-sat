@@ -30,6 +30,19 @@ export interface LedgerRow {
   difference: CompareCell;
 }
 
+/** 账本旁的地影焦耳行。单元格是命令行原文，这里不换算，也不加入功率裕度。 */
+export interface EclipseEnergyRow {
+  name: string;
+  unit: string;
+  role: string;
+  sign: string;
+  owner: string;
+  marking: string;
+  schemeA: CompareCell;
+  schemeB: CompareCell;
+  difference: CompareCell;
+}
+
 export interface RefinementRow {
   name: string;
   unit: string;
@@ -76,6 +89,9 @@ export interface ParsedCompare {
   auxiliary: CompareRow[];
   domains: DomainLine[];
   ledger: LedgerRow[];
+  eclipseEnergy: EclipseEnergyRow[];
+  eclipseVerdictA: string;
+  eclipseVerdictB: string;
   refinement: RefinementRow[];
   notes: string[];
 }
@@ -109,6 +125,7 @@ export interface DisplayFixture {
     ltan: FactorFixture;
     attitude: FactorFixture;
     array_pointing: FactorFixture;
+    battery_capacity: FactorFixture;
   };
 }
 

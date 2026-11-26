@@ -7,10 +7,11 @@ import (
 )
 
 const (
-	FactorAltitude      = "altitude"
-	FactorLTAN          = "ltan"
-	FactorAttitude      = "attitude"
-	FactorArrayPointing = "array_pointing"
+	FactorAltitude        = "altitude"
+	FactorLTAN            = "ltan"
+	FactorAttitude        = "attitude"
+	FactorArrayPointing   = "array_pointing"
+	FactorBatteryCapacity = "battery_capacity"
 )
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
@@ -62,8 +63,23 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.ArrayPointing.Mode = other.Assumptions.ArrayPointing.Mode
 		derived.Assumptions.ArrayPointing.Note = other.Assumptions.ArrayPointing.Note
+	case FactorBatteryCapacity:
+		if other.Assumptions.Battery.UsableFraction.Value != base.Assumptions.Battery.UsableFraction.Value || other.Assumptions.Battery.UsableFraction.Unit != base.Assumptions.Battery.UsableFraction.Unit || other.Assumptions.Battery.UsableFraction.Source != base.Assumptions.Battery.UsableFraction.Source {
+			return core.Scheme{}, fmt.Errorf("可用比例不一致，不能只改蓄电池容量")
+		}
+		if other.Assumptions.Battery.EnergyCapacityJ.Unit != base.Assumptions.Battery.EnergyCapacityJ.Unit {
+			return core.Scheme{}, fmt.Errorf("蓄电池容量单位不一致，不能只改数值")
+		}
+		if other.Assumptions.Battery.EnergyCapacityJ.Source != base.Assumptions.Battery.EnergyCapacityJ.Source {
+			return core.Scheme{}, fmt.Errorf("蓄电池容量的来源类别不一致，不能只改数值")
+		}
+		if other.Assumptions.Battery.EnergyCapacityJ.Value == base.Assumptions.Battery.EnergyCapacityJ.Value {
+			return core.Scheme{}, fmt.Errorf("蓄电池能量容量没有变化")
+		}
+		derived.Assumptions.Battery.EnergyCapacityJ.Value = other.Assumptions.Battery.EnergyCapacityJ.Value
+		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude 或 array_pointing")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing 或 battery_capacity")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -103,6 +119,8 @@ func factorPath(factor string) string {
 		return "assumptions.attitude_mode.mode"
 	case FactorArrayPointing:
 		return "assumptions.array_pointing.mode"
+	case FactorBatteryCapacity:
+		return "assumptions.battery.energy_capacity_j.value"
 	default:
 		return ""
 	}

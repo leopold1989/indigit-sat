@@ -11,6 +11,7 @@ import (
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/attitude"
+	"github.com/leopold1989/indigit-sat/internal/models/battery"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
@@ -71,6 +72,7 @@ type Result struct {
 	SampleTimes       []float64
 	Domains           []DomainLine
 	Ledger            ledger.Ledger
+	Eclipse           battery.Balance
 	Refinement        []RefinementRow
 }
 
@@ -158,6 +160,17 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	generationJ, err := power.EclipseGenerationEnergyJ(surfaces, est, solar, baseGrid.Count, pointing, eclipseDuration)
+	if err != nil {
+		return Result{}, err
+	}
+	eclipse, err := battery.Evaluate(load, eclipseDuration, generationJ, s.Assumptions.Battery.EnergyCapacityJ.Value, s.Assumptions.Battery.UsableFraction.Value)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := joulesStayOutOfWatts(book, eclipse); err != nil {
+		return Result{}, err
+	}
 	fineMargin := fineGenerated - load
 	if !umath.Finite(fineMargin) {
 		return Result{}, fmt.Errorf("细化后的功率裕度不是有限数")
@@ -187,6 +200,8 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "eclipse_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction, Present: true},
 		{Name: "generated_power_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: generated, Present: true},
 		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: load, Present: true},
+		{Name: "battery_energy_capacity_j", Unit: "J", Marking: s.Assumptions.Battery.EnergyCapacityJ.Source, Value: s.Assumptions.Battery.EnergyCapacityJ.Value, Present: true},
+		{Name: "battery_usable_fraction", Unit: "1", Marking: s.Assumptions.Battery.UsableFraction.Source, Value: s.Assumptions.Battery.UsableFraction.Value, Present: true},
 	}
 	modeNote, err := attitude.Summary(s.Assumptions.AttitudeMode.Mode)
 	if err != nil {
@@ -196,9 +211,14 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	verdictNote, err := battery.VerdictNote(eclipse.Verdict)
+	if err != nil {
+		return Result{}, err
+	}
 	notes := []string{
 		modeNote + "来源类别是 " + s.Assumptions.AttitudeMode.Source + "。",
 		pointNote + "来源类别是 " + s.Assumptions.ArrayPointing.Source + "。",
+		verdictNote,
 	}
 	if !env.LowPresent || !env.HighPresent {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
@@ -227,8 +247,31 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		SampleTimes:       baseGrid.Times,
 		Domains:           domains,
 		Ledger:            book,
+		Eclipse:           eclipse,
 		Refinement:        refinement,
 	}, nil
+}
+
+func joulesStayOutOfWatts(book ledger.Ledger, eclipse battery.Balance) error {
+	if err := book.Audit(); err != nil {
+		return err
+	}
+	if err := eclipse.Audit(); err != nil {
+		return err
+	}
+	for _, item := range book.Terms {
+		if item.Unit == "J" || item.Role == battery.RoleEclipseJoule {
+			return fmt.Errorf("账本含有焦耳项 %s", item.Name)
+		}
+	}
+	marginJ, ok := eclipse.Value("eclipse_energy_margin_j")
+	if !ok {
+		return fmt.Errorf("缺少地影能量余量")
+	}
+	if !umath.Finite(marginJ) {
+		return fmt.Errorf("地影能量余量不是有限数")
+	}
+	return nil
 }
 
 func domains() ([]DomainLine, error) {
@@ -238,6 +281,7 @@ func domains() ([]DomainLine, error) {
 		{Model: "attitude", Text: attitude.Applicability()},
 		{Model: "array_pointing", Text: arraypoint.Applicability()},
 		{Model: "power", Text: power.Applicability()},
+		{Model: "battery", Text: battery.Applicability()},
 		{Model: "thermal", Text: thermal.Applicability()},
 	}
 	for _, line := range lines {

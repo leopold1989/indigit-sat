@@ -70,7 +70,7 @@ for (const name of SIMULATED_QUANTITIES) {
 }
 
 const phrases = ["circular SSO approximation", "no epoch", "assumed nadir_body_axes"];
-for (const model of ["environment", "geometry", "attitude", "array_pointing", "power", "thermal"]) {
+for (const model of ["environment", "geometry", "attitude", "array_pointing", "power", "battery", "thermal"]) {
   const domain = parsed.domains.find((item) => item.model === model);
   expect(domain !== undefined, `缺少 ${model} 的适用域`);
   for (const phrase of phrases) {
@@ -88,23 +88,39 @@ const auxiliaryGeneration = parsed.auxiliary.find((item) => item.name === "gener
 expect(ledgerGeneration?.role === "power_port" && ledgerGeneration.sign === "positive_supply", "帆板发电不是正的功率端口");
 expect(ledgerGeneration !== undefined && auxiliaryGeneration !== undefined && ledgerGeneration.schemeA.raw === auxiliaryGeneration.schemeA.raw && ledgerGeneration.schemeB.raw === auxiliaryGeneration.schemeB.raw, "账本发电与辅助发电不是同一格原文");
 expect(parsed.ledger.every((row) => row.marking === "simulated"), "账本有一项不是 simulated");
+expect(parsed.ledger.every((row) => row.unit !== "J"), "账本含有焦耳项");
 expect(parsed.ledger.some((row) => row.name === "illumination_sunlit_fraction" && row.role === "context" && row.sign === "not_in_power_total" && row.unit === "1"), "光照没有作为背景量留在账本里");
 expect(parsed.ledger.some((row) => row.name === "eclipse_duration_s" && row.unit === "s" && row.sign === "not_in_power_total"), "地影没有留在账本里");
 expect(parsed.ledger.some((row) => row.name === "temperature_envelope_low_k" && row.role === "thermal" && row.unit === "K"), "温度低值没有留在账本里");
+const eclipseNames = ["eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"];
+for (const name of eclipseNames) {
+  const row = parsed.eclipseEnergy.find((item) => item.name === name);
+  expect(row !== undefined && row.unit === "J" && row.role === "eclipse_joule" && row.sign === "not_in_power_total" && row.marking === "simulated", `${name} 不在账本旁的地影焦耳段`);
+}
+const eclipseLoad = parsed.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
+const eclipseGen = parsed.eclipseEnergy.find((item) => item.name === "eclipse_generation_energy_j");
+expect(eclipseLoad?.schemeA.raw === "0.000000" && eclipseLoad.schemeB.raw !== "0.000000", "主对照的地影负载抽取与方案 A 无地影、方案 B 有地影不一致");
+expect(eclipseGen?.schemeA.raw === "0.000000" && eclipseGen.schemeB.raw === "0.000000", "地影发电不是 0 J");
+expect(parsed.eclipseVerdictA === "carries" && parsed.eclipseVerdictB === "deficit", "主对照的地影结论不对");
+const powerDomain = parsed.domains.find((item) => item.model === "power");
+expect(powerDomain?.text.includes("not restated as joules") === true, "电源适用域仍把瓦特写成了焦耳");
 expect(parsed.refinement.some((row) => row.name === "temperature_envelope_low_k" && row.baseSamples === "360" && row.fineSamples === "720"), "温度细化没有使用 360 和 720");
 
 const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
 const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
 const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8");
 const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
+const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
 const arrayPointingOnly = parseCompare(arrayPointingText);
+const batteryOnly = parseCompare(batteryText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_pointing.cli_text === arrayPointingText && JSON.stringify(fixture.factors.array_pointing.compare) === JSON.stringify(arrayPointingOnly), "帆板指向单因素夹具与命令行文本不一致");
+expect(fixture.factors.battery_capacity.cli_text === batteryText && JSON.stringify(fixture.factors.battery_capacity.compare) === JSON.stringify(batteryOnly), "蓄电池单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -151,6 +167,28 @@ expect(pointingGeneration?.role === "power_port" && pointingGeneration.sign === 
 expect(pointingMargin?.role === "system_total" && pointingMargin.difference.raw === pointingGeneration?.difference.raw, "帆板指向的功率裕度差不是发电差");
 const pointingDomain = arrayPointingOnly.domains.find((item) => item.model === "array_pointing");
 expect(pointingDomain?.text.includes("body_fixed") === true && pointingDomain.text.includes("sun_facing") === true, "帆板指向适用域没有写明模式词");
+expect(batteryOnly.differenceClass === "single_factor" && batteryOnly.singleFactor === "assumptions.battery.energy_capacity_j.value" && JSON.stringify(batteryOnly.changedInputs) === JSON.stringify(["assumptions.battery.energy_capacity_j.value"]), "蓄电池对照不是单因素");
+expect(batteryOnly.derivedFactor === "battery_capacity" && batteryOnly.derivedBase === "scheme-b" && batteryOnly.derivedOther === "scheme-battery" && batteryOnly.derivedSource === "canonical_bytes", "蓄电池派生说明不对");
+expect(batteryOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "蓄电池单因素没有使用主对照的同一组样本时刻");
+expect(batteryOnly.scientificStatus === "unverified" && batteryOnly.outputMarking === "simulated", "蓄电池对照的标记不对");
+expect(batteryOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "蓄电池账本不是纯瓦特账");
+const batteryAltitude = batteryOnly.rows.find((item) => item.name === "orbit_altitude_m");
+const batteryLtan = batteryOnly.rows.find((item) => item.name === "nodal_local_time_h");
+const batterySun = batteryOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
+const batteryEclipse = batteryOnly.rows.find((item) => item.name === "eclipse_duration_s");
+const batteryMargin = batteryOnly.rows.find((item) => item.name === "power_margin_w");
+expect(batteryAltitude?.difference.raw === "0.000000" && batteryLtan?.difference.raw === "0.000000", "蓄电池单因素改了轨道输入");
+expect(batterySun?.difference.raw === "0.000000" && batteryEclipse?.difference.raw === "0.000000", "蓄电池容量改变了光照或地影时长");
+expect(batteryMargin?.difference.raw === "0.000000", "蓄电池容量改变了瓦特功率裕度");
+const batteryLoadJ = batteryOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
+const batteryGenJ = batteryOnly.eclipseEnergy.find((item) => item.name === "eclipse_generation_energy_j");
+const batteryMarginJ = batteryOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
+expect(batteryLoadJ?.difference.raw === "0.000000" && batteryGenJ?.schemeA.raw === "0.000000" && batteryGenJ.schemeB.raw === "0.000000", "蓄电池单因素改变了地影抽取或发电");
+expect(batteryMarginJ?.difference.present === true && batteryMarginJ.difference.raw !== "0.000000", "蓄电池容量没有改变地影焦耳余量");
+expect(batteryOnly.eclipseVerdictA === "deficit" && batteryOnly.eclipseVerdictB === "carries", "蓄电池单因素没有从亏缺变成可以携带");
+expect(batteryOnly.eclipseEnergy.every((row) => row.unit === "J" && row.role === "eclipse_joule" && row.sign === "not_in_power_total" && row.marking === "simulated"), "蓄电池地影焦耳合同不对");
+const batteryDomain = batteryOnly.domains.find((item) => item.model === "battery");
+expect(batteryDomain?.text.includes("not added to power_margin_w") === true && batteryDomain.text.includes("eclipse samples to 0 W") === true, "蓄电池适用域没有写明焦耳不进瓦特合计");
 
 const ltan = parsed.rows.find((item) => item.name === "nodal_local_time_h");
 expect(ltan?.marking === "ltan", "节点地方时标记不是 ltan");
@@ -181,6 +219,8 @@ const provenance = buildProvenance(fixture);
 expect(provenance.some((item) => item.label === "升交点地方时 LTAN" && item.valueText.includes("node_kind ltan") && item.source === "assumed"), "LTAN 追溯不是 ltan / assumed");
 expect(provenance.some((item) => item.label === "姿态模式" && item.valueText.includes("nadir_pointing") && item.source === "assumed"), "姿态模式追溯不是 nadir_pointing / assumed");
 expect(provenance.some((item) => item.label === "帆板指向" && item.valueText.includes("body_fixed") && item.source === "assumed"), "帆板指向追溯不是 body_fixed / assumed");
+expect(provenance.some((item) => item.label === "蓄电池能量容量" && item.valueText.includes("54000") && item.unit === "J" && item.source === "assumed"), "蓄电池容量追溯不是 54000 J / assumed");
+expect(provenance.some((item) => item.label === "蓄电池可用比例" && item.valueText.includes("0.8") && item.source === "assumed"), "可用比例追溯不是 assumed");
 expect(provenance.filter((item) => item.label === "地球半径").every((item) => item.source === "assumed"), "地球半径来源不是 assumed");
 expect(provenance.every((item) => item.uncertainty === "缺失"), "不确定度未知时必须保持缺失");
 expect(provenance.every((item) => item.frozenState === "已冻结" && item.frozenIdentity.includes("sha256:")), "冻结身份没有从命令行带上");
@@ -191,6 +231,8 @@ const evidence = buildEvidence(fixture);
 expect(evidence.every((row) => row.status === "未验证"), "证据科学状态不是未验证");
 expect(evidence.some((row) => row.item === "光照" && row.mark === "simulated"), "光照证据不是 simulated");
 expect(evidence.some((row) => row.item === "能量/功率账本" && row.mark === "simulated"), "账本证据不是 simulated");
+expect(evidence.some((row) => row.item === "地影焦耳收支" && row.mark === "simulated"), "地影焦耳证据不是 simulated");
+expect(evidence.some((row) => row.item === "蓄电池能量容量与可用比例" && row.mark === "assumed"), "蓄电池输入证据标记不对");
 expect(evidence.some((row) => row.item === "一轨采样与时间细化" && row.mark === "simulated"), "时间细化证据不是 simulated");
 expect(evidence.some((row) => row.item.startsWith("升交点地方时") && row.mark === "assumed"), "LTAN 证据标记不对");
 expect(evidence.some((row) => row.item === "姿态模式" && row.mark === "assumed"), "姿态模式证据标记不对");
@@ -260,6 +302,10 @@ function missingSample(): string {
     "domain\tenvironment\tcircular SSO approximation; no epoch; assumed nadir_body_axes",
     "ledger",
     "ledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\tradiators\tsimulated\tmissing\tmissing\tmissing",
+    "eclipse_energy",
+    "eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.bus_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+    "eclipse_verdict\tscheme_a\tcarries\tsimulated",
+    "eclipse_verdict\tscheme_b\tcarries\tsimulated",
     "refinement",
     "refinement\ttemperature_envelope_low_k\tK\tscheme_a\t360\t720\tmissing\tmissing\tmissing",
     "note: 缺值保持缺失。",

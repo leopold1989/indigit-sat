@@ -16,6 +16,12 @@ const QUANTITY_LABELS: Record<string, string> = {
   bus_load_w: "负载",
   array_generation_w: "帆板发电",
   sampled_eclipse_fraction: "采样地影分数",
+  battery_energy_capacity_j: "蓄电池能量容量",
+  battery_usable_fraction: "蓄电池可用比例",
+  eclipse_load_energy_j: "地影负载抽取",
+  eclipse_generation_energy_j: "地影发电",
+  battery_usable_energy_j: "可用能量",
+  eclipse_energy_margin_j: "地影能量余量",
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -23,6 +29,7 @@ const ROLE_LABELS: Record<string, string> = {
   power_port: "功率端口",
   system_total: "系统合计",
   thermal: "温度",
+  eclipse_joule: "地影焦耳",
 };
 
 const SIGN_LABELS: Record<string, string> = {
@@ -41,7 +48,7 @@ export const SIMULATED_QUANTITIES = [
 ] as const;
 
 export const DISPLAY_FIXTURE_NOTICE =
-  "模拟/未验证显示夹具。光照、地影、功率裕度、温度包络、能量/功率账本和 glTF 标记为 simulated。scientific_status 为 unverified。这些文件不是测量数据，也不是验证参考。浏览器不重新计算这些量。";
+  "模拟/未验证显示夹具。光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 simulated。scientific_status 为 unverified。这些文件不是测量数据，也不是验证参考。浏览器不重新计算这些量，也不把焦耳加进功率裕度。";
 
 export const GEOMETRY_AUTHORITY_NOTE =
   "几何权威是参数化方案。Three.js 场景图不是几何权威，glTF 只是显示副本。";
@@ -57,6 +64,7 @@ export const FIXTURE_COMMANDS = [
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf",
 ] as const;
@@ -71,6 +79,13 @@ export function signLabel(sign: string): string {
 
 export function quantityLabel(name: string): string {
   return QUANTITY_LABELS[name] ?? name;
+}
+
+/** 只翻译命令行已经印出的 carries 或 deficit，不根据余量重判。 */
+export function verdictLabel(verdict: string): string {
+  if (verdict === "carries") return "可以携带地影 · carries";
+  if (verdict === "deficit") return "不能携带，能量亏缺 · deficit";
+  return verdict;
 }
 
 /** 只整理命令行已经印出的十进制文本，不把字符串再解析成新的浮点结果。 */

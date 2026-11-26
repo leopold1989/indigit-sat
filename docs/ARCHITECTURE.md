@@ -33,7 +33,7 @@ flowchart TD
 | 核心 | internal/core/ | 第一切片保存可冻结方案、单位与来源校验，以及规范 JSON 的冻结身份。不读文件，不做光照或温度估算。积分与事件仍待后续 |
 | 环境与时间 | internal/models/environment/ | 第一切片按 DATA_CONTRACT 的 LTAN 与圆轨道估算计算，输出未验证。不接入 UTC、TT、TDB 或星历参考系 |
 | 几何 | internal/models/geometry/ | 带单位的本体、帆板、散热面。权威几何是这些参数，不是导出的网格 |
-| 系统模型 | internal/models/attitude/、internal/models/arraypoint/、internal/models/power/、internal/models/thermal/、internal/models/ledger/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量。第一切片的电源、热和能量/功率账本是未验证估算。姿态包只把冻结的模式词写成假定 nadir_body_axes 里的法向。帆板指向包再选择发电表面的入射法向：`body_fixed` 保持该法向，`sun_facing` 在每个 ψ 换成太阳方向。二者都不是姿态控制，也不是六自由度积分，也不是帆板驱动。账本合计只加功率端口 |
+| 系统模型 | internal/models/attitude/、internal/models/arraypoint/、internal/models/power/、internal/models/battery/、internal/models/thermal/、internal/models/ledger/ | 具有显式适用域的独立子系统，避免无依据/重复力或能量。第一切片的电源、热和能量/功率账本是未验证估算。姿态包只把冻结的模式词写成假定 nadir_body_axes 里的法向。帆板指向包再选择发电表面的入射法向：`body_fixed` 保持该法向，`sun_facing` 在每个 ψ 换成太阳方向。二者都不是姿态控制，也不是六自由度积分，也不是帆板驱动。账本合计只加功率端口。蓄电池包在账本旁计算一次地影的焦耳收支，不把这些焦耳加入 `power_margin_w` |
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较 |
 | 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
 | CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心 |
@@ -44,7 +44,7 @@ flowchart TD
 ## 核心合同
 
 1. 输入在入口校验单位、参考系、适用域和来源，构造不可变定义。设计假设标为 assumed。公开来源检索后仍不可得、且任务需要数值时，计算得到的仿真数据标为 simulated。二者都不得标为 measured，也不得当作验证参考。
-2. 组件声明状态与输入输出端口，功率、热流与作用量明确正负方向和所有者；全系统汇总不得重复计算。第一切片的账本在 `internal/models/ledger`：发电为正的功率端口，负载记负号，功率裕度只等于这两个端口之和。光照、地影和温度不进入这个合计。
+2. 组件声明状态与输入输出端口，功率、热流与作用量明确正负方向和所有者；全系统汇总不得重复计算。第一切片的账本在 `internal/models/ledger`：发电为正的功率端口，负载记负号，功率裕度只等于这两个端口之和。光照、地影和温度不进入这个合计。地影区间的焦耳收支在 `internal/models/battery`，写在账本旁边，不进入 `power_margin_w`，也不把轨道平均功率再写成整轨焦耳。
 3. 数值推进方式按后续方程特性、刚性与事件定义选择。先提供独立解析基准、守恒量及步长敏感性证据，再决定耦合方法。
 4. 计算试步、拒绝试步与接受步骤分开；失败不提交半成品。记录时间、错误类别和完整配置身份。渲染和导出只读已接受状态。对照文本和 glTF 都先在内存里完成，再原子替换目标文件。失败时不写出半成品，不留下临时文件，也不截断已有输出。采样时刻不一致或账本审计不通过时，不返回一份已经拼好的对照。
 5. 配置身份、源码提交、二进制与原始数据分别哈希。复算与科学对照是各自独立的验收项目。科学对照不作为阶段 C 或第一切片的开工条件。

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/battery"
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
@@ -13,7 +14,7 @@ import (
 func Caveats() []string {
 	return []string{
 		"scientific_status 为 unverified。这些数字不是测量，也不是独立验证。",
-		"光照、地影、功率裕度、温度包络和能量/功率账本标记为 simulated。",
+		"光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 simulated。",
 		"节点地方时是升交点地方时 LTAN，词为 ltan，单位 h，范围 [0, 24)。",
 		"LTDN 是降交点地方时，不是方案输入。圆轨道太阳同步轨道上，它与 LTAN 通常约差 12 小时；这是派生说明，不是另一项冻结输入，也不是已核对的结论。",
 		"beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω−α = (LTAN − 12) × π/12。本切片不计算 LTDN 一支。",
@@ -23,7 +24,7 @@ func Caveats() []string {
 		"array_pointing 是冻结的帆板指向词，作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持那些存储法向。sun_facing 在每个 ψ 把发电表面的法向换成同一坐标里的太阳方向，日照样本上的入射余弦为 1；两翼独立指向同一方向，不是共用铰链。本体面和散热面不改指向。地影几何不使用这个指向，地影样本发电仍为 0。表面中心不移动。glTF 仍使用存储法向。这不是帆板驱动，也不是六自由度。",
 		"温度是辐射器单节点稳态包络，单位 K，不是热有限元。本体和帆板的红外辐射没有计入散热。",
 		"地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。",
-		"功率裕度是轨道平均发电减去假定负载，单位 W，不含蓄电池，不能说明地影期间能否供电。",
+		"功率裕度是轨道平均发电减去假定负载，单位 W。蓄电池不进入这个瓦特合计。地影区间的负载抽取、地影发电、可用能量和余量写在账本旁，单位 J。负载抽取等于假定负载乘几何地影时长。地影发电等于地影样本功率的平均乘同一时长；当前模型里这些样本是 0 W，所以地影发电能量是 0 J。可用能量等于假定容量乘假定可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时 eclipse_verdict 为 carries，小于 0 时为 deficit。这些焦耳数不加入 power_margin_w。这不是充电控制器，也不是已验证的供电结论。",
 		"轨道平均使用固定的 360 个样本。这是方法参数，不是精度门。",
 		"采样覆盖一个交点周期。共享采样时刻是同一组 ψ，不是 UTC。发表用的轨道平均使用 360 个样本。时间细化用 720 个样本，并记录绝对差。这是工程证据，不是精度门。",
 		ledger.SignConvention(),
@@ -47,7 +48,7 @@ func FormatRun(result Result) string {
 	for _, row := range result.Auxiliary {
 		fmt.Fprintf(&b, "auxiliary\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Marking, cell(row.Present, row.Value))
 	}
-	writeAudit(&b, result.Domains, result.Ledger.Terms, result.Refinement)
+	writeAudit(&b, result.Domains, result.Ledger.Terms, result.Eclipse, result.Refinement)
 	writeNotes(&b, append(append([]string{}, Caveats()...), result.Notes...))
 	return b.String()
 }
@@ -125,6 +126,7 @@ func writeCompareAudit(b *strings.Builder, cmp Comparison) {
 	for _, row := range cmp.Ledger {
 		fmt.Fprintf(b, "ledger\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Role, row.Sign, row.Owner, row.Marking, cell(row.APresent, row.A), cell(row.BPresent, row.B), cell(row.DiffPresent, row.Diff))
 	}
+	writeEclipseCompare(b, cmp)
 	fmt.Fprintf(b, "refinement\n")
 	for _, row := range cmp.A.Refinement {
 		writeRefinement(b, "scheme_a", row)
@@ -134,7 +136,16 @@ func writeCompareAudit(b *strings.Builder, cmp Comparison) {
 	}
 }
 
-func writeAudit(b *strings.Builder, domains []DomainLine, terms []ledger.Term, refinement []RefinementRow) {
+func writeEclipseCompare(b *strings.Builder, cmp Comparison) {
+	fmt.Fprintf(b, "eclipse_energy\n")
+	for _, row := range cmp.Eclipse {
+		fmt.Fprintf(b, "eclipse_energy\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Role, row.Sign, row.Owner, row.Marking, cell(row.APresent, row.A), cell(row.BPresent, row.B), cell(row.DiffPresent, row.Diff))
+	}
+	fmt.Fprintf(b, "eclipse_verdict\tscheme_a\t%s\t%s\n", cmp.VerdictA, core.OutputMarkingSimulated)
+	fmt.Fprintf(b, "eclipse_verdict\tscheme_b\t%s\t%s\n", cmp.VerdictB, core.OutputMarkingSimulated)
+}
+
+func writeAudit(b *strings.Builder, domains []DomainLine, terms []ledger.Term, eclipse battery.Balance, refinement []RefinementRow) {
 	fmt.Fprintf(b, "applicability\n")
 	for _, line := range domains {
 		fmt.Fprintf(b, "domain\t%s\t%s\n", line.Model, line.Text)
@@ -143,6 +154,11 @@ func writeAudit(b *strings.Builder, domains []DomainLine, terms []ledger.Term, r
 	for _, row := range terms {
 		fmt.Fprintf(b, "ledger\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Role, row.Sign, row.Owner, row.Marking, cell(row.Present, row.Value))
 	}
+	fmt.Fprintf(b, "eclipse_energy\n")
+	for _, row := range eclipse.Terms {
+		fmt.Fprintf(b, "eclipse_energy\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Role, row.Sign, row.Owner, row.Marking, cell(row.Present, row.Value))
+	}
+	fmt.Fprintf(b, "eclipse_verdict\t%s\t%s\n", eclipse.Verdict, core.OutputMarkingSimulated)
 	fmt.Fprintf(b, "refinement\n")
 	for _, row := range refinement {
 		fmt.Fprintf(b, "refinement\t%s\t%s\t%d\t%d\t%s\t%s\t%s\n", row.Name, row.Unit, row.BaseSamples, row.FineSamples, cell(row.BasePresent, row.Base), cell(row.FinePresent, row.Fine), cell(row.DeltaPresent, row.AbsDelta))

@@ -132,6 +132,44 @@ func TestRejectsUnknownArrayPointing(t *testing.T) {
 	}
 }
 
+func TestRejectsBatteryCapacityAndFraction(t *testing.T) {
+	s := exampleScheme(t)
+	if s.Assumptions.Battery.EnergyCapacityJ.Unit != "J" || s.Assumptions.Battery.EnergyCapacityJ.Source != SourceAssumed {
+		t.Fatalf("示例容量 = %+v", s.Assumptions.Battery.EnergyCapacityJ)
+	}
+	if s.Assumptions.Battery.UsableFraction.Unit != "1" || s.Assumptions.Battery.UsableFraction.Value != 0.8 {
+		t.Fatalf("示例可用比例 = %+v", s.Assumptions.Battery.UsableFraction)
+	}
+	s.Assumptions.Battery.EnergyCapacityJ.Unit = "Wh"
+	if err := Validate(s); err == nil {
+		t.Fatal("Wh 不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.Battery.EnergyCapacityJ.Value = -1
+	if err := Validate(s); err == nil {
+		t.Fatal("负容量不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.Battery.UsableFraction.Value = 0
+	if err := Validate(s); err == nil {
+		t.Fatal("可用比例 0 不应被接受")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.Battery.UsableFraction.Value = 1
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Assumptions.Battery.EnergyCapacityJ.Source = "simulated"
+	if err := Validate(s); err == nil {
+		t.Fatal("容量来源不能写成 simulated")
+	}
+	s = exampleScheme(t)
+	s.Assumptions.Battery.Note = "  "
+	if err := Validate(s); err == nil {
+		t.Fatal("空的蓄电池说明应被拒绝")
+	}
+}
+
 func TestRejectsNonUnitNormal(t *testing.T) {
 	s := exampleScheme(t)
 	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}
