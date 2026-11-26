@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-a",
   "name": "方案 A",
-  "note": "几何和假设与方案 B 相同。本方案轨道高度 500000 m，节点地方时 6 h。两份方案同时改了高度和节点地方时，差值只是方案差值。",
+  "note": "几何和假设与方案 B 相同。本方案轨道高度 500000 m，升交点地方时 LTAN 6 h。两份方案同时改了高度和 LTAN，差值只是方案差值。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
@@ -15,12 +15,12 @@
       "value": 6,
       "unit": "h",
       "source": "assumed",
-      "node_kind": "pending",
-      "note": "SAT-REQ-001 未冻结升交 LTAN 或降交 LTDN。这里只记录小时数。"
+      "node_kind": "ltan",
+      "note": "第一切片的节点地方时是升交点地方时 LTAN。这个小时是 assumed，不是测量。LTDN 不是本字段。"
     }
   },
   "assumptions": {
-    "note": "这些数是写明的设计假设，只用来驱动未验证估算。它们不是测量，也不是从 docs/references 解出的合同值。",
+    "note": "这些数是写明的设计假设，只用来驱动未验证估算。它们不是测量，也不是从 docs/references 解出的数值。单位见数据合同，数值仍是 assumed。",
     "attitude": "nadir_body_axes",
     "earth_radius_m": {"value": 6378137, "unit": "m", "source": "assumed"},
     "mu_m3_s2": {"value": 3.986004418e14, "unit": "m3/s2", "source": "assumed"},

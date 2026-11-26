@@ -1,7 +1,7 @@
 // Package environment 是第一切片的圆轨道工程估算。
 //
 // 输出是 simulated，科学状态是未验证。这里没有精密星历、大气、半影或六自由度。
-// 节点地方时的小时数被放进升交公式槽，只因为 SAT-REQ-001 尚未冻结；这不是 LTAN 合同。
+// 节点地方时的小时数是升交点地方时 LTAN，见 docs/DATA_CONTRACT.md。
 package environment
 
 import (
@@ -17,7 +17,7 @@ const SamplesPerOrbit = 360
 // Inputs 都来自已校验的方案。半径、引力参数和 J2 在方案里是假设，不是已验收常数。
 type Inputs struct {
 	AltitudeM           float64
-	NodalLocalTimeH     float64
+	NodalLocalTimeH     float64 // 升交点地方时 LTAN，单位 h
 	EarthRadiusM        float64
 	Mu                  float64
 	J2                  float64
@@ -51,7 +51,7 @@ func Evaluate(in Inputs) (Estimate, error) {
 		return Estimate{}, errors.New("在这些假设下，该高度没有实数太阳同步倾角")
 	}
 	inc := math.Acos(cosi)
-	beta, err := betaFromHourInLTANSlot(inc, in.SolarDeclinationRad, in.NodalLocalTimeH)
+	beta, err := betaFromLTAN(inc, in.SolarDeclinationRad, in.NodalLocalTimeH)
 	if err != nil {
 		return Estimate{}, err
 	}
@@ -76,10 +76,11 @@ func sunSyncCosine(radius, a, meanMotion, j2, sunSyncPeriod float64) float64 {
 	return -(2.0 / 3.0) * omega / scale
 }
 
-// betaFromHourInLTANSlot 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i。
-// 其中 Ω−α = (小时 − 12) × 15°。小时被当作升交地方时放入公式。
-// 若它其实是降交地方时，角度差约 12 小时，β 变号。本函数不计算那一支。
-func betaFromHourInLTANSlot(inclination, declination, hours float64) (float64, error) {
+// betaFromLTAN 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i。
+// 小时是升交点地方时 LTAN，Ω−α = (LTAN − 12) × π/12。
+// LTDN 不是输入。圆轨道太阳同步轨道上，降交点地方时与 LTAN 通常约差 12 小时；
+// 那是派生说明，不是另一项冻结输入，也不是已核对的结论。本函数不计算那一支。
+func betaFromLTAN(inclination, declination, hours float64) (float64, error) {
 	dra := (hours - 12) * math.Pi / 12
 	s := math.Cos(declination)*math.Sin(inclination)*math.Sin(dra) + math.Sin(declination)*math.Cos(inclination)
 	if s > 1 || s < -1 {

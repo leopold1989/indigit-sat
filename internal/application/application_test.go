@@ -22,8 +22,8 @@ func TestFrozenConfigReplays(t *testing.T) {
 	if first.FrozenIdentity != second.FrozenIdentity || FormatRun(first) != FormatRun(second) {
 		t.Fatal("同一冻结配置的两次运行应该相同")
 	}
-	if first.ScientificStatus != "unverified" || first.OutputMarking != "simulated" {
-		t.Fatalf("状态 = %s %s", first.ScientificStatus, first.OutputMarking)
+	if first.ScientificStatus != "unverified" || first.OutputMarking != "simulated" || first.NodeKind != "ltan" {
+		t.Fatalf("状态 = %s %s %s", first.ScientificStatus, first.OutputMarking, first.NodeKind)
 	}
 	for _, row := range first.Values {
 		switch row.Name {
@@ -32,7 +32,7 @@ func TestFrozenConfigReplays(t *testing.T) {
 				t.Fatalf("%s 标记 = %s", row.Name, row.Marking)
 			}
 		case "nodal_local_time_h":
-			if row.Marking != "pending" {
+			if row.Marking != "ltan" {
 				t.Fatalf("节点地方时标记 = %s", row.Marking)
 			}
 		}
@@ -74,15 +74,19 @@ func TestTwoSchemeDifferenceIsNotSingleFactor(t *testing.T) {
 	for _, want := range []string{
 		"scientific_status: unverified",
 		"output_marking: simulated",
-		"node_kind: pending",
+		"node_kind: ltan",
+		"beta_mapping: ltan",
 		"difference_class: scheme",
 		"illumination_sunlit_fraction\t1\tsimulated\t",
-		"nodal_local_time_h\th\tpending\t",
-		"高度与节点地方时同时变化",
+		"nodal_local_time_h\th\tltan\t",
+		"高度与升交点地方时 LTAN 同时变化",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("输出缺少 %q\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatalf("节点地方时不应再标为 pending\n%s", text)
 	}
 	alt := mustCompare(t, cmp.Rows, "orbit_altitude_m")
 	if !alt.DiffPresent || alt.Diff != 100000 {

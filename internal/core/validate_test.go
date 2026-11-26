@@ -45,11 +45,19 @@ func TestExampleSchemeValidAndReplayable(t *testing.T) {
 
 func TestRejectsFrozenNodeKindAndWrongUnit(t *testing.T) {
 	s := exampleScheme(t)
-	s.Orbit.NodalLocalTimeH.NodeKind = "ltan"
-	err := Validate(s)
+	if s.Orbit.NodalLocalTimeH.NodeKind != NodeKindLTAN {
+		t.Fatalf("示例节点种类 = %s", s.Orbit.NodalLocalTimeH.NodeKind)
+	}
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
 	var input *InputError
-	if !errors.As(err, &input) {
-		t.Fatalf("LTAN 应被拒绝，得到 %v", err)
+	for _, kind := range []string{"pending", "ltdn", "LTAN"} {
+		s = exampleScheme(t)
+		s.Orbit.NodalLocalTimeH.NodeKind = kind
+		if err := Validate(s); !errors.As(err, &input) {
+			t.Fatalf("%s 应被拒绝，得到 %v", kind, err)
+		}
 	}
 	s = exampleScheme(t)
 	s.Orbit.AltitudeM.Unit = "km"

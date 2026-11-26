@@ -25,8 +25,10 @@ func TestCompareCLIMarksSimulated(t *testing.T) {
 		"indigit-sat compare",
 		"scientific_status: unverified",
 		"output_marking: simulated",
-		"node_kind: pending",
+		"node_kind: ltan",
+		"beta_mapping: ltan",
 		"difference_class: scheme",
+		"nodal_local_time_h\th\tltan\t",
 		"scheme-a",
 		"scheme-b",
 		"simulated",
@@ -34,6 +36,9 @@ func TestCompareCLIMarksSimulated(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("缺少 %q\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatalf("对照输出不应再含 pending\n%s", text)
 	}
 }
 
