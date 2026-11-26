@@ -9,23 +9,30 @@ import (
 )
 
 const (
-	FactorAltitude        = "altitude"
-	FactorLTAN            = "ltan"
-	FactorAttitude        = "attitude"
-	FactorArrayPointing   = "array_pointing"
-	FactorBatteryCapacity = "battery_capacity"
-	FactorRadiatorArea    = "radiator_area"
-	FactorArrayArea       = "array_area"
-	FactorEclipseLoad     = "eclipse_load"
+	FactorAltitude           = "altitude"
+	FactorLTAN               = "ltan"
+	FactorAttitude           = "attitude"
+	FactorArrayPointing      = "array_pointing"
+	FactorBatteryCapacity    = "battery_capacity"
+	FactorRadiatorArea       = "radiator_area"
+	FactorRadiatorEmissivity = "radiator_emissivity"
+	FactorArrayArea          = "array_area"
+	FactorEclipseLoad        = "eclipse_load"
 )
 
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
 // 默认方案有两翼，两翼的 width_m 必须相同。changed_inputs 仍列出每一翼的 width_m。
 const ArrayWidthPath = "solar_arrays.width_m"
 
+// readableKelvin 是散热面积和散热发射率可以发表前，温度包络低值和高值的绝对差至少要达到的开尔文数。
+const readableKelvin = 1
+
 // readableWatt 是 array_area 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
 // 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
 const readableWatt = 1
+
+// RadiatorEmissivityPath 是第一块散热面红外发射率的授权路径。changed_inputs 只列出这一项。
+const RadiatorEmissivityPath = "radiators[0].ir_emissivity"
 
 // EclipseLoadPath 是地影区间负载的授权路径。changed_inputs 只列出这一项。
 const EclipseLoadPath = "assumptions.eclipse_load_w.value"
@@ -104,6 +111,12 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Radiators = append([]core.Radiator(nil), base.Radiators...)
 		derived.Radiators[0].WidthM = other.Radiators[0].WidthM
+	case FactorRadiatorEmissivity:
+		if err := radiatorEmissivityFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Radiators = append([]core.Radiator(nil), base.Radiators...)
+		derived.Radiators[0].IREmissivity = other.Radiators[0].IREmissivity
 	case FactorArrayArea:
 		if err := arrayWidthFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -119,7 +132,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		derived.Assumptions.EclipseLoadW.Value = other.Assumptions.EclipseLoadW.Value
 		derived.Assumptions.EclipseLoadW.Note = other.Assumptions.EclipseLoadW.Note
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、array_area 或 eclipse_load")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、array_area 或 eclipse_load")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -147,6 +160,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorRadiatorArea {
 		if err := radiatorEnvelopeMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorRadiatorEmissivity {
+		if err := radiatorEmissivityEnvelopeMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -181,7 +199,7 @@ func radiatorEnvelopeMoved(cmp Comparison) error {
 				break
 			}
 		}
-		if !found || !row.DiffPresent || math.Abs(row.Diff) < 1 {
+		if !found || !row.DiffPresent || math.Abs(row.Diff) < readableKelvin {
 			return fmt.Errorf("散热面积没有让温度包络出现可读差值")
 		}
 	}
@@ -205,6 +223,8 @@ func factorPath(factor string) string {
 		return "assumptions.battery.energy_capacity_j.value"
 	case FactorRadiatorArea:
 		return "radiators[0].width_m"
+	case FactorRadiatorEmissivity:
+		return RadiatorEmissivityPath
 	case FactorArrayArea:
 		return ArrayWidthPath
 	case FactorEclipseLoad:
@@ -323,6 +343,62 @@ func arrayWidthFactor(base, other core.Scheme) error {
 	}
 	if sawSame {
 		return fmt.Errorf("各翼宽度必须一起改变，不能只改其中一翼")
+	}
+	return nil
+}
+
+// radiatorEmissivityEnvelopeMoved 要求温度包络的低值和高值都出现可读差值。
+// 可读是指绝对差至少 1 K，与 radiator_area 同一用意。差得不够时不发布这一单因素。
+// 发电、功率裕度和地影焦耳若差值为 0，已经写在 unchanged_quantities；有差值的量留在对照表里。
+func radiatorEmissivityEnvelopeMoved(cmp Comparison) error {
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableKelvin {
+			return fmt.Errorf("散热发射率没有让温度包络出现可读差值")
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
+}
+
+// radiatorEmissivityFactor 确认 other 只提供第一块散热面的新红外发射率。
+// 太阳吸收率、宽度、高度、法向和其余光学或几何属性必须与初态相同。
+func radiatorEmissivityFactor(base, other core.Scheme) error {
+	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
+		return fmt.Errorf("没有散热面，不能只改红外发射率")
+	}
+	if len(base.Radiators) != len(other.Radiators) {
+		return fmt.Errorf("散热面数量不一致，不能只改第一块的红外发射率")
+	}
+	for i := range base.Radiators {
+		left := base.Radiators[i]
+		right := other.Radiators[i]
+		if i == 0 {
+			if left.LengthUnit != right.LengthUnit {
+				return fmt.Errorf("散热面长度单位不一致，不能只改红外发射率")
+			}
+			if left.WidthM != right.WidthM || left.HeightM != right.HeightM {
+				return fmt.Errorf("散热面尺寸不一致，不能只改红外发射率")
+			}
+			if left.SolarAbsorptance != right.SolarAbsorptance {
+				return fmt.Errorf("太阳吸收率不一致，不能只改红外发射率")
+			}
+			if left.NormalBody != right.NormalBody {
+				return fmt.Errorf("散热面法向不一致，不能只改红外发射率")
+			}
+			if left.Source != right.Source {
+				return fmt.Errorf("散热面的来源类别不一致，不能只改红外发射率")
+			}
+			if left.IREmissivity == right.IREmissivity {
+				return fmt.Errorf("红外发射率没有变化")
+			}
+			right.IREmissivity = left.IREmissivity
+		}
+		if left != right {
+			return fmt.Errorf("除第一块散热面的红外发射率外还有几何或光学差异，不能只改发射率")
+		}
 	}
 	return nil
 }

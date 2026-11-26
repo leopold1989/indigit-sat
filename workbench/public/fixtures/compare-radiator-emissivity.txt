@@ -1,0 +1,111 @@
+indigit-sat compare
+model_id: sso-trade-estimate/v0
+scientific_status: unverified
+output_marking: simulated
+node_kind: ltan
+beta_mapping: ltan
+difference_class: single_factor
+single_factor: radiators[0].ir_emissivity
+scheme_a.id: scheme-a
+scheme_a.frozen_identity: sha256:dc7a284c011c7463d26659a099af948bc357ca995a2fd1ffbbb98e3d18ac87d6
+scheme_a.source_sha256: sha256:8d6bee59870562c1370355642f581c90b1d3a0287a45a29e40dcab6cbdb655ec
+scheme_b.id: scheme-a-radiator_emissivity
+scheme_b.frozen_identity: sha256:032e534d61cb990a963538348266aeeb9e8ea1d58eaf8dedd122329b6e81d4ba
+scheme_b.source_sha256: sha256:032e534d61cb990a963538348266aeeb9e8ea1d58eaf8dedd122329b6e81d4ba
+changed_inputs: radiators[0].ir_emissivity
+derived_factor: radiator_emissivity
+derived_base: scheme-a
+derived_other: scheme-radiator-emissivity
+derived_source: canonical_bytes
+unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j
+samples_per_orbit: 360
+sample_span: one_nodal_orbit
+shared_sample_times: psi
+sample_psi_formula: psi=-pi+(i+0.5)*2*pi/360
+sample_times_sha256: sha256:9e19cbd96656b0ca238f63ff43fecb2b8b9accea7c778244706c775e49e2d2d9
+sample_psi_first_rad: -3.132866
+sample_psi_last_rad: 3.132866
+refinement_samples: 720
+refinement_marking: simulated
+column	quantity	unit	marking	scheme_a	scheme_b	difference
+value	orbit_altitude_m	m	assumed	500000.000000	500000.000000	0.000000
+value	nodal_local_time_h	h	ltan	6.000000	6.000000	0.000000
+value	illumination_sunlit_fraction	1	simulated	1.000000	1.000000	0.000000
+value	eclipse_duration_s	s	simulated	0.000000	0.000000	0.000000
+value	power_margin_w	W	simulated	13.728951	13.728951	0.000000
+value	temperature_envelope_low_k	K	simulated	372.353197	425.174605	52.821408
+value	temperature_envelope_high_k	K	simulated	375.191071	428.415055	53.223985
+auxiliary
+auxiliary	orbit_period_s	s	simulated	5676.978029	5676.978029	0.000000
+auxiliary	inclination_rad	rad	simulated	1.699982	1.699982	0.000000
+auxiliary	beta_rad	rad	simulated	-1.441611	-1.441611	0.000000
+auxiliary	eclipse_fraction	1	simulated	0.000000	0.000000	0.000000
+auxiliary	generated_power_w	W	simulated	43.728951	43.728951	0.000000
+auxiliary	bus_load_w	W	assumed	30.000000	30.000000	0.000000
+auxiliary	eclipse_load_w	W	assumed	30.000000	30.000000	0.000000
+auxiliary	battery_energy_capacity_j	J	assumed	54000.000000	54000.000000	0.000000
+auxiliary	battery_usable_fraction	1	assumed	0.800000	0.800000	0.000000
+applicability
+domain	environment	circular SSO approximation; no epoch; assumed nadir_body_axes; spherical Earth; cylindrical umbra; no penumbra; no atmosphere; no precise ephemeris; J2 sun-synchronous inclination as written in this package; LTAN beta mapping; LTDN is not computed
+domain	geometry	circular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; each panel planform area is width_m times height_m; thickness does not enter that area; the mesh is not the geometry authority; attitude mode and array pointing do not rewrite these body-frame normals or the exported mesh
+domain	attitude	circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed kinematic attitude mode, not a 6-DOF state and not a control law; nadir_pointing keeps body axes coincident with nadir_body_axes; velocity_roll_to_zenith maps body (x, y, z) to nadir_body_axes (x, z, -y), a constant right-handed rotation of -pi/2 about +X, so body +Y points to assumed zenith; the same rotation at every psi sample; no attitude integrator; no angular rate; no control torque; surface centers are not moved; the glTF mesh stays in the body frame; eclipse geometry does not use this rotation
+domain	array_pointing	circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed array pointing, not a gimbal mechanism, not a 6-DOF state, and not a control law; applied after the attitude mode has written stored normals into assumed nadir_body_axes; body_fixed keeps each generating-surface normal as that stored normal; sun_facing replaces each generating-surface normal at every psi sample with the sun direction (cos beta sin psi, sin beta, -cos beta cos psi), so the incidence cosine is 1 on sunlit samples; both wings point independently at that same sun direction; this is not a shared hinge; surface centers are not moved; body faces and radiators are not repointed; eclipse geometry does not use this pointing and eclipse samples still contribute 0 W; thermal solar cosine and the nadir component of generating surfaces use the same replaced normal, including on eclipse samples; the glTF mesh stays in the body frame with the stored normals; no array-drive integrator; no angular rate; no actuator torque
+domain	power	circular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; normals are already expressed in assumed nadir_body_axes by the attitude mode, then selected by array pointing; body_fixed keeps those normals; sun_facing uses the sun direction so the incidence cosine is 1 outside eclipse; generating-surface planform area is width_m times height_m in m2, not a thickness-inclusive mesh area; the authorized geometric size for generation is the shared solar-array width_m in m with height_m held fixed on every wing; orbit-average watts have no battery term and are not restated as joules; power_margin_w subtracts bus_load_w; assumptions.eclipse_load_w is not a watt port and does not change array generation or power_margin_w
+domain	battery	circular SSO approximation; no epoch; assumed nadir_body_axes; eclipse-interval energy in joules beside the watt ledger; geometric eclipse duration is the eclipse fraction times the orbital period and is not the full period; load energy is assumptions.eclipse_load_w times that duration; default schemes set eclipse_load_w equal to bus_load_w so those joules match the orbit-average load times the same duration; eclipse_load_w is not the watt-ledger load; generation energy is the mean power of the published eclipse samples times that same duration; the current power model sets eclipse samples to 0 W so generation energy is 0 J; if the geometric eclipse contains no sample the generation energy is still 0 J because the model has no in-eclipse generation term; usable energy is nameplate capacity in J times an assumed usable fraction in (0, 1]; that fraction is not charge or discharge efficiency, not a temperature derating, not Peukert, and not state of health; margin is usable energy plus generation minus load; margin >= 0 verdict carries; margin < 0 verdict deficit; role eclipse_joule; sign not_in_power_total; these joules are not added to power_margin_w; not a charge controller; no battery temperature model; one eclipse interval only; no state of charge carried across orbits
+domain	thermal	circular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; solar cosine and the nadir-facing component use normals already expressed in assumed nadir_body_axes by the attitude mode; generating surfaces then use array pointing, so sun_facing replaces their normal with the sun direction at every psi sample, including eclipse samples; body faces and radiators are not repointed; Earth infrared uses thermal emissivity and that nadir-facing component only; radiator planform area is width_m times height_m in m2, not the meshed surface area; the authorized geometric size for that area is the first radiator width_m in m with height_m held fixed; solar, albedo and Earth-infrared absorption on the radiator use that same planform area; the first radiator ir_emissivity is used both for that radiator's heat rejection and for its Earth-infrared absorption; Earth-infrared absorption is also multiplied by the nadir-facing component, so a zero component leaves that face's Earth-infrared absorption unchanged; the published temperature envelope is the net of those two uses; SAT-REQ-005 radiator_emissivity changes only radiators[0].ir_emissivity and holds solar absorptance, width, height and the normal fixed; array electrical generation does not use radiator area; electrical heat uses orbit-average bus_load_w; assumptions.eclipse_load_w does not enter the temperature envelope; no coatings suite; no multi-node thermal network; no view factor and no mutual occlusion
+ledger
+ledger	illumination_sunlit_fraction	1	context	not_in_power_total	environment	simulated	1.000000	1.000000	0.000000
+ledger	eclipse_duration_s	s	context	not_in_power_total	environment	simulated	0.000000	0.000000	0.000000
+ledger	array_generation_w	W	power_port	positive_supply	solar_arrays	simulated	43.728951	43.728951	0.000000
+ledger	bus_load_w	W	power_port	negative_draw	assumptions.bus_load_w	simulated	-30.000000	-30.000000	0.000000
+ledger	power_margin_w	W	system_total	sum_of_power_ports	ledger	simulated	13.728951	13.728951	0.000000
+ledger	temperature_envelope_low_k	K	thermal	not_in_power_total	radiators	simulated	372.353197	425.174605	52.821408
+ledger	temperature_envelope_high_k	K	thermal	not_in_power_total	radiators	simulated	375.191071	428.415055	53.223985
+eclipse_energy
+eclipse_energy	eclipse_load_energy_j	J	eclipse_joule	not_in_power_total	assumptions.eclipse_load_w	simulated	0.000000	0.000000	0.000000
+eclipse_energy	eclipse_generation_energy_j	J	eclipse_joule	not_in_power_total	solar_arrays	simulated	0.000000	0.000000	0.000000
+eclipse_energy	battery_usable_energy_j	J	eclipse_joule	not_in_power_total	assumptions.battery	simulated	43200.000000	43200.000000	0.000000
+eclipse_energy	eclipse_energy_margin_j	J	eclipse_joule	not_in_power_total	assumptions.battery	simulated	43200.000000	43200.000000	0.000000
+eclipse_verdict	scheme_a	carries	simulated
+eclipse_verdict	scheme_b	carries	simulated
+refinement
+refinement	sampled_eclipse_fraction	1	scheme_a	360	720	0.000000	0.000000	0.000000
+refinement	array_generation_w	W	scheme_a	360	720	43.728951	43.728951	0.000000
+refinement	power_margin_w	W	scheme_a	360	720	13.728951	13.728951	0.000000
+refinement	temperature_envelope_low_k	K	scheme_a	360	720	372.353197	372.347457	0.005740
+refinement	temperature_envelope_high_k	K	scheme_a	360	720	375.191071	375.191051	0.000019
+refinement	sampled_eclipse_fraction	1	scheme_b	360	720	0.000000	0.000000	0.000000
+refinement	array_generation_w	W	scheme_b	360	720	43.728951	43.728951	0.000000
+refinement	power_margin_w	W	scheme_b	360	720	13.728951	13.728951	0.000000
+refinement	temperature_envelope_low_k	K	scheme_b	360	720	425.174605	425.168051	0.006554
+refinement	temperature_envelope_high_k	K	scheme_b	360	720	428.415055	428.415033	0.000022
+note: scientific_status 为 unverified。这些数字不是测量，也不是独立验证。
+note: 光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 simulated。
+note: 节点地方时是升交点地方时 LTAN，词为 ltan，单位 h，范围 [0, 24)。
+note: LTDN 是降交点地方时，不是方案输入。圆轨道太阳同步轨道上，它与 LTAN 通常约差 12 小时；这是派生说明，不是另一项冻结输入，也不是已核对的结论。
+note: beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω−α = (LTAN − 12) × π/12。本切片不计算 LTDN 一支。
+note: 光照是日照时间分数，单位 1。地影是每轨地影时长，单位 s。二者是 simulated。
+note: 轨道部分只使用圆轨道、球地球、圆柱本影和 J2 太阳同步倾角，没有半影、大气或精密星历。
+note: 姿态参考系仍是假定的对地本体轴 nadir_body_axes：+X 沿迹，+Y 轨道法向，+Z 天底。attitude_mode 是冻结的运动学模式词，不是姿态控制，也不是六自由度。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体向量 (x, y, z) 写成 (x, z, -y)，本体 +Y 指向假定天顶。地影不使用这个旋转。glTF 网格仍在本体坐标。
+note: array_pointing 是冻结的帆板指向词，作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持那些存储法向。sun_facing 在每个 ψ 把发电表面的法向换成同一坐标里的太阳方向，日照样本上的入射余弦为 1；两翼独立指向同一方向，不是共用铰链。本体面和散热面不改指向。地影几何不使用这个指向，地影样本发电仍为 0。表面中心不移动。glTF 仍使用存储法向。这不是帆板驱动，也不是六自由度。
+note: 温度是辐射器单节点稳态包络，单位 K，不是热有限元。本体和帆板的红外辐射没有计入散热。
+note: 散热面的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 radiator_area 只改 radiators[0].width_m，单位 m，并保持该面的 height_m。这块面积不进入帆板发电、power_margin_w 或地影焦耳。
+note: 第一块散热面的红外发射率同时用于该面的热辐射和地球红外吸收，温度包络是这两项的净结果。SAT-REQ-005 的 radiator_emissivity 只改 radiators[0].ir_emissivity，并保持太阳吸收率、宽度、高度和法向。默认方案保持 0.85。这不是涂覆库，没有视角系数，也不是多节点热网络。
+note: 帆板的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 array_area 只改各翼共同的 width_m，单位 m，并保持 height_m。两翼宽度必须相同。这一面积进入帆板发电。
+note: 地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。
+note: 功率裕度是轨道平均发电减去假定的 bus_load_w，单位 W。地影区间负载 assumptions.eclipse_load_w 不进入这个瓦特合计，也不进入温度包络。示例方案里它与 bus_load_w 相同。地影区间的负载抽取、地影发电、可用能量和余量写在账本旁，单位 J。负载抽取等于 eclipse_load_w 乘几何地影时长。地影发电等于地影样本功率的平均乘同一时长；当前模型里这些样本是 0 W，所以地影发电能量是 0 J。可用能量等于假定容量乘假定可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时 eclipse_verdict 为 carries，小于 0 时为 deficit。这些焦耳数不加入 power_margin_w。这不是充电控制器，也不是多圈荷电状态，也不是已验证的供电结论。
+note: 轨道平均使用固定的 360 个样本。这是方法参数，不是精度门。
+note: 采样覆盖一个交点周期。共享采样时刻是同一组 ψ，不是 UTC。发表用的轨道平均使用 360 个样本。时间细化用 720 个样本，并记录绝对差。这是工程证据，不是精度门。
+note: 能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用账本里的 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。
+note: 每个参与模型的适用域写在 domain 行，其中包括 circular SSO approximation、no epoch 和 assumed nadir_body_axes，以及本切片已经声明的简化。这是工程记录，不是领域评审通过。
+note: 失败的对照或导出不写出已接受状态，也不留下半成品文件。
+note: 权威几何是方案参数，单位 m。glTF 只是显示副本，元数据保持 simulated 与 unverified。
+note: 本切片没有历元，也不使用 UTC、TT、TDB 或 UT1。
+note: 仅第一块散热面的红外发射率发生变化，其余物理输入相同。这一发射率同时用于该散热面的热辐射和地球红外吸收。地球红外吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的地球红外吸收不随发射率改变。温度包络是这两项一起算出的净结果。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化；若有差值，按对照表读取。这仍是未验证估算。没有视角系数，也不是多节点热网络。
+note: scheme_a: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。
+note: scheme_a: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。
+note: scheme_a: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。
+note: scheme_b: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。
+note: scheme_b: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。
+note: scheme_b: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。
+note: 这一对照从既有方案派生：初态是 scheme-a，只改一项授权参数，采样时刻与两侧相同。取值来自 scheme-radiator-emissivity。
