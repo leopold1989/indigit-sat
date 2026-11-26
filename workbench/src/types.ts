@@ -1,0 +1,99 @@
+export interface CompareCell {
+  raw: string;
+  present: boolean;
+}
+
+export interface CompareRow {
+  kind: "value" | "auxiliary";
+  name: string;
+  unit: string;
+  marking: string;
+  schemeA: CompareCell;
+  schemeB: CompareCell;
+  difference: CompareCell;
+}
+
+export interface SchemeSide {
+  id: string;
+  frozenIdentity: string;
+  sourceSha256: string;
+}
+
+/** 命令行文本的结构化副本。单元格保留原文，这里不计算差值。 */
+export interface ParsedCompare {
+  modelId: string;
+  scientificStatus: string;
+  outputMarking: string;
+  nodeKind: string;
+  betaMapping: string;
+  differenceClass: string;
+  singleFactor: string;
+  schemeA: SchemeSide;
+  schemeB: SchemeSide;
+  changedInputs: string[];
+  rows: CompareRow[];
+  auxiliary: CompareRow[];
+  notes: string[];
+}
+
+export interface DisplayFixture {
+  fixture: {
+    role: "display_fixture";
+    label: string;
+    not_measured_data: true;
+    not_validation_reference: true;
+    scientific_status: "unverified";
+    notice: string;
+  };
+  commands: string[];
+  cli_text: string;
+  export_gltf: {
+    scheme_a: string;
+    scheme_b: string;
+  };
+  gltf: {
+    scheme_a: string;
+    scheme_b: string;
+  };
+  compare: ParsedCompare;
+  scheme_a: unknown;
+  scheme_b: unknown;
+  scheme_a_text: string;
+  scheme_b_text: string;
+}
+
+export interface ProvenanceItem {
+  label: string;
+  scheme: string;
+  source: string;
+  unit: string;
+  frame: string;
+  domain: string;
+  uncertainty: string;
+  origin: string;
+  frozenIdentity: string;
+  frozenState: "已冻结" | "未冻结";
+  valueText: string;
+}
+
+export interface EvidenceRow {
+  item: string;
+  source: string;
+  mark: "公开登记" | "assumed" | "simulated" | "缺失";
+  status: string;
+}
+
+export interface GltfMeta {
+  scientificStatus: string;
+  outputMarking: string;
+  geometryAuthority: string;
+  schemeId: string;
+  frozenIdentity: string;
+  units: string;
+  bodyFrame: string;
+  axisMap: string;
+  colorNote: string;
+  modelId: string;
+  nodeNames: string[];
+  materialNames: string[];
+}

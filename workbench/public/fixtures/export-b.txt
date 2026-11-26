@@ -1,0 +1,10 @@
+indigit-sat export-gltf
+scientific_status: unverified
+output_marking: simulated
+geometry_authority: parametric_scheme
+model_id: scheme-gltf/v0
+scheme_id: scheme-b
+frozen_identity: sha256:04dd7aecaf62aeae296ba7fa8618a95398fe59ddc835ad26509fd3bf0eb5211d
+source_sha256: sha256:288d8c51398906c7508c2176bab236c011086eb3085d15fdcad457eb376f34ec
+gltf: workbench/public/fixtures/scheme-b.gltf
+bytes: 15204

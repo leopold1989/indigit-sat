@@ -76,8 +76,8 @@
 
 工作台以后若显示方案几何，只加载 Go 从冻结方案导出的 glTF，并用 Three.js 显示对照。Three.js 场景图不是几何权威，浏览器也不重算光照、地影、功率或温度。glTF 的尺寸来自参数化方案。文件元数据保持未验证；估算写出的数目标 simulated。材质颜色只用于分辨本体、帆板和散热面，不是光学属性。
 
-本文件仍然不实现这个加载，不改写 `prototype/`，也不引入 FreeCAD、Blender 或 Python。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11) 与 [#8](https://github.com/leopold1989/indigit-sat/issues/8)。
+加载实现在 [workbench/](../workbench/README.md)。本文仍是信息架构，不是那份实现，也不改写 `prototype/`，也不引入 FreeCAD、Blender 或 Python。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)、[#8](https://github.com/leopold1989/indigit-sat/issues/8) 与 [#9](https://github.com/leopold1989/indigit-sat/issues/9)。
 
 ## 本草案不规定的内容
 
-坐标与时间以 DATA_CONTRACT 的第一切片合同为准，本文不另写一套，也不规定求解步骤、步长、图的标尺或误差门槛。不实现 TypeScript 工作台，不替换 `prototype/`。Qt 不在本切片。变现不是这一层的内容。
+坐标与时间以 DATA_CONTRACT 的第一切片合同为准，本文不另写一套，也不规定求解步骤、步长、图的标尺或误差门槛。本文不替换 `prototype/`。实现见 `workbench/`，那份界面不是科学核对。Qt 不在本切片。变现不是这一层的内容。

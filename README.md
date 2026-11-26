@@ -2,7 +2,7 @@
 
 面向小卫星与微小卫星团队的硬件冻结前方案权衡台。在设计冻结、采购硬件之前，比较轨道、电源、热和姿态的早期方案取舍；每次对照必须可回放，每项假设必须可追溯。它不是飞行运行控制台，也不以正面替代 STK 或 GMAT 为目标。
 
-当前处于 **原型和总体架构设计阶段**，开发工具链已经锁定。第一切片已有未验证的方案命令行和 glTF 导出，工作台界面尚未编写。第一技术切片是太阳同步轨道（SSO）小卫星的能量–轨道–热权衡：轨道高度和升交点地方时 LTAN 对光照、地影、功率裕度和温度包络的早期对照。单位、坐标与时间见 [数据合同](docs/DATA_CONTRACT.md)。阶段划分见 [阶段路线图](docs/ROADMAP.md)。
+当前处于 **原型和总体架构设计阶段**，开发工具链已经锁定。第一切片已有未验证的方案命令行和 glTF 导出。TypeScript 工作台在 [workbench/](workbench/README.md)，只呈现这一对照。第一技术切片是太阳同步轨道（SSO）小卫星的能量–轨道–热权衡：轨道高度和升交点地方时 LTAN 对光照、地影、功率裕度和温度包络的早期对照。单位、坐标与时间见 [数据合同](docs/DATA_CONTRACT.md)。阶段划分见 [阶段路线图](docs/ROADMAP.md)。
 
 ## 当前交付
 
@@ -10,14 +10,15 @@
 - [视觉规范](DESIGN.md)：组件、布局，以及由该 HTML 原型演进的 TypeScript 浏览器工作台。
 - [需求草案](docs/REQUIREMENTS.md)、[总体架构](docs/ARCHITECTURE.md)、[数据合同](docs/DATA_CONTRACT.md)。
 - [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
-- [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。这是结构草案，不是界面实现。
+- [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。界面在 [workbench/](workbench/README.md)，只呈现命令行结果。
+- [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
 - 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值，并导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 
 ## 技术基线
 
-已确认：物理核心、命令行和可复算/可回放实验使用 Go 1.27.4；浏览器工作台继续使用 TypeScript 7.0.2，并以 ESLint 10.15.0 检查，由当前 prototype/ HTML 界面演进而来。版本锁定在仓库根 `go.mod` 的 `go 1.27.4` 与 `workbench/package.json`。Go 1.27.4 会去掉与 `go` 行相同的 `toolchain` 指令，留着它时默认的 `go test` 会在进入测试前退出，因此 `go.mod` 不重复写这一行。主数值求解路径在 Go。C++20、CMake/CTest 与 Qt 6 不再作为拟议基线。Qt 可选且延后，不是主工作台。第一切片已有未验证估算和 glTF 导出。工作台界面尚未编写。
+已确认：物理核心、命令行和可复算/可回放实验使用 Go 1.27.4；浏览器工作台继续使用 TypeScript 7.0.2，并以 ESLint 10.15.0 检查，由当前 prototype/ HTML 界面演进而来。版本锁定在仓库根 `go.mod` 的 `go 1.27.4` 与 `workbench/package.json`。Go 1.27.4 会去掉与 `go` 行相同的 `toolchain` 指令，留着它时默认的 `go test` 会在进入测试前退出，因此 `go.mod` 不重复写这一行。主数值求解路径在 Go。C++20、CMake/CTest 与 Qt 6 不再作为拟议基线。Qt 可选且延后，不是主工作台。第一切片已有未验证估算和 glTF 导出。工作台在 `workbench/`，只呈现这些输出。
 
 仍保持与语言无关的架构原则：物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性（拒绝的试步不提交），以及基于命令行的回放与复算。
 
@@ -25,7 +26,7 @@
 
 ## 几何
 
-权威几何是 Go 方案里带单位、可冻结的参数：本体、帆板和散热面的尺寸、法向、面积、光学与热属性。网格文件不是权威，`.blend` 和 Three.js 场景图也不是。命令行把这份参数导出为 glTF，供以后的 TypeScript 工作台用 Three.js 显示。FreeCAD 和 Blender 不是依赖，也不进入运行时。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11) 与 [阶段路线图](docs/ROADMAP.md)。
+权威几何是 Go 方案里带单位、可冻结的参数：本体、帆板和散热面的尺寸、法向、面积、光学与热属性。网格文件不是权威，`.blend` 和 Three.js 场景图也不是。命令行把这份参数导出为 glTF，TypeScript 工作台用 Three.js 显示。FreeCAD 和 Blender 不是依赖，也不进入运行时。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11) 与 [阶段路线图](docs/ROADMAP.md)。
 
 ## 第一切片命令
 
@@ -38,3 +39,17 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/s
 ```
 
 两份示例同时改变轨道高度和节点地方时。打印出的差值是方案差值，不是单因素结论。
+
+## 工作台
+
+`workbench/` 只呈现上面的对照和 glTF。进入该目录后：
+
+```bash
+npm ci
+npm run tsc
+npm run eslint
+npm run check-fixtures
+npm run dev
+```
+
+`npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。

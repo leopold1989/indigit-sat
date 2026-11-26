@@ -1,0 +1,355 @@
+import { h } from "./dom.ts";
+import { buildEvidence } from "./evidence.ts";
+import type { GltfMount } from "./gltf-view.ts";
+import {
+  differenceColumnLabel,
+  differenceIntro,
+  displayCliNumber,
+  DISPLAY_FIXTURE_NOTICE,
+  GEOMETRY_AUTHORITY_NOTE,
+  marksBesideNumber,
+  quantityLabel,
+  showsSimulatedBadge,
+  VIEWPORT_LIGHT_NOTE,
+} from "./labels.ts";
+import { publicUrl } from "./load-fixture.ts";
+import { buildProvenance, geometryRelation } from "./provenance.ts";
+import type { CompareCell, CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
+
+export function renderLoadError(root: HTMLElement, message: string): void {
+  root.replaceChildren(
+    h("section", { className: "panel notice-wrap" }, [
+      h("h1", { text: "对照没有载入" }),
+      h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+      h("p", { text: "工作台不另算光照、地影、功率或温度。" }),
+    ]),
+  );
+}
+
+export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): GltfMount[] {
+  const compare = fixture.compare;
+  const column = differenceColumnLabel(compare.differenceClass);
+  const provenance = buildProvenance(fixture);
+  const evidence = buildEvidence(fixture);
+
+  const theme = h("button", {
+    className: "ghost",
+    text: "浅色",
+    attrs: { type: "button", "aria-pressed": "false" },
+  });
+  theme.addEventListener("click", () => {
+    const light = document.body.classList.toggle("light");
+    theme.textContent = light ? "深色" : "浅色";
+    theme.setAttribute("aria-pressed", light ? "true" : "false");
+  });
+
+  const badges = [
+    h("span", { className: "badge badge-unverified", text: compare.scientificStatus === "unverified" ? "未验证" : compare.scientificStatus }),
+  ];
+  if (showsSimulatedBadge(compare)) {
+    badges.push(h("span", { className: "badge badge-sim", text: "仿真 / simulated" }));
+  }
+
+  const header = h("header", { className: "top" }, [
+    h("div", { className: "brand" }, [
+      h("span", { className: "brand-mark", text: "SL", attrs: { "aria-hidden": "true" } }),
+      h("div", {}, [h("strong", { text: "数字卫星" }), h("small", { text: "SATELLITE LAB" })]),
+    ]),
+    h("div", { className: "project" }, [
+      h("strong", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
+      h("small", { text: "第一切片 · 能量–轨道–热对照" }),
+    ]),
+    h("div", { className: "top-actions" }, [...badges, theme]),
+  ]);
+
+  const schemes = h("aside", { className: "sidebar", attrs: { id: "schemes" } }, [
+    h("p", { className: "side-title", text: "冻结方案" }),
+    schemeCard("方案 A", fixture.scheme_a, compare.schemeA.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeA", compare.scientificStatus, compare.schemeA),
+    schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
+    h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
+      anchor("对照", "#compare"),
+      anchor("几何", "#geometry"),
+      anchor("追溯", "#provenance"),
+      anchor("证据", "#evidence"),
+    ]),
+    h("div", { className: "side-group" }, [
+      h("p", { className: "side-title", text: "模型层级" }),
+      modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
+      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络来自 Go 命令行。"),
+      modelRow("刚体与姿态", "后续", "不在第一切片。没有编辑或求解入口。"),
+      modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
+      modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
+      modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
+    ]),
+  ]);
+
+  const changed = compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ");
+  const compareSection = h("section", { className: "panel", attrs: { id: "compare" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "实验工作台 / 第一切片" }),
+        h("h1", { text: "两个方案的对照" }),
+        h("p", { text: differenceIntro(compare) }),
+      ]),
+    ]),
+    h("p", { className: "notice", text: fixture.fixture.notice || DISPLAY_FIXTURE_NOTICE }),
+    metaList([
+      ["model_id", compare.modelId],
+      ["scientific_status", compare.scientificStatus],
+      ["output_marking", compare.outputMarking],
+      ["node_kind", compare.nodeKind],
+      ["beta_mapping", compare.betaMapping],
+      ["difference_class", compare.differenceClass],
+      ["single_factor", compare.singleFactor],
+      ["changed_inputs", changed],
+    ]),
+    comparisonTable("对照量", "命令行 value 段。差值是方案 B 减方案 A。每个数字旁边都有科学状态。", compare.rows, compare.scientificStatus, column),
+    comparisonTable("辅助输出", "命令行 auxiliary 段。差值仍是方案 B 减方案 A。仍是未验证估算。", compare.auxiliary, compare.scientificStatus, column),
+    h("h2", { text: "命令行注释" }),
+    h(
+      "ul",
+      { className: "notes" },
+      compare.notes.map((note) => h("li", { text: note })),
+    ),
+    h("details", {}, [
+      h("summary", { text: "命令行原文" }),
+      h("pre", { text: fixture.cli_text }),
+    ]),
+  ]);
+
+  const mountA = viewport("方案 A", compare.schemeA.id, publicUrl(fixture.gltf.scheme_a));
+  const mountB = viewport("方案 B", compare.schemeB.id, publicUrl(fixture.gltf.scheme_b));
+  const geometry = h("section", { className: "panel", attrs: { id: "geometry" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "显示副本" }),
+        h("h2", { text: "glTF" }),
+        h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
+        h("p", { text: geometryRelation(fixture.scheme_a, fixture.scheme_b) }),
+      ]),
+    ]),
+    h("div", { className: "viewports" }, [mountA.article, mountB.article]),
+    h("details", {}, [
+      h("summary", { text: "export-gltf 原文" }),
+      h("pre", { text: fixture.export_gltf.scheme_a }),
+      h("pre", { text: fixture.export_gltf.scheme_b }),
+    ]),
+  ]);
+
+  const evidenceSection = h("section", { className: "panel", attrs: { id: "evidence" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "资料与证据" }),
+        h("h2", { text: "证据" }),
+        h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
+      ]),
+    ]),
+    h("div", { className: "sheet-scroll" }, [
+      h("table", {}, [
+        h("caption", { text: "数据项、来源、标记和科学状态。" }),
+        h("thead", {}, [
+          h("tr", {}, [
+            h("th", { text: "数据项", attrs: { scope: "col" } }),
+            h("th", { text: "来源", attrs: { scope: "col" } }),
+            h("th", { text: "标记", attrs: { scope: "col" } }),
+            h("th", { text: "科学状态", attrs: { scope: "col" } }),
+          ]),
+        ]),
+        h(
+          "tbody",
+          {},
+          evidence.map((row) =>
+            h("tr", {}, [
+              h("th", { text: row.item, attrs: { scope: "row" } }),
+              h("td", { text: row.source }),
+              h("td", { text: row.mark }),
+              h("td", { text: row.status }),
+            ]),
+          ),
+        ),
+      ]),
+    ]),
+  ]);
+
+  const provenanceSection = h("aside", { className: "inspector", attrs: { id: "provenance" } }, [
+    h("div", { className: "panel-title" }, [h("h2", { text: "追溯" }), h("span", { className: "tag", text: "只读" })]),
+    h("p", { className: "info", text: "来源类别、单位、参考系或作用点、适用域、不确定度、原始来源和冻结身份。不确定度在方案里没有字段，记为缺失。工作台不在这里冻结配置。" }),
+    h(
+      "div",
+      { className: "prov-list" },
+      provenance.map((item) => provenanceCard(item)),
+    ),
+    h("details", {}, [
+      h("summary", { text: "方案 JSON 原文" }),
+      h("pre", { text: fixture.scheme_a_text }),
+      h("pre", { text: fixture.scheme_b_text }),
+    ]),
+  ]);
+
+  const footer = h("footer", { className: "footer" }, [
+    h("span", { text: "数值来自 Go 命令行夹具。浏览器不求解。" }),
+    h("span", { text: "SI · 第一切片 · prototype/ 仍是交互原型" }),
+  ]);
+
+  root.replaceChildren(
+    header,
+    h("div", { className: "layout" }, [
+      schemes,
+      h("main", { className: "main" }, [compareSection, geometry, evidenceSection]),
+      provenanceSection,
+    ]),
+    footer,
+  );
+
+  return [mountA.mount, mountB.mount];
+}
+
+function schemeCard(
+  title: string,
+  scheme: unknown,
+  id: string,
+  altitude: CompareRow | undefined,
+  ltan: CompareRow | undefined,
+  side: "schemeA" | "schemeB",
+  scientificStatus: string,
+  identity: { frozenIdentity: string; sourceSha256: string },
+): HTMLElement {
+  const name = schemeName(scheme);
+  const note = schemeNote(scheme);
+  return h("article", { className: "scheme-card" }, [
+    h("h2", { text: title }),
+    h("p", { className: "scheme-name", text: `${name} · ${id}` }),
+    quantityLine("轨道高度", altitude, side, scientificStatus),
+    quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
+    h("p", { className: "hash", text: `冻结身份 ${identity.frozenIdentity || "未冻结"}` }),
+    h("p", { className: "hash", text: `源文件 ${identity.sourceSha256 || "缺失"}` }),
+    h("p", { className: "info", text: note }),
+  ]);
+}
+
+function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {
+  if (!row) {
+    return h("p", { className: "metric-line" }, [h("span", { text: label }), h("strong", { text: "缺失" })]);
+  }
+  const cell = row[side];
+  return h("p", { className: "metric-line" }, [
+    h("span", { text: `${label} · ${row.unit}` }),
+    h("strong", { text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
+    h("small", { text: marksBesideNumber(scientificStatus, row.marking) }),
+  ]);
+}
+
+function comparisonTable(title: string, caption: string, rows: CompareRow[], scientificStatus: string, differenceLabel: string): HTMLElement {
+  return h("div", { className: "sheet" }, [
+    h("h2", { text: title }),
+    h("div", { className: "sheet-scroll" }, [
+      h("table", {}, [
+        h("caption", { text: caption }),
+        h("thead", {}, [
+          h("tr", {}, [
+            h("th", { text: "量", attrs: { scope: "col" } }),
+            h("th", { text: "单位", attrs: { scope: "col" } }),
+            h("th", { text: "标记", attrs: { scope: "col" } }),
+            h("th", { text: "方案 A", attrs: { scope: "col" } }),
+            h("th", { text: "方案 B", attrs: { scope: "col" } }),
+            h("th", { text: differenceLabel, attrs: { scope: "col" } }),
+          ]),
+        ]),
+        h(
+          "tbody",
+          {},
+          rows.map((row) =>
+            h("tr", {}, [
+              h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
+              h("td", { text: row.unit }),
+              h("td", { text: row.marking }),
+              numberCell(row.schemeA, scientificStatus, row.marking),
+              numberCell(row.schemeB, scientificStatus, row.marking),
+              numberCell(row.difference, scientificStatus, row.marking),
+            ]),
+          ),
+        ),
+      ]),
+    ]),
+  ]);
+}
+
+function numberCell(cell: CompareCell, scientificStatus: string, marking: string): HTMLTableCellElement {
+  return h("td", {}, [
+    h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
+    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
+  ]);
+}
+
+function provenanceCard(item: ProvenanceItem): HTMLElement {
+  return h("article", { className: "prov-item" }, [
+    h("h3", { text: item.label }),
+    h("p", { className: "prov-value", text: item.valueText }),
+    definition("方案", item.scheme),
+    definition("来源类别", item.source),
+    definition("单位", item.unit),
+    definition("参考系或作用点", item.frame),
+    definition("适用域", item.domain),
+    definition("不确定度", item.uncertainty),
+    definition("登记或原始来源", item.origin),
+    definition("冻结配置身份", item.frozenIdentity),
+    definition("冻结状态", item.frozenState),
+  ]);
+}
+
+function definition(term: string, value: string): HTMLElement {
+  return h("p", { className: "def" }, [h("span", { text: term }), h("span", { text: value })]);
+}
+
+function viewport(title: string, schemeId: string, url: string): { article: HTMLElement; mount: GltfMount } {
+  const canvas = h("canvas", {
+    attrs: {
+      "aria-label": `${title} ${schemeId} 的 glTF 显示副本。simulated，未验证。几何权威是参数化方案，不是这个场景。`,
+    },
+  });
+  const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取 glTF…" });
+  const legend = h("p", { className: "info", text: "" });
+  const reset = h("button", { className: "ghost", text: "重置视角", attrs: { type: "button" } });
+  const frameBox = h("div", { className: "viewport" }, [canvas]);
+  const article = h("article", { className: "gltf-card" }, [
+    h("h3", { text: `${title} · ${schemeId}` }),
+    status,
+    frameBox,
+    reset,
+    legend,
+  ]);
+  return { article, mount: { canvas, status, legend, reset, url } };
+}
+
+function modelRow(title: string, tag: string, detail: string): HTMLElement {
+  return h("div", { className: "model-row" }, [
+    h("div", { className: "model-head" }, [h("strong", { text: title }), h("span", { className: "tag", text: tag })]),
+    h("small", { text: detail }),
+  ]);
+}
+
+function anchor(text: string, href: string): HTMLAnchorElement {
+  return h("a", { text, attrs: { href } });
+}
+
+function metaList(entries: [string, string][]): HTMLDListElement {
+  const list = h("dl", { className: "meta" });
+  for (const [term, value] of entries) {
+    list.append(h("dt", { text: term }), h("dd", { text: value }));
+  }
+  return list;
+}
+
+function rowOf(compare: DisplayFixture["compare"], name: string): CompareRow | undefined {
+  return compare.rows.find((row) => row.name === name);
+}
+
+function schemeName(value: unknown): string {
+  if (typeof value === "object" && value !== null && "name" in value && typeof value.name === "string") return value.name;
+  return "缺失";
+}
+
+function schemeNote(value: unknown): string {
+  if (typeof value === "object" && value !== null && "note" in value && typeof value.note === "string") return value.note;
+  return "";
+}
