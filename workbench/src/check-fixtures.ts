@@ -16,6 +16,18 @@ import {
   showsSimulatedBadge,
   SIMULATED_QUANTITIES,
 } from "./labels.ts";
+import {
+  differenceText,
+  FACTOR_VIEWS,
+  findQuantity,
+  isListedUnchanged,
+  listedUnchanged,
+  otherValueRows,
+  temperatureLedgerRows,
+  temperatureRows,
+  unchangedNames,
+  wattLedgerRows,
+} from "./partition.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import type { DisplayFixture } from "./types.ts";
@@ -153,6 +165,10 @@ const attitudeGeneration = attitudeOnly.ledger.find((item) => item.name === "arr
 const attitudeMargin = attitudeOnly.ledger.find((item) => item.name === "power_margin_w");
 expect(attitudeGeneration?.role === "power_port" && attitudeGeneration.sign === "positive_supply" && attitudeGeneration.difference.present && attitudeGeneration.difference.raw !== "0.000000", "姿态模式没有改变账本发电");
 expect(attitudeMargin?.role === "system_total" && attitudeMargin.difference.raw === attitudeGeneration?.difference.raw, "姿态模式的功率裕度差不是发电差");
+expect(
+  attitudeGeneration !== undefined && differenceText(unchangedNames(attitudeOnly.unchangedQuantities), "array_generation_w", attitudeGeneration.difference) !== "不变",
+  "姿态发电的差值被写成了不变",
+);
 expect(arrayPointingOnly.differenceClass === "single_factor" && arrayPointingOnly.singleFactor === "assumptions.array_pointing.mode" && JSON.stringify(arrayPointingOnly.changedInputs) === JSON.stringify(["assumptions.array_pointing.mode"]), "帆板指向对照不是单因素");
 expect(arrayPointingOnly.derivedFactor === "array_pointing" && arrayPointingOnly.derivedBase === "scheme-a" && arrayPointingOnly.derivedOther === "scheme-array-pointing" && arrayPointingOnly.derivedSource === "canonical_bytes", "帆板指向派生说明不对");
 expect(arrayPointingOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "帆板指向单因素没有使用主对照的同一组样本时刻");
@@ -188,6 +204,10 @@ const batteryGenJ = batteryOnly.eclipseEnergy.find((item) => item.name === "ecli
 const batteryMarginJ = batteryOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
 expect(batteryLoadJ?.difference.raw === "0.000000" && batteryGenJ?.schemeA.raw === "0.000000" && batteryGenJ.schemeB.raw === "0.000000", "蓄电池单因素改变了地影抽取或发电");
 expect(batteryMarginJ?.difference.present === true && batteryMarginJ.difference.raw !== "0.000000", "蓄电池容量没有改变地影焦耳余量");
+expect(
+  batteryMarginJ !== undefined && differenceText(unchangedNames(batteryOnly.unchangedQuantities), "eclipse_energy_margin_j", batteryMarginJ.difference) !== "不变",
+  "蓄电池余量的变化被写成了不变",
+);
 expect(batteryOnly.eclipseVerdictA === "deficit" && batteryOnly.eclipseVerdictB === "carries", "蓄电池单因素没有从亏缺变成可以携带");
 expect(batteryOnly.eclipseEnergy.every((row) => row.unit === "J" && row.role === "eclipse_joule" && row.sign === "not_in_power_total" && row.marking === "simulated"), "蓄电池地影焦耳合同不对");
 const batteryDomain = batteryOnly.domains.find((item) => item.model === "battery");
@@ -209,6 +229,57 @@ expect(radiatorOnly.eclipseEnergy.every((row) => row.difference.raw === "0.00000
 expect(radiatorOnly.notes.some((note) => note.includes("差值为 0，不是变化")), "输出没有写明不变的量不是变化");
 const radiatorDomain = radiatorOnly.domains.find((item) => item.model === "thermal");
 expect(radiatorDomain?.text.includes("width_m times height_m") === true && radiatorDomain.text.includes("body and array infrared emission is not counted as heat rejection") === true && radiatorDomain.text.includes("no finite-element model") === true, "热适用域没有写明面积和单节点包络");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area", "授权因素的显示顺序不对");
+for (const view of FACTOR_VIEWS) {
+  expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
+}
+const radiatorUnchanged = unchangedNames(radiatorOnly.unchangedQuantities);
+expect(radiatorUnchanged.join(" ") === radiatorOnly.unchangedQuantities, "不变的量拆分后与原文不一致");
+for (const name of radiatorUnchanged) {
+  const found = findQuantity(radiatorOnly, name);
+  expect(found !== undefined && found.difference.raw === "0.000000", `${name} 没有命令行差值 0`);
+  if (found !== undefined) {
+    expect(differenceText(radiatorUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
+  }
+}
+const radiatorAltitude = radiatorOnly.rows.find((row) => row.name === "orbit_altitude_m");
+expect(radiatorAltitude?.difference.raw === "0.000000", "散热面积对照的高度差值原文不是 0");
+expect(isListedUnchanged(radiatorUnchanged, "orbit_altitude_m") === false, "高度不应被浏览器列入不变的量");
+expect(radiatorAltitude !== undefined && differenceText(radiatorUnchanged, "orbit_altitude_m", radiatorAltitude.difference) === "0", "未被点名的 0 被改写成了不变");
+const radiatorLoad = radiatorOnly.ledger.find((row) => row.name === "bus_load_w");
+expect(
+  radiatorLoad !== undefined && radiatorLoad.difference.raw === "0.000000" && differenceText(radiatorUnchanged, "bus_load_w", radiatorLoad.difference) === "0",
+  "负载的 0 被改写成了不变",
+);
+const radiatorWatts = wattLedgerRows(radiatorOnly.ledger);
+expect(radiatorWatts.map((row) => row.name).join(" ") === "array_generation_w bus_load_w power_margin_w", "瓦特账本混入了非瓦特行");
+expect(radiatorWatts.every((row) => row.unit === "W"), "瓦特账本的单位不是 W");
+expect(!radiatorWatts.some((row) => row.unit === "K" || row.unit === "J"), "瓦特账本含有温度或焦耳");
+const radiatorTemperature = temperatureRows(radiatorOnly.rows);
+const radiatorTemperatureLedger = temperatureLedgerRows(radiatorOnly.ledger);
+expect(radiatorTemperature.map((row) => row.name).join(" ") === "temperature_envelope_low_k temperature_envelope_high_k", "温度包络没有按低值、高值分开");
+expect(radiatorTemperatureLedger.map((row) => row.name).join(" ") === "temperature_envelope_low_k temperature_envelope_high_k", "账本里的温度包络没有按低值、高值分开");
+expect(radiatorTemperature.every((row) => row.unit === "K" && differenceText(radiatorUnchanged, row.name, row.difference) !== "不变"), "温度包络被写成了不变");
+for (const name of ["temperature_envelope_low_k", "temperature_envelope_high_k"] as const) {
+  const value = radiatorOnly.rows.find((row) => row.name === name);
+  const ledger = radiatorOnly.ledger.find((row) => row.name === name);
+  expect(
+    value !== undefined && ledger !== undefined && value.schemeA.raw === ledger.schemeA.raw && value.schemeB.raw === ledger.schemeB.raw && value.difference.raw === ledger.difference.raw,
+    `${name} 的 value 与 ledger 原文不一致`,
+  );
+}
+expect(unchangedNames(altitude.unchangedQuantities).length === 0, "高度对照不应带有 unchanged_quantities");
+expect(listedUnchanged(altitude).length === 0, "高度对照不应列出不变的量");
+const altitudeMargin = altitude.ledger.find((row) => row.name === "power_margin_w");
+expect(
+  altitudeMargin !== undefined && differenceText([], "power_margin_w", altitudeMargin.difference) === displayCliNumber(altitudeMargin.difference.raw, altitudeMargin.difference.present),
+  "没有点名时不应改写功率裕度差值",
+);
+expect(otherValueRows(radiatorOnly.rows).every((row) => row.name !== "temperature_envelope_low_k" && row.name !== "temperature_envelope_high_k"), "其他对照量仍含温度包络");
+expect(otherValueRows(parsed.rows).some((row) => row.name === "power_margin_w") && !otherValueRows(parsed.rows).some((row) => row.name === "temperature_envelope_low_k"), "主对照的温度包络没有从瓦特对照量里分开");
+expect(listedUnchanged(radiatorOnly).some((item) => item.name === "generated_power_w" && item.marking === "simulated"), "辅助发电没有进入不变的量分区");
+expect(listedUnchanged(radiatorOnly).some((item) => item.name === "eclipse_energy_margin_j" && item.unit === "J" && item.marking === "simulated"), "地影余量没有进入不变的量分区");
+expect(wattLedgerRows(parsed.ledger).every((row) => row.unit === "W") && temperatureLedgerRows(parsed.ledger).every((row) => row.unit === "K" && row.role === "thermal"), "主对照的瓦特账本和温度包络没有分开");
 
 const ltan = parsed.rows.find((item) => item.name === "nodal_local_time_h");
 expect(ltan?.marking === "ltan", "节点地方时标记不是 ltan");

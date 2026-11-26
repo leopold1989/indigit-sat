@@ -1,22 +1,21 @@
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
-import { auditNodes, factorSection } from "./render-audit.ts";
+import { auditNodes, factorSection, quantitySheet } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
 import {
-  differenceColumnLabel,
   differenceIntro,
   displayCliNumber,
   DISPLAY_FIXTURE_NOTICE,
   GEOMETRY_AUTHORITY_NOTE,
   marksBesideNumber,
-  quantityLabel,
   showsSimulatedBadge,
   VIEWPORT_LIGHT_NOTE,
 } from "./labels.ts";
 import { isRecord } from "./json.ts";
 import { publicUrl } from "./load-fixture.ts";
+import { FACTOR_VIEWS, factorPanelId, otherValueRows } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
-import type { CompareCell, CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
+import type { CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
@@ -30,7 +29,6 @@ export function renderLoadError(root: HTMLElement, message: string): void {
 
 export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): GltfMount[] {
   const compare = fixture.compare;
-  const column = differenceColumnLabel(compare.differenceClass);
   const provenance = buildProvenance(fixture);
   const evidence = buildEvidence(fixture);
 
@@ -70,13 +68,21 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
       anchor("对照", "#compare"),
-      anchor("账本", "#ledger"),
-      anchor("地影能量", "#eclipse-energy"),
+      anchor("瓦特账本", "#ledger"),
+      anchor("地影焦耳", "#eclipse-energy"),
+      anchor("温度包络", "#temperature"),
+      anchor("不变的量", "#unchanged"),
       anchor("单因素", "#factors"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
       anchor("证据", "#evidence"),
     ]),
+    h("p", { className: "side-title factor-nav-title", text: "单因素夹具" }),
+    h(
+      "nav",
+      { className: "side-nav", attrs: { "aria-label": "单因素夹具" } },
+      FACTOR_VIEWS.map((view) => anchor(view.label, `#${factorPanelId(view.key)}`)),
+    ),
     h("div", { className: "side-group" }, [
       h("p", { className: "side-title", text: "模型层级" }),
       modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
@@ -108,8 +114,20 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
       ["single_factor", compare.singleFactor],
       ["changed_inputs", changed],
     ]),
-    comparisonTable("对照量", "命令行 value 段。差值是方案 B 减方案 A。每个数字旁边都有科学状态。", compare.rows, compare.scientificStatus, column),
-    comparisonTable("辅助输出", "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。", compare.auxiliary, compare.scientificStatus, column),
+    quantitySheet(
+      "对照量",
+      "命令行 value 段里除温度包络以外的行。温度在下面的分区。列入 unchanged_quantities 的差值写成不变。每个数字旁边都有科学状态。",
+      otherValueRows(compare.rows),
+      compare,
+      "h2",
+    ),
+    quantitySheet(
+      "辅助输出",
+      "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。",
+      compare.auxiliary,
+      compare,
+      "h2",
+    ),
     ...auditNodes(compare),
     h("h2", { text: "命令行注释" }),
     h(
@@ -201,7 +219,7 @@ export function renderWorkbench(root: HTMLElement, fixture: DisplayFixture): Glt
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors.altitude, fixture.factors.ltan, fixture.factors.attitude, fixture.factors.array_pointing, fixture.factors.battery_capacity, fixture.factors.radiator_area), geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
@@ -273,48 +291,6 @@ function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA
     h("span", { text: `${label} · ${row.unit}` }),
     h("strong", { text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
     h("small", { text: marksBesideNumber(scientificStatus, row.marking) }),
-  ]);
-}
-
-function comparisonTable(title: string, caption: string, rows: CompareRow[], scientificStatus: string, differenceLabel: string): HTMLElement {
-  return h("div", { className: "sheet" }, [
-    h("h2", { text: title }),
-    h("div", { className: "sheet-scroll" }, [
-      h("table", {}, [
-        h("caption", { text: caption }),
-        h("thead", {}, [
-          h("tr", {}, [
-            h("th", { text: "量", attrs: { scope: "col" } }),
-            h("th", { text: "单位", attrs: { scope: "col" } }),
-            h("th", { text: "标记", attrs: { scope: "col" } }),
-            h("th", { text: "方案 A", attrs: { scope: "col" } }),
-            h("th", { text: "方案 B", attrs: { scope: "col" } }),
-            h("th", { text: differenceLabel, attrs: { scope: "col" } }),
-          ]),
-        ]),
-        h(
-          "tbody",
-          {},
-          rows.map((row) =>
-            h("tr", {}, [
-              h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
-              h("td", { text: row.unit }),
-              h("td", { text: row.marking }),
-              numberCell(row.schemeA, scientificStatus, row.marking),
-              numberCell(row.schemeB, scientificStatus, row.marking),
-              numberCell(row.difference, scientificStatus, row.marking),
-            ]),
-          ),
-        ),
-      ]),
-    ]),
-  ]);
-}
-
-function numberCell(cell: CompareCell, scientificStatus: string, marking: string): HTMLTableCellElement {
-  return h("td", {}, [
-    h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
-    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
   ]);
 }
 

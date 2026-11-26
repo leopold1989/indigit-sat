@@ -60,6 +60,8 @@ Go 核心先提供三件事：可对照的方案对象、冻结的单位与配�
 
 议题 [#25](https://github.com/leopold1989/indigit-sat/issues/25) 的第一增量把第一块散热面的 `radiators[0].width_m` 做成 SAT-REQ-005 授权的几何尺寸。单位 m。平面面积是该宽度乘以保持不变的 `height_m`，单位 m²。`compare-factor --factor radiator_area` 以方案 A 为初态，只改这一宽度，取值来自 `scheme-radiator`：0.5 m 变为 1 m，高度保持 0.4 m，面积从 0.2 m² 变为 0.4 m²。温度包络因此出现差值。轨道平均发电、`power_margin_w` 和地影焦耳项不随这一面积改变；命令行写明差值为 0，不是变化。温度仍是辐射器单节点稳态包络。本体和帆板的红外辐射不计入散热。这不是热有限元。命令行打印结果。工作台只显示该输出。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+议题 [#27](https://github.com/leopold1989/indigit-sat/issues/27) 不新增物理模型。它把工作台里已有的六份单因素夹具做成可切换的对照，并把每一份分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。浏览器仍只显示 Go 命令行和再生夹具。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ### 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案数据。以后若需要交换实体，可以另加 STEP。权威几何不是 `.blend`，也不是 Three.js 场景图。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。

@@ -1,45 +1,94 @@
 import { h } from "./dom.ts";
 import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, signLabel, verdictLabel } from "./labels.ts";
-import type { CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+import {
+  differenceText,
+  FACTOR_VIEWS,
+  factorKeyFromHash,
+  factorPanelId,
+  factorTabId,
+  isFactorKey,
+  isListedUnchanged,
+  listedUnchanged,
+  otherValueRows,
+  temperatureLedgerRows,
+  unchangedNames,
+  wattLedgerRows,
+} from "./partition.ts";
+import type { FactorKey } from "./partition.ts";
+import type { CompareCell, CompareRow, DisplayFixture, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+
+const WATT_INTRO = "这张表只收命令行 ledger 里单位为 W 的行。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。光照、地影时长和温度包络不在这张表里。";
+const ECLIPSE_INTRO = "地影焦耳来自命令行 eclipse_energy 段，单位 J。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
+const TEMPERATURE_INTRO = "温度包络是辐射器单节点稳态的低值和高值，单位 K，来自命令行 ledger 的 thermal 行。符号是 not_in_power_total。浏览器不重算温度。";
+const UNCHANGED_INTRO = "这些名称来自命令行 unchanged_quantities。差值为 0，这里写成不变，不写成变化。方案 A 和方案 B 的格子仍是命令行原文。";
+const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
+const OTHER_INTRO = "命令行 value 段里除温度包络以外的行。温度在上面的分区。列入 unchanged_quantities 的差值写成不变。";
+const AUXILIARY_INTRO = "命令行 auxiliary 段。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。";
+
+export function presentedDifferenceCell(
+  name: string,
+  cell: CompareCell,
+  scientificStatus: string,
+  marking: string,
+  unchanged: readonly string[],
+  label: string,
+): HTMLTableCellElement {
+  const listed = isListedUnchanged(unchanged, name);
+  const title = listed ? `命令行原文 ${cell.raw}。该量列入 unchanged_quantities，不是变化。` : cell.raw;
+  return h("td", { className: listed ? "diff-unchanged" : undefined, attrs: { "data-label": label } }, [
+    h("span", { className: "num", text: differenceText(unchanged, name, cell), attrs: { title } }),
+    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
+  ]);
+}
+
+export function quantitySheet(title: string, caption: string, rows: CompareRow[], compare: ParsedCompare, headingTag: "h2" | "h4"): HTMLElement {
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  return h("div", { className: "sheet" }, [
+    h(headingTag, { text: title }),
+    h("div", { className: "sheet-scroll" }, [
+      h("table", { className: "compact-table" }, [
+        h("caption", { text: caption }),
+        h("thead", {}, [
+          h("tr", {}, [
+            h("th", { text: "量", attrs: { scope: "col" } }),
+            h("th", { text: "单位", attrs: { scope: "col" } }),
+            h("th", { text: "标记", attrs: { scope: "col" } }),
+            h("th", { text: "方案 A", attrs: { scope: "col" } }),
+            h("th", { text: "方案 B", attrs: { scope: "col" } }),
+            h("th", { text: differenceLabel, attrs: { scope: "col" } }),
+          ]),
+        ]),
+        h(
+          "tbody",
+          {},
+          rows.map((row) =>
+            h("tr", {}, [
+              h("th", { className: "ledger-name", text: quantityLabel(row.name), attrs: { scope: "row" } }),
+              textCell(row.unit, "单位"),
+              textCell(row.marking, "标记"),
+              numberCell(row.schemeA, compare.scientificStatus, row.marking, "方案 A"),
+              numberCell(row.schemeB, compare.scientificStatus, row.marking, "方案 B"),
+              presentedDifferenceCell(row.name, row.difference, compare.scientificStatus, row.marking, unchanged, differenceLabel),
+            ]),
+          ),
+        ),
+      ]),
+    ]),
+  ]);
+}
 
 export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   return [
     h("div", { className: "sheet", attrs: { id: "domains" } }, [
       h("h2", { text: "适用域" }),
       h("p", { text: "每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
-      h("div", { className: "sheet-scroll" }, [
-        h("table", {}, [
-          h("caption", { text: "参与模型及其适用域。" }),
-          h("thead", {}, [
-            h("tr", {}, [
-              h("th", { text: "模型", attrs: { scope: "col" } }),
-              h("th", { text: "适用域", attrs: { scope: "col" } }),
-            ]),
-          ]),
-          h(
-            "tbody",
-            {},
-            compare.domains.map((line) =>
-              h("tr", {}, [
-                h("th", { text: line.model, attrs: { scope: "row" } }),
-                h("td", { className: "domain-text", text: line.text }),
-              ]),
-            ),
-          ),
-        ]),
-      ]),
+      domainTable(compare),
     ]),
-    h("div", { className: "sheet", attrs: { id: "ledger" } }, [
-      h("h2", { text: "能量/功率账本" }),
-      h("p", { text: "这一表是命令行 ledger 段。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。" }),
-      ledgerTable(compare),
-    ]),
-    h("div", { className: "sheet", attrs: { id: "eclipse-energy" } }, [
-      h("h2", { text: "地影能量" }),
-      h("p", { text: "这一表是命令行 eclipse_energy 段，紧挨账本，单位 J。浏览器不把这些格子加进 power_margin_w，也不用容量乘可用比例。" }),
-      h("p", { text: eclipseVerdictText(compare) }),
-      eclipseTable(compare),
-    ]),
+    wattPartition(compare, "h2", "ledger"),
+    eclipsePartition(compare, "h2", "eclipse-energy"),
+    temperaturePartition(compare, "h2", "temperature"),
+    unchangedPartition(compare, "h2", "unchanged"),
     h("div", { className: "sheet", attrs: { id: "refinement" } }, [
       h("h2", { text: "一轨采样与时间细化" }),
       h("p", {
@@ -51,38 +100,125 @@ export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   ];
 }
 
-export function factorSection(altitude: FactorFixture, ltan: FactorFixture, attitude: FactorFixture, arrayPointing: FactorFixture, battery: FactorFixture, radiator: FactorFixture): HTMLElement {
+export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
+  const tabs = FACTOR_VIEWS.map((view) => {
+    const tab = h("button", {
+      className: "factor-tab",
+      text: view.label,
+      attrs: {
+        type: "button",
+        role: "tab",
+        id: factorTabId(view.key),
+        "aria-controls": factorPanelId(view.key),
+        "aria-selected": "false",
+        tabindex: "-1",
+      },
+    });
+    tab.dataset.factor = view.key;
+    return tab;
+  });
+  const panels = FACTOR_VIEWS.map((view) => {
+    const panel = factorPanel(view.title, factors[view.key]);
+    panel.id = factorPanelId(view.key);
+    panel.dataset.factor = view.key;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", factorTabId(view.key));
+    panel.tabIndex = 0;
+    panel.hidden = true;
+    return panel;
+  });
+  const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": "授权单因素" } }, tabs);
+
+  const select = (key: FactorKey): void => {
+    for (const tab of tabs) {
+      const on = tab.dataset.factor === key;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
+    }
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.factor !== key;
+    }
+  };
+
+  const showFromHash = (hash: string, scroll: boolean): void => {
+    const key = factorKeyFromHash(hash);
+    if (key === undefined) return;
+    select(key);
+    if (!scroll) return;
+    document.getElementById(factorPanelId(key))?.scrollIntoView({ block: "start" });
+  };
+
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      const key = tab.dataset.factor;
+      if (!isFactorKey(key)) return;
+      const next = `#${factorPanelId(key)}`;
+      if (location.hash === next) {
+        select(key);
+        return;
+      }
+      location.hash = next;
+    });
+  }
+
+  tablist.addEventListener("keydown", (event) => {
+    const current = FACTOR_VIEWS.findIndex((view) => view.key === tabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.dataset.factor);
+    const last = FACTOR_VIEWS.length - 1;
+    let next: number;
+    if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % FACTOR_VIEWS.length;
+    else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + FACTOR_VIEWS.length) % FACTOR_VIEWS.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    else return;
+    event.preventDefault();
+    const view = FACTOR_VIEWS[next];
+    const tab = tabs[next];
+    if (view === undefined || tab === undefined) return;
+    location.hash = factorPanelId(view.key);
+    tab.focus();
+  });
+
+  window.addEventListener("hashchange", () => {
+    showFromHash(location.hash, true);
+  });
+
+  const initial = factorKeyFromHash(location.hash);
+  select(initial ?? "altitude");
+  if (initial !== undefined) {
+    requestAnimationFrame(() => {
+      document.getElementById(factorPanelId(initial))?.scrollIntoView({ block: "start" });
+    });
+  }
+
   return h("section", { className: "panel", attrs: { id: "factors" } }, [
     h("div", { className: "heading" }, [
       h("div", {}, [
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
-        h("p", { text: "下面六份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。姿态模式只改变写进假定 nadir_body_axes 的法向。帆板指向只改发电表面在该坐标里的入射法向。蓄电池容量只改冻结的能量容量；地影焦耳余量因此变化，瓦特合计不加入这些焦耳。方案 A 的圆柱本影时长为 0，所以蓄电池单因素以方案 B 为初态。散热面积只改第一块散热面的 width_m，高度不变；温度包络因此变化。命令行若列出 unchanged_quantities，这些量的差值是 0，不是变化。浏览器不重算温度，不把宽度乘高度，也不重算发电或地影焦耳。" }),
+        h("p", {
+          text: "一次显示一项授权因素。用下面的按钮，或左侧「单因素夹具」，切换六份已经生成的 compare-factor 夹具。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把宽度乘高度，也不重算发电、地影焦耳或温度。",
+        }),
       ]),
     ]),
-    factorBlock("只改轨道高度", altitude),
-    factorBlock("只改升交点地方时 LTAN", ltan),
-    factorBlock("只改姿态模式", attitude),
-    factorBlock("只改帆板指向", arrayPointing),
-    factorBlock("只改蓄电池能量容量", battery),
-    factorBlock("只改散热面宽度", radiator),
+    tablist,
+    ...panels,
   ]);
 }
 
-function unchangedMeta(text: string): HTMLElement[] {
-  if (text.length === 0) return [];
-  return [h("dt", { text: "unchanged_quantities" }), h("dd", { text })];
-}
-
-function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
+function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
   const compare = fixture.compare;
   const changed = compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ");
-  return h("article", { className: "factor-block" }, [
+  return h("article", { className: "factor-panel" }, [
     h("h3", { text: title }),
     h("p", {
       text: `初态是 ${compare.derivedBase || "缺失"}，授权参数 ${compare.derivedFactor || "缺失"} 的取值来自 ${compare.derivedOther || "缺失"}。派生来源 ${compare.derivedSource || "缺失"}。`,
     }),
+    statusLine(compare),
     h("dl", { className: "meta" }, [
+      h("dt", { text: "scheme_a.id" }),
+      h("dd", { text: compare.schemeA.id }),
+      h("dt", { text: "scheme_b.id" }),
+      h("dd", { text: compare.schemeB.id }),
       h("dt", { text: "difference_class" }),
       h("dd", { text: compare.differenceClass }),
       h("dt", { text: "single_factor" }),
@@ -91,12 +227,13 @@ function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
       h("dd", { text: changed }),
       h("dt", { text: "shared_sample_times" }),
       h("dd", { text: compare.sharedSampleTimes }),
-      ...unchangedMeta(compare.unchangedQuantities),
     ]),
-    valueTable(compare),
-    ledgerTable(compare),
-    h("p", { text: eclipseVerdictText(compare) }),
-    eclipseTable(compare),
+    wattPartition(compare, "h4"),
+    eclipsePartition(compare, "h4"),
+    temperaturePartition(compare, "h4"),
+    unchangedPartition(compare, "h4"),
+    quantitySheet("其他对照量", OTHER_INTRO, otherValueRows(compare.rows), compare, "h4"),
+    quantitySheet("辅助输出", AUXILIARY_INTRO, compare.auxiliary, compare, "h4"),
     h("details", {}, [
       h("summary", { text: "这一对照的命令行原文" }),
       h("pre", { text: fixture.cli_text }),
@@ -104,116 +241,164 @@ function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
   ]);
 }
 
-function valueTable(compare: ParsedCompare): HTMLElement {
-  const differenceLabel = differenceColumnLabel(compare.differenceClass);
+function statusLine(compare: ParsedCompare): HTMLElement {
+  const marks = [h("span", { className: "badge badge-unverified", text: compare.scientificStatus === "unverified" ? "未验证 unverified" : compare.scientificStatus })];
+  if (compare.outputMarking === "simulated") {
+    marks.push(h("span", { className: "badge badge-sim", text: "仿真 / simulated" }));
+  }
+  if (hasMarking(compare, "assumed")) {
+    marks.push(h("span", { className: "badge", text: "assumed" }));
+  }
+  return h("p", { className: "factor-marks" }, marks);
+}
+
+function hasMarking(compare: ParsedCompare, marking: string): boolean {
+  return [...compare.rows, ...compare.auxiliary, ...compare.ledger, ...compare.eclipseEnergy].some((row) => row.marking === marking);
+}
+
+function wattPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
+  const rows = wattLedgerRows(compare.ledger);
+  const body: Node[] = [h("p", { text: WATT_INTRO })];
+  if (rows.length === 0) body.push(h("p", { text: "命令行 ledger 没有单位为 W 的行。" }));
+  else body.push(ledgerTable(compare, rows));
+  return partition(headingTag, "瓦特账本", id, body);
+}
+
+function eclipsePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
+  return partition(headingTag, "地影焦耳与 eclipse_verdict", id, [
+    h("p", { text: ECLIPSE_INTRO }),
+    h("div", { className: "verdict-grid" }, [
+      verdictCard("方案 A", compare.eclipseVerdictA, compare),
+      verdictCard("方案 B", compare.eclipseVerdictB, compare),
+    ]),
+    eclipseTable(compare),
+  ]);
+}
+
+function temperaturePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
+  const rows = temperatureLedgerRows(compare.ledger);
+  const body: Node[] = [h("p", { text: TEMPERATURE_INTRO })];
+  if (rows.length === 0) body.push(h("p", { text: "命令行 ledger 没有温度包络。" }));
+  else body.push(ledgerTable(compare, rows));
+  return partition(headingTag, "温度包络", id, body);
+}
+
+function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
+  const listed = listedUnchanged(compare);
+  if (listed.length === 0) {
+    return partition(headingTag, "不变的量", id, [h("p", { text: UNCHANGED_EMPTY })]);
+  }
+  return partition(headingTag, "不变的量", id, [
+    h("p", { text: UNCHANGED_INTRO }),
+    h("div", { className: "sheet-scroll" }, [
+      h("table", { className: "compact-table" }, [
+        h("caption", { text: "unchanged_quantities。对照列写成不变。" }),
+        h("thead", {}, [
+          h("tr", {}, [
+            h("th", { text: "量", attrs: { scope: "col" } }),
+            h("th", { text: "单位", attrs: { scope: "col" } }),
+            h("th", { text: "标记", attrs: { scope: "col" } }),
+            h("th", { text: "方案 A", attrs: { scope: "col" } }),
+            h("th", { text: "方案 B", attrs: { scope: "col" } }),
+            h("th", { text: "对照", attrs: { scope: "col" } }),
+          ]),
+        ]),
+        h(
+          "tbody",
+          {},
+          listed.map((item) =>
+            h("tr", {}, [
+              h("th", { className: "ledger-name", text: item.label, attrs: { scope: "row" } }),
+              textCell(item.unit, "单位"),
+              textCell(item.marking, "标记"),
+              numberCell(item.schemeA, compare.scientificStatus, item.marking, "方案 A"),
+              numberCell(item.schemeB, compare.scientificStatus, item.marking, "方案 B"),
+              presentedDifferenceCell(item.name, { raw: item.differenceRaw, present: item.differenceRaw !== "missing" }, compare.scientificStatus, item.marking, [item.name], "对照"),
+            ]),
+          ),
+        ),
+      ]),
+    ]),
+  ]);
+}
+
+function partition(headingTag: "h2" | "h4", title: string, id: string | undefined, body: Node[]): HTMLElement {
+  return h("div", { className: "sheet partition", attrs: id === undefined ? {} : { id } }, [h(headingTag, { text: title }), ...body]);
+}
+
+function verdictCard(side: string, verdict: string, compare: ParsedCompare): HTMLElement {
+  return h("article", { className: "verdict-card" }, [
+    h("p", { className: "verdict-side", text: `${side} · eclipse_verdict` }),
+    h("p", { className: "num", text: verdictLabel(verdict) }),
+    h("p", { className: "cell-marks", text: marksBesideNumber(compare.scientificStatus, "simulated") }),
+  ]);
+}
+
+function domainTable(compare: ParsedCompare): HTMLElement {
   return h("div", { className: "sheet-scroll" }, [
     h("table", {}, [
-      h("caption", { text: "命令行 value 段。数字原样显示。" }),
+      h("caption", { text: "参与模型及其适用域。" }),
       h("thead", {}, [
         h("tr", {}, [
-          h("th", { text: "量", attrs: { scope: "col" } }),
-          h("th", { text: "单位", attrs: { scope: "col" } }),
-          h("th", { text: "方案 A", attrs: { scope: "col" } }),
-          h("th", { text: "方案 B", attrs: { scope: "col" } }),
-          h("th", { text: differenceLabel, attrs: { scope: "col" } }),
+          h("th", { text: "模型", attrs: { scope: "col" } }),
+          h("th", { text: "适用域", attrs: { scope: "col" } }),
         ]),
       ]),
       h(
         "tbody",
         {},
-        compare.rows.map((row) => valueLine(row, compare.scientificStatus)),
+        compare.domains.map((line) =>
+          h("tr", {}, [
+            h("th", { text: line.model, attrs: { scope: "row" } }),
+            h("td", { className: "domain-text", text: line.text }),
+          ]),
+        ),
       ),
     ]),
   ]);
 }
 
-function valueLine(row: CompareRow, scientificStatus: string): HTMLTableRowElement {
-  return h("tr", {}, [
-    h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
-    h("td", { text: row.unit }),
-    numberCell(row.schemeA, scientificStatus, row.marking),
-    numberCell(row.schemeB, scientificStatus, row.marking),
-    numberCell(row.difference, scientificStatus, row.marking),
-  ]);
-}
-
-function ledgerTable(compare: ParsedCompare): HTMLElement {
-  return h("div", { className: "sheet-scroll" }, [
-    h("table", {}, [
-      h("caption", { text: "名称、单位、角色、符号和所有者来自命令行。数字旁边保持未验证。" }),
-      h("thead", {}, [
-        h("tr", {}, [
-          h("th", { text: "项", attrs: { scope: "col" } }),
-          h("th", { text: "单位", attrs: { scope: "col" } }),
-          h("th", { text: "角色", attrs: { scope: "col" } }),
-          h("th", { text: "符号", attrs: { scope: "col" } }),
-          h("th", { text: "所有者", attrs: { scope: "col" } }),
-          h("th", { text: "方案 A", attrs: { scope: "col" } }),
-          h("th", { text: "方案 B", attrs: { scope: "col" } }),
-          h("th", { text: "差值", attrs: { scope: "col" } }),
-        ]),
-      ]),
-      h(
-        "tbody",
-        {},
-        compare.ledger.map((row) => ledgerLine(row, compare.scientificStatus)),
-      ),
-    ]),
-  ]);
-}
-
-function ledgerLine(row: LedgerRow, scientificStatus: string): HTMLTableRowElement {
-  return h("tr", {}, [
-    h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
-    h("td", { text: row.unit }),
-    h("td", { text: `${roleLabel(row.role)} · ${row.role}` }),
-    h("td", { text: `${signLabel(row.sign)} · ${row.sign}` }),
-    h("td", { text: row.owner }),
-    numberCell(row.schemeA, scientificStatus, row.marking),
-    numberCell(row.schemeB, scientificStatus, row.marking),
-    numberCell(row.difference, scientificStatus, row.marking),
-  ]);
-}
-
-function eclipseVerdictText(compare: ParsedCompare): string {
-  return `命令行 eclipse_verdict：方案 A ${verdictLabel(compare.eclipseVerdictA)}，方案 B ${verdictLabel(compare.eclipseVerdictB)}。标记 simulated。`;
+function ledgerTable(compare: ParsedCompare, rows: LedgerRow[]): HTMLElement {
+  return annotatedTable(compare, rows, "单位、角色、符号和所有者写在名称下面，都来自命令行。列入 unchanged_quantities 的差值写成不变。数字旁边保持未验证。");
 }
 
 function eclipseTable(compare: ParsedCompare): HTMLElement {
+  return annotatedTable(compare, compare.eclipseEnergy, "地影焦耳来自命令行。符号是 not_in_power_total。列入 unchanged_quantities 的差值写成不变。数字旁边保持未验证。");
+}
+
+function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseEnergyRow>, caption: string): HTMLElement {
+  const unchanged = unchangedNames(compare.unchangedQuantities);
   return h("div", { className: "sheet-scroll" }, [
-    h("table", {}, [
-      h("caption", { text: "地影焦耳来自命令行。符号是 not_in_power_total。数字旁边保持未验证。" }),
+    h("table", { className: "compact-table" }, [
+      h("caption", { text: caption }),
       h("thead", {}, [
         h("tr", {}, [
           h("th", { text: "项", attrs: { scope: "col" } }),
-          h("th", { text: "单位", attrs: { scope: "col" } }),
-          h("th", { text: "角色", attrs: { scope: "col" } }),
-          h("th", { text: "符号", attrs: { scope: "col" } }),
-          h("th", { text: "所有者", attrs: { scope: "col" } }),
           h("th", { text: "方案 A", attrs: { scope: "col" } }),
           h("th", { text: "方案 B", attrs: { scope: "col" } }),
-          h("th", { text: "差值", attrs: { scope: "col" } }),
+          h("th", { text: differenceColumnLabel(compare.differenceClass), attrs: { scope: "col" } }),
         ]),
       ]),
       h(
         "tbody",
         {},
-        compare.eclipseEnergy.map((row) => eclipseLine(row, compare.scientificStatus)),
+        rows.map((row) => annotatedLine(row, compare.scientificStatus, unchanged, differenceColumnLabel(compare.differenceClass))),
       ),
     ]),
   ]);
 }
 
-function eclipseLine(row: EclipseEnergyRow, scientificStatus: string): HTMLTableRowElement {
+function annotatedLine(row: LedgerRow | EclipseEnergyRow, scientificStatus: string, unchanged: readonly string[], differenceLabel: string): HTMLTableRowElement {
   return h("tr", {}, [
-    h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
-    h("td", { text: row.unit }),
-    h("td", { text: `${roleLabel(row.role)} · ${row.role}` }),
-    h("td", { text: `${signLabel(row.sign)} · ${row.sign}` }),
-    h("td", { text: row.owner }),
-    numberCell(row.schemeA, scientificStatus, row.marking),
-    numberCell(row.schemeB, scientificStatus, row.marking),
-    numberCell(row.difference, scientificStatus, row.marking),
+    h("th", { className: "ledger-name", attrs: { scope: "row" } }, [
+      h("span", { className: "ledger-title", text: quantityLabel(row.name) }),
+      h("span", { className: "ledger-meta", text: `${row.unit} · ${roleLabel(row.role)} · ${row.role}` }),
+      h("span", { className: "ledger-meta", text: `${signLabel(row.sign)} · ${row.sign}` }),
+      h("span", { className: "ledger-meta", text: `所有者 ${row.owner}` }),
+    ]),
+    numberCell(row.schemeA, scientificStatus, row.marking, "方案 A"),
+    numberCell(row.schemeB, scientificStatus, row.marking, "方案 B"),
+    presentedDifferenceCell(row.name, row.difference, scientificStatus, row.marking, unchanged, differenceLabel),
   ]);
 }
 
@@ -253,8 +438,12 @@ function refinementTable(compare: ParsedCompare): HTMLElement {
   ]);
 }
 
-function numberCell(cell: CompareCell, scientificStatus: string, marking: string): HTMLTableCellElement {
-  return h("td", {}, [
+function textCell(text: string, label: string): HTMLTableCellElement {
+  return h("td", { text, attrs: { "data-label": label } });
+}
+
+function numberCell(cell: CompareCell, scientificStatus: string, marking: string, label?: string): HTMLTableCellElement {
+  return h("td", { attrs: label === undefined ? {} : { "data-label": label } }, [
     h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
     h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
   ]);

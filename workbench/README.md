@@ -34,3 +34,18 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 ```
 
 然后在 `workbench/` 运行 `npm run write-fixture`。`compare.json` 只是命令行文本和方案 JSON 的结构化副本。单因素文本也来自上面的命令，浏览器不派生方案。
+
+## 阅读对照
+
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的六个按钮，或左侧「单因素夹具」，在下面六份夹具之间切换：
+
+| 按钮 | 夹具 | 命令 |
+|---|---|---|
+| 轨道高度 | `compare-altitude.txt` | `--factor altitude`，初态方案 A |
+| 升交点地方时 LTAN | `compare-ltan.txt` | `--factor ltan`，初态方案 A |
+| 姿态模式 | `compare-attitude.txt` | `--factor attitude`，初态方案 A |
+| 帆板指向 | `compare-array-pointing.txt` | `--factor array_pointing`，初态方案 A |
+| 蓄电池容量 | `compare-battery.txt` | `--factor battery_capacity`，初态方案 B |
+| 散热面积 | `compare-radiator.txt` | `--factor radiator_area`，初态方案 A |
+
+选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，也不重算温度。

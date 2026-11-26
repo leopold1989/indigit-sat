@@ -211,7 +211,30 @@ h3 { font-size: 16px; }
 
 .sheet { margin-top: 16px; }
 .domain-text { overflow-wrap: anywhere; min-width: 18rem; }
-.factor-block { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--border); }
+.factor-nav-title { margin-top: 16px; }
+.factor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.factor-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.factor-panel { margin-top: 8px; }
+.factor-marks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.partition { padding-top: 4px; }
+.verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
+.verdict-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.verdict-side { font-weight: 700; }
+.diff-unchanged .num { font-family: Inter, "Segoe UI", "Microsoft YaHei", sans-serif; font-weight: 700; }
 .sheet h2, .notes { margin-bottom: 8px; }
 .sheet-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
@@ -223,7 +246,11 @@ th, td {
 }
 th { font-size: 12px; color: var(--muted); font-weight: 600; }
 tbody th { color: var(--text); font-size: 14px; }
-.num { font-size: 16px; display: block; }
+.num { font-size: 16px; display: block; white-space: nowrap; }
+.compact-table { min-width: 0; }
+.ledger-name { min-width: 8rem; }
+.ledger-title, .ledger-meta { display: block; }
+.ledger-meta { color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
 caption { caption-side: bottom; text-align: left; padding-top: 8px; }
 
 .notes { padding-left: 18px; }
@@ -267,9 +294,37 @@ pre {
 }
 
 @media (max-width: 1100px) {
-  .layout, .viewports, .meta { grid-template-columns: 1fr; }
+  .layout, .viewports, .meta, .verdict-grid { grid-template-columns: 1fr; }
   .top { align-items: flex-start; flex-direction: column; }
   h1 { font-size: 22px; }
+}
+
+@media (max-width: 720px) {
+  .compact-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .compact-table,
+  .compact-table tbody,
+  .compact-table tr,
+  .compact-table th,
+  .compact-table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  .compact-table tr { padding: 8px 0 12px; }
+  .compact-table td, .compact-table th { border-bottom: 0; padding: 4px 0; }
+  .compact-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
