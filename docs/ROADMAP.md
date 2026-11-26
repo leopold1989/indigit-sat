@@ -45,18 +45,16 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 任务记录
 
-后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。
+后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。下列七个议题已经开放。
 
-下表是准备开立的 7 个议题。2026-11-26 创建这些议题和里程碑时，GitHub 对当前环境返回 403，`Resource not accessible by integration`。本表因此没有 URL，这些行也还不是已经打开的议题。获得创建权限后应按这些标题开立，并保持开放直到验收完成。
-
-| 标题 | 关系 | 验收要点 |
-|---|---|---|
-| 锁定并记录 Go 与 TypeScript 开发版本 | 实现基线 | 与 2026-11-26 读到的 Go 1.27.4、TypeScript 7.0.2、ESLint 10.15.0 一致，或改成另一个已发布稳定版。不实现物理核心 |
-| 阶段 B：冻结单位、坐标与时间合同（含 LTAN 与 LTDN） | 阶段 B，SAT-REQ-001 | 写明单位、坐标、时间，以及升交 LTAN 或降交 LTDN。未冻结时阶段 C 把该量标成待定，不等待 SAT-REQ-007 |
-| 数据政策：公开来源优先，仿真数据必须标明 | SAT-REQ-009 | 先用公开来源。仿真数据标 simulated，不写成 measured，不作验证参考。缺失保持缺失 |
-| 阶段 C：第一切片的方案对象、冻结配置与两方案差值 | 阶段 C，SAT-REQ-004、005、008 | Go 方案对象、可冻结配置、命令行显示两方案差值。不开工条件不含阶段 F |
-| 第一切片工作台信息架构（先文档） | docs/WORKBENCH.md，SAT-REQ-006 | 分区、对照、追溯、未验证和 simulated 标记。不实现工作台，不改写 prototype/ |
-| 阶段 E：TypeScript 工作台只呈现第一切片对照 | 阶段 E，SAT-REQ-006、008 | 只呈现 Go 的对照结果。未验证标记保持。仿真数据在界面上标明 |
-| 科学验收不作为早期开发门，未验证标记保持 | 阶段 F，SAT-REQ-007、008 | 阶段 C 与第一切片不因科学验收未完成而停工。未核对模型、仿真和示例界面不写成科学结论 |
+| 议题 | 链接 | 关系 | 验收要点 |
+|---|---|---|---|
+| 锁定并记录 Go 与 TypeScript 开发版本 | [#4](https://github.com/leopold1989/indigit-sat/issues/4) | 实现基线 | 与 2026-11-26 读到的 Go 1.27.4、TypeScript 7.0.2、ESLint 10.15.0 一致，或改成另一个已发布稳定版。不实现物理核心 |
+| 阶段 B：冻结单位、坐标与时间合同（含 LTAN 与 LTDN） | [#5](https://github.com/leopold1989/indigit-sat/issues/5) | 阶段 B，SAT-REQ-001 | 写明单位、坐标、时间，以及升交 LTAN 或降交 LTDN。未冻结时阶段 C 把该量标成待定，不等待 SAT-REQ-007 |
+| 数据政策：公开来源优先，仿真数据必须标明 | [#6](https://github.com/leopold1989/indigit-sat/issues/6) | SAT-REQ-009 | 先用公开来源。仿真数据标 simulated，不写成 measured，不作验证参考。缺失保持缺失 |
+| 阶段 C：第一切片的方案对象、冻结配置与两方案差值 | [#7](https://github.com/leopold1989/indigit-sat/issues/7) | 阶段 C，SAT-REQ-004、005、008 | Go 方案对象、可冻结配置、命令行显示两方案差值。不开工条件不含阶段 F |
+| 第一切片工作台信息架构（先文档） | [#8](https://github.com/leopold1989/indigit-sat/issues/8) | docs/WORKBENCH.md，SAT-REQ-006 | 分区、对照、追溯、未验证和 simulated 标记。不实现工作台，不改写 prototype/ |
+| 阶段 E：TypeScript 工作台只呈现第一切片对照 | [#9](https://github.com/leopold1989/indigit-sat/issues/9) | 阶段 E，SAT-REQ-006、008 | 只呈现 Go 的对照结果。未验证标记保持。仿真数据在界面上标明 |
+| 科学验收不作为早期开发门，未验证标记保持 | [#10](https://github.com/leopold1989/indigit-sat/issues/10) | 阶段 F，SAT-REQ-007、008 | 阶段 C 与第一切片不因科学验收未完成而停工。未核对模型、仿真和示例界面不写成科学结论 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 与 `toolchain`）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。物理核心、命令行求解和工作台界面都尚未编写。
