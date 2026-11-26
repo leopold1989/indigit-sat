@@ -3,6 +3,7 @@ package application
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -14,7 +15,16 @@ const (
 	FactorArrayPointing   = "array_pointing"
 	FactorBatteryCapacity = "battery_capacity"
 	FactorRadiatorArea    = "radiator_area"
+	FactorArrayArea       = "array_area"
 )
+
+// ArrayWidthPath 是发电表面共同宽度的授权路径。
+// 默认方案有两翼，两翼的 width_m 必须相同。changed_inputs 仍列出每一翼的 width_m。
+const ArrayWidthPath = "solar_arrays.width_m"
+
+// readableWatt 是 array_area 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
+// 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
+const readableWatt = 1
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
 // 数值来自 other。单位、来源和其余物理输入保持 base。
@@ -86,8 +96,16 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Radiators = append([]core.Radiator(nil), base.Radiators...)
 		derived.Radiators[0].WidthM = other.Radiators[0].WidthM
+	case FactorArrayArea:
+		if err := arrayWidthFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
+		for i := range derived.SolarArrays {
+			derived.SolarArrays[i].WidthM = other.SolarArrays[i].WidthM
+		}
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity 或 radiator_area")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area 或 array_area")
 	}
 	derived.ID = base.ID + "-" + factor
 	derived.Name = base.Name + " / " + factor + " only"
@@ -106,11 +124,20 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 		return Comparison{}, err
 	}
 	want := factorPath(factor)
-	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
+	if factor == FactorArrayArea {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayWidthPaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
 		return Comparison{}, fmt.Errorf("派生对照不是单因素")
 	}
 	if factor == FactorRadiatorArea {
 		if err := radiatorEnvelopeMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorArrayArea {
+		if err := arrayGenerationMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -159,9 +186,80 @@ func factorPath(factor string) string {
 		return "assumptions.battery.energy_capacity_j.value"
 	case FactorRadiatorArea:
 		return "radiators[0].width_m"
+	case FactorArrayArea:
+		return ArrayWidthPath
 	default:
 		return ""
 	}
+}
+
+// arrayWidthPaths 是每一翼 width_m 的路径，按对照分类使用的顺序排列。
+func arrayWidthPaths(n int) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("solar_arrays[%d].width_m", i)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// arrayGenerationMoved 要求轨道平均发电和功率裕度都出现可读差值。
+// 可读是指绝对差至少 1 W。差得不够时不发布这一单因素。
+func arrayGenerationMoved(cmp Comparison) error {
+	for _, name := range []string{"array_generation_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableWatt {
+			return fmt.Errorf("帆板面积没有让 %s 出现可读差值", name)
+		}
+	}
+	return nil
+}
+
+// arrayWidthFactor 确认 other 只提供发电表面的新共同宽度。
+// 面积是 width_m 乘 height_m。高度保持初态。两翼宽度必须相同，不是两个独立尺寸。
+func arrayWidthFactor(base, other core.Scheme) error {
+	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
+		return fmt.Errorf("没有发电表面，不能只改面积")
+	}
+	if len(base.SolarArrays) != len(other.SolarArrays) {
+		return fmt.Errorf("发电表面数量不一致，不能只改共同宽度")
+	}
+	baseWidth := base.SolarArrays[0].WidthM
+	otherWidth := other.SolarArrays[0].WidthM
+	sawChange := false
+	sawSame := false
+	for i := range base.SolarArrays {
+		left := base.SolarArrays[i]
+		right := other.SolarArrays[i]
+		if left.LengthUnit != right.LengthUnit {
+			return fmt.Errorf("帆板长度单位不一致，不能只改宽度")
+		}
+		if left.HeightM != right.HeightM {
+			return fmt.Errorf("帆板高度不一致，不能只改决定面积的宽度")
+		}
+		if left.Source != right.Source {
+			return fmt.Errorf("帆板的来源类别不一致，不能只改宽度")
+		}
+		if left.WidthM != baseWidth || right.WidthM != otherWidth {
+			return fmt.Errorf("两翼宽度不相同，不能改成两个独立尺寸")
+		}
+		if left.WidthM == right.WidthM {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		right.WidthM = left.WidthM
+		if left != right {
+			return fmt.Errorf("除发电表面的共同宽度外还有几何或光学差异，不能只改面积")
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("帆板宽度没有变化")
+	}
+	if sawSame {
+		return fmt.Errorf("各翼宽度必须一起改变，不能只改其中一翼")
+	}
+	return nil
 }
 
 // radiatorWidthFactor 确认 other 只提供第一块散热面的新宽度。

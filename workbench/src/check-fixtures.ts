@@ -124,18 +124,21 @@ const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8"
 const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
 const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
+const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
 const arrayPointingOnly = parseCompare(arrayPointingText);
 const batteryOnly = parseCompare(batteryText);
 const radiatorOnly = parseCompare(radiatorText);
+const arrayAreaOnly = parseCompare(arrayAreaText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_pointing.cli_text === arrayPointingText && JSON.stringify(fixture.factors.array_pointing.compare) === JSON.stringify(arrayPointingOnly), "帆板指向单因素夹具与命令行文本不一致");
 expect(fixture.factors.battery_capacity.cli_text === batteryText && JSON.stringify(fixture.factors.battery_capacity.compare) === JSON.stringify(batteryOnly), "蓄电池单因素夹具与命令行文本不一致");
 expect(fixture.factors.radiator_area.cli_text === radiatorText && JSON.stringify(fixture.factors.radiator_area.compare) === JSON.stringify(radiatorOnly), "散热面积单因素夹具与命令行文本不一致");
+expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(fixture.factors.array_area.compare) === JSON.stringify(arrayAreaOnly), "帆板面积单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -229,7 +232,40 @@ expect(radiatorOnly.eclipseEnergy.every((row) => row.difference.raw === "0.00000
 expect(radiatorOnly.notes.some((note) => note.includes("差值为 0，不是变化")), "输出没有写明不变的量不是变化");
 const radiatorDomain = radiatorOnly.domains.find((item) => item.model === "thermal");
 expect(radiatorDomain?.text.includes("width_m times height_m") === true && radiatorDomain.text.includes("body and array infrared emission is not counted as heat rejection") === true && radiatorDomain.text.includes("no finite-element model") === true, "热适用域没有写明面积和单节点包络");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area", "授权因素的显示顺序不对");
+expect(arrayAreaOnly.differenceClass === "single_factor" && arrayAreaOnly.singleFactor === "solar_arrays.width_m" && JSON.stringify(arrayAreaOnly.changedInputs) === JSON.stringify(["solar_arrays[0].width_m", "solar_arrays[1].width_m"]), "帆板面积对照不是单因素");
+expect(arrayAreaOnly.derivedFactor === "array_area" && arrayAreaOnly.derivedBase === "scheme-a" && arrayAreaOnly.derivedOther === "scheme-array-area" && arrayAreaOnly.derivedSource === "canonical_bytes", "帆板面积派生说明不对");
+expect(arrayAreaOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "帆板面积单因素没有使用主对照的同一组样本时刻");
+expect(arrayAreaOnly.scientificStatus === "unverified" && arrayAreaOnly.outputMarking === "simulated", "帆板面积对照的标记不对");
+expect(arrayAreaOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "帆板面积账本不是纯瓦特或温度账");
+expect(arrayAreaOnly.unchangedQuantities === "eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板面积里不变的量没有按命令行列出");
+const arrayAreaGeneration = arrayAreaOnly.ledger.find((item) => item.name === "array_generation_w");
+const arrayAreaMargin = arrayAreaOnly.ledger.find((item) => item.name === "power_margin_w");
+const arrayAreaAux = arrayAreaOnly.auxiliary.find((item) => item.name === "generated_power_w");
+expect(arrayAreaGeneration?.difference.raw === "43.728951" && arrayAreaGeneration.schemeA.raw === "43.728951" && arrayAreaGeneration.schemeB.raw === "87.457903", "帆板发电没有出现命令行给出的差值");
+expect(arrayAreaMargin?.difference.raw === "43.728951" && arrayAreaMargin.schemeA.raw === "13.728951" && arrayAreaMargin.schemeB.raw === "57.457903", "功率裕度没有出现命令行给出的差值");
+expect(arrayAreaAux?.difference.raw === "43.728951" && arrayAreaAux.marking === "simulated", "辅助发电没有出现命令行给出的差值");
+expect(
+  arrayAreaGeneration !== undefined && differenceText(unchangedNames(arrayAreaOnly.unchangedQuantities), "array_generation_w", arrayAreaGeneration.difference) === "43.728951",
+  "帆板发电的差值被写成了不变",
+);
+const arrayAreaLow = arrayAreaOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const arrayAreaHigh = arrayAreaOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+expect(arrayAreaLow?.marking === "simulated" && arrayAreaLow.unit === "K" && arrayAreaLow.difference.raw === "44.323958", "温度低值没有出现命令行给出的差值");
+expect(arrayAreaHigh?.marking === "simulated" && arrayAreaHigh.unit === "K" && arrayAreaHigh.difference.raw === "43.519579", "温度高值没有出现命令行给出的差值");
+expect(arrayAreaOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "帆板面积改变了地影焦耳");
+const arrayAreaUnchanged = unchangedNames(arrayAreaOnly.unchangedQuantities);
+for (const name of arrayAreaUnchanged) {
+  const found = findQuantity(arrayAreaOnly, name);
+  expect(found !== undefined && found.difference.raw === "0.000000", `${name} 没有命令行差值 0`);
+  if (found !== undefined) {
+    expect(differenceText(arrayAreaUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
+  }
+}
+expect(isListedUnchanged(arrayAreaUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(arrayAreaUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(arrayAreaUnchanged, "array_generation_w") === false && isListedUnchanged(arrayAreaUnchanged, "power_margin_w") === false, "发电或功率裕度被列入不变的量");
+const arrayAreaPower = arrayAreaOnly.domains.find((item) => item.model === "power");
+expect(arrayAreaPower?.text.includes("width_m times height_m") === true && arrayAreaPower.text.includes("authorized geometric size for generation") === true, "电源适用域没有写明帆板面积");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area", "授权因素的显示顺序不对");
 for (const view of FACTOR_VIEWS) {
   expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
 }

@@ -1,7 +1,7 @@
 import { displayCliNumber, quantityLabel } from "./labels.ts";
 import type { CompareCell, CompareRow, LedgerRow, ParsedCompare } from "./types.ts";
 
-/** 已在 main 上的授权单因素。顺序就是工作台的切换顺序。这里不增加新因素。 */
+/** 授权单因素。顺序就是工作台的切换顺序。浏览器不派生新因素。 */
 export const FACTOR_VIEWS = [
   { key: "altitude", label: "轨道高度", title: "只改轨道高度" },
   { key: "ltan", label: "升交点地方时 LTAN", title: "只改升交点地方时 LTAN" },
@@ -9,6 +9,7 @@ export const FACTOR_VIEWS = [
   { key: "array_pointing", label: "帆板指向", title: "只改帆板指向" },
   { key: "battery_capacity", label: "蓄电池容量", title: "只改蓄电池能量容量" },
   { key: "radiator_area", label: "散热面积", title: "只改散热面宽度" },
+  { key: "array_area", label: "帆板面积", title: "只改帆板共同宽度" },
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
