@@ -1,6 +1,6 @@
-import type { CompareCell, CompareRow, ParsedCompare } from "./types.ts";
+import type { CompareCell, CompareRow, DomainLine, LedgerRow, ParsedCompare, RefinementRow } from "./types.ts";
 
-const HEADER_KEYS = [
+const REQUIRED_HEADER_KEYS = [
   "model_id",
   "scientific_status",
   "output_marking",
@@ -15,11 +15,24 @@ const HEADER_KEYS = [
   "scheme_b.frozen_identity",
   "scheme_b.source_sha256",
   "changed_inputs",
+  "samples_per_orbit",
+  "sample_span",
+  "shared_sample_times",
+  "sample_psi_formula",
+  "sample_times_sha256",
+  "sample_psi_first_rad",
+  "sample_psi_last_rad",
+  "refinement_samples",
+  "refinement_marking",
 ] as const;
 
+const OPTIONAL_HEADER_KEYS = ["derived_factor", "derived_base", "derived_other", "derived_source"] as const;
+
+const HEADER_KEYS = new Set<string>([...REQUIRED_HEADER_KEYS, ...OPTIONAL_HEADER_KEYS]);
+
 /**
- * 把 `sat compare` 的文本拆成行。
- * 差值列原样保留，这里不做减法，也不补缺值。
+ * 把 `sat compare` 或 `sat compare-factor` 的文本拆成行。
+ * 差值列、账本和细化差原样保留。这里不做减法，也不把功率端口加总。
  */
 export function parseCompare(text: string): ParsedCompare {
   const lines = text.split(/\r?\n/);
@@ -39,12 +52,13 @@ export function parseCompare(text: string): ParsedCompare {
     if (splitAt <= 0) throw new Error(`无法读取表头: ${line}`);
     const key = line.slice(0, splitAt);
     const value = line.slice(splitAt + 2);
-    if (!HEADER_KEYS.includes(key as (typeof HEADER_KEYS)[number])) {
-      throw new Error(`未知表头: ${key}`);
-    }
+    if (!HEADER_KEYS.has(key)) throw new Error(`未知表头: ${key}`);
     if (header.has(key)) throw new Error(`重复表头: ${key}`);
     header.set(key, value);
     index += 1;
+  }
+  for (const key of REQUIRED_HEADER_KEYS) {
+    if (!header.has(key)) throw new Error(`缺少 ${key}`);
   }
 
   const column = lines[index];
@@ -66,6 +80,33 @@ export function parseCompare(text: string): ParsedCompare {
     auxiliary.push(parseRow("auxiliary", lines[index] ?? ""));
     index += 1;
   }
+
+  if (lines[index] !== "applicability") throw new Error("缺少 applicability 段");
+  index += 1;
+  const domains: DomainLine[] = [];
+  while (index < lines.length && (lines[index] ?? "").startsWith("domain\t")) {
+    domains.push(parseDomain(lines[index] ?? ""));
+    index += 1;
+  }
+  if (domains.length === 0) throw new Error("适用域为空");
+
+  if (lines[index] !== "ledger") throw new Error("缺少 ledger 段");
+  index += 1;
+  const ledger: LedgerRow[] = [];
+  while (index < lines.length && (lines[index] ?? "").startsWith("ledger\t")) {
+    ledger.push(parseLedger(lines[index] ?? ""));
+    index += 1;
+  }
+  if (ledger.length === 0) throw new Error("账本为空");
+
+  if (lines[index] !== "refinement") throw new Error("缺少 refinement 段");
+  index += 1;
+  const refinement: RefinementRow[] = [];
+  while (index < lines.length && (lines[index] ?? "").startsWith("refinement\t")) {
+    refinement.push(parseRefinement(lines[index] ?? ""));
+    index += 1;
+  }
+  if (refinement.length === 0) throw new Error("时间细化为空");
 
   const notes: string[] = [];
   while (index < lines.length) {
@@ -95,8 +136,24 @@ export function parseCompare(text: string): ParsedCompare {
       sourceSha256: must(header, "scheme_b.source_sha256"),
     },
     changedInputs: changedRaw === "none" ? [] : changedRaw.split(" ").filter((item) => item.length > 0),
+    derivedFactor: header.get("derived_factor") ?? "",
+    derivedBase: header.get("derived_base") ?? "",
+    derivedOther: header.get("derived_other") ?? "",
+    derivedSource: header.get("derived_source") ?? "",
+    samplesPerOrbit: must(header, "samples_per_orbit"),
+    sampleSpan: must(header, "sample_span"),
+    sharedSampleTimes: must(header, "shared_sample_times"),
+    samplePsiFormula: must(header, "sample_psi_formula"),
+    sampleTimesSha256: must(header, "sample_times_sha256"),
+    samplePsiFirstRad: must(header, "sample_psi_first_rad"),
+    samplePsiLastRad: must(header, "sample_psi_last_rad"),
+    refinementSamples: must(header, "refinement_samples"),
+    refinementMarking: must(header, "refinement_marking"),
     rows,
     auxiliary,
+    domains,
+    ledger,
+    refinement,
     notes,
   };
 }
@@ -124,6 +181,66 @@ function parseRow(kind: CompareRow["kind"], line: string): CompareRow {
     schemeA: cell(parts[4] ?? ""),
     schemeB: cell(parts[5] ?? ""),
     difference: cell(parts[6] ?? ""),
+  };
+}
+
+function parseDomain(line: string): DomainLine {
+  const parts = line.split("\t");
+  if (parts.length !== 3) throw new Error(`适用域列数不是 3: ${line}`);
+  const model = parts[1] ?? "";
+  const text = parts[2] ?? "";
+  if (model.length === 0 || text.length === 0) throw new Error(`适用域缺少模型或正文: ${line}`);
+  return { model, text };
+}
+
+function parseLedger(line: string): LedgerRow {
+  const parts = line.split("\t");
+  if (parts.length !== 10) throw new Error(`账本列数不是 10: ${line}`);
+  const name = parts[1] ?? "";
+  const unit = parts[2] ?? "";
+  const role = parts[3] ?? "";
+  const sign = parts[4] ?? "";
+  const owner = parts[5] ?? "";
+  const marking = parts[6] ?? "";
+  if (name.length === 0 || unit.length === 0 || role.length === 0 || sign.length === 0 || owner.length === 0 || marking.length === 0) {
+    throw new Error(`账本行缺少字段: ${line}`);
+  }
+  return {
+    name,
+    unit,
+    role,
+    sign,
+    owner,
+    marking,
+    schemeA: cell(parts[7] ?? ""),
+    schemeB: cell(parts[8] ?? ""),
+    difference: cell(parts[9] ?? ""),
+  };
+}
+
+function parseRefinement(line: string): RefinementRow {
+  const parts = line.split("\t");
+  if (parts.length !== 9) throw new Error(`细化列数不是 9: ${line}`);
+  const name = parts[1] ?? "";
+  const unit = parts[2] ?? "";
+  const scheme = parts[3] ?? "";
+  const baseSamples = parts[4] ?? "";
+  const fineSamples = parts[5] ?? "";
+  if (name.length === 0 || unit.length === 0 || (scheme !== "scheme_a" && scheme !== "scheme_b")) {
+    throw new Error(`细化行无法识别: ${line}`);
+  }
+  if (!/^\d+$/.test(baseSamples) || !/^\d+$/.test(fineSamples)) {
+    throw new Error(`细化样本数无法识别: ${line}`);
+  }
+  return {
+    name,
+    unit,
+    scheme,
+    baseSamples,
+    fineSamples,
+    base: cell(parts[6] ?? ""),
+    fine: cell(parts[7] ?? ""),
+    absDelta: cell(parts[8] ?? ""),
   };
 }
 

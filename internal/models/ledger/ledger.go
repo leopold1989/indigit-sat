@@ -1,0 +1,193 @@
+// Package ledger 把第一切片的光照、地影、发电、负载、功率裕度和温度包络记成一份账。
+//
+// 功率以送入母线为正。系统功率合计只加功率端口。
+// 光照、地影和温度不进入瓦特合计。功率裕度是合计本身，不再加一次。
+// 轨道平均功率已经覆盖一个交点周期，这里不再另列同一功率的焦耳数。
+// 这些数是 simulated。本包不表示科学验收。
+package ledger
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/leopold1989/indigit-sat/internal/core"
+	umath "github.com/leopold1989/indigit-sat/internal/math"
+)
+
+const (
+	RoleContext     = "context"
+	RolePowerPort   = "power_port"
+	RoleSystemTotal = "system_total"
+	RoleThermal     = "thermal"
+
+	SignNotInPowerTotal = "not_in_power_total"
+	SignPositiveSupply  = "positive_supply"
+	SignNegativeDraw    = "negative_draw"
+	SignSumOfPowerPorts = "sum_of_power_ports"
+)
+
+// Term 是账本上的一行。Present 为 false 时不得把 Value 当成结果。
+type Term struct {
+	Name    string
+	Unit    string
+	Role    string
+	Sign    string
+	Owner   string
+	Marking string
+	Value   float64
+	Present bool
+}
+
+// Ledger 是一次可以审计的能量/功率账。
+// PowerTotalW 与名为 power_margin_w 的系统合计是同一个数。
+type Ledger struct {
+	Terms             []Term
+	PowerTotalW       float64
+	PowerTotalPresent bool
+}
+
+// Inputs 是已经算完的量。BusLoadW 是方案里的负载，账本会把它记成负的功率端口。
+type Inputs struct {
+	SunlitFraction         float64
+	EclipseDurationS       float64
+	ArrayGenerationW       float64
+	BusLoadW               float64
+	TemperatureLowK        float64
+	TemperatureHighK       float64
+	TemperatureLowPresent  bool
+	TemperatureHighPresent bool
+}
+
+// SignConvention 是打印和文档共用的符号说明。
+func SignConvention() string {
+	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
+}
+
+// Compose 组装账本。审计不通过时返回空账，不带回半份合计。
+func Compose(in Inputs) (Ledger, error) {
+	if !umath.Finite(in.SunlitFraction) || !umath.Finite(in.EclipseDurationS) || !umath.Finite(in.ArrayGenerationW) || !umath.Finite(in.BusLoadW) {
+		return Ledger{}, fmt.Errorf("账本输入不是有限数")
+	}
+	signedLoad := -in.BusLoadW
+	total := in.ArrayGenerationW + signedLoad
+	if !umath.Finite(total) {
+		return Ledger{}, fmt.Errorf("功率合计不是有限数")
+	}
+	low := term("temperature_envelope_low_k", "K", RoleThermal, SignNotInPowerTotal, "radiators", in.TemperatureLowK, in.TemperatureLowPresent)
+	high := term("temperature_envelope_high_k", "K", RoleThermal, SignNotInPowerTotal, "radiators", in.TemperatureHighK, in.TemperatureHighPresent)
+	out := Ledger{
+		Terms: []Term{
+			term("illumination_sunlit_fraction", "1", RoleContext, SignNotInPowerTotal, "environment", in.SunlitFraction, true),
+			term("eclipse_duration_s", "s", RoleContext, SignNotInPowerTotal, "environment", in.EclipseDurationS, true),
+			term("array_generation_w", "W", RolePowerPort, SignPositiveSupply, "solar_arrays", in.ArrayGenerationW, true),
+			term("bus_load_w", "W", RolePowerPort, SignNegativeDraw, "assumptions.bus_load_w", signedLoad, true),
+			term("power_margin_w", "W", RoleSystemTotal, SignSumOfPowerPorts, "ledger", total, true),
+			low,
+			high,
+		},
+		PowerTotalW:       total,
+		PowerTotalPresent: true,
+	}
+	if err := out.Audit(); err != nil {
+		return Ledger{}, err
+	}
+	return out, nil
+}
+
+func term(name, unit, role, sign, owner string, value float64, present bool) Term {
+	item := Term{
+		Name:    name,
+		Unit:    unit,
+		Role:    role,
+		Sign:    sign,
+		Owner:   owner,
+		Marking: core.OutputMarkingSimulated,
+		Present: present,
+	}
+	if present {
+		item.Value = value
+	}
+	return item
+}
+
+// Audit 检查单位、符号和「合计不重复计算」。
+func (l Ledger) Audit() error {
+	if !l.PowerTotalPresent {
+		return fmt.Errorf("账本没有功率合计")
+	}
+	seen := map[string]bool{}
+	var portSum float64
+	ports := 0
+	totals := 0
+	var total Term
+	for _, item := range l.Terms {
+		if item.Name == "" || seen[item.Name] {
+			return fmt.Errorf("账本项名称重复或为空")
+		}
+		seen[item.Name] = true
+		if item.Marking != core.OutputMarkingSimulated {
+			return fmt.Errorf("%s 的标记不是 simulated", item.Name)
+		}
+		if !allowedUnit(item.Unit) {
+			return fmt.Errorf("%s 的单位不在数据合同里", item.Name)
+		}
+		switch item.Role {
+		case RolePowerPort:
+			if item.Unit != "W" || item.Sign == SignNotInPowerTotal || item.Sign == SignSumOfPowerPorts {
+				return fmt.Errorf("%s 不是可加的功率端口", item.Name)
+			}
+			if !item.Present || !umath.Finite(item.Value) {
+				return fmt.Errorf("%s 缺失", item.Name)
+			}
+			portSum += item.Value
+			ports++
+		case RoleSystemTotal:
+			if item.Unit != "W" || item.Sign != SignSumOfPowerPorts || item.Name != "power_margin_w" {
+				return fmt.Errorf("系统合计必须是 power_margin_w")
+			}
+			if !item.Present || !umath.Finite(item.Value) {
+				return fmt.Errorf("系统合计缺失")
+			}
+			totals++
+			total = item
+		case RoleContext, RoleThermal:
+			if item.Unit == "W" || item.Sign != SignNotInPowerTotal {
+				return fmt.Errorf("%s 不得进入功率合计", item.Name)
+			}
+			if item.Present && !umath.Finite(item.Value) {
+				return fmt.Errorf("%s 不是有限数", item.Name)
+			}
+		default:
+			return fmt.Errorf("%s 的角色未知", item.Name)
+		}
+	}
+	if ports == 0 || totals != 1 {
+		return fmt.Errorf("账本必须有功率端口，且只能有一个系统合计")
+	}
+	if math.Abs(portSum-total.Value) > 1e-9 || math.Abs(portSum-l.PowerTotalW) > 1e-9 {
+		return fmt.Errorf("功率端口之和与系统合计不一致")
+	}
+	for _, name := range []string{
+		"illumination_sunlit_fraction",
+		"eclipse_duration_s",
+		"array_generation_w",
+		"bus_load_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+	} {
+		if !seen[name] {
+			return fmt.Errorf("账本缺少 %s", name)
+		}
+	}
+	return nil
+}
+
+func allowedUnit(unit string) bool {
+	switch unit {
+	case "1", "s", "h", "rad", "m", "m3/s2", "W/m2", "W", "K":
+		return true
+	default:
+		return false
+	}
+}

@@ -6,6 +6,7 @@
 package thermal
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -27,9 +28,21 @@ type Envelope struct {
 	ClampedArrayHeat bool
 }
 
-// SteadyEnvelope 在固定轨道样本上取吸收热流的最小和最大，再换成辐射器平衡温度。
+// SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成辐射器平衡温度。
 // 热流不是正数，或没有辐射器发射面积时，对应温度保持缺失。
 func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64) Envelope {
+	out, err := SteadyEnvelopeN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit)
+	if err != nil {
+		return Envelope{}
+	}
+	return out
+}
+
+// SteadyEnvelopeN 用调用方给出的一轨样本数做同一包络。
+func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int) (Envelope, error) {
+	if samples < 1 {
+		return Envelope{}, fmt.Errorf("样本数必须为正")
+	}
 	epsA := 0.0
 	for _, surface := range surfaces {
 		if surface.Role == geometry.RoleRadiator {
@@ -37,13 +50,13 @@ func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar
 		}
 	}
 	var out Envelope
-	if epsA <= 0 || environment.SamplesPerOrbit <= 0 {
-		return out
+	if epsA <= 0 {
+		return out, nil
 	}
 	minQ := math.Inf(1)
 	maxQ := math.Inf(-1)
-	for i := 0; i < environment.SamplesPerOrbit; i++ {
-		psi := environment.Psi(i)
+	for i := 0; i < samples; i++ {
+		psi := environment.PsiAt(i, samples)
 		q, clamped := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad)
 		if clamped {
 			out.ClampedArrayHeat = true
@@ -70,7 +83,7 @@ func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar
 			out.HighPresent = true
 		}
 	}
-	return out
+	return out, nil
 }
 
 func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64) (float64, bool) {

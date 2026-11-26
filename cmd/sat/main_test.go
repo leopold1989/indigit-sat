@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,12 @@ func TestCompareCLIMarksSimulated(t *testing.T) {
 		"node_kind: ltan",
 		"beta_mapping: ltan",
 		"difference_class: scheme",
+		"shared_sample_times: psi",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tenvironment\t",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
 		"nodal_local_time_h\th\tltan\t",
 		"scheme-a",
 		"scheme-b",
@@ -101,4 +108,138 @@ func TestRejectedExportLeavesNoFile(t *testing.T) {
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatal("拒绝后不应写出 glTF")
 	}
+}
+
+func TestCompareFactorCommands(t *testing.T) {
+	for _, factor := range []string{"altitude", "ltan"} {
+		var stdout, stderr bytes.Buffer
+		code := Execute([]string{
+			"compare-factor",
+			"--base", "../../configs/schemes/scheme-a.json",
+			"--other", "../../configs/schemes/scheme-b.json",
+			"--factor", factor,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s exit %d\n%s", factor, code, stderr.String())
+		}
+		text := stdout.String()
+		single := "orbit.altitude_m.value"
+		if factor == "ltan" {
+			single = "orbit.nodal_local_time_h.value"
+		}
+		for _, want := range []string{
+			"difference_class: single_factor",
+			"single_factor: " + single,
+			"changed_inputs: " + single,
+			"derived_factor: " + factor,
+			"derived_base: scheme-a",
+			"derived_other: scheme-b",
+			"derived_source: canonical_bytes",
+			"scientific_status: unverified",
+			"output_marking: simulated",
+			"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+			"ledger\tbus_load_w\tW\tpower_port\tnegative_draw\t",
+			"shared_sample_times: psi",
+			"samples_per_orbit: 360",
+			"refinement_samples: 720",
+		} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("%s 缺少 %q\n%s", factor, want, text)
+			}
+		}
+		if strings.Contains(text, "pending") || strings.Contains(text, "ltdn") {
+			t.Fatalf("%s 把未接受的词印进了对照", factor)
+		}
+	}
+}
+
+func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
+	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.json")
+	out := filepath.Join(dir, "compare.txt")
+	if err := os.WriteFile(bad, bytes.Replace(raw, []byte(`"unit": "m"`), []byte(`"unit": "km"`), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"compare", "--a", bad, "--b", "../../configs/schemes/scheme-b.json", "--out", out}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("错误单位的对照应失败")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("失败时不应有 stdout: %s", stdout.String())
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "kept" {
+		t.Fatalf("失败对照改写了已有输出: %s", got)
+	}
+	if temps := leftoverTemps(t, dir); len(temps) != 0 {
+		t.Fatalf("留下临时文件 %v", temps)
+	}
+}
+
+func TestUnknownFactorWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "factor.txt")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-b.json",
+		"--factor", "both",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("未授权参数应失败")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("失败时不应有 stdout: %s", stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("失败的单因素对照不应写出文件")
+	}
+	if temps := leftoverTemps(t, dir); len(temps) != 0 {
+		t.Fatalf("留下临时文件 %v", temps)
+	}
+}
+
+func TestExportOntoDirectoryLeavesNoTemp(t *testing.T) {
+	dir := t.TempDir()
+	blocked := filepath.Join(dir, "blocked")
+	if err := os.Mkdir(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"export-gltf", "--scheme", "../../configs/schemes/scheme-a.json", "--out", blocked}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("导出到目录应失败")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("失败时不应有 stdout: %s", stdout.String())
+	}
+	info, err := os.Stat(blocked)
+	if err != nil || !info.IsDir() {
+		t.Fatal("原目录应保持为目录")
+	}
+	if temps := leftoverTemps(t, dir); len(temps) != 0 {
+		t.Fatalf("留下临时文件 %v", temps)
+	}
+}
+
+func leftoverTemps(t *testing.T, dir string) []string {
+	t.Helper()
+	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return matches
 }

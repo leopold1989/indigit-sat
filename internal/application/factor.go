@@ -1,0 +1,90 @@
+package application
+
+import (
+	"fmt"
+
+	"github.com/leopold1989/indigit-sat/internal/core"
+)
+
+const (
+	FactorAltitude = "altitude"
+	FactorLTAN     = "ltan"
+)
+
+// DeriveSingleFactor 复制 base，只改一项授权参数。
+// 数值来自 other。单位、来源和其余物理输入保持 base。
+// 方案编号、名称和说明会改写，但它们不参与单因素分类。
+func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, error) {
+	derived := base
+	switch factor {
+	case FactorAltitude:
+		if other.Orbit.AltitudeM.Unit != base.Orbit.AltitudeM.Unit {
+			return core.Scheme{}, fmt.Errorf("高度单位不一致，不能只改数值")
+		}
+		if other.Orbit.AltitudeM.Value == base.Orbit.AltitudeM.Value {
+			return core.Scheme{}, fmt.Errorf("轨道高度没有变化")
+		}
+		derived.Orbit.AltitudeM.Value = other.Orbit.AltitudeM.Value
+	case FactorLTAN:
+		if other.Orbit.NodalLocalTimeH.Unit != base.Orbit.NodalLocalTimeH.Unit || other.Orbit.NodalLocalTimeH.NodeKind != base.Orbit.NodalLocalTimeH.NodeKind {
+			return core.Scheme{}, fmt.Errorf("升交点地方时的单位或 node_kind 不一致")
+		}
+		if other.Orbit.NodalLocalTimeH.Value == base.Orbit.NodalLocalTimeH.Value {
+			return core.Scheme{}, fmt.Errorf("升交点地方时没有变化")
+		}
+		derived.Orbit.NodalLocalTimeH.Value = other.Orbit.NodalLocalTimeH.Value
+	default:
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude 或 ltan")
+	}
+	derived.ID = base.ID + "-" + factor
+	derived.Name = base.Name + " / " + factor + " only"
+	derived.Note = "从 " + base.ID + " 派生，只采用 " + other.ID + " 的一项授权参数 " + factor + "。其余物理输入保持 " + base.ID + "。这不是两个原方案直接对照的方案差值。"
+	if err := core.Validate(derived); err != nil {
+		return core.Scheme{}, err
+	}
+	return derived, nil
+}
+
+// CompareDerived 只在结果确实是单因素时返回对照。
+// 分类不对时返回零值，不带回已经拼了一半的差值。
+func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, derived Result, factor string) (Comparison, error) {
+	cmp, err := Compare(baseScheme, base, derivedScheme, derived)
+	if err != nil {
+		return Comparison{}, err
+	}
+	want := factorPath(factor)
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
+		return Comparison{}, fmt.Errorf("派生对照不是单因素")
+	}
+	cmp.DerivedFactor = factor
+	cmp.DerivedBase = baseScheme.ID
+	cmp.DerivedOther = otherScheme.ID
+	cmp.DerivedSource = "canonical_bytes"
+	cmp.Notes = append(cmp.Notes, "这一对照从既有方案派生：初态是 "+baseScheme.ID+"，只改一项授权参数，采样时刻与两侧相同。取值来自 "+otherScheme.ID+"。")
+	return cmp, nil
+}
+
+func factorPath(factor string) string {
+	switch factor {
+	case FactorAltitude:
+		return "orbit.altitude_m.value"
+	case FactorLTAN:
+		return "orbit.nodal_local_time_h.value"
+	default:
+		return ""
+	}
+}
+
+// CanonicalSource 是派生方案规范 JSON 的 SHA-256。
+// 派生方案没有单独的源文件，这个哈希由规范字节算出。
+func CanonicalSource(s core.Scheme) (string, error) {
+	identity, canonical, err := core.Identity(s)
+	if err != nil {
+		return "", err
+	}
+	sum := core.HashBytes(canonical)
+	if sum != identity {
+		return "", fmt.Errorf("规范字节的哈希与冻结身份不一致")
+	}
+	return sum, nil
+}

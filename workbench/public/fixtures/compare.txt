@@ -13,6 +13,15 @@ scheme_b.id: scheme-b
 scheme_b.frozen_identity: sha256:04dd7aecaf62aeae296ba7fa8618a95398fe59ddc835ad26509fd3bf0eb5211d
 scheme_b.source_sha256: sha256:288d8c51398906c7508c2176bab236c011086eb3085d15fdcad457eb376f34ec
 changed_inputs: orbit.altitude_m.value orbit.nodal_local_time_h.value
+samples_per_orbit: 360
+sample_span: one_nodal_orbit
+shared_sample_times: psi
+sample_psi_formula: psi=-pi+(i+0.5)*2*pi/360
+sample_times_sha256: sha256:9e19cbd96656b0ca238f63ff43fecb2b8b9accea7c778244706c775e49e2d2d9
+sample_psi_first_rad: -3.132866
+sample_psi_last_rad: 3.132866
+refinement_samples: 720
+refinement_marking: simulated
 column	quantity	unit	marking	scheme_a	scheme_b	difference
 value	orbit_altitude_m	m	assumed	500000.000000	600000.000000	100000.000000
 value	nodal_local_time_h	h	ltan	6.000000	10.500000	4.500000
@@ -28,8 +37,32 @@ auxiliary	beta_rad	rad	simulated	-1.441611	-0.388882	1.052729
 auxiliary	eclipse_fraction	1	simulated	0.000000	0.355542	0.355542
 auxiliary	generated_power_w	W	simulated	43.728951	10.774676	-32.954275
 auxiliary	bus_load_w	W	assumed	30.000000	30.000000	0.000000
+applicability
+domain	environment	circular SSO approximation; no epoch; assumed nadir_body_axes; spherical Earth; cylindrical umbra; no penumbra; no atmosphere; no precise ephemeris; J2 sun-synchronous inclination as written in this package; LTAN beta mapping; LTDN is not computed
+domain	geometry	circular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; the mesh is not the geometry authority
+domain	power	circular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; no battery
+domain	thermal	circular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; Earth infrared uses thermal emissivity and the nadir-facing component only
+ledger
+ledger	illumination_sunlit_fraction	1	context	not_in_power_total	environment	simulated	1.000000	0.644458	-0.355542
+ledger	eclipse_duration_s	s	context	not_in_power_total	environment	simulated	0.000000	2062.580341	2062.580341
+ledger	array_generation_w	W	power_port	positive_supply	solar_arrays	simulated	43.728951	10.774676	-32.954275
+ledger	bus_load_w	W	power_port	negative_draw	assumptions.bus_load_w	simulated	-30.000000	-30.000000	0.000000
+ledger	power_margin_w	W	system_total	sum_of_power_ports	ledger	simulated	13.728951	-19.225324	-32.954275
+ledger	temperature_envelope_low_k	K	thermal	not_in_power_total	radiators	simulated	372.353197	243.124013	-129.229184
+ledger	temperature_envelope_high_k	K	thermal	not_in_power_total	radiators	simulated	375.191071	351.586066	-23.605004
+refinement
+refinement	sampled_eclipse_fraction	1	scheme_a	360	720	0.000000	0.000000	0.000000
+refinement	array_generation_w	W	scheme_a	360	720	43.728951	43.728951	0.000000
+refinement	power_margin_w	W	scheme_a	360	720	13.728951	13.728951	0.000000
+refinement	temperature_envelope_low_k	K	scheme_a	360	720	372.353197	372.347457	0.005740
+refinement	temperature_envelope_high_k	K	scheme_a	360	720	375.191071	375.191051	0.000019
+refinement	sampled_eclipse_fraction	1	scheme_b	360	720	0.355556	0.355556	0.000000
+refinement	array_generation_w	W	scheme_b	360	720	10.774676	10.774676	0.000000
+refinement	power_margin_w	W	scheme_b	360	720	-19.225324	-19.225324	0.000000
+refinement	temperature_envelope_low_k	K	scheme_b	360	720	243.124013	243.124013	0.000000
+refinement	temperature_envelope_high_k	K	scheme_b	360	720	351.586066	351.585898	0.000169
 note: scientific_status 为 unverified。这些数字不是测量，也不是独立验证。
-note: 光照、地影、功率裕度、温度包络标记为 simulated。
+note: 光照、地影、功率裕度、温度包络和能量/功率账本标记为 simulated。
 note: 节点地方时是升交点地方时 LTAN，词为 ltan，单位 h，范围 [0, 24)。
 note: LTDN 是降交点地方时，不是方案输入。圆轨道太阳同步轨道上，它与 LTAN 通常约差 12 小时；这是派生说明，不是另一项冻结输入，也不是已核对的结论。
 note: beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω−α = (LTAN − 12) × π/12。本切片不计算 LTDN 一支。
@@ -40,6 +73,10 @@ note: 温度是辐射器单节点稳态包络，单位 K，不是热有限元。
 note: 地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。
 note: 功率裕度是轨道平均发电减去假定负载，单位 W，不含蓄电池，不能说明地影期间能否供电。
 note: 轨道平均使用固定的 360 个样本。这是方法参数，不是精度门。
+note: 采样覆盖一个交点周期。共享采样时刻是同一组 ψ，不是 UTC。发表用的轨道平均使用 360 个样本。时间细化用 720 个样本，并记录绝对差。这是工程证据，不是精度门。
+note: 能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 在账本里记为方案负载的相反数，表示从母线取走。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。
+note: 每个参与模型的适用域写在 domain 行，其中包括 circular SSO approximation、no epoch 和 assumed nadir_body_axes，以及本切片已经声明的简化。这是工程记录，不是领域评审通过。
+note: 失败的对照或导出不写出已接受状态，也不留下半成品文件。
 note: 权威几何是方案参数，单位 m。glTF 只是显示副本，元数据保持 simulated 与 unverified。
 note: 本切片没有历元，也不使用 UTC、TT、TDB 或 UT1。
 note: 高度与升交点地方时 LTAN 同时变化。差值是方案差值，不是单因素结论。

@@ -5,11 +5,13 @@ package application
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
+	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 	"github.com/leopold1989/indigit-sat/internal/models/power"
 	"github.com/leopold1989/indigit-sat/internal/models/thermal"
 )
@@ -23,21 +25,54 @@ type Marked struct {
 	Present bool
 }
 
-// Result 是一次已跑完的估算。ScientificStatus 不是验收通过。
-type Result struct {
-	SchemeID         string
-	FrozenIdentity   string
-	SourceSHA256     string
-	ScientificStatus string
-	OutputMarking    string
-	NodeKind         string
-	ModelID          string
-	Values           []Marked
-	Auxiliary        []Marked
-	Notes            []string
+// DomainLine 是一个参与模型写下的适用域。它不是领域评审通过。
+type DomainLine struct {
+	Model string
+	Text  string
 }
 
-// Run 校验方案并计算对照量。校验失败时不返回可发布的结果。
+// RefinementRow 是同一方案在两个样本数下的绝对差。
+// 这是一轨上的时间细化证据，不是精度门。
+type RefinementRow struct {
+	Name         string
+	Unit         string
+	BaseSamples  int
+	FineSamples  int
+	Base         float64
+	Fine         float64
+	AbsDelta     float64
+	BasePresent  bool
+	FinePresent  bool
+	DeltaPresent bool
+}
+
+// Result 是一次已跑完的估算。ScientificStatus 不是验收通过。
+// 失败时调用方得到的是零值，而不是带部分账本的结果。
+type Result struct {
+	SchemeID          string
+	FrozenIdentity    string
+	SourceSHA256      string
+	ScientificStatus  string
+	OutputMarking     string
+	NodeKind          string
+	ModelID           string
+	Values            []Marked
+	Auxiliary         []Marked
+	Notes             []string
+	SamplesPerOrbit   int
+	RefinementSamples int
+	SampleSpan        string
+	SampleFormula     string
+	SampleTimesSHA256 string
+	SamplePsiFirst    float64
+	SamplePsiLast     float64
+	SampleTimes       []float64
+	Domains           []DomainLine
+	Ledger            ledger.Ledger
+	Refinement        []RefinementRow
+}
+
+// Run 校验方案并计算对照量、账本和时间细化。任一步失败都不返回可发布的结果。
 func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if len(sourceSHA256) != 64 {
 		return Result{}, fmt.Errorf("缺少源文件 SHA-256")
@@ -65,20 +100,76 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	baseGrid, err := environment.SampleGrid(environment.SamplesPerOrbit)
+	if err != nil {
+		return Result{}, err
+	}
+	fineN := environment.RefinementSamplesPerOrbit
+	if fineN <= baseGrid.Count {
+		return Result{}, fmt.Errorf("时间细化的样本数必须多于发表样本")
+	}
 	solar := s.Assumptions.SolarConstantWM2.Value
-	generated := power.OrbitAverageWatts(model.Surfaces, est, solar)
-	env := thermal.SteadyEnvelope(model.Surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, s.Assumptions.BusLoadW.Value)
-	margin := generated - s.Assumptions.BusLoadW.Value
-	if !umath.Finite(generated) || !umath.Finite(margin) || !umath.Finite(est.PeriodS) || !umath.Finite(est.SunlitFraction) {
+	load := s.Assumptions.BusLoadW.Value
+	generated, err := power.OrbitAverageWattsN(model.Surfaces, est, solar, baseGrid.Count)
+	if err != nil {
+		return Result{}, err
+	}
+	fineGenerated, err := power.OrbitAverageWattsN(model.Surfaces, est, solar, fineN)
+	if err != nil {
+		return Result{}, err
+	}
+	env, err := thermal.SteadyEnvelopeN(model.Surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count)
+	if err != nil {
+		return Result{}, err
+	}
+	fineEnv, err := thermal.SteadyEnvelopeN(model.Surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN)
+	if err != nil {
+		return Result{}, err
+	}
+	baseEclipse, err := environment.SampledEclipseFraction(est.EclipseHalfAngleRad, baseGrid.Count)
+	if err != nil {
+		return Result{}, err
+	}
+	fineEclipse, err := environment.SampledEclipseFraction(est.EclipseHalfAngleRad, fineN)
+	if err != nil {
+		return Result{}, err
+	}
+	eclipseDuration := est.EclipseFraction * est.PeriodS
+	if !umath.Finite(generated) || !umath.Finite(fineGenerated) || !umath.Finite(est.PeriodS) || !umath.Finite(est.SunlitFraction) || !umath.Finite(eclipseDuration) || !umath.Finite(baseEclipse) || !umath.Finite(fineEclipse) {
 		return Result{}, fmt.Errorf("估算没有得到有限数")
+	}
+	book, err := ledger.Compose(ledger.Inputs{
+		SunlitFraction:         est.SunlitFraction,
+		EclipseDurationS:       eclipseDuration,
+		ArrayGenerationW:       generated,
+		BusLoadW:               load,
+		TemperatureLowK:        env.LowK,
+		TemperatureHighK:       env.HighK,
+		TemperatureLowPresent:  env.LowPresent,
+		TemperatureHighPresent: env.HighPresent,
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	fineMargin := fineGenerated - load
+	if !umath.Finite(fineMargin) {
+		return Result{}, fmt.Errorf("细化后的功率裕度不是有限数")
+	}
+	refinement, err := refinementRows(baseGrid.Count, fineN, baseEclipse, fineEclipse, generated, fineGenerated, book.PowerTotalW, fineMargin, env, fineEnv)
+	if err != nil {
+		return Result{}, err
+	}
+	domains, err := domains()
+	if err != nil {
+		return Result{}, err
 	}
 
 	values := []Marked{
 		{Name: "orbit_altitude_m", Unit: "m", Marking: s.Orbit.AltitudeM.Source, Value: s.Orbit.AltitudeM.Value, Present: true},
 		{Name: "nodal_local_time_h", Unit: "h", Marking: s.Orbit.NodalLocalTimeH.NodeKind, Value: s.Orbit.NodalLocalTimeH.Value, Present: true},
 		{Name: "illumination_sunlit_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.SunlitFraction, Present: true},
-		{Name: "eclipse_duration_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction * est.PeriodS, Present: true},
-		{Name: "power_margin_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: margin, Present: true},
+		{Name: "eclipse_duration_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: eclipseDuration, Present: true},
+		{Name: "power_margin_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: book.PowerTotalW, Present: true},
 		{Name: "temperature_envelope_low_k", Unit: "K", Marking: core.OutputMarkingSimulated, Value: env.LowK, Present: env.LowPresent},
 		{Name: "temperature_envelope_high_k", Unit: "K", Marking: core.OutputMarkingSimulated, Value: env.HighK, Present: env.HighPresent},
 	}
@@ -88,7 +179,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "beta_rad", Unit: "rad", Marking: core.OutputMarkingSimulated, Value: est.BetaRad, Present: true},
 		{Name: "eclipse_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.EclipseFraction, Present: true},
 		{Name: "generated_power_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: generated, Present: true},
-		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: s.Assumptions.BusLoadW.Value, Present: true},
+		{Name: "bus_load_w", Unit: "W", Marking: s.Assumptions.BusLoadW.Source, Value: load, Present: true},
 	}
 	var notes []string
 	if !env.LowPresent || !env.HighPresent {
@@ -98,15 +189,109 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		notes = append(notes, "有帆板的电功率超过其太阳吸收，热残差已按 0 处理。")
 	}
 	return Result{
-		SchemeID:         s.ID,
-		FrozenIdentity:   identity,
-		SourceSHA256:     sourceSHA256,
-		ScientificStatus: core.ScientificStatusUnverified,
-		OutputMarking:    core.OutputMarkingSimulated,
-		NodeKind:         s.Orbit.NodalLocalTimeH.NodeKind,
-		ModelID:          core.EstimateModelID,
-		Values:           values,
-		Auxiliary:        auxiliary,
-		Notes:            notes,
+		SchemeID:          s.ID,
+		FrozenIdentity:    identity,
+		SourceSHA256:      sourceSHA256,
+		ScientificStatus:  core.ScientificStatusUnverified,
+		OutputMarking:     core.OutputMarkingSimulated,
+		NodeKind:          s.Orbit.NodalLocalTimeH.NodeKind,
+		ModelID:           core.EstimateModelID,
+		Values:            values,
+		Auxiliary:         auxiliary,
+		Notes:             notes,
+		SamplesPerOrbit:   baseGrid.Count,
+		RefinementSamples: fineN,
+		SampleSpan:        baseGrid.Span,
+		SampleFormula:     baseGrid.Formula,
+		SampleTimesSHA256: baseGrid.SHA256,
+		SamplePsiFirst:    baseGrid.Times[0],
+		SamplePsiLast:     baseGrid.Times[len(baseGrid.Times)-1],
+		SampleTimes:       baseGrid.Times,
+		Domains:           domains,
+		Ledger:            book,
+		Refinement:        refinement,
 	}, nil
+}
+
+func domains() ([]DomainLine, error) {
+	lines := []DomainLine{
+		{Model: "environment", Text: environment.Applicability()},
+		{Model: "geometry", Text: geometry.Applicability()},
+		{Model: "power", Text: power.Applicability()},
+		{Model: "thermal", Text: thermal.Applicability()},
+	}
+	for _, line := range lines {
+		if line.Model == "" || strings.Contains(line.Text, "\t") || strings.Contains(line.Text, "\n") {
+			return nil, fmt.Errorf("适用域无法打印")
+		}
+		for _, phrase := range []string{"circular SSO approximation", "no epoch", "assumed nadir_body_axes"} {
+			if !strings.Contains(line.Text, phrase) {
+				return nil, fmt.Errorf("%s 的适用域缺少 %s", line.Model, phrase)
+			}
+		}
+	}
+	return lines, nil
+}
+
+func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineGenerated, margin, fineMargin float64, env, fine thermal.Envelope) ([]RefinementRow, error) {
+	rows := make([]RefinementRow, 0, 5)
+	add := func(name, unit string, base, fine float64, basePresent, finePresent bool) error {
+		row, err := refine(name, unit, baseN, fineN, base, fine, basePresent, finePresent)
+		if err != nil {
+			return err
+		}
+		rows = append(rows, row)
+		return nil
+	}
+	if err := add("sampled_eclipse_fraction", "1", baseEclipse, fineEclipse, true, true); err != nil {
+		return nil, err
+	}
+	if err := add("array_generation_w", "W", generated, fineGenerated, true, true); err != nil {
+		return nil, err
+	}
+	if err := add("power_margin_w", "W", margin, fineMargin, true, true); err != nil {
+		return nil, err
+	}
+	if err := add("temperature_envelope_low_k", "K", env.LowK, fine.LowK, env.LowPresent, fine.LowPresent); err != nil {
+		return nil, err
+	}
+	if err := add("temperature_envelope_high_k", "K", env.HighK, fine.HighK, env.HighPresent, fine.HighPresent); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func refine(name, unit string, baseN, fineN int, base, fine float64, basePresent, finePresent bool) (RefinementRow, error) {
+	row := RefinementRow{
+		Name:        name,
+		Unit:        unit,
+		BaseSamples: baseN,
+		FineSamples: fineN,
+		BasePresent: basePresent,
+		FinePresent: finePresent,
+	}
+	if basePresent {
+		if !umath.Finite(base) {
+			return RefinementRow{}, fmt.Errorf("%s 的粗样本不是有限数", name)
+		}
+		row.Base = base
+	}
+	if finePresent {
+		if !umath.Finite(fine) {
+			return RefinementRow{}, fmt.Errorf("%s 的细样本不是有限数", name)
+		}
+		row.Fine = fine
+	}
+	if basePresent && finePresent {
+		delta := fine - base
+		if delta < 0 {
+			delta = -delta
+		}
+		if !umath.Finite(delta) {
+			return RefinementRow{}, fmt.Errorf("%s 的细化差不是有限数", name)
+		}
+		row.AbsDelta = delta
+		row.DeltaPresent = true
+	}
+	return row, nil
 }

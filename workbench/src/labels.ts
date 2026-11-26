@@ -14,6 +14,22 @@ const QUANTITY_LABELS: Record<string, string> = {
   eclipse_fraction: "地影分数",
   generated_power_w: "轨道平均发电",
   bus_load_w: "负载",
+  array_generation_w: "帆板发电",
+  sampled_eclipse_fraction: "采样地影分数",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  context: "背景量",
+  power_port: "功率端口",
+  system_total: "系统合计",
+  thermal: "温度",
+};
+
+const SIGN_LABELS: Record<string, string> = {
+  not_in_power_total: "不计入功率合计",
+  positive_supply: "送入母线为正",
+  negative_draw: "从母线取走，记负号",
+  sum_of_power_ports: "只等于功率端口之和",
 };
 
 export const SIMULATED_QUANTITIES = [
@@ -25,7 +41,7 @@ export const SIMULATED_QUANTITIES = [
 ] as const;
 
 export const DISPLAY_FIXTURE_NOTICE =
-  "模拟/未验证显示夹具。光照、地影、功率裕度、温度包络和 glTF 标记为 simulated。scientific_status 为 unverified。这些文件不是测量数据，也不是验证参考。浏览器不重新计算这些量。";
+  "模拟/未验证显示夹具。光照、地影、功率裕度、温度包络、能量/功率账本和 glTF 标记为 simulated。scientific_status 为 unverified。这些文件不是测量数据，也不是验证参考。浏览器不重新计算这些量。";
 
 export const GEOMETRY_AUTHORITY_NOTE =
   "几何权威是参数化方案。Three.js 场景图不是几何权威，glTF 只是显示副本。";
@@ -37,9 +53,19 @@ export const COLOR_NOTE = "材质颜色只用于分辨本体、帆板和散热�
 export const FIXTURE_COMMANDS = [
   "go test ./...",
   "go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf",
 ] as const;
+
+export function roleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
+}
+
+export function signLabel(sign: string): string {
+  return SIGN_LABELS[sign] ?? sign;
+}
 
 export function quantityLabel(name: string): string {
   return QUANTITY_LABELS[name] ?? name;

@@ -10,6 +10,8 @@ const fixtures = join(workbench, "public", "fixtures");
 const repo = dirname(workbench);
 
 const cliText = readFileSync(join(fixtures, "compare.txt"), "utf8");
+const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
+const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
 const exportB = readFileSync(join(fixtures, "export-b.txt"), "utf8");
 const schemeAText = readFileSync(join(repo, "configs", "schemes", "scheme-a.json"), "utf8");
@@ -33,6 +35,10 @@ const fixture: DisplayFixture = {
   scheme_b: JSON.parse(schemeBText) as unknown,
   scheme_a_text: schemeAText,
   scheme_b_text: schemeBText,
+  factors: {
+    altitude: { cli_text: altitudeText, compare: parseCompare(altitudeText) },
+    ltan: { cli_text: ltanText, compare: parseCompare(ltanText) },
+  },
 };
 
 const out = join(fixtures, "compare.json");

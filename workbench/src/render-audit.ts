@@ -1,0 +1,201 @@
+import { h } from "./dom.ts";
+import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, signLabel } from "./labels.ts";
+import type { CompareCell, CompareRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+
+export function auditNodes(compare: ParsedCompare): HTMLElement[] {
+  return [
+    h("div", { className: "sheet", attrs: { id: "domains" } }, [
+      h("h2", { text: "适用域" }),
+      h("p", { text: "每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
+      h("div", { className: "sheet-scroll" }, [
+        h("table", {}, [
+          h("caption", { text: "参与模型及其适用域。" }),
+          h("thead", {}, [
+            h("tr", {}, [
+              h("th", { text: "模型", attrs: { scope: "col" } }),
+              h("th", { text: "适用域", attrs: { scope: "col" } }),
+            ]),
+          ]),
+          h(
+            "tbody",
+            {},
+            compare.domains.map((line) =>
+              h("tr", {}, [
+                h("th", { text: line.model, attrs: { scope: "row" } }),
+                h("td", { className: "domain-text", text: line.text }),
+              ]),
+            ),
+          ),
+        ]),
+      ]),
+    ]),
+    h("div", { className: "sheet", attrs: { id: "ledger" } }, [
+      h("h2", { text: "能量/功率账本" }),
+      h("p", { text: "这一表是命令行 ledger 段。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。" }),
+      ledgerTable(compare),
+    ]),
+    h("div", { className: "sheet", attrs: { id: "refinement" } }, [
+      h("h2", { text: "一轨采样与时间细化" }),
+      h("p", {
+        text: `共享采样时刻是 ${compare.sharedSampleTimes}。样本公式 ${compare.samplePsiFormula}。发表样本 ${compare.samplesPerOrbit}，细化样本 ${compare.refinementSamples}，标记 ${compare.refinementMarking}。`,
+      }),
+      h("p", { className: "hash", text: `样本时刻 ${compare.sampleTimesSha256}` }),
+      refinementTable(compare),
+    ]),
+  ];
+}
+
+export function factorSection(altitude: FactorFixture, ltan: FactorFixture): HTMLElement {
+  return h("section", { className: "panel", attrs: { id: "factors" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "SAT-REQ-005" }),
+        h("h2", { text: "单因素对照" }),
+        h("p", { text: "下面两份是 compare-factor 的原文。初态相同，每次只改一项授权参数。同时改高度和 LTAN 的主对照仍是方案差值。" }),
+      ]),
+    ]),
+    factorBlock("只改轨道高度", altitude),
+    factorBlock("只改升交点地方时 LTAN", ltan),
+  ]);
+}
+
+function factorBlock(title: string, fixture: FactorFixture): HTMLElement {
+  const compare = fixture.compare;
+  const changed = compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ");
+  return h("article", { className: "factor-block" }, [
+    h("h3", { text: title }),
+    h("p", {
+      text: `初态是 ${compare.derivedBase || "缺失"}，授权参数 ${compare.derivedFactor || "缺失"} 的取值来自 ${compare.derivedOther || "缺失"}。派生来源 ${compare.derivedSource || "缺失"}。`,
+    }),
+    h("dl", { className: "meta" }, [
+      h("dt", { text: "difference_class" }),
+      h("dd", { text: compare.differenceClass }),
+      h("dt", { text: "single_factor" }),
+      h("dd", { text: compare.singleFactor }),
+      h("dt", { text: "changed_inputs" }),
+      h("dd", { text: changed }),
+      h("dt", { text: "shared_sample_times" }),
+      h("dd", { text: compare.sharedSampleTimes }),
+    ]),
+    valueTable(compare),
+    ledgerTable(compare),
+    h("details", {}, [
+      h("summary", { text: "这一对照的命令行原文" }),
+      h("pre", { text: fixture.cli_text }),
+    ]),
+  ]);
+}
+
+function valueTable(compare: ParsedCompare): HTMLElement {
+  const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  return h("div", { className: "sheet-scroll" }, [
+    h("table", {}, [
+      h("caption", { text: "命令行 value 段。数字原样显示。" }),
+      h("thead", {}, [
+        h("tr", {}, [
+          h("th", { text: "量", attrs: { scope: "col" } }),
+          h("th", { text: "单位", attrs: { scope: "col" } }),
+          h("th", { text: "方案 A", attrs: { scope: "col" } }),
+          h("th", { text: "方案 B", attrs: { scope: "col" } }),
+          h("th", { text: differenceLabel, attrs: { scope: "col" } }),
+        ]),
+      ]),
+      h(
+        "tbody",
+        {},
+        compare.rows.map((row) => valueLine(row, compare.scientificStatus)),
+      ),
+    ]),
+  ]);
+}
+
+function valueLine(row: CompareRow, scientificStatus: string): HTMLTableRowElement {
+  return h("tr", {}, [
+    h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
+    h("td", { text: row.unit }),
+    numberCell(row.schemeA, scientificStatus, row.marking),
+    numberCell(row.schemeB, scientificStatus, row.marking),
+    numberCell(row.difference, scientificStatus, row.marking),
+  ]);
+}
+
+function ledgerTable(compare: ParsedCompare): HTMLElement {
+  return h("div", { className: "sheet-scroll" }, [
+    h("table", {}, [
+      h("caption", { text: "名称、单位、角色、符号和所有者来自命令行。数字旁边保持未验证。" }),
+      h("thead", {}, [
+        h("tr", {}, [
+          h("th", { text: "项", attrs: { scope: "col" } }),
+          h("th", { text: "单位", attrs: { scope: "col" } }),
+          h("th", { text: "角色", attrs: { scope: "col" } }),
+          h("th", { text: "符号", attrs: { scope: "col" } }),
+          h("th", { text: "所有者", attrs: { scope: "col" } }),
+          h("th", { text: "方案 A", attrs: { scope: "col" } }),
+          h("th", { text: "方案 B", attrs: { scope: "col" } }),
+          h("th", { text: "差值", attrs: { scope: "col" } }),
+        ]),
+      ]),
+      h(
+        "tbody",
+        {},
+        compare.ledger.map((row) => ledgerLine(row, compare.scientificStatus)),
+      ),
+    ]),
+  ]);
+}
+
+function ledgerLine(row: LedgerRow, scientificStatus: string): HTMLTableRowElement {
+  return h("tr", {}, [
+    h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
+    h("td", { text: row.unit }),
+    h("td", { text: `${roleLabel(row.role)} · ${row.role}` }),
+    h("td", { text: `${signLabel(row.sign)} · ${row.sign}` }),
+    h("td", { text: row.owner }),
+    numberCell(row.schemeA, scientificStatus, row.marking),
+    numberCell(row.schemeB, scientificStatus, row.marking),
+    numberCell(row.difference, scientificStatus, row.marking),
+  ]);
+}
+
+function refinementTable(compare: ParsedCompare): HTMLElement {
+  return h("div", { className: "sheet-scroll" }, [
+    h("table", {}, [
+      h("caption", { text: "同一方案在两个样本数下的绝对差。浏览器不比较这两个数。" }),
+      h("thead", {}, [
+        h("tr", {}, [
+          h("th", { text: "量", attrs: { scope: "col" } }),
+          h("th", { text: "单位", attrs: { scope: "col" } }),
+          h("th", { text: "方案", attrs: { scope: "col" } }),
+          h("th", { text: "粗样本", attrs: { scope: "col" } }),
+          h("th", { text: "细样本", attrs: { scope: "col" } }),
+          h("th", { text: "粗", attrs: { scope: "col" } }),
+          h("th", { text: "细", attrs: { scope: "col" } }),
+          h("th", { text: "绝对差", attrs: { scope: "col" } }),
+        ]),
+      ]),
+      h(
+        "tbody",
+        {},
+        compare.refinement.map((row) =>
+          h("tr", {}, [
+            h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
+            h("td", { text: row.unit }),
+            h("td", { text: row.scheme }),
+            h("td", { text: row.baseSamples }),
+            h("td", { text: row.fineSamples }),
+            numberCell(row.base, compare.scientificStatus, compare.refinementMarking),
+            numberCell(row.fine, compare.scientificStatus, compare.refinementMarking),
+            numberCell(row.absDelta, compare.scientificStatus, compare.refinementMarking),
+          ]),
+        ),
+      ),
+    ]),
+  ]);
+}
+
+function numberCell(cell: CompareCell, scientificStatus: string, marking: string): HTMLTableCellElement {
+  return h("td", {}, [
+    h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
+    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
+  ]);
+}

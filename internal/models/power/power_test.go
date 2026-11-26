@@ -27,6 +27,30 @@ func TestOrbitAverageMatchesCosineIntegral(t *testing.T) {
 	}
 }
 
+func TestFinerGridCloserToCosineIntegral(t *testing.T) {
+	surfaces := []geometry.Surface{{
+		Name:           "zenith",
+		Role:           geometry.RoleSolarArray,
+		Area:           1,
+		Normal:         umath.Vec3{Z: -1},
+		CellEfficiency: 1,
+		PackingFactor:  1,
+		GeneratesPower: true,
+	}}
+	coarse, err := OrbitAverageWattsN(surfaces, environment.Estimate{}, 1000, environment.SamplesPerOrbit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fine, err := OrbitAverageWattsN(surfaces, environment.Estimate{}, 1000, environment.RefinementSamplesPerOrbit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 1000 / math.Pi
+	if math.Abs(fine-want) >= math.Abs(coarse-want) {
+		t.Fatalf("720 个样本没有比 360 个更接近公式值：粗 %g，细 %g，公式 %g", coarse, fine, want)
+	}
+}
+
 func TestEclipseContributesNoPower(t *testing.T) {
 	surfaces := []geometry.Surface{{
 		Name:           "zenith",

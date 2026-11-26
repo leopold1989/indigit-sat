@@ -33,6 +33,20 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
   }
   rows.push(
     {
+      item: "能量/功率账本",
+      source: "Go 命令行 ledger 段。系统合计只加功率端口。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "一轨采样与时间细化",
+      source: "Go 命令行 refinement 段。360 与 720 是方法参数。",
+      mark: "simulated",
+      status,
+    },
+  );
+  rows.push(
+    {
       item: "glTF 网格",
       source: "Go 命令行 export-gltf 的显示夹具。几何权威是参数化方案。",
       mark: "simulated",

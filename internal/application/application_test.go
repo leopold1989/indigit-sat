@@ -2,11 +2,13 @@ package application
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
 func TestFrozenConfigReplays(t *testing.T) {
@@ -121,9 +123,191 @@ func TestSingleAltitudeChange(t *testing.T) {
 func TestUnrealSunSyncDoesNotPublish(t *testing.T) {
 	s, hash := load(t, "../../configs/schemes/scheme-a.json")
 	s.Orbit.AltitudeM.Value = 20000000
-	if _, err := Run(s, hash); err == nil {
+	got, err := Run(s, hash)
+	if err == nil {
 		t.Fatal("没有实数倾角时不应返回结果")
 	}
+	if got.SchemeID != "" || len(got.Ledger.Terms) != 0 || len(got.SampleTimes) != 0 || len(got.Refinement) != 0 {
+		t.Fatal("失败运行留下了已接受状态")
+	}
+}
+
+func TestLedgerBalancesWithoutDoubleCounting(t *testing.T) {
+	s, hash := load(t, "../../configs/schemes/scheme-a.json")
+	result, err := Run(s, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := result.Ledger.Audit(); err != nil {
+		t.Fatal(err)
+	}
+	gen := mustLedger(t, result.Ledger, "array_generation_w")
+	load := mustLedger(t, result.Ledger, "bus_load_w")
+	margin := mustLedger(t, result.Ledger, "power_margin_w")
+	if gen.Role != ledger.RolePowerPort || gen.Sign != ledger.SignPositiveSupply {
+		t.Fatalf("发电端口 = %+v", gen)
+	}
+	if load.Role != ledger.RolePowerPort || load.Sign != ledger.SignNegativeDraw || load.Value != -s.Assumptions.BusLoadW.Value {
+		t.Fatalf("负载端口 = %+v", load)
+	}
+	if margin.Role != ledger.RoleSystemTotal || margin.Sign != ledger.SignSumOfPowerPorts {
+		t.Fatalf("合计 = %+v", margin)
+	}
+	if math.Abs(gen.Value+load.Value-margin.Value) > 1e-9 || math.Abs(margin.Value-result.Ledger.PowerTotalW) > 1e-9 {
+		t.Fatalf("端口 %g %g，合计 %g", gen.Value, load.Value, margin.Value)
+	}
+	if math.Abs(mustRow(t, result.Values, "power_margin_w")-margin.Value) > 1e-12 {
+		t.Fatal("对照表里的功率裕度不是账本合计")
+	}
+	if math.Abs(mustRow(t, result.Auxiliary, "generated_power_w")-gen.Value) > 1e-12 {
+		t.Fatal("辅助发电与账本发电不是同一个端口")
+	}
+	if math.Abs(mustRow(t, result.Auxiliary, "bus_load_w")+load.Value) > 1e-12 {
+		t.Fatal("辅助负载与账本负载符号没有成对")
+	}
+	text := FormatRun(result)
+	for _, want := range []string{"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t", "ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t", "domain\tenvironment\t", "circular SSO approximation", "no epoch", "assumed nadir_body_axes", "refinement\tarray_generation_w\tW\t360\t720\t"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("运行输出缺少 %q", want)
+		}
+	}
+}
+
+func TestRefinementAndSharedSamples(t *testing.T) {
+	a, aHash := load(t, "../../configs/schemes/scheme-a.json")
+	b, bHash := load(t, "../../configs/schemes/scheme-b.json")
+	ar, err := Run(a, aHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	br, err := Run(b, bHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ar.SamplesPerOrbit != 360 || ar.RefinementSamples != 720 || ar.SampleSpan != "one_nodal_orbit" {
+		t.Fatalf("样本 = %d / %d %s", ar.SamplesPerOrbit, ar.RefinementSamples, ar.SampleSpan)
+	}
+	if len(ar.SampleTimes) != 360 || !slices.Equal(ar.SampleTimes, br.SampleTimes) || ar.SampleTimesSHA256 != br.SampleTimesSHA256 {
+		t.Fatal("两个方案没有共用同一组 ψ")
+	}
+	for _, row := range ar.Refinement {
+		if row.BaseSamples != 360 || row.FineSamples != 720 {
+			t.Fatalf("细化行样本数 %+v", row)
+		}
+		if row.Name == "array_generation_w" || row.Name == "power_margin_w" || row.Name == "sampled_eclipse_fraction" {
+			if !row.DeltaPresent {
+				t.Fatalf("%s 没有细化差", row.Name)
+			}
+		}
+	}
+	for _, line := range ar.Domains {
+		for _, phrase := range []string{"circular SSO approximation", "no epoch", "assumed nadir_body_axes"} {
+			if !strings.Contains(line.Text, phrase) {
+				t.Fatalf("%s 缺少 %s", line.Model, phrase)
+			}
+		}
+	}
+}
+
+func TestMismatchedSamplesPublishNothing(t *testing.T) {
+	s, hash := load(t, "../../configs/schemes/scheme-a.json")
+	result, err := Run(s, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := result
+	other.SampleTimes = append([]float64(nil), result.SampleTimes...)
+	other.SampleTimes[0] += 0.01
+	cmp, err := Compare(s, result, s, other)
+	if err == nil {
+		t.Fatal("采样时刻不同仍返回了对照")
+	}
+	if cmp.Class != "" || len(cmp.Rows) != 0 || len(cmp.Ledger) != 0 || cmp.A.SchemeID != "" {
+		t.Fatal("失败的对照留下了已接受状态")
+	}
+}
+
+func TestDerivedFactorsAreSingleFactor(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, otherHash := load(t, "../../configs/schemes/scheme-b.json")
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherResult, err := Run(other, otherHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pair, err := Compare(base, baseResult, other, otherResult)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pair.Class != ClassScheme {
+		t.Fatalf("原方案对照分类 = %s", pair.Class)
+	}
+	for _, factor := range []string{FactorAltitude, FactorLTAN} {
+		derived, err := DeriveSingleFactor(base, other, factor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum, err := CanonicalSource(derived)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sum != derivedIdentity(t, derived) {
+			t.Fatal("派生方案的源哈希不是由规范字节算出的")
+		}
+		derivedResult, err := Run(derived, sum)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, factor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cmp.Class != ClassSingleFactor || len(cmp.Changed) != 1 {
+			t.Fatalf("%s 分类 = %s %v", factor, cmp.Class, cmp.Changed)
+		}
+		if !slices.Equal(baseResult.SampleTimes, derivedResult.SampleTimes) {
+			t.Fatal("单因素对照没有共享采样时刻")
+		}
+		text := FormatCompare(cmp)
+		for _, want := range []string{
+			"difference_class: single_factor",
+			"derived_factor: " + factor,
+			"derived_source: canonical_bytes",
+			"shared_sample_times: psi",
+			"ledger\tpower_margin_w\tW\tsystem_total\t",
+			"scientific_status: unverified",
+		} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("%s 输出缺少 %q", factor, want)
+			}
+		}
+	}
+	if _, err := DeriveSingleFactor(base, other, "both"); err == nil {
+		t.Fatal("未授权参数不应派生")
+	}
+}
+
+func derivedIdentity(t *testing.T, s core.Scheme) string {
+	t.Helper()
+	identity, _, err := core.Identity(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity
+}
+
+func mustLedger(t *testing.T, book ledger.Ledger, name string) ledger.Term {
+	t.Helper()
+	for _, item := range book.Terms {
+		if item.Name == name {
+			return item
+		}
+	}
+	t.Fatalf("缺少账本项 %s", name)
+	return ledger.Term{}
 }
 
 func load(t *testing.T, path string) (core.Scheme, string) {

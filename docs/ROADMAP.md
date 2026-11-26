@@ -25,6 +25,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 阶段 C 的 Go 核心先提供可对照的方案对象、冻结的单位与配置，以及一条运行两个方案并显示其差值的命令行。阶段 E 的 TypeScript 工作台只呈现这一对照。姿态控制建模、CCSDS 交换和精密星历留待后续阶段。docs/references/ 与 docs/REFERENCES.md 的登记仍只是输入；模型未经科学核对前，界面保持未验证。
 
+阶段 D 的第一段已经接到这条路径上，见议题 [#15](https://github.com/leopold1989/indigit-sat/issues/15)。Go 核心把光照、地影、发电、负载、功率裕度和温度包络组成能量/功率账本，给参与模型写下适用域，并给出一轨 360 个共享 ψ 样本和 720 样本的时间细化。对照或导出失败时不留下已接受状态或半成品文件。`scheme-a` 对 `scheme-b` 同时改高度和 LTAN，仍然只是方案差值。只改高度或只改 LTAN 的对照由 `compare-factor` 从这两份方案派生。这些是工程检查。科学状态保持 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -51,7 +53,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 任务记录
 
-后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。下列八个议题已经开放。
+后续任务用本仓库的 GitHub issues 记录状态。写进文档不等于任务完成，也不等于关闭议题。是否关闭以 GitHub 状态为准。
 
 | 议题 | 链接 | 关系 | 验收要点 |
 |---|---|---|---|
@@ -63,5 +65,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 阶段 E：TypeScript 工作台只呈现第一切片对照 | [#9](https://github.com/leopold1989/indigit-sat/issues/9) | 阶段 E，SAT-REQ-006、008 | 只呈现 Go 的对照结果。未验证标记保持。仿真数据在界面上标明 |
 | 科学验收不作为早期开发门，未验证标记保持 | [#10](https://github.com/leopold1989/indigit-sat/issues/10) | 阶段 F，SAT-REQ-007、008 | 阶段 C 与第一切片不因科学验收未完成而停工。未核对模型、仿真和示例界面不写成科学结论 |
 | 几何与显示：参数化为权威，glTF 加 Three.js 显示 | [#11](https://github.com/leopold1989/indigit-sat/issues/11) | 几何路线，SAT-REQ-004、008 | 文档写明分层。第一切片不引入 FreeCAD 或 Blender。冻结配置可复现几何并导出网格 |
+| 阶段 D：多子系统组合与能量账本 | [#15](https://github.com/leopold1989/indigit-sat/issues/15) | 阶段 D，SAT-REQ-002、003、004、005 | 能量/功率账本、适用域、一轨采样与时间细化、失败原子性。不是科学验收，不因此关闭议题 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。
