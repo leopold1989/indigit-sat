@@ -1,0 +1,20 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let applied={mass:24,soc:.6,temperature:295},index=0,timer=null;
+const samples=[0,.08,.14,.20,.25,.29,.31,.34,.36,.37,.39,.40,.41];
+const descriptions={environment:['环境与时间','统一坐标系、时间基准、环境输入及可追溯来源。定义输入的适用域；具体环境模型须经后续文献确认。'],attitude:['刚体姿态','将质量、质心、惯量及坐标约定作为独立输入合同。后续用明确定义的状态和作用端口连接求解器。'],power:['电源与负载','建立功率、累计能量、储能状态和损耗端口。先确定模型适用域及独立对照。'],thermal:['集总热模型','定义热容、传热边界和热功所有者，先做解析的单节点基准，再决定是否增加节点。'],records:['记录与验证','固定配置字节、源码及求解器版本。记录已接受状态、失败、重放结果与科学验证状态。']};
+function view(name){document.querySelectorAll('.view').forEach(p=>p.hidden=p.id!==name);document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===name);b.setAttribute('aria-pressed',String(b.dataset.view===name));});if(name==='experiment')requestAnimationFrame(draw);}
+document.querySelectorAll('[data-view],[data-jump]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.view||b.dataset.jump)));
+document.querySelectorAll('[data-module]').forEach(b=>b.addEventListener('click',()=>{view('subsystems');const key=b.dataset.module;document.querySelectorAll('#module-list button').forEach(x=>x.classList.toggle('active',x.dataset.module===key));$('module-title').textContent=descriptions[key][0];$('module-detail').textContent=descriptions[key][1];}));
+function status(t){$('side-status').textContent=t;$('footer-status').textContent=t;}
+function paint(){$('elapsed').textContent=(index*10).toFixed(1);$('m-mass').textContent=String(applied.mass);$('m-soc').textContent=Number(applied.soc).toFixed(2);$('m-temp').textContent=(applied.temperature+(index?samples[index]:0)).toFixed(index?2:0);$('playhead').textContent=index+' / 12';draw();}
+function stop(t='暂停'){if(timer!==null)clearInterval(timer);timer=null;$('run').textContent=index===12?'重新播放':'播放示例';status(t);}
+$('run').addEventListener('click',()=>{if(timer!==null){stop();return;}if(index>=12)index=0;$('run').textContent='暂停';status('示例播放中');paint();timer=setInterval(()=>{index++;paint();if(index===12)stop('示例完成');},420);});
+$('reset').addEventListener('click',()=>{stop('就绪');index=0;paint();});
+for(const k of Object.keys(applied))$(k).addEventListener('input',()=>{$('draft-tag').textContent='未应用';$('form-message').textContent='草稿待应用。';});
+$('parameters').addEventListener('submit',e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;applied=Object.fromEntries(Object.keys(applied).map(k=>[k,Number($(k).value)]));$('draft-tag').textContent='已应用';$('form-message').textContent='已应用示例草稿，未运行真实求解。';stop('配置已应用');index=0;paint();});
+$('discard').addEventListener('click',()=>{for(const k of Object.keys(applied))$(k).value=applied[k];$('draft-tag').textContent='已应用';$('form-message').textContent='已撤回草稿。';});
+$('capture').addEventListener('click',()=>{$('capture-text').textContent='假设配置：质量 '+applied.mass+' kg；初始 SOC '+applied.soc+'；初始温度 '+applied.temperature+' K。模型版本、来源哈希和真实求解待接入。';});
+$('theme').addEventListener('click',()=>{const light=document.body.classList.toggle('light');$('theme').textContent=light?'深色':'浅色';draw();});
+function draw(){const c=$('chart');if(c.offsetWidth<1)return;const r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;const ctx=c.getContext('2d');ctx.scale(dpr,dpr);const w=r.width,h=r.height,p=34,cs=getComputedStyle(document.body);ctx.strokeStyle=cs.getPropertyValue('--border');ctx.fillStyle=cs.getPropertyValue('--muted');ctx.font='11px Consolas';for(let i=0;i<4;i++){const y=12+i*(h-32)/3;ctx.beginPath();ctx.moveTo(p,y);ctx.lineTo(w-10,y);ctx.stroke();}for(let i=0;i<=12;i+=3){ctx.fillText(String(i*10),p+i*(w-p-14)/12-6,h-5);}ctx.strokeStyle=cs.getPropertyValue('--accent');ctx.lineWidth=2;ctx.beginPath();samples.forEach((n,i)=>{const x=p+i*(w-p-14)/12,y=h-23-n*(h-36)/.5;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();ctx.strokeStyle=cs.getPropertyValue('--muted');const x=p+index*(w-p-14)/12;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x,12);ctx.lineTo(x,h-23);ctx.stroke();ctx.setLineDash([]);}
+new ResizeObserver(draw).observe($('chart'));paint();view('overview');

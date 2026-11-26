@@ -1,0 +1,9 @@
+build*/
+.cache/
+.venv/
+node_modules/
+*.local
+.env
+*.log
+*.tmp
+__pycache__/

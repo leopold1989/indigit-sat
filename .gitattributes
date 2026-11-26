@@ -1,0 +1,3 @@
+# Preserve future hash-pinned experimental fixtures and original data.
+/tests/data/** -text
+/data/raw/** -text
