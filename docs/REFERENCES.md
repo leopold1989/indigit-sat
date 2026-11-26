@@ -1,16 +1,182 @@
 # 文献与数据登记
 
-请把后续提供的论文、技术资料、许可合规的数据来源登记于此，并在 docs/references/ 保存小型引用笔记。不得用摘要代替未读取的正文或数据。
+本页登记可公开取得、并且许可足以支持科研与教学引用的来源。可再分发的原始文件和 `SHA256SUMS` 在 [docs/references/](references/README.md)。版权不许可再分发全文的出版物只记录官方 URL 和本地算出的 SHA-256，见同目录 `EXTERNAL.tsv`。
+
+2026-11-26 下载并计算了下列哈希。哈希来自当时取得的字节，不是估计值。正文没有通读，没有改写需求验收门槛，也没有把任何来源标成科学验证、校准集或独立验证集。
 
 | ID | 标题/机构 | DOI 或原始链接 | 许可 | 本地文件或哈希 | 关联模型 | 适用域 | 状态 |
 |---|---|---|---|---|---|---|---|
-| REF-001 | 待提供 | — | 未知 | — | 总体 | 待定义 | missing |
+| REF-001 | NIST SP 330-2019，国际单位制 | https://doi.org/10.6028/NIST.SP.330-2019 | 美国政府出版物；BIPM 英文文本经许可编入 | `references/nist/NIST.SP.330-2019.pdf` | 单位 | SI 定义，2019 修订 | 已登记，未用作验证 |
+| REF-002 | NIST SP 811，2008，SI 使用指南 | https://doi.org/10.6028/NIST.SP.811e2008 | 美国政府作品 | `references/nist/nistspecialpublication811e2008.pdf` | 单位写法与换算 | 未按 2019 年 SI 修订更新 | 已登记，未用作验证 |
+| REF-003 | USNO Circular 179，Kaplan 2005 | https://aa.usno.navy.mil/downloads/Circular_179.pdf | 美国政府作品 | `references/usno/Circular_179.pdf` 及勘误 | 坐标与时间 | IAU 1997/2000 决议的说明；不等于 IERS Conventions (2010) | 已登记，未用作验证 |
+| REF-004 | NAIF 通用文本核 | https://naif.jpl.nasa.gov/naif/rules.html | NAIF 允许未修改再分发其内核 | `references/naif/` 中的 LSK、PCK、FK | 时间、GM、天体半径、地球固连框架名 | 文本核；高精度地球指向另需 EOP | 已登记，未用作验证 |
+| REF-005 | NAIF Time 与 Frames 必读文档快照 | https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/time.html | SPICE 文档可公开取得；快照未改 | `references/naif/time.html`、`frames.html` | 时间与参考系说明 | CSPICE 必读页的 HTML 快照 | 已登记，未通读 |
+| REF-006 | IERS Conventions (2010)，TN 36 | https://www.iers.org/TN36/ | Verlag des BKG，2010；全文未入库 | `EXTERNAL.tsv` 中 `iers-tn36-2010.pdf` | 坐标、时间、EOP 约定 | 2010 正式版，179 页 | 已登记并哈希，未用作验证 |
+| REF-007 | USNO/IERS Bulletin A，`finals2000A.all` 快照 | https://maia.usno.navy.mil/ser7/finals2000A.all | 美国政府作品 | `references/usno/finals2000A.all` | 地球指向 | 1973-01-02 至文件末行 2028-01-15；含预报 | 已登记快照，未用作验证 |
+| REF-008 | Spacetrack Report No. 3 | https://celestrak.org/NORAD/documentation/spacetrk.pdf | 批准公开发布，发行不受限 | `references/orbit/spacetrk.pdf` | SGP4/SDP4 平均根数 | 与 NORAD/GP 根数配套的解析模型，不是数值星历 | 已登记，未用作验证 |
+| REF-009 | CelesTrak GP 快照，NORAD 25544 | https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=CSV | 公开 GP；见条目中的使用政策 | `references/orbit/gp-catnr-25544.csv` | 轨道平均根数 | 单颗卫星、单个历元；不是独立定轨 | 已登记快照，未用作验证 |
+| REF-010 | CCSDS 301.0-B-4 时间码 | https://ccsds.org/Pubs/301x0b4e1.pdf | CCSDS“合理复用”声明；全文未入库 | `EXTERNAL.tsv` 中 `ccsds-301x0b4e1.pdf` | 时间交换格式 | 2010-11 第 4 版 | 已登记并哈希，未用作验证 |
+| REF-011 | CCSDS 502.0-B-3 轨道数据电文 | https://ccsds.org/Pubs/502x0b3e1.pdf | 同上 | `EXTERNAL.tsv` 中 `ccsds-502x0b3e1.pdf` | 轨道交换格式 | Issue 3，2023-04；编辑性修改 1，2023-05 | 已登记并哈希，未用作验证 |
+| REF-012 | CCSDS 504.0-B-2 姿态数据电文 | https://ccsds.org/Pubs/504x0b2.pdf | 同上 | `EXTERNAL.tsv` 中 `ccsds-504x0b2.pdf` | 姿态交换格式 | 2024-01 第 2 版 | 已登记并哈希，未用作验证 |
+| REF-013 | NOAA SWPC 太阳周指数 JSON 快照 | https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json | 美国政府公开数据；文件内无许可字段 | `references/environment/observed-solar-cycle-indices.json` | 太阳活动环境输入 | 月值；`f10.7` 在本文件中大量为缺测哨兵 | 已登记快照，未用作验证 |
+| REF-014 | GFZ Kp 与 ap | https://doi.org/10.5880/Kp.0001 | CC BY 4.0 | `references/environment/Kp_ap_since_1932.txt` | 地磁环境输入 | 1932-01-01 起的三小时指数；末行为初步值 | 已登记快照，未用作验证 |
+| REF-015 | Markley，航天器姿态表示，1999 | https://ntrs.nasa.gov/citations/19990110711 | NTRS：美国政府作品，允许公共使用 | `references/attitude/19990110711.pdf` | 姿态表示 | 方向余弦、四元数、欧拉角等表示的讲稿 | 已登记，未通读 |
+| REF-016 | NASA 小卫星技术现状 2024，电源、热、GNC 章 | https://ntrs.nasa.gov/citations/20250000142 | NASA 报告；电源章含第三方获准转载图，全文未入库 | `EXTERNAL.tsv` 中三个章节 PDF | 电源、热、GNC 范围说明 | 公开文献与厂商资料综述，不是本构模型 | 已登记并哈希，未用作验证 |
 
-## 每条引用模板
+## 每条引用
 
-- 原始发布机构、年份、版本、设计或测试配置
-- 文件 SHA-256、数据格式、许可
-- 描述的量、单位、参考系及转换
-- 参数适用域、实测或模型性质、已知局限
-- 校准集或独立验证集用途
-- 相关需求及待决项
+状态对全部条目相同：已登记，许可已记录，正文未通读，未用于校准或独立验证。缺的量记为缺失，不补造。
+
+### REF-001
+
+- 发布机构：NIST。编辑 David B. Newell、Eite Tiesinga。2019 年 8 月，NIST Special Publication 330，2019 Edition。美国对 BIPM SI 手册第九版英文文本的版本。DOI：https://doi.org/10.6028/NIST.SP.330-2019 。下载地址：https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.330-2019.pdf 。138 页。
+- SHA-256：`57fadf9d4d086bd167634afc02ed9cb71278d16a676f36bc89f7148cbe64bf78`。格式 PDF。1 098 279 字节。NIST 免费发行该特种出版物。第 iv 页 BIPM 版权说明写明：BIPM 作品受版权保护，本 NIST 文本在取得 BIPM 许可后编写，需要权威文本时以 BIPM 法文原文为准。本仓库保存的是未经修改的 NIST PDF。
+- 内容是 SI 基本单位和导出单位的定义，不是卫星状态量。内部计算仍应使用 SI。本文件没有给出从本项目假设参数到 SI 的换算表。
+- 适用 2019-05-20 起的 SI 修订。它不规定坐标参考系或时间尺度。NIST SP 811（REF-002）仍是单位书写指南，但尚未按这次修订更新。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001。待决：由负责人和领域评审选定内部单位，并决定哪些非 SI 输入必须在入口拒绝。
+
+### REF-002
+
+- 发布机构：NIST。Ambler Thompson、Barry N. Taylor。NIST Special Publication 811，2008 Edition，2008 年 3 月，2008 年 11 月第二次印刷。DOI：https://doi.org/10.6028/NIST.SP.811e2008 。下载地址：https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication811e2008.pdf 。说明页：https://www.nist.gov/pml/special-publication-811 。90 页。
+- SHA-256：`788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f`。格式 PDF。2 027 518 字节。美国政府作品。文件中没有单独的第三方版权页。
+- 内容是 SI 的书写、单位符号和非 SI 单位的使用说明。本登记不从中摘出换算系数，也不把 2008 年的说明当成 2019 年之后的定义。
+- NIST 说明页写明：本出版物尚未反映 2019-05-20 生效的 SI 修订。定义以 REF-001 为准。书写规则是否仍可沿用，留待评审。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001、SAT-REQ-002。待决：错误单位的拒绝规则。
+
+### REF-003
+
+- 发布机构：U.S. Naval Observatory。George H. Kaplan。Circular No. 179，2005-10-20。题名 *The IAU Resolutions on Astronomical Reference Systems, Time Scales, and Earth Rotation Models: Explanation and Implementation*。官方地址：https://aa.usno.navy.mil/downloads/Circular_179.pdf ，介绍页：https://aa.usno.navy.mil/publications/Circular_179 。118 页。勘误与更新：George H. Kaplan，2006 年 9 月，2 页，https://aa.usno.navy.mil/downloads/Circular_179_Errata.pdf 。arXiv:astro-ph/0602086 是另一份预印本，没有当作本条目的入库文件。
+- 2026-11-26 直接连接 `aa.usno.navy.mil:443` 时 TLS 握手失败。入库字节来自 Wayback 对上述官方 URL 的原始内容捕获：Circular 为 https://web.archive.org/web/20261011221403id_/https://aa.usno.navy.mil/downloads/Circular_179.pdf （捕获时间 2026-10-11T22:14:03Z，1 647 125 字节）；勘误为 https://web.archive.org/web/20250301110022id_/https://aa.usno.navy.mil/downloads/Circular_179_Errata.pdf （捕获时间 2025-03-01T11:00:22Z，56 871 字节）。USNO 介绍页写的文件大小约为 1.6M 和 56k，与这两个字节数同量级。这不是 USNO 发布的密码学校验和。
+- SHA-256：Circular `25c55dc02d2d839e1799529c938db9106501daf9abfca355979b44dc4ba13e38`；勘误 `ed2c249b6b450adbfc55d893f4d71d7da5ea28194c1b9971d3057802dbbd5b58`。格式 PDF。美国政府作品。
+- 题名页说明它解释 IAU 关于参考系、时间尺度和地球自转模型的决议，包括 ICRS、TT/TDB/TCG/TCB、UT1、CIP/CIO。本登记不摘录公式，也不把 2005 年文本中的变换当成当前合同。勘误首页记录了两处页码勘误，并说明 2006 年 IAU 决议（P03 岁差、CIO/TIO 名称、TDB 定义）在编写时已被考虑到。
+- 已知局限：它不是 IERS Conventions (2010)，也不替代此后的 IAU 决议、EOP 序列或闰秒表。实现级的时间转换见 REF-004，当前约定文本见 REF-006。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001。待决：内部时间尺度、地心/太阳系质心参考系，以及与 UTC、TT、TDB 的关系。须由领域文献和负责人确认后才能冻结。
+
+### REF-004
+
+- 发布机构：NASA JPL NAIF。内核按 NAIF 规则未修改再分发：https://naif.jpl.nasa.gov/naif/rules.html 。规则写明，NAIF 分发的 SPICE 内核在未修改时可再分发；若修改，必须更换原生产者署名和文件名。本目录中的内核和随附 `aareadme` 均未改。
+- 文件、版本和 SHA-256：
+  - `naif/naif0012.tls`，闰秒核，文件头版本 NAIF0012，最近一次闰秒记录为 2016-12-31。SHA-256 `678e32bdb5a744117a467cd9601cd6b373f0e9bc9bbde1371d5eee39600a039b`。5 257 字节。随附 `naif/lsk-aareadme.txt`，SHA-256 `08c828ec92a0ff465f4184a6cd97968cf32e8e1e4e8e7411eb96d795308fbf8f`。
+  - `naif/gm_de440.tpc`，NAIF 2022-12-14 由 Boris Semenov 整理的 DE440 GM 文本核。SHA-256 `924ddf4fb9ead9fe8a1aa55780bcabde40b09d00065d58226e24b68d8092f140`。12 406 字节。文件写明单位为 km³/s²，并引用 Park 等，*The Astronomical Journal* 161:105，2021，https://doi.org/10.3847/1538-3881/abd414 。该论文没有入库。`BODY399_GM = 3.9860043550702266D+05`，单位仍是文件中的 km³/s²，未换算成 m³/s²。
+  - `naif/pck00011.tpc`，Nat Bachman，2022-12-27。SHA-256 `3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1`。131 226 字节。随附 `naif/pck-aareadme.txt`，SHA-256 `edc4fb94a9db7b295e21de9a542daf644db7b27dea83b135574374063d4099da`。文件给出 `BODY399_RADII = ( 6378.1366  6378.1366  6356.7519 )`。该赋值行没有重复写出单位；文件别处用 km 讨论天体半径。本登记不把它换算成米，也不把它当成已验收的地球半径。主来源在文件中指向 IAU 制图坐标与自转要素工作组报告，该期刊论文没有入库。文件警告：火星系统指向需要 SPICE N0067 或更新版本。
+  - `naif/earth_assoc_itrf93.tf`，Nat Bachman，2007-04-02。SHA-256 `aab7bbc19b8a69bad11988ee1b4812a3963812a03a029c2776863e680719b336`。7 522 字节。随附 `naif/fk-planets-aareadme.txt`，SHA-256 `233f683a5bf68f3d833c2cfe7664a652db805fcd8e36a714e22c22a517feaccc`。
+- 该 FK 把地球默认固连框架从 `IAU_EARTH` 指到 `ITRF93`，并写明 `IAU_EARTH` 不适合高精度工作。它不包含地球指向时间序列。高精度指向需要 NAIF 二进制地球 PCK；该二进制文件经常更新且未入库。ASCII EOP 快照是 REF-007。
+- LSK 文件自己的说明写道，其 ET−TAI 周期项忽略短周期起伏，准确到约 0.000030 秒。这是文件中的陈述，不是本项目的测试结果。
+- 不作为校准集或独立验证集。来源类别在将来使用时应标为 `official_spec`，在完成单位和参考系合同之前不能进入冻结配置。
+- 关联 SAT-REQ-001、SAT-REQ-002。待决：是否采用 SPICE 的 km、km³/s² 和 TDB 秒作为外部输入单位，以及入口如何转换到 SI。
+
+### REF-005
+
+- 发布机构：NASA JPL NAIF。CSPICE 必读文档的 HTML 快照，2026-11-26 从下列地址原样保存：https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/time.html ，https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/frames.html 。页面标题分别为 “SPICE Time Subsystem” 和 “Reference Frames”。Time 页的修订记录可见 1997-07-22 和 1996-10-15 条目；没有把页面标题日期写成整个工具包的当前版本。
+- SHA-256：`naif/time.html` `025bd684a9997feca2f51a54550a52898e1d7686d500fee0e7b0ff3c9ebc54a1`（122 505 字节）；`naif/frames.html` `c9a03998b4d1c652d7dba8154ae0c90a4c5bf9f4654ac8624c59a8687937df36`（203 675 字节）。页内相对链接指向没有一并保存的工具包页面。NAIF 规则将相关文档的出口与软件一并视为可公开取得；这两份是未修改的页面快照。
+- 文档讨论 UTC、TAI、TDB、闰秒核和 SPICE 参考系。本登记不摘录其中的转换式，也不把 HTML 快照当成已冻结合同。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001。姿态核（CK）和星历核（SPK）的必读页没有下载。
+
+### REF-006
+
+- 发布机构：IERS Conventions Centre。编辑 Gérard Petit（BIPM）、Brian Luzum（USNO）。IERS Technical Note No. 36，*IERS Conventions (2010)*，Verlag des Bundesamts für Kartographie und Geodäsie，Frankfurt am Main，2010。在线页：https://www.iers.org/TN36/ 。本次哈希所用 URL：https://www.iers.org/fileadmin/SharedDocs/Publikationen/EN/IERS/Publications/tn/TechnNote36/tn36.pdf 。179 页。工作更新见 https://iers-conventions.obspm.fr/conventions_versions.php ，那些更新页没有下载，也不等于 2010 正式版。
+- SHA-256：`b0570ff245a6d76977dc56918c64130cc5bf68b679fa8fffb989137f2b833eea`。2 926 081 字节。格式 PDF。检索时间 2026-11-26T09:06:19Z。版权页为 Verlag des Bundesamts für Kartographie und Geodäsie，2010。全文没有入库。
+- 这是参考系、时间尺度和地球指向模型的约定文本。本登记不摘录章节公式，也不把它标成已经评审通过的项目合同。
+- 相对 REF-003，它是更后的正式约定；它仍不是“当前 IERS 工作更新”的同义词。软件收集的许可与 PDF 的版权不同，软件没有下载。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001。待决：合同冻结时采用 2010 正式版、其后的哪一页更新，还是两者的明确组合。
+
+### REF-007
+
+- 发布机构：IERS Rapid Service/Prediction Centre，由 USNO 发行。产品说明：https://maia.usno.navy.mil/ser7/readme 。文件：https://maia.usno.navy.mil/ser7/finals2000A.all 。格式说明一并保存为 `references/usno/readme.finals2000A`，来源 https://maia.usno.navy.mil/ser7/readme.finals2000A 。
+- 检索批次结束于 2026-11-26T09:06:19Z。同一时刻取得的 https://maia.usno.navy.mil/ser7/checksums.md5 将 `finals2000A.all` 的 MD5 列为 `3cf1304be75a27b5caba8bbd9b664747`。对本仓库字节计算的 MD5 与该行一致。该 MD5 是 USNO 当时发布的校验值；SHA-256 是本地计算的。`checksums.md5` 还包含没有下载的其他产品，因此没有入库。
+- SHA-256：`usno/finals2000A.all` `9f01acb5a8b50465913ad423212d409f309e4a7b9401197a52fe258304417fb0`，3 779 176 字节，20 102 行；`usno/readme.finals2000A` `3efb2c610012360391aed5c057489ff74539b78494a66b7f9b342d1843db9254`，1 830 字节。美国政府作品。
+- 按保存的格式说明，首行是 1973-01-02、MJD 41684.00。末行按同一列定义是 2028-01-15、MJD 61785.00。量包括 Bulletin A 的极移 x/y（角秒）、UT1−UTC（秒）、日长（毫秒，并非每行都有）以及相对 IAU 2000A 的 dX/dY（毫角秒）。I 与 P 标志区分 IERS 值与预报值。没有换算到 SI 弧度或内部时间尺度。
+- USNO 说明该序列每周更新，并含约一年预报。本文件是当天快照。它不是卫星测量，不能单独证明轨道或姿态模型。高精度 SPICE 二进制地球 PCK 没有入库。
+- 不作为校准集或独立验证集。将来若用于参考系转换，角色应事先定为环境输入，而不是用它既生成模型又充当独立验证。
+- 关联 SAT-REQ-001、SAT-REQ-002。待决：预报段是否允许进入实验，以及与 REF-004 中 `ITRF93` 的配套关系。
+
+### REF-008
+
+- 发布机构：DoD Spacetrack。Felix R. Hoots、Ronald L. Roehrich，1980 年 12 月，*Models for Propagation of NORAD Element Sets*，Spacetrack Report No. 3。本次 PDF 是 T.S. Kelso 于 1988-12-31 整理的公开包装，下载地址 https://celestrak.org/NORAD/documentation/spacetrk.pdf 。CelesTrak 文档页给出的大小为 484 938 字节，与下载结果一致。91 页。
+- SHA-256：`0ac48df7724b857c14431764a7baa0bf9aa64e570e3941b7244a15cdaea708bd`。484 938 字节。格式 PDF。封面页有 “APPROVED FOR PUBLIC RELEASE; DISTRIBUTION UNLIMITED”。
+- 报告给出与 NORAD 平均根数配套的 SGP、SGP4、SDP4、SGP8、SDP8 传播模型，并附有当时的 FORTRAN 与测试用例。本项目没有编译或运行这些程序。报告自己强调：根数必须用生成它们的同类模型传播，不能直接当作密切开普勒根数送入另一个数值积分器。
+- 适用域是地球轨道一般摄动根数。它不是高精度数值星历，也没有给出特定卫星的实测误差。2006 年 Vallado 等修订实现的 AIAA 论文没有入库，因为没有确认可再分发全文的许可。
+- 不作为校准集或独立验证集。报告中的样例只能在将来单独设计复算时使用，不能事先称为已通过。
+- 关联 SAT-REQ-003。待决：若第一阶段做轨道传播，是否采用与 REF-009 一类 GP 配套的 SGP4，而不是把 GP 输入进别的力模型。
+
+### REF-009
+
+- 数据路径：CelesTrak 对美国太空军 18th Space Defense Squadron / Space-Track 公开 GP 的查询接口。URL：https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=CSV 。格式说明：https://celestrak.org/NORAD/documentation/gp-data-formats.php 。使用政策：https://celestrak.org/usage-policy.php （页上日期 2026-05-15，更新 2026-11-16）。政策要求只下载需要的数据，GP 更新周期内不要重复拉取。本次只请求了一个目录号，并保存未修改的 CSV 响应。
+- HTTP `Date` 为 2026-11-26T09:06:18Z。SHA-256：`9d7ff8d22563b61423afc52939e71d480b4af3e50a998620a1b0dc3cea6e13d5`。377 字节。CSV 列名是 OMM 关键字。唯一数据行的身份字段为：`OBJECT_NAME=ISS (ZARYA)`，`OBJECT_ID=1998-067A`，`NORAD_CAT_ID=25544`，`EPOCH=2026-11-25T21:53:31.475904`。
+- 文件内没有许可字段，也没有单位或参考系字段。CelesTrak 格式说明写明，CSV 省略了若干被视作常数的必填 OMM 字段，其中包括 `CENTER_NAME=EARTH`、`REF_FRAME=TEME`、`TIME_SYSTEM=UTC`、`MEAN_ELEMENT_THEORY=SGP4`。这些默认值不在本 CSV 里。单位解释属于 REF-011，本条目不预先写入换算。
+- 这是一个历元上的公开平均根数，不是独立测量，也不是数值星历。它会在上游下一次 GP 更新后过时。不能用这一行同时充当模型输入和验证真值。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-002、SAT-REQ-003、REF-008、REF-011。待决：是否只把此类快照用于格式和回归夹具，验证轨道另找独立来源。
+
+### REF-010
+
+- 发布机构：CCSDS。*Time Code Formats*，Recommended Standard CCSDS 301.0-B-4，Blue Book，2010 年 11 月。稳定地址：https://ccsds.org/Pubs/301x0b4e1.pdf 。43 页。2026-11-26 对 `301x0b4.pdf` 和 `301x0b5.pdf` 的请求返回 404，因此哈希对应的是当时可取得的 `301x0b4e1.pdf`。
+- SHA-256：`d431183dbe57548dd4384d0e0cc4e8cbd9b14317972355d3012d14e72ab897f5`。218 354 字节。检索时间 2026-11-26T09:06:19Z。全文未入库。
+- CCSDS 蓝皮书页面 https://ccsds.org/publications/bluebooks/ 上的 Reproduction Permission Statement 原文是：合理复用 CCSDS 出版物中的材料一般可以，但须署名；需要正式许可声明的机构可向 secretariat@mailman.ccsds.org 申请书面转载许可。该声明不是把全文再分发进本仓库的明确许可。网站页脚同时标有版权保留。
+- 标准规定空间数据交换用的时间码，不规定稳定度或某一任务的计时精度。本登记不摘录码结构。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001、SAT-REQ-002。待决：内部时间记录用哪一种码，以及它与 REF-003、REF-004 的尺度如何对应。
+
+### REF-011
+
+- 发布机构：CCSDS。*Orbit Data Messages*，CCSDS 502.0-B-3，Blue Book，2023 年 4 月，编辑性修改 1 为 2023 年 5 月。稳定地址：https://ccsds.org/Pubs/502x0b3e1.pdf 。221 页。文件控制页写明 EC 1 修正的是交叉引用和版式。2026-11-26，`https://ccsds.org/Pubs/502x0b3e2.pdf` 返回 404。另有一个非常规上传路径上的 EC 2 文本，没有当作本条的哈希对象。
+- SHA-256：`97d1687b4a461ffdf965b9b65923820cc6aa9d1d1c4d4df77a598a53d4a49d81`。2 346 017 字节。检索时间 2026-11-26T09:06:19Z。许可同 REF-010。全文未入库。
+- 标准定义 OPM、OMM、OEM 和 OCM，用于机构之间交换轨道数据。它是格式合同，不是力模型。REF-009 的列名与 OMM 关键字一致，但本条目不把标准中的单位表抄入仓库。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-002、SAT-REQ-004。待决：将来轨道产品采用哪一种电文，以及电文中的参考系名称如何映射到尚未冻结的内部坐标。
+
+### REF-012
+
+- 发布机构：CCSDS。*Attitude Data Messages*，CCSDS 504.0-B-2，Blue Book，2024 年 1 月。稳定地址：https://ccsds.org/Pubs/504x0b2.pdf 。126 页。
+- SHA-256：`0869187cb326dbf009e6f17a1fd6e920b7b4a4f8f6446706b314e2d9a6121214`。1 179 220 字节。检索时间 2026-11-26T09:06:19Z。许可同 REF-010。全文未入库。
+- 标准定义 APM、AEM 和 ACM。它规定姿态交换字段，不规定本项目的动力学或控制器。表示法的公开 NASA 讲稿是 REF-015，二者没有在本次登记中对齐。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-002、SAT-REQ-003。待决：姿态状态用四元数、方向余弦还是其他参数，以及轨道系姿态是否必须同时携带轨道电文。
+
+### REF-013
+
+- 发布机构：NOAA Space Weather Prediction Center。URL：https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json 。产品页：https://www.swpc.noaa.gov/products/solar-cycle-progression 。检索批次结束于 2026-11-26T09:06:19Z。
+- SHA-256：`80420cb26de225fa7215a4650f3f3545994466a6620af5a5d390f932b11f9ff9`。512 601 字节。JSON 数组，3 334 个对象。文件内没有许可字段。按美国政府公开数据保存未修改快照。
+- 观察到的字段为 `time-tag`、`ssn`、`smoothed_ssn`、`observed_swpc_ssn`、`smoothed_swpc_ssn`、`f10.7`、`smoothed_f10.7`。`time-tag` 从 `1749-01` 到 `2026-10`。`ssn` 没有出现 `-1.0`。`f10.7` 在 `2004-10` 之前为 `-1.0`，自 `2004-10` 的 137.56 至 `2026-10` 的 108.47 为数值；3 334 条中 3 069 条 `f10.7` 为 `-1.0`。`-1.0` 在文件中充当缺测哨兵。这不是“10.7 cm 流量自 2004 年才开始测量”的结论。JSON 没有写出单位，本登记不做 sfu 或其他换算。
+- 月值太阳活动指数可用于将来的阻力或太阳阵环境输入设计。它不是卫星遥测，也不能单独验证电源或轨道模型。上游会更新，本文件是快照。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-002。待决：单位、缺测哨兵的拒绝规则，以及它与 REF-014 的时间对齐。
+
+### REF-014
+
+- 发布机构：GFZ Helmholtz Centre for Geosciences，Niemegk 地磁台。文件 URL：https://kp.gfz.de/app/files/Kp_ap_since_1932.txt 。数据出版物：Matzka、Bronkalla、Tornow、Elger、Stolle，2021，*Geomagnetic Kp index*，V. 1.0，GFZ Data Services，https://doi.org/10.5880/Kp.0001 。文件要求引用的说明论文：Matzka 等，2021，*Space Weather*，https://doi.org/10.1029/2020SW002641 。论文 PDF 没有下载，也没有阅读。
+- 文件头写明 `LICENSE: CC BY 4.0`。SHA-256：`002039b5472952e897d799849fa640b9850b0e87ac2252f11de9e2825b3d3ea9`。16 640 202 字节。277 334 行。检索批次结束于 2026-11-26T09:06:19Z。保存的是未修改全文，以便哈希可以离线复核。GFZ 会继续追加，此文件是当天快照，不应被后来的下载覆盖。
+- 文件头定义：Kp 无量纲；ap 与 Ap 无量纲，可乘以 2 nT 得到地磁纬度 50° 处的平均扰动，该换算是文件中的陈述，本项目没有使用。时间是 UT。缺测为 Kp `-1.000`、ap `-1`。`D=1` 为确定值，`D=0` 为初步值。数据行 277 304 条，其中确定值 277 104 条、初步值 200 条。末行是 `2026 11 25 21.0`，Kp 0.667，ap 3，`D=0`。
+- 这是地磁活动指数，不是卫星磁场测量或热试验。可用于将来的阻力或空间环境输入，不能充当电源、热或姿态的验证真值。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-002。待决：初步值是否可进入实验，以及与 REF-013 的采样是否允许插值。
+
+### REF-015
+
+- 发布机构：NASA Goddard Space Flight Center。F. Landis Markley，Guidance, Navigation, and Control Systems Engineering Branch，Code 571。*Spacecraft Attitude Representations*。NTRS 19990110711，https://ntrs.nasa.gov/citations/19990110711 。下载地址：https://ntrs.nasa.gov/api/citations/19990110711/downloads/19990110711.pdf 。NTRS 记录写明 “Work of the US Gov. Public Use Permitted.”，会议信息为 1999 年 10 月 27 日 Aalborg 报告。19 页。
+- SHA-256：`bed18ab8678b177d9ddf463194f883994ef6f59f44c2a0f543f7ca7da7495385`。455 172 字节。格式 PDF。该 PDF 没有可用的文本层；身份是从首页标题和作者单位核对的，不是从全文检索核对的。正文未通读。
+- 首页之外的公式、符号约定和参考系没有摘录，因此本条目不指定四元数分量顺序、主动或被动旋转，也不指定本体与惯性系。这些都必须在合同中单独写明。
+- 这是表示法讲稿，不是飞轮、磁力矩器或具体卫星的测量。
+- 不作为校准集或独立验证集。
+- 关联 SAT-REQ-001、SAT-REQ-003、REF-012。待决：姿态状态的参数化、单位和参考系。
+
+### REF-016
+
+- 发布机构：NASA。*State-of-the-Art Small Spacecraft Technology*，NTRS 20250000142，https://ntrs.nasa.gov/citations/20250000142 。本次没有下载整本报告。哈希对应 NASA 网站上的三章，检索时间 2026-11-26T09:06:19Z：
+  - 电源，https://www.nasa.gov/wp-content/uploads/2025/02/3-soa-power-2024.pdf ，31 页，1 980 145 字节，SHA-256 `166efeac64ec884151425a73c29974b4f1db9e4b29e6ac6a84aec886b0c00088`。
+  - 热控，https://www.nasa.gov/wp-content/uploads/2025/02/7-soa-thermal-2024.pdf ，24 页，1 322 524 字节，SHA-256 `6fb6e34bb1b64a75e62e27f79fb4fa3f0aa69168943c1f87b4943ebab51f543b`。
+  - GNC，https://www.nasa.gov/wp-content/uploads/2025/02/5-soa-gnc-2024.pdf ，32 页，773 239 字节，SHA-256 `70c242e02239dfef4b45cf8271ffd0f773ef67705fc85faf1691ff822649ef49`。
+- 三份 PDF 都没有入库。电源章有一张 Ragone 图，图注写明转载自 Aravindan 等并注明 Copyright (2014) American Chemical Society。因此不能把该 PDF 当作纯粹可再分发的政府全文保存。热控章和 GNC 章属于同一综述，一并只保留哈希。
+- NTRS 摘要写明这是截至 2024-09-30 的小卫星公开技术综述，不是原始来源，也不覆盖非公开资料。GNC 章写明所列性能来自厂商或公开资料，NASA 主题专家没有独立核实。本登记不采纳其中的功率、温度或指向数字作为模型参数。
+- 综述讨论光伏、电池、热控硬件和 ADCS 部件的公开范围。它不提供本项目的集总热容、功率端口符号或能量守恒基准。
+- 不作为校准集或独立验证集。厂商数字尤其不能当作 `measured` 或独立验证。
+- 关联 SAT-REQ-003。待决：第一阶段物理模型仍须另选可审计的方程和数据；本条目只标记电源、热和 GNC 的公开技术范围。
+
+## 明确没有入库的邻近来源
+
+DE440/DE441 行星历二进制、NAIF 高精度地球 PCK，以及整份 SATCAT 或大批 GP，体积和更新方式都不适合直接提交。需要时按下载页、版本和 SHA-256 另行登记。付费墙论文和未确认许可的全文没有下载。

@@ -1,0 +1,10 @@
+# class, sha256, bytes, retrieved_utc, cache_filename, url
+# stable: ./fetch-and-verify.sh --fetch-external re-downloads and checks the hash.
+# These files are not stored in git. Reasons are in docs/REFERENCES.md.
+stable	b0570ff245a6d76977dc56918c64130cc5bf68b679fa8fffb989137f2b833eea	2926081	2026-11-26T09:06:19Z	iers-tn36-2010.pdf	https://www.iers.org/fileadmin/SharedDocs/Publikationen/EN/IERS/Publications/tn/TechnNote36/tn36.pdf
+stable	d431183dbe57548dd4384d0e0cc4e8cbd9b14317972355d3012d14e72ab897f5	218354	2026-11-26T09:06:19Z	ccsds-301x0b4e1.pdf	https://ccsds.org/Pubs/301x0b4e1.pdf
+stable	97d1687b4a461ffdf965b9b65923820cc6aa9d1d1c4d4df77a598a53d4a49d81	2346017	2026-11-26T09:06:19Z	ccsds-502x0b3e1.pdf	https://ccsds.org/Pubs/502x0b3e1.pdf
+stable	0869187cb326dbf009e6f17a1fd6e920b7b4a4f8f6446706b314e2d9a6121214	1179220	2026-11-26T09:06:19Z	ccsds-504x0b2.pdf	https://ccsds.org/Pubs/504x0b2.pdf
+stable	166efeac64ec884151425a73c29974b4f1db9e4b29e6ac6a84aec886b0c00088	1980145	2026-11-26T09:06:19Z	nasa-soa-2024-power.pdf	https://www.nasa.gov/wp-content/uploads/2025/02/3-soa-power-2024.pdf
+stable	6fb6e34bb1b64a75e62e27f79fb4fa3f0aa69168943c1f87b4943ebab51f543b	1322524	2026-11-26T09:06:19Z	nasa-soa-2024-thermal.pdf	https://www.nasa.gov/wp-content/uploads/2025/02/7-soa-thermal-2024.pdf
+stable	70c242e02239dfef4b45cf8271ffd0f773ef67705fc85faf1691ff822649ef49	773239	2026-11-26T09:06:19Z	nasa-soa-2024-gnc.pdf	https://www.nasa.gov/wp-content/uploads/2025/02/5-soa-gnc-2024.pdf
