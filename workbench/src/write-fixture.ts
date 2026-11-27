@@ -25,6 +25,7 @@ const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"),
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
 const radiatorSolarAbsorptanceText = readFileSync(join(fixtures, "compare-radiator-solar-absorptance.txt"), "utf8");
 const albedoText = readFileSync(join(fixtures, "compare-albedo.txt"), "utf8");
+const earthIrText = readFileSync(join(fixtures, "compare-earth-ir.txt"), "utf8");
 const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
 const solarDeclinationText = readFileSync(join(fixtures, "compare-solar-declination.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
@@ -66,6 +67,7 @@ const fixture: DisplayFixture = {
     radiator_emissivity: { cli_text: radiatorEmissivityText, compare: parseCompare(radiatorEmissivityText) },
     radiator_solar_absorptance: { cli_text: radiatorSolarAbsorptanceText, compare: parseCompare(radiatorSolarAbsorptanceText) },
     albedo: { cli_text: albedoText, compare: parseCompare(albedoText) },
+    earth_ir: { cli_text: earthIrText, compare: parseCompare(earthIrText) },
     sunlit_load: { cli_text: sunlitLoadText, compare: parseCompare(sunlitLoadText) },
     solar_declination: { cli_text: solarDeclinationText, compare: parseCompare(solarDeclinationText) },
   },

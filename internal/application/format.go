@@ -27,6 +27,7 @@ func Caveats() []string {
 		"第一块散热面的红外发射率同时用于该面的热辐射和地球红外吸收，温度包络是这两项的净结果。SAT-REQ-005 的 radiator_emissivity 只改 radiators[0].ir_emissivity，并保持太阳吸收率、宽度、高度和法向。默认方案保持 0.85。这不是涂覆库，没有视角系数，也不是多节点热网络。",
 		"第一块散热面的太阳吸收率只缩放该面的太阳直射吸收和反照吸收，不缩放地球红外吸收，也不进入帆板发电。SAT-REQ-005 的 radiator_solar_absorptance 只改 radiators[0].solar_absorptance，无量纲，来源 assumed，并保持红外发射率、宽度、高度和法向。默认方案保持 0.2。入射余弦为 0 的样本不因这一吸收率改变热流。这不是涂覆库，没有视角系数，也不是多节点热网络。",
 		"假定地球反照率 assumptions.albedo 无量纲，来源 assumed，默认方案为 0.3。它已经缩放进稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。SAT-REQ-005 的 albedo 只改 assumptions.albedo.value，并保持太阳常数、地球红外通量、几何、光学属性和负载不变。它不进入帆板发电，也不改动日照分数与地影时长。这不是视角系数库，也不是多节点热网络。",
+		"假定地球红外通量 assumptions.earth_ir_w_m2 单位 W/m2，来源 assumed，默认方案为 230。它已经缩放进稳态包络里各面的地球红外吸收，吸收项还乘该面的红外发射率和朝向天底的分量。SAT-REQ-005 的 earth_ir 只改 assumptions.earth_ir_w_m2.value，并保持太阳常数、反照率、几何、光学属性和负载不变。它不进入帆板发电，也不改动日照分数与地影时长。这不是视角系数库，也不是多节点热网络。",
 		"帆板的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 array_area 只改各翼共同的 width_m，单位 m，并保持 height_m。两翼宽度必须相同。这一面积进入帆板发电。",
 		"帆板电池效率 cell_efficiency 无量纲，来源 assumed。默认方案两翼都是 0.3。SAT-REQ-005 的 array_cell_efficiency 只改各翼共同的 cell_efficiency，并保持 packing_factor、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼效率必须相同。这一效率进入帆板发电。它不是温度相关效率，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一效率改变。",
 		"帆板装填因子 packing_factor 无量纲，来源 assumed，范围是 (0, 1]。默认方案两翼都是 0.9。SAT-REQ-005 的 array_packing_factor 只改各翼共同的 packing_factor，并保持 cell_efficiency、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼装填因子必须相同。这一装填因子进入帆板发电。它不是遮挡模型，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一装填因子改变。",

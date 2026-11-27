@@ -250,6 +250,22 @@
 
 环境适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：假定的 `solar_declination_rad` 单位 rad，进入已有的 LTAN β 映射，不是带日期的季节，不是精密星历，也不是历元；SAT-REQ-005 的 `solar_declination` 只改 `assumptions.solar_declination_rad.value`。
 
+`assumptions.albedo` 无量纲，来源 assumed，范围是 [0, 1]。默认方案，包括方案 A 和方案 B，都是 0.3。不改这一项时，已有对照的分类以及瓦特、温度和焦耳数与原先一致。这个字段已经进入单节点包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。这里不另造热项。
+
+议题 [#51](https://github.com/leopold1989/indigit-sat/issues/51) 的授权参数是假定地球反照率的数值。路径是 `assumptions.albedo.value`。`compare-factor --factor albedo` 遵守 SAT-REQ-005：保持初态，只把这个数值换成另一份方案的数值。单位和来源类别必须相同，数值必须在 [0, 1]。数值相同则拒绝。`changed_inputs` 只有这一条路径。太阳常数、地球红外通量、几何、光学属性和负载保持初态。说明文字不参与单因素分类。
+
+示例初态是方案 A。另一取值来自 `scheme-albedo`：反照率从 0.3 改为 0.5，来源仍是 assumed。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-albedo.json --factor albedo`。`array_generation_w` 保持 43.728951 W，`power_margin_w` 保持 13.728951 W，差值都是 0，写入 `unchanged_quantities`。温度两端都超过 1 K：`temperature_envelope_low_k` 从 372.353197 K 变为 373.713149 K，差值 1.359952 K；`temperature_envelope_high_k` 从 375.191071 K 变为 376.520613 K，差值 1.329542 K。这些温度留在对照表。四项地影焦耳差值为 0，写入 `unchanged_quantities`。`illumination_sunlit_fraction`、`eclipse_duration_s` 和合成的 `bus_load_w` 即使差值为 0 也不写入 `unchanged_quantities`。这些数字是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
+
+热适用域再写明：假定反照率已经缩放日照样本上的反照吸收；SAT-REQ-005 的 `albedo` 只改 `assumptions.albedo.value`。
+
+`assumptions.earth_ir_w_m2` 单位 W/m2，来源 assumed，值必须大于或等于 0。默认方案，包括方案 A 和方案 B，都是 230 W/m2。不改这一项时，已有对照的分类以及瓦特、温度和焦耳数与原先一致。这个字段已经进入单节点包络里各面的地球红外吸收，吸收项还乘该面的红外发射率和朝向天底的分量，在日照与地影样本上都计入。这里不另造热项，也不做视角系数或多节点网络。
+
+议题 [#52](https://github.com/leopold1989/indigit-sat/issues/52) 的授权参数是假定地球红外通量的数值。路径是 `assumptions.earth_ir_w_m2.value`。`compare-factor --factor earth_ir` 遵守 SAT-REQ-005：保持初态，只把这个数值换成另一份方案的数值。单位和来源类别必须相同。数值相同则拒绝，非正数值也拒绝。`changed_inputs` 只有这一条路径。太阳常数、反照率、几何、光学属性和负载保持初态。说明文字不参与单因素分类。
+
+示例初态是方案 A。另一取值来自 `scheme-earth-ir`：通量从 230 W/m2 改为 100 W/m2，来源仍是 assumed。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-earth-ir.json --factor earth_ir`。先试方案 A：降低到 100 W/m2 后温度两端绝对差都至少 1 K，所以不改用方案 B，也不改高度、LTAN 或反照率。`array_generation_w` 保持 43.728951 W，`power_margin_w` 保持 13.728951 W，差值都是 0，写入 `unchanged_quantities`。`temperature_envelope_low_k` 从 372.353197 K 变为 371.303863 K，差值 -1.049334 K；`temperature_envelope_high_k` 从 375.191071 K 变为 374.165498 K，差值 -1.025572 K。这些温度留在对照表。四项地影焦耳差值为 0，写入 `unchanged_quantities`。`illumination_sunlit_fraction`、`eclipse_duration_s` 和合成的 `bus_load_w` 即使差值为 0 也不写入 `unchanged_quantities`。这些数字是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不改动已发表的成像访问序列。
+
+热适用域再写明：假定地球红外通量已经缩放各面的地球红外吸收；SAT-REQ-005 的 `earth_ir` 只改 `assumptions.earth_ir_w_m2.value`。
+
 显示坐标不是权威。glTF 为 Y 轴向上，变换是 glTF (x, y, z) = (本体 x, −本体 z, 本体 y)，因此 glTF +Y 对应假定天顶。顶点用 float32，单位 m。文件元数据的 `scientific_status` 为 unverified，`output_marking` 为 simulated，`geometry_authority` 为 `parametric_scheme`。
 
 ### 时间
@@ -363,6 +379,6 @@
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。
 - UTC、TT、TDB、UT1、历元和 CCSDS 时间码。
 - GCRF、ITRF、TEME、地固坐标，以及任何星历参考系之间的转换。
-- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例（容量和可用比例都是 SAT-REQ-005 授权对照量）、日照区间负载 `assumptions.sunlit_load_w`、地影区间负载 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸，以及各翼共同的 `cell_efficiency` 作为只改这一无量纲电池效率的对照量，以及各翼共同的 `packing_factor` 作为只改这一无量纲装填因子的对照量，以及 `assumptions.solar_declination_rad` 作为只改这一假定赤纬的对照量。轨道平均 `bus_load_w` 由这两段负载合成，不是单独冻结的假定输入。没有工作模式库，没有负载调度器，没有温度相关的电池效率，也没有电池 I-V 曲线库，也没有遮挡模型。成像访问演示里的本体转角和万向架角是假定时长上的插值，不是姿态控制律，也不进入冻结方案。
+- 姿态控制律、帆板驱动机构、充电控制器、充放电效率、蓄电池温度模型、佩克特定律、健康状态、多圈荷电状态、热有限元、视角系数、相互遮挡、涂覆库、多节点热网络、六自由度积分和精密星历。本切片只冻结姿态模式上表的两个运动学模式词、帆板指向上表的 `body_fixed` 与 `sun_facing`、蓄电池的能量容量和一次地影可用比例（容量和可用比例都是 SAT-REQ-005 授权对照量）、日照区间负载 `assumptions.sunlit_load_w`、地影区间负载 `assumptions.eclipse_load_w`、第一块散热面的 `width_m` 作为改变其平面面积的几何尺寸、第一块散热面的 `ir_emissivity` 作为只改这一光谱属性的对照量，各翼共同的 `width_m` 作为改变发电表面平面面积的几何尺寸，以及各翼共同的 `cell_efficiency` 作为只改这一无量纲电池效率的对照量，以及各翼共同的 `packing_factor` 作为只改这一无量纲装填因子的对照量，以及 `assumptions.solar_declination_rad` 作为只改这一假定赤纬的对照量，以及 `assumptions.albedo` 作为只改这一假定地球反照率的对照量，以及 `assumptions.earth_ir_w_m2` 作为只改这一假定地球红外通量的对照量，各翼共同的 `solar_absorptance` 作为只改这一无量纲帆板太阳吸收率的对照量，第一块散热面的 `solar_absorptance` 作为只改这一散热面太阳吸收率的对照量。轨道平均 `bus_load_w` 由这两段负载合成，不是单独冻结的假定输入。没有工作模式库，没有负载调度器，没有温度相关的电池效率，也没有电池 I-V 曲线库，也没有遮挡模型。成像访问演示里的本体转角和万向架角是假定时长上的插值，不是姿态控制律，也不进入冻结方案。
 - 把已登记 SPICE 文本里的 km 或 km³/s² 换进方案。那些文件仍不进入冻结数值。
 - 假设常数的具体数字。它们继续按方案里的 `source` 记录；示例保持 `assumed`。

@@ -138,6 +138,7 @@ export interface DisplayFixture {
     radiator_emissivity: FactorFixture;
     radiator_solar_absorptance: FactorFixture;
     albedo: FactorFixture;
+    earth_ir: FactorFixture;
     sunlit_load: FactorFixture;
     solar_declination: FactorFixture;
   };
