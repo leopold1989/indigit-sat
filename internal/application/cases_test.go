@@ -100,8 +100,10 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"solar_arrays[1].substrate_solar_absorptance",
 		"solar_arrays[1].width_m",
 	})
-	assertLocked(t, hot, "temperature_envelope_low_k", 277.816568, 321.897454, 44.080886)
-	assertLocked(t, hot, "temperature_envelope_high_k", 279.991060, 323.819532, 43.828473)
+	assertLocked(t, hot, "body_temperature_envelope_low_k", 255.729250, 312.712692, 56.983443)
+	assertLocked(t, hot, "body_temperature_envelope_high_k", 260.176601, 318.760069, 58.583469)
+	assertLocked(t, hot, "array_temperature_envelope_low_k", 305.188877, 326.333834, 21.144957)
+	assertLocked(t, hot, "array_temperature_envelope_high_k", 305.188877, 326.333834, 21.144957)
 	assertLocked(t, hot, "array_generation_w", 43.728951, 58.305268, 14.576317)
 	assertLocked(t, hot, "power_margin_w", 13.728951, -1.694732, -15.423683)
 	assertLocked(t, hot, "bus_load_w", 30, 60, 30)
@@ -131,8 +133,10 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"solar_arrays[1].substrate_solar_absorptance",
 		"solar_arrays[1].width_m",
 	})
-	assertLocked(t, cold, "temperature_envelope_low_k", 277.816568, 229.217002, -48.599566)
-	assertLocked(t, cold, "temperature_envelope_high_k", 279.991060, 230.689363, -49.301696)
+	assertLocked(t, cold, "body_temperature_envelope_low_k", 255.729250, 222.634280, -33.094969)
+	assertLocked(t, cold, "body_temperature_envelope_high_k", 260.176601, 224.538575, -35.638025)
+	assertLocked(t, cold, "array_temperature_envelope_low_k", 305.188877, 257.086633, -48.102243)
+	assertLocked(t, cold, "array_temperature_envelope_high_k", 305.188877, 257.086633, -48.102243)
 	assertLocked(t, cold, "array_generation_w", 43.728951, 22.674271, -21.054680)
 	assertLocked(t, cold, "power_margin_w", 13.728951, -7.325729, -21.054680)
 	assertLocked(t, cold, "bus_load_w", 30, 30, 0)
@@ -146,8 +150,9 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"assumptions.eclipse_load_w.value",
 		"assumptions.sunlit_load_w.value",
 	})
-	assertLocked(t, off, "temperature_envelope_low_k", 182.622705, 104.996230, -77.626475)
-	assertLocked(t, off, "temperature_envelope_high_k", 263.246147, 248.470457, -14.775691)
+	assertLocked(t, off, "body_temperature_envelope_low_k", 205.973620, 118.421494, -87.552126)
+	assertLocked(t, off, "body_temperature_envelope_high_k", 275.017099, 253.310988, -21.706112)
+	assertLocked(t, off, "array_temperature_envelope_high_k", 239.983356, 239.983356, 0)
 	assertLocked(t, off, "array_generation_w", 10.774676, 10.774676, 0)
 	assertLocked(t, off, "power_margin_w", -19.225324, 10.774676, 30)
 	assertLocked(t, off, "bus_load_w", 30, 0, -30)

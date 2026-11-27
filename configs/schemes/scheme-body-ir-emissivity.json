@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-body-ir-emissivity",
   "name": "本体红外发射率对照",
-  "note": "轨道、姿态、帆板和散热面与方案 A 相同。六个本体面的 ir_emissivity 从 0.8 改为 0.5，来源仍是 assumed。六个面共享同一值。暴露面同时用于热辐射和地球红外吸收。遮挡面的数值一起改变，但仍不进入吸收或发射。供 compare-factor 以方案 A 为初态只改这一共同发射率。不是视角系数，也不是两节点，也不是多层隔热网络。",
+  "note": "轨道、姿态、帆板和散热面与方案 A 相同。六个本体面的 ir_emissivity 从 0.8 改为 0.5，来源仍是 assumed。六个面共享同一值。暴露面同时用于热辐射和地球红外吸收。遮挡面的数值一起改变，但仍不进入吸收或发射。供 compare-factor 以方案 A 为初态只改这一共同发射率。发射进入本体节点。不是视角系数，也不是多节点热网络，也不是多层隔热网络。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {

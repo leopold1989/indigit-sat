@@ -52,20 +52,48 @@ type Ledger struct {
 // OwnerComposedBusLoad 是账本里 bus_load_w 的所有者。它不是 assumptions.bus_load_w。
 const OwnerComposedBusLoad = "composed.bus_load_w"
 
+const (
+	NameBodyTemperatureLow   = "body_temperature_envelope_low_k"
+	NameBodyTemperatureHigh  = "body_temperature_envelope_high_k"
+	NameArrayTemperatureLow  = "array_temperature_envelope_low_k"
+	NameArrayTemperatureHigh = "array_temperature_envelope_high_k"
+	OwnerBodyNode            = "body_node"
+	OwnerArrayNode           = "array_node"
+)
+
+// BodyTemperatureNames 是本体节点温度包络的低值和高值，按这个顺序。
+func BodyTemperatureNames() []string {
+	return []string{NameBodyTemperatureLow, NameBodyTemperatureHigh}
+}
+
+// ArrayTemperatureNames 是帆板节点温度包络的低值和高值，按这个顺序。
+func ArrayTemperatureNames() []string {
+	return []string{NameArrayTemperatureLow, NameArrayTemperatureHigh}
+}
+
+// TemperatureNames 先本体、后帆板，每一节点先低值、后高值。
+func TemperatureNames() []string {
+	return append(BodyTemperatureNames(), ArrayTemperatureNames()...)
+}
+
 type Inputs struct {
-	SunlitFraction         float64
-	EclipseDurationS       float64
-	ArrayGenerationW       float64
-	BusLoadW               float64
-	TemperatureLowK        float64
-	TemperatureHighK       float64
-	TemperatureLowPresent  bool
-	TemperatureHighPresent bool
+	SunlitFraction              float64
+	EclipseDurationS            float64
+	ArrayGenerationW            float64
+	BusLoadW                    float64
+	BodyTemperatureLowK         float64
+	BodyTemperatureHighK        float64
+	BodyTemperatureLowPresent   bool
+	BodyTemperatureHighPresent  bool
+	ArrayTemperatureLowK        float64
+	ArrayTemperatureHighK       float64
+	ArrayTemperatureLowPresent  bool
+	ArrayTemperatureHighPresent bool
 }
 
 // SignConvention 是打印和文档共用的符号说明。
 func SignConvention() string {
-	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
+	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s、本体节点温度包络和帆板节点温度包络的符号是 not_in_power_total，不进入瓦特合计。本体节点的所有者是 body_node，帆板节点的所有者是 array_node。两个节点不交换热量。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
 }
 
 // Compose 组装账本。审计不通过时返回空账，不带回半份合计。
@@ -78,8 +106,10 @@ func Compose(in Inputs) (Ledger, error) {
 	if !umath.Finite(total) {
 		return Ledger{}, fmt.Errorf("功率合计不是有限数")
 	}
-	low := term("temperature_envelope_low_k", "K", RoleThermal, SignNotInPowerTotal, "radiators", in.TemperatureLowK, in.TemperatureLowPresent)
-	high := term("temperature_envelope_high_k", "K", RoleThermal, SignNotInPowerTotal, "radiators", in.TemperatureHighK, in.TemperatureHighPresent)
+	bodyLow := term(NameBodyTemperatureLow, "K", RoleThermal, SignNotInPowerTotal, OwnerBodyNode, in.BodyTemperatureLowK, in.BodyTemperatureLowPresent)
+	bodyHigh := term(NameBodyTemperatureHigh, "K", RoleThermal, SignNotInPowerTotal, OwnerBodyNode, in.BodyTemperatureHighK, in.BodyTemperatureHighPresent)
+	arrayLow := term(NameArrayTemperatureLow, "K", RoleThermal, SignNotInPowerTotal, OwnerArrayNode, in.ArrayTemperatureLowK, in.ArrayTemperatureLowPresent)
+	arrayHigh := term(NameArrayTemperatureHigh, "K", RoleThermal, SignNotInPowerTotal, OwnerArrayNode, in.ArrayTemperatureHighK, in.ArrayTemperatureHighPresent)
 	out := Ledger{
 		Terms: []Term{
 			term("illumination_sunlit_fraction", "1", RoleContext, SignNotInPowerTotal, "environment", in.SunlitFraction, true),
@@ -87,8 +117,10 @@ func Compose(in Inputs) (Ledger, error) {
 			term("array_generation_w", "W", RolePowerPort, SignPositiveSupply, "solar_arrays", in.ArrayGenerationW, true),
 			term("bus_load_w", "W", RolePowerPort, SignNegativeDraw, OwnerComposedBusLoad, signedLoad, true),
 			term("power_margin_w", "W", RoleSystemTotal, SignSumOfPowerPorts, "ledger", total, true),
-			low,
-			high,
+			bodyLow,
+			bodyHigh,
+			arrayLow,
+			arrayHigh,
 		},
 		PowerTotalW:       total,
 		PowerTotalPresent: true,
@@ -178,8 +210,10 @@ func (l Ledger) Audit() error {
 		"array_generation_w",
 		"bus_load_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		NameBodyTemperatureLow,
+		NameBodyTemperatureHigh,
+		NameArrayTemperatureLow,
+		NameArrayTemperatureHigh,
 	} {
 		if !seen[name] {
 			return fmt.Errorf("账本缺少 %s", name)

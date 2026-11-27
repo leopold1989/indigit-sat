@@ -25,7 +25,7 @@ import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, DisplayFixtu
 
 const WATT_INTRO = "这张表只收命令行 ledger 里单位为 W 的行。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。光照、地影时长和温度包络不在这张表里。";
 const ECLIPSE_INTRO = "地影焦耳来自命令行 eclipse_energy 段，单位 J。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
-const TEMPERATURE_INTRO = "温度包络是单节点稳态的低值和高值，单位 K，来自命令行 ledger 的 thermal 行。暴露本体面、帆板和散热面的红外发射都在这一包络里。符号是 not_in_power_total。浏览器不重算温度。";
+const TEMPERATURE_INTRO = "温度是两个稳态节点的包络，单位 K，来自命令行 ledger 的 thermal 行。顺序是本体节点低值、本体节点高值、帆板节点低值、帆板节点高值。所有者分别是 body_node 和 array_node。两个节点不交换热量。符号是 not_in_power_total。浏览器不重算温度。";
 const UNCHANGED_INTRO = "这些名称来自命令行 unchanged_quantities。差值为 0，这里写成不变，不写成变化。方案 A 和方案 B 的格子仍是命令行原文。";
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
 const OTHER_INTRO = "命令行 value 段里除温度包络以外的行。温度在上面的分区。列入 unchanged_quantities 的差值写成不变。";

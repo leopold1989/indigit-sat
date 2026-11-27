@@ -1,8 +1,11 @@
-// Package thermal 计算单节点稳态温度包络。
+// Package thermal 计算两个稳态热节点的温度包络。
 //
-// 这不是热有限元，也不是两节点。向外辐射是暴露本体面、帆板和散热面的 εAσT^4，
-// 用同一个节点温度。遮挡本体面不吸收，也不发射。帆板只用方案里已有的一面平面面积。
-// 地球红外吸收借用热发射率，并且只用朝向天底的分量。这些选择都未验证。
+// 帆板节点拥有帆板平面，本体节点拥有暴露本体面和散热面。两个节点不交换热量：
+// 方案里没有导热路径；节点之间的辐射交换需要视角系数，本切片不算视角系数，所以这一项不写入。
+// 这不是内外结构那一对节点，也不是多节点热网络，也不是多层隔热网络，也不是飞行预测。
+// 遮挡本体面不吸收，也不发射。帆板只用方案里已有的一面平面面积。
+// 地球红外吸收借用热发射率，并且只用朝向天底的分量。合成后的 bus_load_w 只加在本体节点上。
+// 这些选择都未验证。
 package thermal
 
 import (
@@ -20,7 +23,7 @@ import (
 // 用它算出的温度仍然是 simulated，不是热试验。
 const stefanBoltzmann = 5.670374419e-8
 
-// Envelope 是采样热流的最低和最高稳态温度，不是瞬态过程。
+// Envelope 是一个节点上采样热流的最低和最高稳态温度，不是瞬态过程。
 type Envelope struct {
 	LowK        float64
 	HighK       float64
@@ -28,49 +31,66 @@ type Envelope struct {
 	HighPresent bool
 }
 
-// SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成单节点平衡温度。
-// 热流不是正数，或没有暴露面的发射面积时，对应温度保持缺失。
-func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, pointing string) Envelope {
-	out, err := SteadyEnvelopeN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit, pointing)
+// Nodes 是帆板节点和本体节点。节点之间没有热量交换项。
+type Nodes struct {
+	Body  Envelope
+	Array Envelope
+}
+
+// SteadyNodes 在发表用的固定轨道样本上，分别为两个节点取吸收热流的最小和最大，再换成该节点的平衡温度。
+// 某一节点的热流不是正数，或该节点没有发射面积时，对应温度保持缺失。
+func SteadyNodes(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, pointing string) Nodes {
+	out, err := SteadyNodesN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit, pointing)
 	if err != nil {
-		return Envelope{}
+		return Nodes{}
 	}
 	return out
 }
 
-// SteadyEnvelopeN 用调用方给出的一轨样本数做同一包络。
+// SteadyNodesN 用调用方给出的一轨样本数做同一对包络。
 // pointing 选择发电表面的入射法向。本体面和散热面不因这个词改指向。
-func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int, pointing string) (Envelope, error) {
+func SteadyNodesN(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int, pointing string) (Nodes, error) {
 	if samples < 1 {
-		return Envelope{}, fmt.Errorf("样本数必须为正")
+		return Nodes{}, fmt.Errorf("样本数必须为正")
 	}
 	if _, err := arraypoint.IncidenceNormal(pointing, true, umath.Vec3{Y: 1}, environment.SunDirection(0, 0)); err != nil {
-		return Envelope{}, err
+		return Nodes{}, err
 	}
-	epsA := 0.0
-	for _, surface := range surfaces {
-		if emitsInfrared(surface) {
-			epsA += surface.Area * surface.IREmissivity
-		}
-	}
-	var out Envelope
-	if epsA <= 0 {
-		return out, nil
-	}
-	minQ := math.Inf(1)
-	maxQ := math.Inf(-1)
+	bodyEps := emittingArea(surfaces, false)
+	arrayEps := emittingArea(surfaces, true)
+	minBody := math.Inf(1)
+	maxBody := math.Inf(-1)
+	minArray := math.Inf(1)
+	maxArray := math.Inf(-1)
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
-		q, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
+		bodyQ, arrayQ, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
 		if err != nil {
-			return Envelope{}, err
+			return Nodes{}, err
 		}
-		if q < minQ {
-			minQ = q
+		if bodyQ < minBody {
+			minBody = bodyQ
 		}
-		if q > maxQ {
-			maxQ = q
+		if bodyQ > maxBody {
+			maxBody = bodyQ
 		}
+		if arrayQ < minArray {
+			minArray = arrayQ
+		}
+		if arrayQ > maxArray {
+			maxArray = arrayQ
+		}
+	}
+	return Nodes{
+		Body:  balance(bodyEps, minBody, maxBody),
+		Array: balance(arrayEps, minArray, maxArray),
+	}, nil
+}
+
+func balance(epsA, minQ, maxQ float64) Envelope {
+	var out Envelope
+	if epsA <= 0 {
+		return out
 	}
 	scale := stefanBoltzmann * epsA
 	if minQ > 0 {
@@ -87,20 +107,21 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 			out.HighPresent = true
 		}
 	}
-	return out, nil
+	return out
 }
 
-func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, error) {
+func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, float64, error) {
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
-	q := busLoad
+	bodyQ := busLoad
+	arrayQ := 0.0
 	for _, surface := range surfaces {
 		if surface.Role == geometry.RoleBody && surface.ThermalRole == core.ThermalOccluded {
 			continue
 		}
 		normal, err := arraypoint.IncidenceNormal(pointing, surface.GeneratesPower, surface.Normal, sun)
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		cos := normal.Dot(sun)
 		if cos < 0 {
@@ -110,6 +131,7 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 		if nadir < 0 {
 			nadir = 0
 		}
+		absorbed := 0.0
 		if !eclipse {
 			if surface.GeneratesPower {
 				// 直射残差按装填因子拆成电池区与基板区。
@@ -118,18 +140,26 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 				// 反照仍用整面 α_sc，不拆分，也不乘 (1-η)。
 				cell := surface.SolarAbsorptance * (1 - surface.CellEfficiency) * surface.PackingFactor
 				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
-				q += solar * surface.Area * (cell + substrate) * cos
+				absorbed += solar * surface.Area * (cell + substrate) * cos
 			} else {
-				q += solar * surface.Area * surface.SolarAbsorptance * cos
+				absorbed += solar * surface.Area * surface.SolarAbsorptance * cos
 			}
-			q += albedo * solar * surface.Area * surface.SolarAbsorptance * nadir
+			absorbed += albedo * solar * surface.Area * surface.SolarAbsorptance * nadir
 		}
-		q += earthIR * surface.Area * surface.IREmissivity * nadir
+		absorbed += earthIR * surface.Area * surface.IREmissivity * nadir
+		switch surface.Role {
+		case geometry.RoleSolarArray:
+			arrayQ += absorbed
+		case geometry.RoleBody, geometry.RoleRadiator:
+			bodyQ += absorbed
+		default:
+			return 0, 0, fmt.Errorf("表面 %s 的角色不能进入两个热节点", surface.Name)
+		}
 	}
-	return q, nil
+	return bodyQ, arrayQ, nil
 }
 
-// emitsInfrared 判断这一面是否把 εAσT^4 计入同一个节点。
+// emitsInfrared 判断这一面是否把 εAσT^4 计入它所属的节点。
 // 遮挡面已经不进入吸收，发射也跳过，避免遮挡面只排热、不吸热。
 // 帆板和散热面各只有方案里的一面平面面积，不另加背面。
 func emitsInfrared(surface geometry.Surface) bool {
@@ -142,4 +172,20 @@ func emitsInfrared(surface geometry.Surface) bool {
 	default:
 		return false
 	}
+}
+
+// emittingArea 是一个节点上 εA 的和。array 为 true 时只计帆板，否则计暴露本体面和散热面。
+func emittingArea(surfaces []geometry.Surface, array bool) float64 {
+	epsA := 0.0
+	for _, surface := range surfaces {
+		if !emitsInfrared(surface) {
+			continue
+		}
+		owned := surface.Role == geometry.RoleSolarArray
+		if owned != array {
+			continue
+		}
+		epsA += surface.Area * surface.IREmissivity
+	}
+	return epsA
 }

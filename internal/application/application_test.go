@@ -30,7 +30,7 @@ func TestFrozenConfigReplays(t *testing.T) {
 	}
 	for _, row := range first.Values {
 		switch row.Name {
-		case "illumination_sunlit_fraction", "eclipse_duration_s", "power_margin_w", "temperature_envelope_low_k", "temperature_envelope_high_k":
+		case "illumination_sunlit_fraction", "eclipse_duration_s", "power_margin_w", ledger.NameBodyTemperatureLow, ledger.NameBodyTemperatureHigh, ledger.NameArrayTemperatureLow, ledger.NameArrayTemperatureHigh:
 			if row.Marking != "simulated" {
 				t.Fatalf("%s 标记 = %s", row.Name, row.Marking)
 			}
@@ -637,8 +637,8 @@ func TestBatteryUsableFractionSchemeADoesNotMoveWattsOrTemperature(t *testing.T)
 	}
 	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
 	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if math.Abs(generation.Diff) >= 1 || math.Abs(margin.Diff) >= 1 || math.Abs(low.Diff) >= 1 || math.Abs(high.Diff) >= 1 {
 		t.Fatalf("方案 A 出现了至少 1 W 或 1 K 的差，不应改用方案 B：发电 %g 裕度 %g 温度 %g %g", generation.Diff, margin.Diff, low.Diff, high.Diff)
 	}
@@ -736,12 +736,12 @@ func TestBatteryUsableFractionChangesEclipseJoulesOnly(t *testing.T) {
 	if cell(true, margin.A) != "-19.225324" || cell(true, margin.B) != "-19.225324" || cell(true, margin.Diff) != "0.000000" {
 		t.Fatalf("功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.B) != "182.622705" || cell(true, low.Diff) != "0.000000" || low.Marking != "simulated" {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.B) != "205.973620" || cell(true, low.Diff) != "0.000000" || low.Marking != "simulated" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "263.246147" || cell(true, high.Diff) != "0.000000" || high.Marking != "simulated" {
+	if cell(true, high.A) != "275.017099" || cell(true, high.B) != "275.017099" || cell(true, high.Diff) != "0.000000" || high.Marking != "simulated" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 	if math.Abs(generation.Diff) >= 1 || math.Abs(margin.Diff) >= 1 || math.Abs(low.Diff) >= 1 || math.Abs(high.Diff) >= 1 {
@@ -773,7 +773,7 @@ func TestBatteryUsableFractionChangesEclipseJoulesOnly(t *testing.T) {
 	if cmp.VerdictA != battery.VerdictDeficit || cmp.VerdictB != battery.VerdictDeficit {
 		t.Fatalf("结论 = %s %s", cmp.VerdictA, cmp.VerdictB)
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "temperature_envelope_low_k", "temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "array_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
@@ -796,11 +796,11 @@ func TestBatteryUsableFractionChangesEclipseJoulesOnly(t *testing.T) {
 		"derived_base: scheme-b",
 		"derived_other: scheme-battery-usable-fraction",
 		"derived_source: canonical_bytes",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
 		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t10.774676\t10.774676\t0.000000",
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t-19.225324\t-19.225324\t0.000000",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t182.622705\t182.622705\t0.000000",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t263.246147\t263.246147\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t205.973620\t205.973620\t0.000000",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t275.017099\t275.017099\t0.000000",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t61877.410238\t61877.410238\t0.000000",
 		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
 		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t27000.000000\t-16200.000000",
@@ -917,9 +917,9 @@ func TestBatteryChargeDischargeEfficiencyChangesEclipseJoulesOnly(t *testing.T) 
 	if cell(true, margin.A) != "13.728951" || cell(true, margin.B) != "13.728951" || cell(true, margin.Diff) != "0.000000" {
 		t.Fatalf("功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.Diff) != "0.000000" || cell(true, high.A) != "279.991060" || cell(true, high.Diff) != "0.000000" {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "255.729250" || cell(true, low.Diff) != "0.000000" || cell(true, high.A) != "260.176601" || cell(true, high.Diff) != "0.000000" {
 		t.Fatalf("温度 = %s %s / %s %s", cell(true, low.A), cell(true, low.Diff), cell(true, high.A), cell(true, high.Diff))
 	}
 	bus := mustCompare(t, cmp.Auxiliary, "bus_load_w")
@@ -942,7 +942,7 @@ func TestBatteryChargeDischargeEfficiencyChangesEclipseJoulesOnly(t *testing.T) 
 	if cmp.VerdictA != battery.VerdictCarries || cmp.VerdictB != battery.VerdictCarries {
 		t.Fatalf("结论 = %s %s", cmp.VerdictA, cmp.VerdictB)
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "temperature_envelope_low_k", "temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
@@ -960,11 +960,11 @@ func TestBatteryChargeDischargeEfficiencyChangesEclipseJoulesOnly(t *testing.T) 
 		"derived_base: scheme-a",
 		"derived_other: scheme-battery-charge-discharge-efficiency",
 		"derived_source: canonical_bytes",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
 		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t13.728951\t0.000000",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t277.816568\t0.000000",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t279.991060\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t260.176601\t0.000000",
 		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
 		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
 		"eclipse_verdict\tscheme_a\tcarries\tsimulated",
@@ -1038,8 +1038,8 @@ func TestRadiatorWidthChangesOnlyTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
 		}
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if low.Unit != "K" || high.Unit != "K" || low.Marking != "simulated" || high.Marking != "simulated" {
 		t.Fatalf("温度行 = %+v %+v", low, high)
 	}
@@ -1060,7 +1060,7 @@ func TestRadiatorWidthChangesOnlyTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 被面积改动: %+v", name, row)
 		}
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
@@ -1073,14 +1073,14 @@ func TestRadiatorWidthChangesOnlyTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-radiator",
 		"derived_source: canonical_bytes",
 		"changed_inputs: radiators[0].width_m",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
 		"仅第一块散热面的宽度发生变化",
 		"差值为 0，不是变化",
 		"scientific_status: unverified",
 		"domain\tthermal\t",
 		"width_m times height_m",
-		"exposed body faces, solar arrays and radiators reject heat",
-		"no two-node model",
+		"the array node owns solar-array planforms",
+		"the two nodes do not exchange heat",
 		"not a scientifically accepted input",
 		"不是热有限元",
 	} {
@@ -1109,8 +1109,8 @@ func TestRadiatorWidthLeavesEclipseJoulesUnchangedWhenEclipseExists(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorRadiatorArea); err == nil || !strings.Contains(err.Error(), "没有让温度包络出现可读差值") {
-		t.Fatalf("方案 B 上高值不到 1 K，不应发表散热面积对照，得到 %v", err)
+	if _, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorRadiatorArea); err != nil {
+		t.Fatalf("方案 B 的本体节点两端现在都至少差 1 K，应发表散热面积对照，得到 %v", err)
 	}
 	cmp, err := Compare(base, baseResult, derived, derivedResult)
 	if err != nil {
@@ -1126,12 +1126,12 @@ func TestRadiatorWidthLeavesEclipseJoulesUnchangedWhenEclipseExists(t *testing.T
 	if loadJ.A <= 0 || loadJ.Diff != 0 || genJ.Diff != 0 || marginJ.Diff != 0 {
 		t.Fatalf("有地影时焦耳被面积改动: 抽取 %+v 发电 %+v 余量 %+v", loadJ, genJ, marginJ)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.B) != "170.430344" || cell(true, low.Diff) != "-12.192361" {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.B) != "185.651125" || cell(true, low.Diff) != "-20.322495" {
 		t.Fatalf("有地影时温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "264.070584" || cell(true, high.Diff) != "0.824436" {
+	if cell(true, high.A) != "275.017099" || cell(true, high.B) != "272.245896" || cell(true, high.Diff) != "-2.771204" {
 		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 }
@@ -1214,8 +1214,8 @@ func TestRadiatorEmissivityChangesTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
 		}
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if low.Unit != "K" || high.Unit != "K" || low.Marking != "simulated" || high.Marking != "simulated" {
 		t.Fatalf("温度行 = %+v %+v", low, high)
 	}
@@ -1237,11 +1237,11 @@ func TestRadiatorEmissivityChangesTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 被发射率改动: %+v", name, row)
 		}
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatal("有差值的温度包络被写成不变")
 	}
 	text := FormatCompare(cmp)
@@ -1253,7 +1253,7 @@ func TestRadiatorEmissivityChangesTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-radiator-emissivity",
 		"derived_source: canonical_bytes",
 		"changed_inputs: radiators[0].ir_emissivity",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
 		"仅第一块散热面的红外发射率发生变化",
 		"同时用于该散热面的热辐射和地球红外吸收",
 		"温度包络是这两项一起算出的净结果",
@@ -1312,8 +1312,8 @@ func TestRadiatorEmissivityLeavesEclipseJoulesUnchangedWhenEclipseExists(t *test
 	if generation.Diff != 0 || margin.Diff != 0 {
 		t.Fatalf("有地影时发电或功率裕度被发射率改动: %+v %+v", generation, margin)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if math.Abs(low.Diff) < readableKelvin || math.Abs(high.Diff) < readableKelvin {
 		t.Fatalf("有地影时温度包络没有可读差值: %g %g", low.Diff, high.Diff)
 	}
@@ -1347,7 +1347,13 @@ func TestRadiatorEmissivityRefusesAnUnreadableTemperatureChange(t *testing.T) {
 }
 
 func TestUnchangedRadiatorEmissivityOmitsAMovingQuantity(t *testing.T) {
-	rows := []Row{{Name: "power_margin_w", Diff: 2, DiffPresent: true}}
+	rows := []Row{
+		{Name: "power_margin_w", Diff: 2, DiffPresent: true},
+		{Name: ledger.NameBodyTemperatureLow, Diff: 2, DiffPresent: true},
+		{Name: ledger.NameBodyTemperatureHigh, Diff: 3, DiffPresent: true},
+		{Name: ledger.NameArrayTemperatureLow, Diff: 0, DiffPresent: true},
+		{Name: ledger.NameArrayTemperatureHigh, Diff: 0, DiffPresent: true},
+	}
 	aux := []Row{{Name: "generated_power_w", Diff: 0, DiffPresent: true}}
 	book := []LedgerRow{{Name: "array_generation_w", Diff: 2, DiffPresent: true}}
 	eclipse := []EclipseRow{
@@ -1360,7 +1366,7 @@ func TestUnchangedRadiatorEmissivityOmitsAMovingQuantity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"generated_power_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	want := []string{"generated_power_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", ledger.NameArrayTemperatureLow, ledger.NameArrayTemperatureHigh}
 	if !slices.Equal(got, want) {
 		t.Fatalf("不变量 = %v", got)
 	}
@@ -1447,8 +1453,8 @@ func TestRadiatorSolarAbsorptanceChangesTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 差值 = %g present %v", name, row.Diff, row.DiffPresent)
 		}
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if low.Unit != "K" || high.Unit != "K" || low.Marking != "simulated" || high.Marking != "simulated" {
 		t.Fatalf("温度行 = %+v %+v", low, high)
 	}
@@ -1470,11 +1476,11 @@ func TestRadiatorSolarAbsorptanceChangesTheTemperatureEnvelope(t *testing.T) {
 			t.Fatalf("%s 被太阳吸收率改动: %+v", name, row)
 		}
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "temperature_envelope_low_k"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "body_temperature_envelope_low_k", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatal("有差值的温度高值被写成不变")
 	}
 	text := FormatCompare(cmp)
@@ -1486,7 +1492,7 @@ func TestRadiatorSolarAbsorptanceChangesTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-radiator-solar-absorptance",
 		"derived_source: canonical_bytes",
 		"changed_inputs: radiators[0].solar_absorptance",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j temperature_envelope_low_k",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j body_temperature_envelope_low_k array_temperature_envelope_low_k array_temperature_envelope_high_k",
 		"仅第一块散热面的太阳吸收率发生变化",
 		"只缩放该散热面的太阳直射吸收和反照吸收",
 		"不进入帆板发电",
@@ -1549,12 +1555,12 @@ func TestRadiatorSolarAbsorptanceLeavesEclipseJoulesUnchangedWhenEclipseExists(t
 	if generation.Diff != 0 || margin.Diff != 0 {
 		t.Fatalf("有地影时发电或功率裕度被太阳吸收率改动: %+v %+v", generation, margin)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if low.Diff != 0 || math.Abs(high.Diff) < readableKelvin {
 		t.Fatalf("有地影时温度包络 = 低 %g 高 %g", low.Diff, high.Diff)
 	}
-	if !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
 }
@@ -1628,8 +1634,8 @@ func TestAlbedoChangesTheTemperatureEnvelope(t *testing.T) {
 	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != AlbedoPath || !slices.Equal(cmp.Changed, []string{AlbedoPath}) {
 		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if !low.DiffPresent || !high.DiffPresent || math.Abs(low.Diff) < readableKelvin || math.Abs(high.Diff) < readableKelvin {
 		t.Fatalf("温度包络 = 低 %g 高 %g", low.Diff, high.Diff)
 	}
@@ -1638,11 +1644,11 @@ func TestAlbedoChangesTheTemperatureEnvelope(t *testing.T) {
 	if generation.Diff != 0 || margin.Diff != 0 {
 		t.Fatalf("发电或功率裕度被反照率改动: %+v %+v", generation, margin)
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatal("有差值的温度包络被写成不变")
 	}
 	text := FormatCompare(cmp)
@@ -1654,9 +1660,9 @@ func TestAlbedoChangesTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-albedo",
 		"derived_source: canonical_bytes",
 		"changed_inputs: assumptions.albedo.value",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
 		"仅假定地球反照率发生变化",
-		"已经缩放进单节点稳态包络",
+		"已经缩放进该面所在节点的稳态包络",
 		"不进入帆板发电",
 		"scientific_status: unverified",
 		"output_marking: simulated",
@@ -1674,7 +1680,7 @@ func TestAlbedoChangesTheTemperatureEnvelope(t *testing.T) {
 func TestEarthIRChangesTheTemperatureEnvelope(t *testing.T) {
 	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
 	other, _ := load(t, "../../configs/schemes/scheme-earth-ir.json")
-	if base.Assumptions.EarthIRWM2.Value != 230 || other.Assumptions.EarthIRWM2.Value != 10 {
+	if base.Assumptions.EarthIRWM2.Value != 230 || other.Assumptions.EarthIRWM2.Value != 100 {
 		t.Fatalf("地球红外通量 = %g %g", base.Assumptions.EarthIRWM2.Value, other.Assumptions.EarthIRWM2.Value)
 	}
 	same := other
@@ -1691,7 +1697,7 @@ func TestEarthIRChangesTheTemperatureEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if derived.Assumptions.EarthIRWM2.Value != 10 {
+	if derived.Assumptions.EarthIRWM2.Value != 100 {
 		t.Fatalf("派生地球红外通量 = %g", derived.Assumptions.EarthIRWM2.Value)
 	}
 	sum, err := CanonicalSource(derived)
@@ -1713,8 +1719,8 @@ func TestEarthIRChangesTheTemperatureEnvelope(t *testing.T) {
 	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != EarthIRPath || !slices.Equal(cmp.Changed, []string{EarthIRPath}) {
 		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if !low.DiffPresent || !high.DiffPresent || math.Abs(low.Diff) < readableKelvin || math.Abs(high.Diff) < readableKelvin {
 		t.Fatalf("温度包络 = 低 %g 高 %g", low.Diff, high.Diff)
 	}
@@ -1723,11 +1729,11 @@ func TestEarthIRChangesTheTemperatureEnvelope(t *testing.T) {
 	if generation.Diff != 0 || margin.Diff != 0 {
 		t.Fatalf("发电或功率裕度被地球红外通量改动: %+v %+v", generation, margin)
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatal("有差值的温度包络被写成不变")
 	}
 	text := FormatCompare(cmp)
@@ -1739,9 +1745,9 @@ func TestEarthIRChangesTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-earth-ir",
 		"derived_source: canonical_bytes",
 		"changed_inputs: assumptions.earth_ir_w_m2.value",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
 		"仅假定地球红外通量发生变化",
-		"已经缩放进单节点稳态包络",
+		"已经缩放进该面所在节点的稳态包络",
 		"不进入帆板发电",
 		"scientific_status: unverified",
 		"output_marking: simulated",
@@ -1811,8 +1817,10 @@ func TestAlbedoRefusesAnUnreadableTemperatureChange(t *testing.T) {
 func TestUnchangedRadiatorSolarAbsorptanceOmitsAMovingQuantity(t *testing.T) {
 	rows := []Row{
 		{Name: "power_margin_w", Diff: 0, DiffPresent: true},
-		{Name: "temperature_envelope_low_k", Diff: 0, DiffPresent: true},
-		{Name: "temperature_envelope_high_k", Diff: 6, DiffPresent: true},
+		{Name: "body_temperature_envelope_low_k", Diff: 0, DiffPresent: true},
+		{Name: "body_temperature_envelope_high_k", Diff: 6, DiffPresent: true},
+		{Name: "array_temperature_envelope_low_k", Diff: 0, DiffPresent: true},
+		{Name: "array_temperature_envelope_high_k", Diff: 0, DiffPresent: true},
 	}
 	aux := []Row{{Name: "generated_power_w", Diff: 0, DiffPresent: true}}
 	book := []LedgerRow{{Name: "array_generation_w", Diff: 0, DiffPresent: true}}
@@ -1826,11 +1834,11 @@ func TestUnchangedRadiatorSolarAbsorptanceOmitsAMovingQuantity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "temperature_envelope_low_k"}
+	want := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j", "body_temperature_envelope_low_k", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("不变量 = %v", got)
 	}
-	if slices.Contains(got, "temperature_envelope_high_k") {
+	if slices.Contains(got, "body_temperature_envelope_high_k") {
 		t.Fatal("有差值的温度高值被写成不变")
 	}
 }
@@ -1979,13 +1987,14 @@ func TestArrayWidthReportsEclipseJoulesFromSchemeB(t *testing.T) {
 	if math.Abs(generation.Diff) < 1 || math.Abs(margin.Diff) < 1 {
 		t.Fatalf("有地影时发电或功率裕度没有可读差值: %g %g", generation.Diff, margin.Diff)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.B) != "168.432539" || cell(true, low.Diff) != "-14.190166" || cell(true, high.A) != "263.246147" || cell(true, high.B) != "257.429053" || cell(true, high.Diff) != "-5.817094" {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.B) != "205.973620" || cell(true, low.Diff) != "0.000000" || cell(true, high.A) != "275.017099" || cell(true, high.B) != "275.017099" || cell(true, high.Diff) != "0.000000" {
 		t.Fatalf("有地影时温度低值 %s %s %s，高值 %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
-		t.Fatalf("帆板变宽后两端都有差值，不应写入不变: %v", cmp.UnchangedQuantities)
+	arrayHigh := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, arrayHigh.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") || !slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
+		t.Fatalf("帆板面积在两节点温度里应相消: %s，不变量 %v", cell(true, arrayHigh.Diff), cmp.UnchangedQuantities)
 	}
 	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		row := mustEclipse(t, cmp.Eclipse, name)
@@ -2130,22 +2139,22 @@ func TestArrayCellEfficiencyChangesGenerationAndMargin(t *testing.T) {
 	if bus.Diff != 0 || bus.A != 30 || bus.Marking != "simulated" || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
 		t.Fatalf("合成负载被改写: %+v，不变量 %v", bus, cmp.UnchangedQuantities)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.B) != "272.502483" || cell(true, low.Diff) != "-5.314085" || low.Marking != "simulated" {
+	low := mustCompare(t, cmp.Rows, "array_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, low.A) != "305.188877" || cell(true, low.B) != "294.438079" || cell(true, low.Diff) != "-10.750798" || low.Marking != "simulated" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "279.991060" || cell(true, high.B) != "274.804544" || cell(true, high.Diff) != "-5.186515" || high.Marking != "simulated" {
+	if cell(true, high.A) != "305.188877" || cell(true, high.B) != "294.438079" || cell(true, high.Diff) != "-10.750798" || high.Marking != "simulated" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
 		t.Fatalf("有差值的温度被写成不变: %v", cmp.UnchangedQuantities)
 	}
-	wantUnchanged := []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	for _, name := range wantUnchanged {
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		row := mustEclipse(t, cmp.Eclipse, name)
 		if row.Unit != "J" || row.Diff != 0 || row.Marking != "simulated" {
 			t.Fatalf("%s = %+v", name, row)
@@ -2169,11 +2178,11 @@ func TestArrayCellEfficiencyChangesGenerationAndMargin(t *testing.T) {
 		"derived_other: scheme-array-cell-efficiency",
 		"derived_source: canonical_bytes",
 		"changed_inputs: solar_arrays[0].cell_efficiency solar_arrays[1].cell_efficiency",
-		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
 		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t58.305268\t14.576317",
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t28.305268\t14.576317",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t272.502483\t-5.314085",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t274.804544\t-5.186515",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t294.438079\t-10.750798",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t294.438079\t-10.750798",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
 		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
 		"仅发电表面共同的电池效率发生变化",
@@ -2249,13 +2258,13 @@ func TestArrayCellEfficiencyKeepsEclipseJoulesOnSchemeB(t *testing.T) {
 	if cell(true, margin.A) != "-19.225324" || cell(true, margin.B) != "-15.633765" || cell(true, margin.Diff) != "3.591559" {
 		t.Fatalf("有地影时功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") {
-		t.Fatalf("有地影时温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
+		t.Fatalf("有地影时本体温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "260.894292" || cell(true, high.Diff) != "-2.351855" || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
-		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
+	if cell(true, high.A) != "239.983356" || cell(true, high.B) != "231.529533" || cell(true, high.Diff) != "-8.453822" || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
+		t.Fatalf("有地影时帆板温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 	assertWatched(t, cmp)
 }
@@ -2396,22 +2405,22 @@ func TestArrayPackingFactorChangesGenerationAndMargin(t *testing.T) {
 	if bus.Diff != 0 || bus.A != 30 || bus.Marking != "simulated" || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
 		t.Fatalf("合成负载被改写: %+v，不变量 %v", bus, cmp.UnchangedQuantities)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.B) != "274.721995" || cell(true, low.Diff) != "-3.094573" || low.Marking != "simulated" {
+	low := mustCompare(t, cmp.Rows, "array_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, low.A) != "305.188877" || cell(true, low.B) != "298.993564" || cell(true, low.Diff) != "-6.195313" || low.Marking != "simulated" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "279.991060" || cell(true, high.B) != "276.969607" || cell(true, high.Diff) != "-3.021452" || high.Marking != "simulated" {
+	if cell(true, high.A) != "305.188877" || cell(true, high.B) != "298.993564" || cell(true, high.Diff) != "-6.195313" || high.Marking != "simulated" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
 		t.Fatalf("有差值的温度被写成不变: %v", cmp.UnchangedQuantities)
 	}
-	wantUnchanged := []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
-	for _, name := range wantUnchanged {
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		row := mustEclipse(t, cmp.Eclipse, name)
 		if row.Unit != "J" || row.Diff != 0 || row.Marking != "simulated" {
 			t.Fatalf("%s = %+v", name, row)
@@ -2435,11 +2444,11 @@ func TestArrayPackingFactorChangesGenerationAndMargin(t *testing.T) {
 		"derived_other: scheme-array-packing-factor",
 		"derived_source: canonical_bytes",
 		"changed_inputs: solar_arrays[0].packing_factor solar_arrays[1].packing_factor",
-		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
 		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t34.011407\t-9.717545",
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t4.011407\t-9.717545",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t274.721995\t-3.094573",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t276.969607\t-3.021452",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t298.993564\t-6.195313",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t298.993564\t-6.195313",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
 		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
 		"仅发电表面共同的装填因子发生变化",
@@ -2515,12 +2524,13 @@ func TestArrayPackingFactorKeepsEclipseJoulesOnSchemeB(t *testing.T) {
 	if cell(true, margin.A) != "-19.225324" || cell(true, margin.B) != "-21.619696" || cell(true, margin.Diff) != "-2.394373" {
 		t.Fatalf("有地影时功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") {
-		t.Fatalf("有地影时温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
+		t.Fatalf("有地影时本体温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "261.867706" || cell(true, high.Diff) != "-1.378442" || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	high = mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, high.A) != "239.983356" || cell(true, high.B) != "235.111710" || cell(true, high.Diff) != "-4.871645" || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
 		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 	assertWatched(t, cmp)
@@ -2666,18 +2676,18 @@ func TestArraySolarAbsorptanceChangesTheTemperatureEnvelope(t *testing.T) {
 	if bus.Diff != 0 || bus.A != 30 || bus.Marking != "simulated" || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
 		t.Fatalf("合成负载被改写: %+v，不变量 %v", bus, cmp.UnchangedQuantities)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.B) != "264.287952" || cell(true, low.Diff) != "-13.528615" || low.Marking != "simulated" {
+	low := mustCompare(t, cmp.Rows, "array_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, low.A) != "305.188877" || cell(true, low.B) != "276.589009" || cell(true, low.Diff) != "-28.599867" || low.Marking != "simulated" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "279.991060" || cell(true, high.B) != "266.807315" || cell(true, high.Diff) != "-13.183745" || high.Marking != "simulated" {
+	if cell(true, high.A) != "305.188877" || cell(true, high.B) != "276.589009" || cell(true, high.Diff) != "-28.599867" || high.Marking != "simulated" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
-	if slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
-		t.Fatalf("有差值的温度被写成不变: %v", cmp.UnchangedQuantities)
+	if !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_low_k") || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
+		t.Fatalf("本体节点应保持不变，帆板节点应留在对照表: %v", cmp.UnchangedQuantities)
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
@@ -2707,11 +2717,11 @@ func TestArraySolarAbsorptanceChangesTheTemperatureEnvelope(t *testing.T) {
 		"derived_other: scheme-array-solar-absorptance",
 		"derived_source: canonical_bytes",
 		"changed_inputs: solar_arrays[0].solar_absorptance solar_arrays[1].solar_absorptance",
-		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
 		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t13.728951\t0.000000",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t264.287952\t-13.528615",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t266.807315\t-13.183745",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t276.589009\t-28.599867",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t276.589009\t-28.599867",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
 		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
 		"仅发电表面共同的太阳吸收率发生变化",
@@ -2792,12 +2802,13 @@ func TestArraySolarAbsorptanceKeepsEclipseJoulesOnSchemeB(t *testing.T) {
 	if cell(true, generation.A) != "10.774676" || cell(true, margin.A) != "-19.225324" {
 		t.Fatalf("有地影时发电 %s，功率裕度 %s", cell(true, generation.A), cell(true, margin.A))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") {
-		t.Fatalf("有地影时温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
+		t.Fatalf("有地影时本体温度低值 = %s %s %s，不变量 %v", cell(true, low.A), cell(true, low.B), cell(true, low.Diff), cmp.UnchangedQuantities)
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "257.404594" || cell(true, high.Diff) != "-5.841554" || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	high = mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, high.A) != "239.983356" || cell(true, high.B) != "217.494030" || cell(true, high.Diff) != "-22.489326" || slices.Contains(cmp.UnchangedQuantities, "array_temperature_envelope_high_k") {
 		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 	assertWatched(t, cmp)
@@ -2913,15 +2924,15 @@ func TestArraySubstrateSolarAbsorptanceOnSchemeA(t *testing.T) {
 	if cell(true, generation.A) != "43.728951" || cell(true, generation.Diff) != "0.000000" || cell(true, margin.A) != "13.728951" || cell(true, margin.Diff) != "0.000000" {
 		t.Fatalf("发电 %s %s，功率裕度 %s %s", cell(true, generation.A), cell(true, generation.Diff), cell(true, margin.A), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.B) != "280.883492" || cell(true, low.Diff) != "3.066924" || low.Marking != "simulated" {
+	low := mustCompare(t, cmp.Rows, "array_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, low.A) != "305.188877" || cell(true, low.B) != "311.167843" || cell(true, low.Diff) != "5.978967" || low.Marking != "simulated" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "279.991060" || cell(true, high.B) != "282.988579" || cell(true, high.Diff) != "2.997519" || high.Marking != "simulated" {
+	if cell(true, high.A) != "305.188877" || cell(true, high.B) != "311.167843" || cell(true, high.Diff) != "5.978967" || high.Marking != "simulated" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
-	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
 	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
 		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
 	}
@@ -2937,8 +2948,8 @@ func TestArraySubstrateSolarAbsorptanceOnSchemeA(t *testing.T) {
 		"derived_factor: array_substrate_solar_absorptance",
 		"derived_base: scheme-a",
 		"derived_other: scheme-array-substrate-solar-absorptance",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t280.883492\t3.066924",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t282.988579\t2.997519",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t311.167843\t5.978967",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t311.167843\t5.978967",
 		"不进入帆板发电",
 		"至少 1 K",
 		"array_substrate_solar_absorptance changes only that shared substrate_solar_absorptance",
@@ -3047,12 +3058,12 @@ func TestSolarDeclinationOnSchemeA(t *testing.T) {
 	if bus.Diff != 0 || bus.A != 30 || bus.Marking != "simulated" {
 		t.Fatalf("合成负载 = %+v", bus)
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "277.816568" || cell(true, low.B) != "277.011950" || cell(true, low.Diff) != "-0.804618" {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "255.729250" || cell(true, low.B) != "256.337661" || cell(true, low.Diff) != "0.608411" {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "279.991060" || cell(true, high.B) != "281.509895" || cell(true, high.Diff) != "1.518836" {
+	if cell(true, high.A) != "260.176601" || cell(true, high.B) != "265.271286" || cell(true, high.Diff) != "5.094685" {
 		t.Fatalf("温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
 	}
 	wantUnchanged := []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"}
@@ -3079,8 +3090,8 @@ func TestSolarDeclinationOnSchemeA(t *testing.T) {
 		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.489233\t-1.239718",
 		"value\tillumination_sunlit_fraction\t1\tsimulated\t1.000000\t1.000000\t0.000000",
 		"value\teclipse_duration_s\ts\tsimulated\t0.000000\t0.000000\t0.000000",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t277.816568\t277.011950\t-0.804618",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t279.991060\t281.509895\t1.518836",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t256.337661\t0.608411",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t265.271286\t5.094685",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
 		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
 		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
@@ -3157,13 +3168,17 @@ func TestSolarDeclinationMovesEclipseJoulesOnSchemeB(t *testing.T) {
 	if cell(true, margin.A) != "-19.225324" || cell(true, margin.B) != "-18.576352" || cell(true, margin.Diff) != "0.648972" {
 		t.Fatalf("有地影时功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
-	if cell(true, low.A) != "182.622705" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_low_k") {
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
+	if cell(true, low.A) != "205.973620" || cell(true, low.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_low_k") {
 		t.Fatalf("有地影时温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}
-	if cell(true, high.A) != "263.246147" || cell(true, high.B) != "264.450773" || cell(true, high.Diff) != "1.204625" || slices.Contains(cmp.UnchangedQuantities, "temperature_envelope_high_k") {
+	if cell(true, high.A) != "275.017099" || cell(true, high.B) != "275.253827" || cell(true, high.Diff) != "0.236727" || slices.Contains(cmp.UnchangedQuantities, "body_temperature_envelope_high_k") {
 		t.Fatalf("有地影时温度高值 = %s %s %s", cell(true, high.A), cell(true, high.B), cell(true, high.Diff))
+	}
+	arrayHigh := mustCompare(t, cmp.Rows, "array_temperature_envelope_high_k")
+	if cell(true, arrayHigh.A) != "239.983356" || cell(true, arrayHigh.B) != "243.518112" || cell(true, arrayHigh.Diff) != "3.534756" {
+		t.Fatalf("有地影时帆板温度高值 = %s %s %s", cell(true, arrayHigh.A), cell(true, arrayHigh.B), cell(true, arrayHigh.Diff))
 	}
 	assertWatched(t, cmp)
 }
@@ -3257,8 +3272,8 @@ func TestEclipseLoadChangesEclipseJoulesOnly(t *testing.T) {
 			t.Fatalf("账本含有焦耳项 %s", row.Name)
 		}
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	for _, row := range []Row{low, high} {
 		listed := slices.Contains(cmp.UnchangedQuantities, row.Name)
 		if row.Diff == 0 && !listed {
@@ -3302,9 +3317,9 @@ func TestEclipseLoadChangesEclipseJoulesOnly(t *testing.T) {
 		"差值为 0 的量列在 unchanged_quantities，不是变化",
 		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-29.891577\t-10.666254",
 		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t40.666254\t10.666254",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t182.622705\t195.625735\t13.003029",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t263.246147\t267.946166\t4.700019",
-		"unchanged_quantities: array_generation_w generated_power_w eclipse_generation_energy_j battery_usable_energy_j",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t205.973620\t220.639272\t14.665652",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t275.017099\t281.625931\t6.608832",
+		"unchanged_quantities: array_generation_w generated_power_w array_temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j",
 		"不进入 power_margin_w",
 		"不是充电控制器，也不是多圈荷电状态",
 		"scientific_status: unverified",
@@ -3416,8 +3431,8 @@ func TestSunlitLoadMovesMarginAndLeavesEclipseJoules(t *testing.T) {
 			t.Fatalf("未被点名的 %s 被写成不变", name)
 		}
 	}
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, "body_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "body_temperature_envelope_high_k")
 	if low.Diff == 0 || high.Diff == 0 || slices.Contains(cmp.UnchangedQuantities, low.Name) || slices.Contains(cmp.UnchangedQuantities, high.Name) {
 		t.Fatalf("温度包络应留在对照表: %g %g，不变量 %v", low.Diff, high.Diff, cmp.UnchangedQuantities)
 	}
@@ -3428,12 +3443,12 @@ func TestSunlitLoadMovesMarginAndLeavesEclipseJoules(t *testing.T) {
 		"derived_factor: sunlit_load",
 		"derived_base: scheme-b",
 		"derived_other: scheme-sunlit-load",
-		"unchanged_quantities: array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"unchanged_quantities: array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_high_k",
 		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-38.559070\t-19.333746",
 		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t49.333746\t19.333746",
 		"auxiliary\tsunlit_load_w\tW\tassumed\t30.000000\t60.000000\t30.000000",
-		"value\ttemperature_envelope_low_k\tK\tsimulated\t182.622705\t204.554423\t21.931718",
-		"value\ttemperature_envelope_high_k\tK\tsimulated\t263.246147\t271.591072\t8.344925",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t205.973620\t230.709620\t24.736001",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t275.017099\t286.672930\t11.655830",
 		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t61877.410238\t61877.410238\t0.000000",
 		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t-18677.410238\t-18677.410238\t0.000000",
 		"仅日照区间负载发生变化",
@@ -3523,25 +3538,29 @@ func loadSchemeOnly(t *testing.T) core.Scheme {
 // assertWatched 核对温度包络和地影焦耳：差值为 0 才进入 unchanged_quantities。
 func assertWatched(t *testing.T, cmp Comparison) {
 	t.Helper()
-	watched := []string{
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+	watched := append(ledger.TemperatureNames(),
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
-	}
+	)
 	for _, name := range watched {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found {
 			t.Fatalf("缺少 %s", name)
 		}
 		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
+		if !view.diffPresent {
+			if listed {
+				t.Fatalf("%s 差值缺失，却被写成不变", name)
+			}
+			continue
+		}
+		if view.diff == 0 && !listed {
 			t.Fatalf("%s 差值为 0，却没有列入不变的量", name)
 		}
-		if diff != 0 && listed {
-			t.Fatalf("%s 差值 %g 被写成不变", name, diff)
+		if view.diff != 0 && listed {
+			t.Fatalf("%s 差值 %g 被写成不变", name, view.diff)
 		}
 	}
 }

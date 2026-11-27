@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
+	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
 const (
@@ -93,11 +94,11 @@ const SunlitLoadPath = "assumptions.sunlit_load_w.value"
 const SolarDeclinationPath = "assumptions.solar_declination_rad.value"
 
 // AlbedoPath 是假定地球反照率的授权路径。changed_inputs 只列出这一项。
-// 无量纲，来源 assumed，范围 (0, 1]。它已经缩放进单节点包络的反照吸收项。
+// 无量纲，来源 assumed，范围 (0, 1]。它已经缩放进该面所在节点的反照吸收项。
 const AlbedoPath = "assumptions.albedo.value"
 
 // EarthIRPath 是假定地球红外通量的授权路径。changed_inputs 只列出这一项。
-// 单位 W/m2，来源 assumed，必须为正。它已经缩放进单节点包络里的地球红外吸收项。
+// 单位 W/m2，来源 assumed，必须为正。它已经缩放进该面所在节点的地球红外吸收项。
 const EarthIRPath = "assumptions.earth_ir_w_m2.value"
 
 // readableJoule 是 eclipse_load 可以发表前，地影负载抽取和地影能量余量的绝对差至少要达到的焦耳数。
@@ -460,19 +461,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 // radiatorEnvelopeMoved 要求温度包络的低值和高值都出现可读差值。
 // 可读是指绝对差至少 1 K。差值为 0 时不发布这一单因素。
 func radiatorEnvelopeMoved(cmp Comparison) error {
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		var row Row
-		found := false
-		for _, item := range cmp.Rows {
-			if item.Name == name {
-				row = item
-				found = true
-				break
-			}
-		}
-		if !found || !row.DiffPresent || math.Abs(row.Diff) < readableKelvin {
-			return fmt.Errorf("散热面积没有让温度包络出现可读差值")
-		}
+	if err := requireBothEndsMoved(cmp, ledger.BodyTemperatureNames(), "散热面积"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "散热面积"); err != nil {
+		return err
 	}
 	if len(cmp.UnchangedQuantities) == 0 {
 		return fmt.Errorf("散热面积对照没有写明不变的发电、功率裕度和地影焦耳")
@@ -564,25 +557,8 @@ func albedoFactor(base, other core.Scheme) error {
 // 差值为 0 的温度端必须列入 unchanged_quantities。
 // 发电、功率裕度和地影焦耳必须差值为 0，并已列入 unchanged_quantities。
 func albedoMoved(cmp Comparison) error {
-	readable := false
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-	}
-	if !readable {
-		return fmt.Errorf("反照率没有让温度包络出现可读差值")
+	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), "反照率"); err != nil {
+		return err
 	}
 	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -632,25 +608,8 @@ func earthIRFactor(base, other core.Scheme) error {
 // 差值为 0 的温度端必须列入 unchanged_quantities。
 // 发电、功率裕度和地影焦耳必须差值为 0，并已列入 unchanged_quantities。
 func earthIRMoved(cmp Comparison) error {
-	readable := false
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-	}
-	if !readable {
-		return fmt.Errorf("地球红外通量没有让温度包络出现可读差值")
+	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), "地球红外通量"); err != nil {
+		return err
 	}
 	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -706,17 +665,12 @@ func solarDeclinationMoved(cmp Comparison) error {
 			return err
 		}
 	}
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
-			return err
-		}
+	movedTemp, err := temperatureContribution(cmp, ledger.TemperatureNames())
+	if err != nil {
+		return err
+	}
+	if movedTemp {
+		readable = true
 	}
 	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -808,18 +762,11 @@ func sunlitLoadMarginMoved(cmp Comparison) error {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
 	}
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if moved == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if moved != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
+	if err := accountEnds(cmp, ledger.BodyTemperatureNames()); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "日照负载"); err != nil {
+		return err
 	}
 	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "sunlit_load_w"} {
 		if slices.Contains(cmp.UnchangedQuantities, name) {
@@ -869,6 +816,9 @@ func eclipseLoadJoulesMoved(cmp Comparison) error {
 		if slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 有差值，却被写成不变", name)
 		}
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "地影负载"); err != nil {
+		return err
 	}
 	return nil
 }
@@ -945,8 +895,6 @@ func batteryChargeDischargeEfficiencyMoved(cmp Comparison) error {
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 	} {
@@ -957,6 +905,9 @@ func batteryChargeDischargeEfficiencyMoved(cmp Comparison) error {
 		if !slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
+	}
+	if err := requireNodeStays(cmp, ledger.TemperatureNames(), "充放电效率"); err != nil {
+		return err
 	}
 	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
 		if slices.Contains(cmp.UnchangedQuantities, name) {
@@ -985,8 +936,6 @@ func batteryUsableFractionMoved(cmp Comparison) error {
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 	} {
@@ -997,6 +946,9 @@ func batteryUsableFractionMoved(cmp Comparison) error {
 		if !slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
+	}
+	if err := requireNodeStays(cmp, ledger.TemperatureNames(), "可用比例"); err != nil {
+		return err
 	}
 	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
 		if slices.Contains(cmp.UnchangedQuantities, name) {
@@ -1048,20 +1000,10 @@ func arrayCellEfficiencyMoved(cmp Comparison) error {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
 	}
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if moved == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if moved != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "这一因素"); err != nil {
+		return err
 	}
-	return nil
+	return accountEnds(cmp, ledger.ArrayTemperatureNames())
 }
 
 // arrayCellEfficiencyFactor 确认 other 只提供发电表面的新共同电池效率。
@@ -1135,20 +1077,10 @@ func arrayPackingFactorMoved(cmp Comparison) error {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
 	}
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if moved == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if moved != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "这一因素"); err != nil {
+		return err
 	}
-	return nil
+	return accountEnds(cmp, ledger.ArrayTemperatureNames())
 }
 
 // arrayPackingFactorFactor 确认 other 只提供发电表面的新共同装填因子。
@@ -1218,17 +1150,15 @@ func arraySolarAbsorptanceMoved(cmp Comparison) error {
 			return err
 		}
 	}
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
-			return err
-		}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "帆板太阳吸收率"); err != nil {
+		return err
+	}
+	movedTemp, err := temperatureContribution(cmp, ledger.ArrayTemperatureNames())
+	if err != nil {
+		return err
+	}
+	if movedTemp {
+		readable = true
 	}
 	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -1304,14 +1234,11 @@ func arraySubstrateSolarAbsorptancePaths(n int) []string {
 // 瓦特量若同时移动，绝对差也至少要 1 W；差值为 0 的发电、功率裕度和地影焦耳列入 unchanged_quantities。
 // 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
 func arraySubstrateSolarAbsorptanceMoved(cmp Comparison) error {
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok || math.Abs(diff) < readableKelvin {
-			return fmt.Errorf("基板太阳吸收率没有让温度包络两端都出现至少 1 K 的差值")
-		}
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
+	if err := requireBothEndsMoved(cmp, ledger.ArrayTemperatureNames(), "基板太阳吸收率"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "基板太阳吸收率"); err != nil {
+		return err
 	}
 	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w"} {
 		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -1452,16 +1379,10 @@ func arrayWidthFactor(base, other core.Scheme) error {
 // 可读是指绝对差至少 1 K，与 radiator_area 同一用意。差得不够时不发布这一单因素。
 // 发电、功率裕度和地影焦耳若差值为 0，已经写在 unchanged_quantities；有差值的量留在对照表里。
 func radiatorEmissivityEnvelopeMoved(cmp Comparison) error {
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok || math.Abs(diff) < readableKelvin {
-			return fmt.Errorf("散热发射率没有让温度包络出现可读差值")
-		}
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
+	if err := requireBothEndsMoved(cmp, ledger.BodyTemperatureNames(), "散热发射率"); err != nil {
+		return err
 	}
-	return nil
+	return requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "散热发射率")
 }
 
 // radiatorEmissivityFactor 确认 other 只提供第一块散热面的新红外发射率。
@@ -1509,25 +1430,8 @@ func radiatorEmissivityFactor(base, other core.Scheme) error {
 // 差得不够时不发布这一单因素。差值为 0 的温度端必须列入 unchanged_quantities。
 // 发电、功率裕度和地影焦耳必须差值为 0，并已列入 unchanged_quantities。
 func radiatorSolarAbsorptanceEnvelopeMoved(cmp Comparison) error {
-	readable := false
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
-			return fmt.Errorf("缺少 %s", name)
-		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-	}
-	if !readable {
-		return fmt.Errorf("太阳吸收率没有让温度包络出现可读差值")
+	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), "太阳吸收率"); err != nil {
+		return err
 	}
 	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
 		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
@@ -1634,7 +1538,10 @@ func arrayIREmissivityPaths(n int) []string {
 // 发电、功率裕度和地影焦耳差值为 0 时列入 unchanged_quantities。
 // 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
 func arrayIREmissivityMoved(cmp Comparison) error {
-	if err := bothTemperatureEndsMoved(cmp, "帆板红外发射率"); err != nil {
+	if err := requireBothEndsMoved(cmp, ledger.ArrayTemperatureNames(), "帆板红外发射率"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "帆板红外发射率"); err != nil {
 		return err
 	}
 	return opticalPowerStays(cmp)
@@ -1642,7 +1549,7 @@ func arrayIREmissivityMoved(cmp Comparison) error {
 
 // arrayIREmissivityFactor 确认 other 只提供发电表面的新共同红外发射率。
 // 无量纲，范围 [0, 1]，来源类别必须与初态相同。两翼必须相同。
-// 这一发射率已经进入单节点包络的热辐射，这里不另造热项。
+// 这一发射率已经进入帆板节点的热辐射，这里不另造热项。
 func arrayIREmissivityFactor(base, other core.Scheme) error {
 	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
 		return fmt.Errorf("没有发电表面，不能只改红外发射率")
@@ -1702,25 +1609,67 @@ func bodyFacePaths(n int, field string) []string {
 // bodySolarAbsorptanceMoved 要求温度包络的低值或高值出现至少 1 K 的差，才发表这一单因素。
 // 差值为 0 的温度端列入 unchanged_quantities。发电、功率裕度和地影焦耳必须保持不变。
 func bodySolarAbsorptanceMoved(cmp Comparison) error {
-	if err := eitherTemperatureEndMoved(cmp, "本体太阳吸收率"); err != nil {
+	if err := requireEitherEndMoved(cmp, ledger.BodyTemperatureNames(), "本体太阳吸收率"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "本体太阳吸收率"); err != nil {
 		return err
 	}
 	return opticalPowerStays(cmp)
 }
 
-// bodyIREmissivityMoved 要求温度包络两端都出现至少 1 K 的差，才发表这一单因素。
+// bodyIREmissivityMoved 要求本体节点温度包络两端都出现至少 1 K 的差，才发表这一单因素。
 func bodyIREmissivityMoved(cmp Comparison) error {
-	if err := bothTemperatureEndsMoved(cmp, "本体红外发射率"); err != nil {
+	if err := requireBothEndsMoved(cmp, ledger.BodyTemperatureNames(), "本体红外发射率"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "本体红外发射率"); err != nil {
 		return err
 	}
 	return opticalPowerStays(cmp)
 }
 
-func bothTemperatureEndsMoved(cmp Comparison, what string) error {
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok || math.Abs(diff) < readableKelvin {
-			return fmt.Errorf("%s没有让温度包络两端都出现至少 1 K 的差值", what)
+func accountEnds(cmp Comparison, names []string) error {
+	for _, name := range names {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if !view.diffPresent {
+			if listed {
+				return fmt.Errorf("%s 差值缺失，却被写成不变", name)
+			}
+			continue
+		}
+		if view.diff == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if view.diff != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
+}
+
+func temperatureContribution(cmp Comparison, names []string) (bool, error) {
+	if err := accountEnds(cmp, names); err != nil {
+		return false, err
+	}
+	for _, name := range names {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if view.diffPresent && math.Abs(view.diff) >= readableKelvin {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func requireBothEndsMoved(cmp Comparison, names []string, what string) error {
+	for _, name := range names {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found || !view.diffPresent || math.Abs(view.diff) < readableKelvin {
+			return fmt.Errorf("%s没有让 %s 出现至少 1 K 的差值", what, name)
 		}
 		if slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 有差值，却被写成不变", name)
@@ -1729,26 +1678,39 @@ func bothTemperatureEndsMoved(cmp Comparison, what string) error {
 	return nil
 }
 
-func eitherTemperatureEndMoved(cmp Comparison, what string) error {
-	readable := false
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok {
+func requireEitherEndMoved(cmp Comparison, names []string, what string) error {
+	if err := accountEnds(cmp, names); err != nil {
+		return err
+	}
+	moved, err := temperatureContribution(cmp, names)
+	if err != nil {
+		return err
+	}
+	if !moved {
+		return fmt.Errorf("%s没有让温度包络出现可读差值", what)
+	}
+	return nil
+}
+
+func requireNodeStays(cmp Comparison, names []string, what string) error {
+	for _, name := range names {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found {
 			return fmt.Errorf("缺少 %s", name)
 		}
 		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
+		if !view.aPresent && !view.bPresent {
+			if listed {
+				return fmt.Errorf("%s 两侧都缺失，却被写成不变", name)
+			}
+			continue
+		}
+		if !view.diffPresent || view.diff != 0 {
+			return fmt.Errorf("%s不应改动 %s", what, name)
+		}
+		if !listed {
 			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
 		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-		if math.Abs(diff) >= readableKelvin {
-			readable = true
-		}
-	}
-	if !readable {
-		return fmt.Errorf("%s没有让温度包络出现可读差值", what)
 	}
 	return nil
 }

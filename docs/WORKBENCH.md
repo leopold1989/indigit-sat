@@ -59,7 +59,7 @@
 |---|---|
 | 瓦特账本 | 命令行 ledger 里单位为 W 的行。光照、地影时长和温度不在这张表里 |
 | 地影焦耳与 eclipse_verdict | eclipse_energy 的焦耳行，以及两侧的 carries 或 deficit。这些焦耳不进入瓦特合计 |
-| 温度包络 | `temperature_envelope_low_k` 与 `temperature_envelope_high_k`，单位 K |
+| 温度包络 | `body_temperature_envelope_low_k`、`body_temperature_envelope_high_k`、`array_temperature_envelope_low_k`、`array_temperature_envelope_high_k`，单位 K。顺序是本体低值、本体高值、帆板低值、帆板高值。所有者是 `body_node` 与 `array_node`。两个稳态节点不交换热量。浏览器不重算。这不是多节点热网络，也不是飞行预测 |
 | unchanged_quantities | 命令行点名的量。差值为 0，界面写成「不变」，不写成变化 |
 
 没有被点名的差值仍显示命令行原文。原文为 0 也不由浏览器改写成不变。科学状态、simulated 和 assumed 留在对应格子上。这不是飞行运行控制台。写进这里不等于议题 [#27](https://github.com/leopold1989/indigit-sat/issues/27) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。

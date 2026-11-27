@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-array-ir-emissivity",
   "name": "帆板红外发射率对照",
-  "note": "轨道、姿态和几何与方案 A 相同。两翼 ir_emissivity 从 0.85 改为 0.5，来源仍是 assumed。这一发射率进入单节点包络里该翼已有一面的热辐射，也在天底分量不为 0 时进入地球红外吸收。默认法向是 ±Y，天底分量为 0。不改太阳吸收率、基板太阳吸收率、电池效率、装填因子、宽度或帆板指向。供 compare-factor 以方案 A 为初态只改这一共同发射率。不是背面发射率，没有视角系数，也不是两节点。",
+  "note": "轨道、姿态和几何与方案 A 相同。两翼 ir_emissivity 从 0.85 改为 0.5，来源仍是 assumed。这一发射率进入帆板节点里该翼已有一面的热辐射，也在天底分量不为 0 时进入地球红外吸收。默认法向是 ±Y，天底分量为 0。不改太阳吸收率、基板太阳吸收率、电池效率、装填因子、宽度或帆板指向。供 compare-factor 以方案 A 为初态只改这一共同发射率。不是背面发射率，没有视角系数，也不是多节点热网络。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
