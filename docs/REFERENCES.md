@@ -255,8 +255,9 @@
 - 期刊论文：Alejandro M. Gomez-San-Juan、Javier Cubas、Santiago Pindado。题名 *On the Thermo-Electrical Modeling of Small Satellite's Solar Panels*。*IEEE Transactions on Aerospace and Electronic Systems*，Vol. 57, No. 3，2021 年 6 月，pp. 1672–1684。DOI：https://doi.org/10.1109/TAES.2020.3048797 。2026-11-27 的 Crossref 记录没有开放许可。期刊排版稿没有下载。
 - 公开副本 URL：https://ttu-ir.tdl.org/server/api/core/bitstreams/f955c3d4-7fb9-482e-a2cb-d38836005165/content 。2026-11-27，`docs/references/fetch-and-verify.sh` 使用的标识得到 CloudFront 403；浏览器标识得到 PDF。文件名是 `ICES-2020-257.pdf`，12 页。首页题名是 *On the thermo-electric modelling of smallsats*，版权行是 “Copyright © 2020 Universidad Politécnica de Madrid”。全文没有知识共享许可。它是相关会议稿，不是 IEEE 期刊排版稿。两份全文都没有入库。没有计算 SHA-256，也没有编造哈希。TTU 接口另有 MD5，没有写入本清单。
 - 这是小卫星太阳电池板热电模型的文献，用作早期权衡参考。本登记不摘录效率、电压或温度差。
-- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
-- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+- 2026-11-27 读过上述 ICES 会议稿正文，只把它当作流程边界：只随温度变化的线性效率，对应电池板被保持在最优电压；DET 还依赖蓄电池电压，需要厂家 I-V 模型。IEEE 期刊排版稿仍未下载。没有把文中的电压、温差或效率数字抄进方案、夹具或求解器。没有计算 SHA-256，也没有编造哈希。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
+- 议题 #60 的可选效率温度系数使用这一边界：默认关闭，非零时只做一次电修正，不建 I-V，不建 DET，不把修正写回热残差。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-025
 

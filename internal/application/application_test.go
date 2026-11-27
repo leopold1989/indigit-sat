@@ -3596,6 +3596,164 @@ func mustLedger(t *testing.T, book ledger.Ledger, name string) ledger.Term {
 	return ledger.Term{}
 }
 
+func TestArrayEfficiencyTemperatureCoeffChangesGenerationOnly(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-array-efficiency-temperature-coeff.json")
+	identity, canonical, err := core.Identity(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("常效率方案 A 的冻结身份变了: %s", identity)
+	}
+	if strings.Contains(string(canonical), "efficiency_temperature_coeff_per_k") {
+		t.Fatal("系数为 0 时不应进入冻结身份")
+	}
+	for i := range base.SolarArrays {
+		if base.SolarArrays[i].EfficiencyTemperatureCoeffPerK != 0 || other.SolarArrays[i].EfficiencyTemperatureCoeffPerK != -0.005 {
+			t.Fatalf("翼 %d 系数 %g %g", i, base.SolarArrays[i].EfficiencyTemperatureCoeffPerK, other.SolarArrays[i].EfficiencyTemperatureCoeffPerK)
+		}
+	}
+	positive := other
+	positive.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	positive.SolarArrays[0].EfficiencyTemperatureCoeffPerK = 0.001
+	positive.SolarArrays[1].EfficiencyTemperatureCoeffPerK = 0.001
+	if err := core.Validate(positive); err == nil {
+		t.Fatal("正的温度系数应被拒绝")
+	}
+	edge := other
+	edge.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	edge.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.006
+	edge.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.006
+	if err := core.Validate(edge); err != nil {
+		t.Fatal(err)
+	}
+	former := other
+	former.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	former.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.01
+	former.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.01
+	if err := core.Validate(former); err == nil {
+		t.Fatal("-0.01 1/K 不再允许")
+	}
+	steep := other
+	steep.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	steep.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.02
+	steep.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.02
+	if err := core.Validate(steep); err == nil {
+		t.Fatal("超出 [-0.006, 0] 的温度系数应被拒绝")
+	}
+	unequal := other
+	unequal.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	unequal.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.004
+	if _, err := DeriveSingleFactor(base, unequal, FactorArrayEfficiencyTemperatureCoeff); err == nil {
+		t.Fatal("两翼系数不同却被接受")
+	}
+	same := other
+	same.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	same.SolarArrays[0].EfficiencyTemperatureCoeffPerK = 0
+	same.SolarArrays[1].EfficiencyTemperatureCoeffPerK = 0
+	if _, err := DeriveSingleFactor(base, same, FactorArrayEfficiencyTemperatureCoeff); err == nil {
+		t.Fatal("系数没有变化却被接受")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorArrayEfficiencyTemperatureCoeff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseResult.FrozenIdentity != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("运行后的方案 A 身份变了: %s", baseResult.FrozenIdentity)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorArrayEfficiencyTemperatureCoeff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantChanged := []string{"solar_arrays[0].efficiency_temperature_coeff_per_k", "solar_arrays[1].efficiency_temperature_coeff_per_k"}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != ArrayEfficiencyTemperatureCoeffPath || !slices.Equal(cmp.Changed, wantChanged) {
+		t.Fatalf("分类 %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	gen := mustLedger(t, baseResult.Ledger, "array_generation_w")
+	if math.Abs(gen.Value-43.728951) > 5e-7 {
+		t.Fatalf("常效率发电被改成 %g", gen.Value)
+	}
+	row := mustLedgerTerm(t, cmp, "array_generation_w")
+	margin := mustLedgerTerm(t, cmp, "power_margin_w")
+	if cell(true, row.A) != "43.728951" || cell(true, row.B) != "42.594431" || cell(true, row.Diff) != "-1.134521" {
+		t.Fatalf("发电 %s %s %s", cell(true, row.A), cell(true, row.B), cell(true, row.Diff))
+	}
+	if cell(true, margin.A) != "13.728951" || cell(true, margin.B) != "12.594431" || cell(true, margin.Diff) != "-1.134521" {
+		t.Fatalf("功率裕度 %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
+	}
+	for _, name := range []string{"body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"} {
+		temp := mustLedgerTerm(t, cmp, name)
+		if cell(true, temp.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 不应随电修正变化: %s %v", name, cell(true, temp.Diff), cmp.UnchangedQuantities)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 被写成不变", name)
+		}
+	}
+	text := FormatCompare(cmp)
+	if !strings.Contains(text, "一次电修正") || !strings.Contains(text, "不是 DET") || !strings.Contains(text, "不把修正写成 0 K") || !strings.Contains(text, "偏陡的假定灵敏度") || !strings.Contains(text, "不是可靠的冷况增益") {
+		t.Fatal("对照没有写明一次电修正的边界")
+	}
+	assertWatched(t, cmp)
+
+	schemeB, hashB := load(t, "../../configs/schemes/scheme-b.json")
+	derivedB, err := DeriveSingleFactor(schemeB, other, FactorArrayEfficiencyTemperatureCoeff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseB, err := Run(schemeB, hashB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultB, err := Run(derivedB, strings.Repeat("b", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmpB, err := CompareDerived(schemeB, other, derivedB, baseB, resultB, FactorArrayEfficiencyTemperatureCoeff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	genB := mustLedgerTerm(t, cmpB, "array_generation_w")
+	if cell(true, genB.A) != "10.774676" || cell(true, genB.B) != "14.007976" || cell(true, genB.Diff) != "3.233300" {
+		t.Fatalf("方案 B 发电 %s %s %s", cell(true, genB.A), cell(true, genB.B), cell(true, genB.Diff))
+	}
+	low := mustLedgerTerm(t, cmpB, "array_temperature_envelope_low_k")
+	if low.APresent || low.BPresent || low.DiffPresent || slices.Contains(cmpB.UnchangedQuantities, "array_temperature_envelope_low_k") {
+		t.Fatalf("方案 B 帆板低值应保持缺失: %+v %v", low, cmpB.UnchangedQuantities)
+	}
+	high := mustLedgerTerm(t, cmpB, "array_temperature_envelope_high_k")
+	if cell(true, high.A) != "239.983356" || cell(true, high.Diff) != "0.000000" || !slices.Contains(cmpB.UnchangedQuantities, "array_temperature_envelope_high_k") {
+		t.Fatalf("方案 B 帆板高值 %s %s", cell(true, high.A), cell(true, high.Diff))
+	}
+	loadJ := mustEclipse(t, cmpB.Eclipse, "eclipse_load_energy_j")
+	marginJ := mustEclipse(t, cmpB.Eclipse, "eclipse_energy_margin_j")
+	if cell(true, loadJ.A) != "61877.410238" || loadJ.Diff != 0 || cell(true, marginJ.A) != "-18677.410238" || marginJ.Diff != 0 {
+		t.Fatalf("方案 B 地影焦耳变了 %s %s", cell(true, loadJ.A), cell(true, marginJ.A))
+	}
+}
+
+func mustLedgerTerm(t *testing.T, cmp Comparison, name string) LedgerRow {
+	t.Helper()
+	for _, row := range cmp.Ledger {
+		if row.Name == name {
+			return row
+		}
+	}
+	t.Fatalf("缺少账本行 %s", name)
+	return LedgerRow{}
+}
+
 func load(t *testing.T, path string) (core.Scheme, string) {
 	t.Helper()
 	s, hash, err := schemejson.Load(path)

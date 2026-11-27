@@ -22,6 +22,10 @@ const (
 	SourceAssumed                    = "assumed"
 	EstimateModelID                  = "sso-trade-estimate/v0"
 	GltfModelID                      = "scheme-gltf/v0"
+	// EfficiencyTemperatureCoeffMinPerK 与 Max 是可选效率温度系数的适用范围，单位 1/K。
+	// 0 是常效率。-0.006 是假定的圆整上界，用来挡住 -0.01 这一档，不是数据表，也不是已接受的科学输入。
+	EfficiencyTemperatureCoeffMinPerK = -0.006
+	EfficiencyTemperatureCoeffMaxPerK = 0
 )
 
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
@@ -161,19 +165,22 @@ type BodyFace struct {
 // SolarArray 是单面帆板。发电和红外发射都只使用 normal_body 那一面的平面面积。
 // 宽、高、厚和中心都使用 length_unit，本切片只接受 m。
 type SolarArray struct {
-	Name                      string     `json:"name"`
-	LengthUnit                string     `json:"length_unit"`
-	WidthM                    float64    `json:"width_m"`
-	HeightM                   float64    `json:"height_m"`
-	ThicknessM                float64    `json:"thickness_m"`
-	NormalBody                [3]float64 `json:"normal_body"`
-	CenterBodyM               [3]float64 `json:"center_body_m"`
-	SolarAbsorptance          float64    `json:"solar_absorptance"`
-	IREmissivity              float64    `json:"ir_emissivity"`
-	CellEfficiency            float64    `json:"cell_efficiency"`
-	PackingFactor             float64    `json:"packing_factor"`
-	SubstrateSolarAbsorptance float64    `json:"substrate_solar_absorptance"`
-	Source                    string     `json:"source"`
+	Name             string     `json:"name"`
+	LengthUnit       string     `json:"length_unit"`
+	WidthM           float64    `json:"width_m"`
+	HeightM          float64    `json:"height_m"`
+	ThicknessM       float64    `json:"thickness_m"`
+	NormalBody       [3]float64 `json:"normal_body"`
+	CenterBodyM      [3]float64 `json:"center_body_m"`
+	SolarAbsorptance float64    `json:"solar_absorptance"`
+	IREmissivity     float64    `json:"ir_emissivity"`
+	CellEfficiency   float64    `json:"cell_efficiency"`
+	// EfficiencyTemperatureCoeffPerK 是可选的相对温度系数，单位 1/K，来源沿用该翼的 source。
+	// 0 或 JSON 缺省都是常效率。omitempty 使 0 不进入冻结身份，与缺省字段相同。
+	EfficiencyTemperatureCoeffPerK float64 `json:"efficiency_temperature_coeff_per_k,omitempty"`
+	PackingFactor                  float64 `json:"packing_factor"`
+	SubstrateSolarAbsorptance      float64 `json:"substrate_solar_absorptance"`
+	Source                         string  `json:"source"`
 }
 
 // Radiator 是散热面。它的发射率面积进入本体节点，暴露本体面也进入本体节点，帆板进入帆板节点。不是有限元网格。

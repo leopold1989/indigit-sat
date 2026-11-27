@@ -182,6 +182,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == ArrayEfficiencyTemperatureCoeffPath {
+		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == ArrayPackingFactorPath {
 		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -314,6 +320,9 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 	if sharedArrayCellEfficiencyChange(a, b, changed) {
 		return ClassSingleFactor, ArrayCellEfficiencyPath
 	}
+	if sharedArrayEfficiencyTemperatureCoeffChange(a, b, changed) {
+		return ClassSingleFactor, ArrayEfficiencyTemperatureCoeffPath
+	}
 	if sharedArrayPackingFactorChange(a, b, changed) {
 		return ClassSingleFactor, ArrayPackingFactorPath
 	}
@@ -413,6 +422,26 @@ func sharedArraySolarAbsorptanceChange(a, b core.Scheme, changed []string) bool 
 	}
 	for i := range a.SolarArrays {
 		if a.SolarArrays[i].SolarAbsorptance != baseAbsorptance || b.SolarArrays[i].SolarAbsorptance != otherAbsorptance {
+			return false
+		}
+	}
+	return true
+}
+
+// sharedArrayEfficiencyTemperatureCoeffChange 把各翼相同的效率温度系数当成一个授权参数。
+// 只改其中一翼，或两翼系数变得不同，都不是这一因素。
+func sharedArrayEfficiencyTemperatureCoeffChange(a, b core.Scheme, changed []string) bool {
+	n := len(a.SolarArrays)
+	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayEfficiencyTemperatureCoeffPaths(n)) {
+		return false
+	}
+	baseCoeff := a.SolarArrays[0].EfficiencyTemperatureCoeffPerK
+	otherCoeff := b.SolarArrays[0].EfficiencyTemperatureCoeffPerK
+	if baseCoeff == otherCoeff {
+		return false
+	}
+	for i := range a.SolarArrays {
+		if a.SolarArrays[i].EfficiencyTemperatureCoeffPerK != baseCoeff || b.SolarArrays[i].EfficiencyTemperatureCoeffPerK != otherCoeff {
 			return false
 		}
 	}
@@ -524,6 +553,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayCellEfficiencyPath:
 		notes = append(notes, "仅发电表面共同的电池效率发生变化，各翼效率相同。这一效率进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是温度相关效率，也不是电池曲线库。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == ArrayEfficiencyTemperatureCoeffPath:
+		notes = append(notes, "仅发电表面共同的效率温度系数发生变化，各翼数值相同。默认 0 仍是常效率，不读取温度。非零时发电使用 η = cell_efficiency × (1 + coeff × (T_array − 300 K))。这条线性关系是靠近 300 K 的一阶形式，不是飞行预测。T_array 是常效率残差下该 ψ 的帆板节点温度，不是本体节点温度。参考温度 300 K 和示例系数 -0.005 1/K 都是假定圆整值，不是数据表温度，也不是已接受的科学输入。-0.005 1/K 是偏陡的假定灵敏度，不是 30% 这一类电池的估计。直射残差仍用常效率，不把修正后的效率写回热账，也不再解一次温度。这是一次电修正，不是耦合迭代，也不是电池 I-V 库，也不是 DET 电压模型。离 300 K 大约 60 K 的结果只是线性外推，不确定度大，不是可靠的冷况增益。Gomez-San-Juan 等 IEEE TAES 2020 只作为流程边界：只随温度变化的效率对应固定最优电压；DET 还依赖蓄电池电压，需要 I-V 模型，本切片不建。文献数字不是输入。有数且差值为 0 的温度端列入不变的量。两侧都缺失的温度端不写成不变，也不写成 0 K。四项地影焦耳差值为 0。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。成像访问样本仍用常效率。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayPackingFactorPath:
 		notes = append(notes, "仅发电表面共同的装填因子发生变化，各翼装填因子相同。这一装填因子进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是遮挡模型，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArraySolarAbsorptancePath:

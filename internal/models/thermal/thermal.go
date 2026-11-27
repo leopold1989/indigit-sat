@@ -87,6 +87,43 @@ func SteadyNodesN(surfaces []geometry.Surface, est environment.Estimate, solar, 
 	}, nil
 }
 
+// SampleTemperature 是一个 ψ 上的帆板节点温度。
+// Present 为 false 时 K 不是温度，调用方不得把它写成 0 K。
+// 它来自常效率残差，不读取可选的效率温度系数。
+type SampleTemperature struct {
+	K       float64
+	Present bool
+}
+
+// ArraySampleTemperatures 给出每个发表样本上、常效率残差下的帆板节点温度。
+// 热流不是正数或没有发射面积时，该样本保持缺失。本体节点温度不在这里。
+func ArraySampleTemperatures(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, samples int, pointing string) ([]SampleTemperature, error) {
+	if samples < 1 {
+		return nil, fmt.Errorf("样本数必须为正")
+	}
+	if _, err := arraypoint.IncidenceNormal(pointing, true, umath.Vec3{Y: 1}, environment.SunDirection(0, 0)); err != nil {
+		return nil, err
+	}
+	arrayEps := emittingArea(surfaces, true)
+	out := make([]SampleTemperature, samples)
+	for i := 0; i < samples; i++ {
+		psi := environment.PsiAt(i, samples)
+		_, arrayQ, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
+		if err != nil {
+			return nil, err
+		}
+		if arrayEps <= 0 || arrayQ <= 0 {
+			continue
+		}
+		kelvin := math.Pow(arrayQ/(stefanBoltzmann*arrayEps), 0.25)
+		if !umath.Finite(kelvin) || kelvin <= 0 {
+			continue
+		}
+		out[i] = SampleTemperature{K: kelvin, Present: true}
+	}
+	return out, nil
+}
+
 func balance(epsA, minQ, maxQ float64) Envelope {
 	var out Envelope
 	if epsA <= 0 {

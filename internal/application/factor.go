@@ -22,6 +22,7 @@ const (
 	FactorRadiatorSolarAbsorptance         = "radiator_solar_absorptance"
 	FactorArrayArea                        = "array_area"
 	FactorArrayCellEfficiency              = "array_cell_efficiency"
+	FactorArrayEfficiencyTemperatureCoeff  = "array_efficiency_temperature_coeff"
 	FactorArrayPackingFactor               = "array_packing_factor"
 	FactorArraySolarAbsorptance            = "array_solar_absorptance"
 	FactorArraySubstrateSolarAbsorptance   = "array_substrate_solar_absorptance"
@@ -42,6 +43,10 @@ const ArrayWidthPath = "solar_arrays.width_m"
 // ArrayCellEfficiencyPath 是发电表面共同电池效率的授权路径。
 // 默认方案有两翼，两翼的 cell_efficiency 必须相同。changed_inputs 仍列出每一翼的 cell_efficiency。
 const ArrayCellEfficiencyPath = "solar_arrays.cell_efficiency"
+
+// ArrayEfficiencyTemperatureCoeffPath 是发电表面共同效率温度系数的授权路径。
+// 单位 1/K。默认 0，表示常效率。两翼必须相同。changed_inputs 仍列出每一翼。
+const ArrayEfficiencyTemperatureCoeffPath = "solar_arrays.efficiency_temperature_coeff_per_k"
 
 // ArrayPackingFactorPath 是发电表面共同装填因子的授权路径。
 // 默认方案有两翼，两翼的 packing_factor 必须相同。changed_inputs 仍列出每一翼的 packing_factor。
@@ -71,7 +76,7 @@ const BodyIREmissivityPath = "body.faces.ir_emissivity"
 // radiator_area 与 radiator_emissivity 要求低值和高值都达到。radiator_solar_absorptance 要求低值或高值达到。
 const readableKelvin = 1
 
-// readableWatt 是 array_area、array_cell_efficiency 与 array_packing_factor 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
+// readableWatt 是 array_area、array_cell_efficiency、array_efficiency_temperature_coeff 与 array_packing_factor 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
 // array_solar_absorptance 用同一瓦数，或温度端的 readableKelvin：发电、功率裕度或任一温度端有可读差才发表。
 // array_substrate_solar_absorptance 要求温度包络两端都至少 1 K；瓦特量若同时移动，绝对差也至少 1 W。
 // 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
@@ -228,6 +233,14 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		for i := range derived.SolarArrays {
 			derived.SolarArrays[i].CellEfficiency = other.SolarArrays[i].CellEfficiency
 		}
+	case FactorArrayEfficiencyTemperatureCoeff:
+		if err := arrayEfficiencyTemperatureCoeffFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
+		for i := range derived.SolarArrays {
+			derived.SolarArrays[i].EfficiencyTemperatureCoeffPerK = other.SolarArrays[i].EfficiencyTemperatureCoeffPerK
+		}
 	case FactorArrayPackingFactor:
 		if err := arrayPackingFactorFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -304,7 +317,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -331,6 +344,10 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 		}
 	} else if factor == FactorArrayCellEfficiency {
 		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayCellEfficiencyPaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if factor == FactorArrayEfficiencyTemperatureCoeff {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayEfficiencyTemperatureCoeffPaths(len(baseScheme.SolarArrays))) {
 			return Comparison{}, fmt.Errorf("派生对照不是单因素")
 		}
 	} else if factor == FactorArrayPackingFactor {
@@ -382,6 +399,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorArrayCellEfficiency {
 		if err := arrayCellEfficiencyMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorArrayEfficiencyTemperatureCoeff {
+		if err := arrayEfficiencyTemperatureCoeffMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -499,6 +521,8 @@ func factorPath(factor string) string {
 		return ArrayWidthPath
 	case FactorArrayCellEfficiency:
 		return ArrayCellEfficiencyPath
+	case FactorArrayEfficiencyTemperatureCoeff:
+		return ArrayEfficiencyTemperatureCoeffPath
 	case FactorArrayPackingFactor:
 		return ArrayPackingFactorPath
 	case FactorArraySolarAbsorptance:
@@ -1041,6 +1065,90 @@ func arrayCellEfficiencyFactor(base, other core.Scheme) error {
 	}
 	if sawSame {
 		return fmt.Errorf("各翼电池效率必须一起改变，不能只改其中一翼")
+	}
+	return nil
+}
+
+// arrayEfficiencyTemperatureCoeffPaths 是每一翼效率温度系数的路径，按对照分类使用的顺序排列。
+func arrayEfficiencyTemperatureCoeffPaths(n int) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("solar_arrays[%d].efficiency_temperature_coeff_per_k", i)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// arrayEfficiencyTemperatureCoeffMoved 要求轨道平均发电和功率裕度都出现至少 1 W 的绝对差。
+// 温度包络应保持常效率残差的结果：有数且差值为 0 的端列入不变的量，两侧都缺失的端不写成不变。
+// 四项地影焦耳差值为 0。日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func arrayEfficiencyTemperatureCoeffMoved(cmp Comparison) error {
+	for _, name := range []string{"array_generation_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableWatt {
+			return fmt.Errorf("效率温度系数没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("效率温度系数不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "效率温度系数"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "效率温度系数"); err != nil {
+		return err
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
+}
+
+// arrayEfficiencyTemperatureCoeffFactor 确认 other 只提供发电表面的新共同效率温度系数。
+// 单位 1/K，范围 [-0.006, 0]，来源类别必须与初态相同。两翼必须相同。
+func arrayEfficiencyTemperatureCoeffFactor(base, other core.Scheme) error {
+	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
+		return fmt.Errorf("没有发电表面，不能只改效率温度系数")
+	}
+	if len(base.SolarArrays) != len(other.SolarArrays) {
+		return fmt.Errorf("发电表面数量不一致，不能只改共同效率温度系数")
+	}
+	baseCoeff := base.SolarArrays[0].EfficiencyTemperatureCoeffPerK
+	otherCoeff := other.SolarArrays[0].EfficiencyTemperatureCoeffPerK
+	sawChange := false
+	sawSame := false
+	for i := range base.SolarArrays {
+		left := base.SolarArrays[i]
+		right := other.SolarArrays[i]
+		if left.EfficiencyTemperatureCoeffPerK != baseCoeff || right.EfficiencyTemperatureCoeffPerK != otherCoeff {
+			return fmt.Errorf("两翼效率温度系数不相同，不能改成两个独立数值")
+		}
+		if left.EfficiencyTemperatureCoeffPerK == right.EfficiencyTemperatureCoeffPerK {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		right.EfficiencyTemperatureCoeffPerK = left.EfficiencyTemperatureCoeffPerK
+		if left != right {
+			return fmt.Errorf("除发电表面的共同效率温度系数外还有几何或光学差异，不能只改效率温度系数")
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("效率温度系数没有变化")
+	}
+	if sawSame {
+		return fmt.Errorf("各翼效率温度系数必须一起改变，不能只改其中一翼")
 	}
 	return nil
 }
