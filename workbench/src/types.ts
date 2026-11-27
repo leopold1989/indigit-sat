@@ -129,6 +129,7 @@ export interface DisplayFixture {
     array_pointing: FactorFixture;
     battery_capacity: FactorFixture;
     battery_usable_fraction: FactorFixture;
+    battery_charge_discharge_efficiency: FactorFixture;
     radiator_area: FactorFixture;
     array_area: FactorFixture;
     array_cell_efficiency: FactorFixture;

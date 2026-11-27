@@ -285,6 +285,52 @@ func TestCompareBatteryUsableFractionFactor(t *testing.T) {
 	}
 }
 
+func TestCompareBatteryChargeDischargeEfficiencyFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-battery-charge-discharge-efficiency.json",
+		"--factor", "battery_charge_discharge_efficiency",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.charge_discharge_efficiency.value",
+		"changed_inputs: assumptions.battery.charge_discharge_efficiency.value",
+		"derived_factor: battery_charge_discharge_efficiency",
+		"derived_base: scheme-a",
+		"derived_other: scheme-battery-charge-discharge-efficiency",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_verdict\tscheme_a\tcarries\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"合成一个因素",
+		"至少 1 J",
+		"battery_charge_discharge_efficiency changes only assumptions.battery.charge_discharge_efficiency.value",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.HasPrefix(line, "unchanged_quantities:") {
+			continue
+		}
+		for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+			if strings.Contains(line, banned) {
+				t.Fatalf("%s 被写进了不变的量: %s", banned, line)
+			}
+		}
+	}
+}
+
 func TestCompareBatteryFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

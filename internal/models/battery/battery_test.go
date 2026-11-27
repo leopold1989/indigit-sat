@@ -9,7 +9,7 @@ import (
 func TestMarginCoversOrMissesTheEclipse(t *testing.T) {
 	// 30 W × 2000 s = 60000 J。可用 0.8 × 108000 J = 86400 J，余量为正。
 	// 发电保持 0 J，对应地影样本 0 W。这不是测量。
-	carries, err := Evaluate(30, 2000, 0, 108000, 0.8)
+	carries, err := Evaluate(30, 2000, 0, 108000, 0.8, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestMarginCoversOrMissesTheEclipse(t *testing.T) {
 		}
 	}
 
-	deficit, err := Evaluate(30, 2000, 0, 54000, 0.8)
+	deficit, err := Evaluate(30, 2000, 0, 54000, 0.8, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestMarginCoversOrMissesTheEclipse(t *testing.T) {
 }
 
 func TestZeroEclipseIsCarriedWithoutTurningWattsIntoOrbitJoules(t *testing.T) {
-	got, err := Evaluate(30, 0, 0, 54000, 0.8)
+	got, err := Evaluate(30, 0, 0, 54000, 0.8, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,14 +59,39 @@ func TestZeroEclipseIsCarriedWithoutTurningWattsIntoOrbitJoules(t *testing.T) {
 }
 
 func TestRejectsEfficiencyStandIns(t *testing.T) {
-	if _, err := Evaluate(30, 10, 0, 1000, 0); err == nil {
+	if _, err := Evaluate(30, 10, 0, 1000, 0, 1); err == nil {
 		t.Fatal("可用比例 0 不应组装收支")
 	}
-	if _, err := Evaluate(30, 10, -1, 1000, 1); err == nil {
+	if _, err := Evaluate(30, 10, -1, 1000, 1, 1); err == nil {
 		t.Fatal("负的地影发电不应组装收支")
 	}
-	if _, err := Evaluate(math.NaN(), 10, 0, 1000, 1); err == nil {
+	if _, err := Evaluate(math.NaN(), 10, 0, 1000, 1, 1); err == nil {
 		t.Fatal("非有限输入不应组装收支")
+	}
+	if _, err := Evaluate(30, 10, 0, 1000, 1, 0); err == nil {
+		t.Fatal("充放电效率 0 不应组装收支")
+	}
+	if _, err := Evaluate(30, 10, 0, 1000, 1, 1.1); err == nil {
+		t.Fatal("充放电效率大于 1 不应组装收支")
+	}
+}
+
+func TestChargeDischargeEfficiencyScalesUsableEnergyOnly(t *testing.T) {
+	// 30 W × 2000 s = 60000 J。容量 108000 J × 可用比例 0.8 × 效率 0.8 = 69120 J。
+	// 地影发电保持 0。效率不进入负载抽取。
+	got, err := Evaluate(30, 2000, 0, 108000, 0.8, 0.8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	load, _ := got.Value("eclipse_load_energy_j")
+	gen, _ := got.Value("eclipse_generation_energy_j")
+	usable, _ := got.Value("battery_usable_energy_j")
+	margin, _ := got.Value("eclipse_energy_margin_j")
+	if load != 60000 || gen != 0 || usable != 69120 || math.Abs(margin-9120) > 1e-9 {
+		t.Fatalf("收支 = %g %g %g %g", load, gen, usable, margin)
+	}
+	if got.Verdict != VerdictCarries {
+		t.Fatalf("结论 = %s", got.Verdict)
 	}
 }
 
@@ -87,6 +112,10 @@ func TestApplicabilityKeepsJoulesOutOfTheWattTotal(t *testing.T) {
 		"only through the composed bus_load_w",
 		"battery_usable_fraction changes only assumptions.battery.usable_fraction.value",
 		"does not enter the watt ledger or the temperature envelope",
+		"one shared factor on usable energy",
+		"battery_charge_discharge_efficiency changes only assumptions.battery.charge_discharge_efficiency.value",
+		"keeps energy_capacity_j and usable_fraction",
+		"at least 1 J",
 	} {
 		if !strings.Contains(text, phrase) {
 			t.Fatalf("适用域缺少 %q", phrase)

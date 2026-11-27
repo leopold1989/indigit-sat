@@ -3,8 +3,11 @@
 // 它写在轨道平均功率账本旁边。这些焦耳数不是把轨道平均功率再乘上整轨周期，
 // 也不加入 power_margin_w。
 //
-// 可用比例是假定的一次地影可取出份额。这里没有充电控制器，没有充放电效率，
-// 没有蓄电池温度模型，没有佩克特定律，也没有健康状态。科学状态不在本包里提升。
+// 可用比例是假定的一次地影可取出份额。充放电效率是另一个假定的无量纲数，
+// 范围 (0, 1]，默认 1。现有账只有可用能量这一处可以乘入效率：地影发电在当前
+// 模型里是 0 J，也没有日照充电能量项，所以充电与放电不分成两个因素。
+// 这里没有充电控制器，没有蓄电池温度模型，没有佩克特定律，也没有健康状态。
+// 科学状态不在本包里提升。
 package battery
 
 import (
@@ -46,16 +49,17 @@ type Balance struct {
 // 它不是轨道平均账本里的 bus_load_w。二者在默认方案里数值相同。
 // eclipseDurationS 是几何地影时长，单位 s。
 // generationJ 是同一地影区间里的发电能量，单位 J。当前发电模型在地影样本上为 0 W，
-// 所以调用方传入的发电能量是 0。capacityJ 与 usableFraction 来自冻结方案。
-func Evaluate(loadW, eclipseDurationS, generationJ, capacityJ, usableFraction float64) (Balance, error) {
-	if !umath.Finite(loadW) || !umath.Finite(eclipseDurationS) || !umath.Finite(generationJ) || !umath.Finite(capacityJ) || !umath.Finite(usableFraction) {
+// 所以调用方传入的发电能量是 0。capacityJ、usableFraction 与
+// chargeDischargeEfficiency 来自冻结方案。效率乘进可用能量，不另造充电项。
+func Evaluate(loadW, eclipseDurationS, generationJ, capacityJ, usableFraction, chargeDischargeEfficiency float64) (Balance, error) {
+	if !umath.Finite(loadW) || !umath.Finite(eclipseDurationS) || !umath.Finite(generationJ) || !umath.Finite(capacityJ) || !umath.Finite(usableFraction) || !umath.Finite(chargeDischargeEfficiency) {
 		return Balance{}, fmt.Errorf("地影能量输入不是有限数")
 	}
-	if loadW < 0 || eclipseDurationS < 0 || generationJ < 0 || capacityJ < 0 || usableFraction <= 0 || usableFraction > 1 {
+	if loadW < 0 || eclipseDurationS < 0 || generationJ < 0 || capacityJ < 0 || usableFraction <= 0 || usableFraction > 1 || chargeDischargeEfficiency <= 0 || chargeDischargeEfficiency > 1 {
 		return Balance{}, fmt.Errorf("地影能量输入超出本切片接受的范围")
 	}
 	loadJ := loadW * eclipseDurationS
-	usableJ := capacityJ * usableFraction
+	usableJ := capacityJ * usableFraction * chargeDischargeEfficiency
 	marginJ := usableJ + generationJ - loadJ
 	if !umath.Finite(loadJ) || !umath.Finite(usableJ) || !umath.Finite(marginJ) {
 		return Balance{}, fmt.Errorf("地影能量不是有限数")

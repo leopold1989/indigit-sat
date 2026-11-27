@@ -292,11 +292,13 @@ function batteryText(scheme: unknown): string {
   const battery = scheme.assumptions.battery;
   const capacity = isRecord(battery.energy_capacity_j) ? battery.energy_capacity_j : undefined;
   const fraction = isRecord(battery.usable_fraction) ? battery.usable_fraction : undefined;
+  const efficiency = isRecord(battery.charge_discharge_efficiency) ? battery.charge_discharge_efficiency : undefined;
   const capacityValue = capacity !== undefined && typeof capacity.value === "number" ? String(capacity.value) : "缺失";
   const capacityUnit = capacity !== undefined && typeof capacity.unit === "string" ? capacity.unit : "缺失";
   const fractionValue = fraction !== undefined && typeof fraction.value === "number" ? String(fraction.value) : "缺失";
+  const efficiencyValue = efficiency !== undefined && typeof efficiency.value === "number" ? String(efficiency.value) : "缺失";
   const source = capacity !== undefined && typeof capacity.source === "string" ? capacity.source : "缺失";
-  return `${capacityValue} ${capacityUnit} · 可用比例 ${fractionValue} · ${source}`;
+  return `${capacityValue} ${capacityUnit} · 可用比例 ${fractionValue} · 充放电效率 ${efficiencyValue} · ${source}`;
 }
 
 function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {

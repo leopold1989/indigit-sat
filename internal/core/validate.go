@@ -211,6 +211,12 @@ func validateBattery(b Battery) error {
 	if err := openUnitInterval("assumptions.battery.usable_fraction.value", b.UsableFraction.Value); err != nil {
 		return err
 	}
+	if err := quantity("assumptions.battery.charge_discharge_efficiency", b.ChargeDischargeEfficiency, "1"); err != nil {
+		return err
+	}
+	if err := openUnitInterval("assumptions.battery.charge_discharge_efficiency.value", b.ChargeDischargeEfficiency.Value); err != nil {
+		return err
+	}
 	if strings.TrimSpace(b.Note) == "" {
 		return reject("assumptions.battery.note", "不能为空")
 	}

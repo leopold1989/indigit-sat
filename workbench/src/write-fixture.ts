@@ -16,6 +16,7 @@ const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8"
 const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
 const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
 const batteryUsableFractionText = readFileSync(join(fixtures, "compare-battery-usable-fraction.txt"), "utf8");
+const batteryChargeDischargeEfficiencyText = readFileSync(join(fixtures, "compare-battery-charge-discharge-efficiency.txt"), "utf8");
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const arrayCellEfficiencyText = readFileSync(join(fixtures, "compare-array-cell-efficiency.txt"), "utf8");
@@ -58,6 +59,7 @@ const fixture: DisplayFixture = {
     array_pointing: { cli_text: arrayPointingText, compare: parseCompare(arrayPointingText) },
     battery_capacity: { cli_text: batteryText, compare: parseCompare(batteryText) },
     battery_usable_fraction: { cli_text: batteryUsableFractionText, compare: parseCompare(batteryUsableFractionText) },
+    battery_charge_discharge_efficiency: { cli_text: batteryChargeDischargeEfficiencyText, compare: parseCompare(batteryChargeDischargeEfficiencyText) },
     radiator_area: { cli_text: radiatorText, compare: parseCompare(radiatorText) },
     array_area: { cli_text: arrayAreaText, compare: parseCompare(arrayAreaText) },
     array_cell_efficiency: { cli_text: arrayCellEfficiencyText, compare: parseCompare(arrayCellEfficiencyText) },

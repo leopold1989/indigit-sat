@@ -107,13 +107,15 @@ type EclipseLoad struct {
 	Note   string  `json:"note"`
 }
 
-// Battery 是冻结的蓄电池能量容量和一次地影可用比例。
-// 容量单位 J。可用比例无量纲，是假定的一次地影可取出份额。
-// 它不是充电控制器，也不表示效率、温度、佩克特定律或健康状态已经验证。
+// Battery 是冻结的蓄电池能量容量、一次地影可用比例和充放电效率。
+// 容量单位 J。可用比例与充放电效率都无量纲，来源 assumed，范围 (0, 1]。
+// 效率默认 1。现有单圈账只把它乘进可用能量，不分成充电与放电两个因素。
+// 它不是充电控制器，也不表示温度、佩克特定律或健康状态已经验证。
 type Battery struct {
-	EnergyCapacityJ Quantity `json:"energy_capacity_j"`
-	UsableFraction  Quantity `json:"usable_fraction"`
-	Note            string   `json:"note"`
+	EnergyCapacityJ           Quantity `json:"energy_capacity_j"`
+	UsableFraction            Quantity `json:"usable_fraction"`
+	ChargeDischargeEfficiency Quantity `json:"charge_discharge_efficiency"`
+	Note                      string   `json:"note"`
 }
 
 // AttitudeMode 是冻结的运动学模式词。它不是姿态控制输出，也不是六自由度状态。
