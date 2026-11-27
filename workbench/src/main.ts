@@ -50,13 +50,15 @@ async function loadReferenceEclipse(): Promise<{ text: string } | { error: strin
   }
 }
 
-async function loadAccess(): Promise<{ doc: ReturnType<typeof parseAccessDocument>; gltfUrl: string } | { error: string }> {
+async function loadAccess(): Promise<{ doc: ReturnType<typeof parseAccessDocument>; text: string; gltfUrl: string } | { error: string }> {
   try {
     const url = publicUrl("fixtures/imaging-access.json");
     const response = await fetch(url);
     if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
-    const doc = parseAccessDocument(await response.json());
-    return { doc, gltfUrl: publicUrl(`fixtures/${doc.scheme_id}.gltf`) };
+    const text = await response.text();
+    const parsed: unknown = JSON.parse(text);
+    const doc = parseAccessDocument(parsed);
+    return { doc, text, gltfUrl: publicUrl(`fixtures/${doc.scheme_id}.gltf`) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "无法读取成像访问序列";
     return { error: message };

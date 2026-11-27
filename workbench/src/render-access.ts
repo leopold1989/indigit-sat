@@ -60,7 +60,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       metric("样本发电", `${fixed(summary.sample_generation_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_generation_w, 3)} W · 变化 ${fixed(summary.generation_change_w, 3)} W`),
       metric("样本功率裕度", `${fixed(summary.sample_power_margin_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_power_margin_w, 3)} W · 变化 ${fixed(summary.power_margin_change_w, 3)} W`),
     ]),
-    h("div", { className: "access-tabs" }, [...beatButtons, play, pause, replay]),
+    h("div", { className: "access-tabs", attrs: { role: "group", "aria-label": "成像过境播放" } }, [...beatButtons, play, pause, replay]),
     beatLabel,
     h("div", { className: "viewport access-viewport" }, [canvas]),
     status,
