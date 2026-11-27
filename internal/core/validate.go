@@ -381,7 +381,7 @@ func unitInterval(path string, v float64) error {
 
 func efficiencyTemperatureCoeff(path string, v float64) error {
 	if !umath.Finite(v) || v < EfficiencyTemperatureCoeffMinPerK || v > EfficiencyTemperatureCoeffMaxPerK {
-		return reject(path, "必须在 [-0.01, 0]，单位 1/K。0 是常效率路径")
+		return reject(path, "必须在 [-0.006, 0]，单位 1/K。0 是常效率路径")
 	}
 	return nil
 }

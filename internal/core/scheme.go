@@ -23,8 +23,8 @@ const (
 	EstimateModelID                  = "sso-trade-estimate/v0"
 	GltfModelID                      = "scheme-gltf/v0"
 	// EfficiencyTemperatureCoeffMinPerK 与 Max 是可选效率温度系数的适用范围，单位 1/K。
-	// 0 是常效率。更负的值超出这一早期权衡，不是材料数据。
-	EfficiencyTemperatureCoeffMinPerK = -0.01
+	// 0 是常效率。-0.006 是假定的圆整上界，用来挡住 -0.01 这一档，不是数据表，也不是已接受的科学输入。
+	EfficiencyTemperatureCoeffMinPerK = -0.006
 	EfficiencyTemperatureCoeffMaxPerK = 0
 )
 

@@ -1116,7 +1116,7 @@ func arrayEfficiencyTemperatureCoeffMoved(cmp Comparison) error {
 }
 
 // arrayEfficiencyTemperatureCoeffFactor 确认 other 只提供发电表面的新共同效率温度系数。
-// 单位 1/K，范围 [-0.01, 0]，来源类别必须与初态相同。两翼必须相同。
+// 单位 1/K，范围 [-0.006, 0]，来源类别必须与初态相同。两翼必须相同。
 func arrayEfficiencyTemperatureCoeffFactor(base, other core.Scheme) error {
 	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
 		return fmt.Errorf("没有发电表面，不能只改效率温度系数")

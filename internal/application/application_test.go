@@ -3621,12 +3621,26 @@ func TestArrayEfficiencyTemperatureCoeffChangesGenerationOnly(t *testing.T) {
 	if err := core.Validate(positive); err == nil {
 		t.Fatal("正的温度系数应被拒绝")
 	}
+	edge := other
+	edge.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	edge.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.006
+	edge.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.006
+	if err := core.Validate(edge); err != nil {
+		t.Fatal(err)
+	}
+	former := other
+	former.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
+	former.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.01
+	former.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.01
+	if err := core.Validate(former); err == nil {
+		t.Fatal("-0.01 1/K 不再允许")
+	}
 	steep := other
 	steep.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
 	steep.SolarArrays[0].EfficiencyTemperatureCoeffPerK = -0.02
 	steep.SolarArrays[1].EfficiencyTemperatureCoeffPerK = -0.02
 	if err := core.Validate(steep); err == nil {
-		t.Fatal("超出 [-0.01, 0] 的温度系数应被拒绝")
+		t.Fatal("超出 [-0.006, 0] 的温度系数应被拒绝")
 	}
 	unequal := other
 	unequal.SolarArrays = append([]core.SolarArray(nil), other.SolarArrays...)
@@ -3688,7 +3702,7 @@ func TestArrayEfficiencyTemperatureCoeffChangesGenerationOnly(t *testing.T) {
 		}
 	}
 	text := FormatCompare(cmp)
-	if !strings.Contains(text, "一次电修正") || !strings.Contains(text, "不是 DET") || !strings.Contains(text, "不把修正写成 0 K") {
+	if !strings.Contains(text, "一次电修正") || !strings.Contains(text, "不是 DET") || !strings.Contains(text, "不把修正写成 0 K") || !strings.Contains(text, "偏陡的假定灵敏度") || !strings.Contains(text, "不是可靠的冷况增益") {
 		t.Fatal("对照没有写明一次电修正的边界")
 	}
 	assertWatched(t, cmp)

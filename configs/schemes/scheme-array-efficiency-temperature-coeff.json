@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-array-efficiency-temperature-coeff",
   "name": "效率温度系数",
-  "note": "几何和轨道与方案 A 相同。只把两翼共同的 efficiency_temperature_coeff_per_k 从缺省的 0 改为 -0.005，单位 1/K，来源仍是 assumed。0 是常效率。-0.005 是假定圆整值，用来让方案 A 的发电出现可读差值，不是电池数据表，也不是从文献抄来的数。不是电池 I-V 库，也不是 DET 电压模型。",
+  "note": "几何和轨道与方案 A 相同。只把两翼共同的 efficiency_temperature_coeff_per_k 从缺省的 0 改为 -0.005，单位 1/K，来源仍是 assumed。0 是常效率。-0.005 是偏陡的假定灵敏度，用来让方案 A 的发电出现可读差值，不是 30% 这一类电池的估计，不是电池数据表，也不是从文献抄来的数。300 K 是假定圆整值。线性关系只打算用在 300 K 附近。不是电池 I-V 库，也不是 DET 电压模型。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {

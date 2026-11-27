@@ -40,7 +40,7 @@ func SharedEfficiencyTemperatureCoeff(surfaces []geometry.Surface) (float64, err
 		}
 	}
 	if !umath.Finite(coeff) || coeff < core.EfficiencyTemperatureCoeffMinPerK || coeff > core.EfficiencyTemperatureCoeffMaxPerK {
-		return 0, fmt.Errorf("效率温度系数超出 [-0.01, 0]")
+		return 0, fmt.Errorf("效率温度系数超出 [-0.006, 0]")
 	}
 	return coeff, nil
 }
