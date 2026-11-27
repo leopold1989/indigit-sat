@@ -247,7 +247,8 @@
 - 2026-11-27 从上述官方下载地址取得未修改 PDF。NTRS API 的字段为：`distribution` = PUBLIC，`copyright.determinationType` = GOV_PUBLIC_USE_PERMITTED，`copyright.containsThirdPartyMaterial` = false，出口管制标记为 NO。这些字段是把该讲稿入库的依据。全文入库。PDF 文本层没有另写 “all rights reserved”。
 - SHA-256：`0d788235ec8fb844e1d477b292b4c3c5943adc777c095802479b09ba81c47079`。路径 `references/trade/ntrs-20180007969.pdf`。格式 PDF。6 872 618 字节。检索时间 2026-11-27T03:33:16Z。
 - 这是立方星电源分系统的讲稿，用作早期权衡参考。本登记不摘录功率、降额或电池数字，也不把讲稿中的定义写成方案合同。
-- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。阵列尺寸估算那几页已读，见下条；其余正文未通读。
+- 2026-11-27 读过已入库 PDF 里阵列尺寸估算那几页（讲稿日期 2018-11-09，约第 39–42 页），只当作损耗栈的流程说明。那几页先写太阳常数、电池效率、温度系数、寿命末期、装填和入射角，然后有一组 “MPPT efficiency, line loss, diode etc.”，再往后是 growth margin 与 designers margin。另有一页把 “Battery recharge efficiency, line loss, etc.” 写在蓄电池再充电侧。全文其余页仍未通读。没有把这些百分数抄进求解器、方案或夹具，也没有另造 SHA-256。议题 #61 的第一切片只取阵列送到电源的线损分数，默认 0；不取那一组，不取入射角，不取寿命末期，不取设计裕度，也不改已经存在的充放电效率。
 - 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-024

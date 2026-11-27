@@ -191,6 +191,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := validateIntervalLoad("assumptions.eclipse_load_w", a.EclipseLoadW.Value, a.EclipseLoadW.Unit, a.EclipseLoadW.Source, a.EclipseLoadW.Note); err != nil {
 		return err
 	}
+	if err := lineLossFraction(a.LineLossFraction); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
 }
 
@@ -375,6 +378,13 @@ func requireToken(path, value string) error {
 func unitInterval(path string, v float64) error {
 	if !umath.Finite(v) || v < 0 || v > 1 {
 		return reject(path, "必须在 [0, 1]")
+	}
+	return nil
+}
+
+func lineLossFraction(v float64) error {
+	if !umath.Finite(v) || v < 0 || v >= 1 {
+		return reject("assumptions.line_loss_fraction", "必须在 [0, 1)。0 表示不另计线损")
 	}
 	return nil
 }

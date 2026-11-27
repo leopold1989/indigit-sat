@@ -10,6 +10,34 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 )
 
+func TestLineLossScalesDeliveredAverage(t *testing.T) {
+	base := []geometry.Surface{{
+		Name:           "zenith",
+		Role:           geometry.RoleSolarArray,
+		Area:           1,
+		Normal:         umath.Vec3{Z: -1},
+		CellEfficiency: 1,
+		PackingFactor:  1,
+		GeneratesPower: true,
+	}}
+	off := OrbitAverageWatts(base, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	on := []geometry.Surface{base[0]}
+	on[0].LineLossFraction = 0.05
+	got := OrbitAverageWatts(on, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	want := off * 0.95
+	if got != want {
+		t.Fatalf("线损后的平均 = %g，期望 %g", got, want)
+	}
+	if off == got {
+		t.Fatalf("0.05 没有改变发电")
+	}
+	unequal := []geometry.Surface{on[0], on[0]}
+	unequal[1].LineLossFraction = 0.1
+	if _, err := OrbitAverageWattsN(unequal, environment.Estimate{}, 1000, 4, core.ArrayPointingBodyFixed); err == nil {
+		t.Fatal("两翼线损分数不同却被接受")
+	}
+}
+
 func TestOrbitAverageMatchesCosineIntegral(t *testing.T) {
 	// β=0 时，天顶法向的正余弦在全轨道上的平均是 1/π。这只检验采样，不是发电测量。
 	surfaces := []geometry.Surface{{
