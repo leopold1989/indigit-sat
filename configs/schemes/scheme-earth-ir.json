@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-earth-ir",
   "name": "地球红外通量对照",
-  "note": "轨道、姿态、几何、光学和负载与方案 A 相同。假定地球红外通量 assumptions.earth_ir_w_m2 从 230 W/m2 改为 10 W/m2，来源仍是 assumed。本体和帆板红外发射计入单节点包络之后，原先的 100 W/m2 在方案 A 上两端绝对差都不到 1 K，不再发表。10 W/m2 仍是 assumed，不是测量。这一通量已经缩放进稳态包络里各面的地球红外吸收，吸收项还乘该面的红外发射率和朝向天底的分量。供 compare-factor 以方案 A 为初态只改这一项。命名工况里的 100 W/m2 与 300 W/m2 不改。不是视角系数库，也不是多节点热网络。",
+  "note": "轨道、姿态、几何、光学和负载与方案 A 相同。假定地球红外通量 assumptions.earth_ir_w_m2 从 230 W/m2 改为 100 W/m2，来源仍是 assumed。拆成两个稳态节点之后，100 W/m2 在方案 A 的本体节点两端绝对差都至少 1 K，所以发表对照回到 100 W/m2。此前单节点包络上 100 W/m2 不到 1 K，才改用 10 W/m2；那一包络已经不再使用。100 W/m2 仍是 assumed，不是测量。这一通量进入有天底分量的面所在节点，默认 body_fixed 下进入本体节点，不进入帆板节点。供 compare-factor 以方案 A 为初态只改这一项。命名工况里的 100 W/m2 与 300 W/m2 不改。不是视角系数库，也不是多节点热网络。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
@@ -39,7 +39,7 @@
     "solar_constant_w_m2": {"value": 1361, "unit": "W/m2", "source": "assumed"},
     "solar_declination_rad": {"value": 0, "unit": "rad", "source": "assumed"},
     "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
-    "earth_ir_w_m2": {"value": 10, "unit": "W/m2", "source": "assumed"},
+    "earth_ir_w_m2": {"value": 100, "unit": "W/m2", "source": "assumed"},
     "sunlit_load_w": {
       "value": 30,
       "unit": "W",

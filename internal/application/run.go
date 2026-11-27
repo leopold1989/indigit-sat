@@ -124,11 +124,11 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	env, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
+	nodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
 	if err != nil {
 		return Result{}, err
 	}
-	fineEnv, err := thermal.SteadyEnvelopeN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing)
+	fineNodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing)
 	if err != nil {
 		return Result{}, err
 	}
@@ -145,14 +145,18 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		return Result{}, fmt.Errorf("估算没有得到有限数")
 	}
 	book, err := ledger.Compose(ledger.Inputs{
-		SunlitFraction:         est.SunlitFraction,
-		EclipseDurationS:       eclipseDuration,
-		ArrayGenerationW:       generated,
-		BusLoadW:               load,
-		TemperatureLowK:        env.LowK,
-		TemperatureHighK:       env.HighK,
-		TemperatureLowPresent:  env.LowPresent,
-		TemperatureHighPresent: env.HighPresent,
+		SunlitFraction:              est.SunlitFraction,
+		EclipseDurationS:            eclipseDuration,
+		ArrayGenerationW:            generated,
+		BusLoadW:                    load,
+		BodyTemperatureLowK:         nodes.Body.LowK,
+		BodyTemperatureHighK:        nodes.Body.HighK,
+		BodyTemperatureLowPresent:   nodes.Body.LowPresent,
+		BodyTemperatureHighPresent:  nodes.Body.HighPresent,
+		ArrayTemperatureLowK:        nodes.Array.LowK,
+		ArrayTemperatureHighK:       nodes.Array.HighK,
+		ArrayTemperatureLowPresent:  nodes.Array.LowPresent,
+		ArrayTemperatureHighPresent: nodes.Array.HighPresent,
 	})
 	if err != nil {
 		return Result{}, err
@@ -172,7 +176,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if !umath.Finite(fineMargin) {
 		return Result{}, fmt.Errorf("细化后的功率裕度不是有限数")
 	}
-	refinement, err := refinementRows(baseGrid.Count, fineN, baseEclipse, fineEclipse, generated, fineGenerated, book.PowerTotalW, fineMargin, env, fineEnv)
+	refinement, err := refinementRows(baseGrid.Count, fineN, baseEclipse, fineEclipse, generated, fineGenerated, book.PowerTotalW, fineMargin, nodes, fineNodes)
 	if err != nil {
 		return Result{}, err
 	}
@@ -187,8 +191,10 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "illumination_sunlit_fraction", Unit: "1", Marking: core.OutputMarkingSimulated, Value: est.SunlitFraction, Present: true},
 		{Name: "eclipse_duration_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: eclipseDuration, Present: true},
 		{Name: "power_margin_w", Unit: "W", Marking: core.OutputMarkingSimulated, Value: book.PowerTotalW, Present: true},
-		{Name: "temperature_envelope_low_k", Unit: "K", Marking: core.OutputMarkingSimulated, Value: env.LowK, Present: env.LowPresent},
-		{Name: "temperature_envelope_high_k", Unit: "K", Marking: core.OutputMarkingSimulated, Value: env.HighK, Present: env.HighPresent},
+		{Name: ledger.NameBodyTemperatureLow, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Body.LowK, Present: nodes.Body.LowPresent},
+		{Name: ledger.NameBodyTemperatureHigh, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Body.HighK, Present: nodes.Body.HighPresent},
+		{Name: ledger.NameArrayTemperatureLow, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Array.LowK, Present: nodes.Array.LowPresent},
+		{Name: ledger.NameArrayTemperatureHigh, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Array.HighK, Present: nodes.Array.HighPresent},
 	}
 	auxiliary := []Marked{
 		{Name: "orbit_period_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: est.PeriodS, Present: true},
@@ -220,7 +226,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		pointNote + "来源类别是 " + s.Assumptions.ArrayPointing.Source + "。",
 		verdictNote,
 	}
-	if !env.LowPresent || !env.HighPresent {
+	if !nodes.Body.LowPresent || !nodes.Body.HighPresent || !nodes.Array.LowPresent || !nodes.Array.HighPresent {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
 	return Result{
@@ -294,7 +300,7 @@ func domains() ([]DomainLine, error) {
 	return lines, nil
 }
 
-func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineGenerated, margin, fineMargin float64, env, fine thermal.Envelope) ([]RefinementRow, error) {
+func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineGenerated, margin, fineMargin float64, nodes, fine thermal.Nodes) ([]RefinementRow, error) {
 	rows := make([]RefinementRow, 0, 5)
 	add := func(name, unit string, base, fine float64, basePresent, finePresent bool) error {
 		row, err := refine(name, unit, baseN, fineN, base, fine, basePresent, finePresent)
@@ -313,10 +319,16 @@ func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineG
 	if err := add("power_margin_w", "W", margin, fineMargin, true, true); err != nil {
 		return nil, err
 	}
-	if err := add("temperature_envelope_low_k", "K", env.LowK, fine.LowK, env.LowPresent, fine.LowPresent); err != nil {
+	if err := add(ledger.NameBodyTemperatureLow, "K", nodes.Body.LowK, fine.Body.LowK, nodes.Body.LowPresent, fine.Body.LowPresent); err != nil {
 		return nil, err
 	}
-	if err := add("temperature_envelope_high_k", "K", env.HighK, fine.HighK, env.HighPresent, fine.HighPresent); err != nil {
+	if err := add(ledger.NameBodyTemperatureHigh, "K", nodes.Body.HighK, fine.Body.HighK, nodes.Body.HighPresent, fine.Body.HighPresent); err != nil {
+		return nil, err
+	}
+	if err := add(ledger.NameArrayTemperatureLow, "K", nodes.Array.LowK, fine.Array.LowK, nodes.Array.LowPresent, fine.Array.LowPresent); err != nil {
+		return nil, err
+	}
+	if err := add(ledger.NameArrayTemperatureHigh, "K", nodes.Array.HighK, fine.Array.HighK, nodes.Array.HighPresent, fine.Array.HighPresent); err != nil {
 		return nil, err
 	}
 	return rows, nil

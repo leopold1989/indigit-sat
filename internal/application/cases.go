@@ -7,6 +7,7 @@ import (
 
 	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
+	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
 const (
@@ -160,9 +161,9 @@ func namedCaseNotes(spec AnalysisCase, existing []string) []string {
 func publishCase(spec AnalysisCase, base, derived core.Scheme, cmp Comparison) error {
 	switch spec.ID {
 	case CaseHottest:
-		return requireTemperatureDirection(spec.ID, cmp, 1)
+		return requireTemperatureDirection(spec.ID, cmp, 1, ledger.TemperatureNames())
 	case CaseColdest:
-		return requireTemperatureDirection(spec.ID, cmp, -1)
+		return requireTemperatureDirection(spec.ID, cmp, -1, ledger.TemperatureNames())
 	case CaseUnpowered:
 		return requireUnpowered(base, derived, cmp)
 	default:
@@ -170,8 +171,8 @@ func publishCase(spec AnalysisCase, base, derived core.Scheme, cmp Comparison) e
 	}
 }
 
-func requireTemperatureDirection(id string, cmp Comparison, sign int) error {
-	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+func requireTemperatureDirection(id string, cmp Comparison, sign int, names []string) error {
+	for _, name := range names {
 		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
 		if !ok {
 			return fmt.Errorf("工况 %s 的 %s 没有可发表的差值", id, name)
@@ -213,8 +214,20 @@ func requireUnpowered(base, derived core.Scheme, cmp Comparison) error {
 	if !slices.Equal(cmp.Changed, want) {
 		return fmt.Errorf("整轨断电只能改日照负载和地影负载，得到 %s", cmp.Changed)
 	}
-	if err := requireTemperatureDirection(CaseUnpowered, cmp, -1); err != nil {
+	if err := requireTemperatureDirection(CaseUnpowered, cmp, -1, ledger.BodyTemperatureNames()); err != nil {
 		return err
+	}
+	for _, name := range ledger.ArrayTemperatureNames() {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found {
+			return fmt.Errorf("整轨断电缺少 %s", name)
+		}
+		if !view.aPresent && !view.bPresent {
+			continue
+		}
+		if !view.diffPresent || view.diff != 0 {
+			return fmt.Errorf("整轨断电不应改动 %s", name)
+		}
 	}
 	return nil
 }

@@ -19,32 +19,36 @@ func TestRadiatorBalanceUsesStefanBoltzmann(t *testing.T) {
 		Normal:       umath.Vec3{Y: 1},
 		IREmissivity: 1,
 	}}
-	env := SteadyEnvelope(surfaces, environment.Estimate{}, 0, 0, 0, 100, core.ArrayPointingBodyFixed)
+	nodes := SteadyNodes(surfaces, environment.Estimate{}, 0, 0, 0, 100, core.ArrayPointingBodyFixed)
 	want := math.Pow(100/stefanBoltzmann, 0.25)
+	env := nodes.Body
 	if !env.LowPresent || !env.HighPresent {
-		t.Fatal("恒定热流应给出温度")
+		t.Fatal("恒定热流应给出本体节点温度")
 	}
 	if math.Abs(env.LowK-want) > 1e-6 || math.Abs(env.HighK-want) > 1e-6 {
-		t.Fatalf("温度 %g %g，公式值 %g", env.LowK, env.HighK, want)
+		t.Fatalf("本体温度 %g %g，公式值 %g", env.LowK, env.HighK, want)
+	}
+	if nodes.Array.LowPresent || nodes.Array.HighPresent {
+		t.Fatal("没有帆板时帆板节点应保持缺失")
 	}
 }
 
 func TestDoublingRadiatorAreaLowersTheBalance(t *testing.T) {
 	// 只有负载时，面积加倍使平衡温度按 2^(-1/4) 下降。这不是热真空试验。
-	base := SteadyEnvelope([]geometry.Surface{{
+	base := SteadyNodes([]geometry.Surface{{
 		Name:         "rad",
 		Role:         geometry.RoleRadiator,
 		Area:         0.2,
 		Normal:       umath.Vec3{Z: -1},
 		IREmissivity: 0.85,
-	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
-	wide := SteadyEnvelope([]geometry.Surface{{
+	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed).Body
+	wide := SteadyNodes([]geometry.Surface{{
 		Name:         "rad",
 		Role:         geometry.RoleRadiator,
 		Area:         0.4,
 		Normal:       umath.Vec3{Z: -1},
 		IREmissivity: 0.85,
-	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
+	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed).Body
 	if !base.LowPresent || !wide.LowPresent {
 		t.Fatal("恒定负载应给出温度")
 	}
@@ -60,13 +64,13 @@ func TestDoublingRadiatorAreaLowersTheBalance(t *testing.T) {
 func TestEmissivityEntersRejectionAndEarthInfrared(t *testing.T) {
 	// 天顶法向的天底分量为 0，地球红外吸收不随发射率改变，温度只随热辐射项变化。
 	zenith := func(eps float64) Envelope {
-		return SteadyEnvelope([]geometry.Surface{{
+		return SteadyNodes([]geometry.Surface{{
 			Name:         "rad",
 			Role:         geometry.RoleRadiator,
 			Area:         0.2,
 			Normal:       umath.Vec3{Z: -1},
 			IREmissivity: eps,
-		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed).Body
 	}
 	highEps := zenith(0.85)
 	lowEps := zenith(0.5)
@@ -79,13 +83,13 @@ func TestEmissivityEntersRejectionAndEarthInfrared(t *testing.T) {
 	}
 	// 朝向天底时，同一发射率还乘进地球红外吸收。净温度不是只改热辐射的那个比例。
 	nadir := func(eps float64) Envelope {
-		return SteadyEnvelope([]geometry.Surface{{
+		return SteadyNodes([]geometry.Surface{{
 			Name:         "rad",
 			Role:         geometry.RoleRadiator,
 			Area:         0.2,
 			Normal:       umath.Vec3{Z: 1},
 			IREmissivity: eps,
-		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+		}}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed).Body
 	}
 	nadirHigh := nadir(0.85)
 	nadirLow := nadir(0.5)
@@ -116,32 +120,35 @@ func TestGeneratingSurfaceSolarAbsorptanceScalesTheExistingResidual(t *testing.T
 	}
 	balance := func(alpha float64) float64 {
 		coeff := alpha*(1-0.3)*0.9 + 0.4*(1-0.9)
-		q := 30 + 1361*0.12*coeff
-		// 散热面与帆板都按已有平面面积发射。这个样本没有本体面。
-		epsA := 0.2*0.85 + 0.12*0.85
+		q := 1361 * 0.12 * coeff
+		epsA := 0.12 * 0.85
 		return math.Pow(q/(stefanBoltzmann*epsA), 0.25)
 	}
-	high, err := SteadyEnvelopeN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	high, err := SteadyNodesN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	low, err := SteadyEnvelopeN([]geometry.Surface{array(0.6), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	low, err := SteadyNodesN([]geometry.Surface{array(0.6), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantHigh := balance(0.92)
 	wantLow := balance(0.6)
-	if !high.LowPresent || !low.LowPresent {
-		t.Fatalf("吸收率 0.92 与 0.6 都应给出温度: %+v %+v", high, low)
+	if !high.Array.LowPresent || !low.Array.LowPresent {
+		t.Fatalf("吸收率 0.92 与 0.6 都应给出帆板温度: %+v %+v", high.Array, low.Array)
 	}
-	if math.Abs(high.LowK-wantHigh) > 1e-6 || math.Abs(high.HighK-wantHigh) > 1e-6 {
-		t.Fatalf("0.92 的温度 %g %g，拆分公式 %g", high.LowK, high.HighK, wantHigh)
+	if math.Abs(high.Array.LowK-wantHigh) > 1e-6 || math.Abs(high.Array.HighK-wantHigh) > 1e-6 {
+		t.Fatalf("0.92 的帆板温度 %g %g，拆分公式 %g", high.Array.LowK, high.Array.HighK, wantHigh)
 	}
-	if math.Abs(low.LowK-wantLow) > 1e-6 || math.Abs(low.HighK-wantLow) > 1e-6 {
-		t.Fatalf("0.6 的温度 %g %g，拆分公式 %g", low.LowK, low.HighK, wantLow)
+	if math.Abs(low.Array.LowK-wantLow) > 1e-6 || math.Abs(low.Array.HighK-wantLow) > 1e-6 {
+		t.Fatalf("0.6 的帆板温度 %g %g，拆分公式 %g", low.Array.LowK, low.Array.HighK, wantLow)
 	}
-	if high.LowK-low.LowK < 1 {
-		t.Fatalf("降低帆板太阳吸收率没有让温度下降至少 1 K: %g -> %g", high.LowK, low.LowK)
+	if high.Array.LowK-low.Array.LowK < 1 {
+		t.Fatalf("降低帆板太阳吸收率没有让帆板温度下降至少 1 K: %g -> %g", high.Array.LowK, low.Array.LowK)
+	}
+	bodyWant := math.Pow(30/(stefanBoltzmann*0.2*0.85), 0.25)
+	if !high.Body.LowPresent || math.Abs(high.Body.LowK-bodyWant) > 1e-6 || math.Abs(low.Body.LowK-bodyWant) > 1e-6 {
+		t.Fatalf("帆板吸收率不应改变本体节点: %g %g，公式 %g", high.Body.LowK, low.Body.LowK, bodyWant)
 	}
 }
 
@@ -166,15 +173,19 @@ func TestGeneratingSurfaceAlbedoStaysWholeFace(t *testing.T) {
 	if math.Abs(albedo-splitAlbedo) < 1e-6 {
 		t.Fatal("这个样本应能区分整面反照和拆分反照")
 	}
-	q := 30 + direct + albedo + earth
-	epsA := 0.2*0.85 + 0.12*0.85
+	q := direct + albedo + earth
+	epsA := 0.12 * 0.85
 	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
-	env, err := SteadyEnvelopeN([]geometry.Surface{array, radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !env.LowPresent || math.Abs(env.LowK-want) > 1e-6 || math.Abs(env.HighK-want) > 1e-6 {
-		t.Fatalf("温度 %g %g，整面反照公式 %g", env.LowK, env.HighK, want)
+	if !nodes.Array.LowPresent || math.Abs(nodes.Array.LowK-want) > 1e-6 || math.Abs(nodes.Array.HighK-want) > 1e-6 {
+		t.Fatalf("帆板温度 %g %g，整面反照公式 %g", nodes.Array.LowK, nodes.Array.HighK, want)
+	}
+	bodyWant := math.Pow(30/(stefanBoltzmann*0.2*0.85), 0.25)
+	if !nodes.Body.LowPresent || math.Abs(nodes.Body.LowK-bodyWant) > 1e-6 {
+		t.Fatalf("本体温度 %g，负载公式 %g", nodes.Body.LowK, bodyWant)
 	}
 }
 
@@ -194,33 +205,33 @@ func TestLowCellAbsorptanceIsNotClampedToZero(t *testing.T) {
 	if 0.2-0.9*1 >= 0 || coeff <= 0 {
 		t.Fatal("这个样本应落在旧钳制区，并且新系数为正")
 	}
-	q := 30 + 1361*0.12*coeff
-	epsA := 0.2*0.85 + 0.12*0.85
+	q := 1361 * 0.12 * coeff
+	epsA := 0.12 * 0.85
 	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
-	clamped := math.Pow(30/(stefanBoltzmann*epsA), 0.25)
-	env, err := SteadyEnvelopeN([]geometry.Surface{array, radiator}, est, 1361, 0, 0, 30, 1, core.ArrayPointingBodyFixed)
+	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0, 0, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !env.LowPresent || math.Abs(env.LowK-want) > 1e-6 {
-		t.Fatalf("温度 %g，未钳制公式 %g", env.LowK, want)
+	if !nodes.Array.LowPresent || math.Abs(nodes.Array.LowK-want) > 1e-6 {
+		t.Fatalf("帆板温度 %g，未钳制公式 %g", nodes.Array.LowK, want)
 	}
-	if math.Abs(env.LowK-clamped) < 1e-3 {
-		t.Fatalf("温度 %g 仍像钳成 0 的残差", env.LowK)
+	bodyWant := math.Pow(30/(stefanBoltzmann*0.2*0.85), 0.25)
+	if !nodes.Body.LowPresent || math.Abs(nodes.Body.LowK-bodyWant) > 1e-6 {
+		t.Fatalf("本体温度 %g，负载公式 %g", nodes.Body.LowK, bodyWant)
 	}
 }
 
 func TestMissingEmittingAreaStaysMissing(t *testing.T) {
-	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
-	if env.LowPresent || env.HighPresent {
-		t.Fatal("没有发射面时温度应保持缺失")
+	nodes := SteadyNodes(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
+	if nodes.Body.LowPresent || nodes.Body.HighPresent || nodes.Array.LowPresent || nodes.Array.HighPresent {
+		t.Fatal("没有发射面时两个节点都应保持缺失")
 	}
-	occluded := SteadyEnvelope([]geometry.Surface{{
+	occluded := SteadyNodes([]geometry.Surface{{
 		Name: "-Z", Role: geometry.RoleBody, Area: 0.02,
 		Normal: umath.Vec3{Z: -1}, IREmissivity: 0.8, ThermalRole: core.ThermalOccluded,
 	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
-	if occluded.LowPresent || occluded.HighPresent {
-		t.Fatal("只有遮挡本体面时温度应保持缺失")
+	if occluded.Body.LowPresent || occluded.Body.HighPresent || occluded.Array.LowPresent || occluded.Array.HighPresent {
+		t.Fatal("只有遮挡本体面时两个节点都应保持缺失")
 	}
 }
 
@@ -245,20 +256,26 @@ func TestExposedBodyAndArrayRejectHeat(t *testing.T) {
 		Name: "-Z", Role: geometry.RoleBody, Area: 0.02,
 		Normal: umath.Vec3{Z: -1}, IREmissivity: 0.8, ThermalRole: core.ThermalOccluded,
 	}
-	epsA := 0.2*0.85 + 0.12*0.85 + 0.06*0.8
-	want := math.Pow(30/(stefanBoltzmann*epsA), 0.25)
-	env := SteadyEnvelope([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
-	if !env.LowPresent || math.Abs(env.LowK-want) > 1e-6 || math.Abs(env.HighK-want) > 1e-6 {
-		t.Fatalf("温度 %g %g，含本体和帆板的公式 %g", env.LowK, env.HighK, want)
+	bodyEps := 0.2*0.85 + 0.06*0.8
+	want := math.Pow(30/(stefanBoltzmann*bodyEps), 0.25)
+	nodes := SteadyNodes([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if !nodes.Body.LowPresent || math.Abs(nodes.Body.LowK-want) > 1e-6 || math.Abs(nodes.Body.HighK-want) > 1e-6 {
+		t.Fatalf("本体温度 %g %g，含暴露本体面的公式 %g", nodes.Body.LowK, nodes.Body.HighK, want)
 	}
-	radiatorOnly := SteadyEnvelope([]geometry.Surface{radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
-	if !radiatorOnly.LowPresent || env.LowK >= radiatorOnly.LowK-1 {
-		t.Fatalf("加入本体和帆板发射后温度没有下降至少 1 K: %g -> %g", radiatorOnly.LowK, env.LowK)
+	if nodes.Array.LowPresent || nodes.Array.HighPresent {
+		t.Fatal("没有外热流时帆板节点应保持缺失，不写成 0 K")
 	}
-	// 只改遮挡面的发射率，εA 不变。
+	radiatorOnly := SteadyNodes([]geometry.Surface{radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	withArray := SteadyNodes([]geometry.Surface{array, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if !radiatorOnly.Body.LowPresent || math.Abs(withArray.Body.LowK-radiatorOnly.Body.LowK) > 1e-9 {
+		t.Fatalf("帆板发射改变了本体节点: %g -> %g", radiatorOnly.Body.LowK, withArray.Body.LowK)
+	}
+	if nodes.Body.LowK >= radiatorOnly.Body.LowK-1 {
+		t.Fatalf("加入暴露本体面发射后本体温度没有下降至少 1 K: %g -> %g", radiatorOnly.Body.LowK, nodes.Body.LowK)
+	}
 	occluded.IREmissivity = 0.2
-	same := SteadyEnvelope([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
-	if math.Abs(same.LowK-env.LowK) > 1e-9 {
-		t.Fatalf("遮挡面发射率改变了温度: %g -> %g", env.LowK, same.LowK)
+	same := SteadyNodes([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if math.Abs(same.Body.LowK-nodes.Body.LowK) > 1e-9 {
+		t.Fatalf("遮挡面发射率改变了本体温度: %g -> %g", nodes.Body.LowK, same.Body.LowK)
 	}
 }

@@ -6,8 +6,10 @@ const QUANTITY_LABELS: Record<string, string> = {
   illumination_sunlit_fraction: "光照",
   eclipse_duration_s: "地影",
   power_margin_w: "功率裕度",
-  temperature_envelope_low_k: "温度包络低值",
-  temperature_envelope_high_k: "温度包络高值",
+  body_temperature_envelope_low_k: "本体节点温度包络低值",
+  body_temperature_envelope_high_k: "本体节点温度包络高值",
+  array_temperature_envelope_low_k: "帆板节点温度包络低值",
+  array_temperature_envelope_high_k: "帆板节点温度包络高值",
   orbit_period_s: "轨道周期",
   inclination_rad: "倾角",
   beta_rad: "β",
@@ -46,8 +48,10 @@ export const SIMULATED_QUANTITIES = [
   "illumination_sunlit_fraction",
   "eclipse_duration_s",
   "power_margin_w",
-  "temperature_envelope_low_k",
-  "temperature_envelope_high_k",
+  "body_temperature_envelope_low_k",
+  "body_temperature_envelope_high_k",
+  "array_temperature_envelope_low_k",
+  "array_temperature_envelope_high_k",
 ] as const;
 
 export const DISPLAY_FIXTURE_NOTICE =

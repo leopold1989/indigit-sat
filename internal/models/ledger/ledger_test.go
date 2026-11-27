@@ -7,14 +7,18 @@ import (
 
 func TestComposeSumsPortsOnce(t *testing.T) {
 	got, err := Compose(Inputs{
-		SunlitFraction:         0.75,
-		EclipseDurationS:       1500,
-		ArrayGenerationW:       10,
-		BusLoadW:               4,
-		TemperatureLowK:        250,
-		TemperatureHighK:       300,
-		TemperatureLowPresent:  true,
-		TemperatureHighPresent: true,
+		SunlitFraction:              0.75,
+		EclipseDurationS:            1500,
+		ArrayGenerationW:            10,
+		BusLoadW:                    4,
+		BodyTemperatureLowK:         250,
+		BodyTemperatureHighK:        300,
+		BodyTemperatureLowPresent:   true,
+		BodyTemperatureHighPresent:  true,
+		ArrayTemperatureLowK:        280,
+		ArrayTemperatureHighK:       290,
+		ArrayTemperatureLowPresent:  true,
+		ArrayTemperatureHighPresent: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,9 +75,13 @@ func TestMissingTemperatureStaysOutOfThePowerTotal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	low := must(t, got, "temperature_envelope_low_k")
-	if low.Present || low.Unit != "K" || low.Sign != SignNotInPowerTotal {
-		t.Fatalf("缺温度 = %+v", low)
+	low := must(t, got, NameBodyTemperatureLow)
+	if low.Present || low.Unit != "K" || low.Sign != SignNotInPowerTotal || low.Owner != OwnerBodyNode {
+		t.Fatalf("缺本体温度 = %+v", low)
+	}
+	arrayLow := must(t, got, NameArrayTemperatureLow)
+	if arrayLow.Present || arrayLow.Owner != OwnerArrayNode {
+		t.Fatalf("缺帆板温度 = %+v", arrayLow)
 	}
 	if math.Abs(got.PowerTotalW) > 1e-12 {
 		t.Fatalf("合计 = %g", got.PowerTotalW)

@@ -176,7 +176,7 @@ type SolarArray struct {
 	Source                    string     `json:"source"`
 }
 
-// Radiator 是散热面。它的发射率面积进入单节点包络，本体暴露面和帆板也进入。不是有限元网格。
+// Radiator 是散热面。它的发射率面积进入本体节点，暴露本体面也进入本体节点，帆板进入帆板节点。不是有限元网格。
 type Radiator struct {
 	Name             string     `json:"name"`
 	LengthUnit       string     `json:"length_unit"`

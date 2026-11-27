@@ -110,7 +110,7 @@ expect(parsed.ledger.every((row) => row.marking === "simulated"), "账本有一�
 expect(parsed.ledger.every((row) => row.unit !== "J"), "账本含有焦耳项");
 expect(parsed.ledger.some((row) => row.name === "illumination_sunlit_fraction" && row.role === "context" && row.sign === "not_in_power_total" && row.unit === "1"), "光照没有作为背景量留在账本里");
 expect(parsed.ledger.some((row) => row.name === "eclipse_duration_s" && row.unit === "s" && row.sign === "not_in_power_total"), "地影没有留在账本里");
-expect(parsed.ledger.some((row) => row.name === "temperature_envelope_low_k" && row.role === "thermal" && row.unit === "K"), "温度低值没有留在账本里");
+expect(parsed.ledger.some((row) => row.name === "body_temperature_envelope_low_k" && row.role === "thermal" && row.unit === "K"), "温度低值没有留在账本里");
 const eclipseNames = ["eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"];
 for (const name of eclipseNames) {
   const row = parsed.eclipseEnergy.find((item) => item.name === name);
@@ -123,7 +123,7 @@ expect(eclipseGen?.schemeA.raw === "0.000000" && eclipseGen.schemeB.raw === "0.0
 expect(parsed.eclipseVerdictA === "carries" && parsed.eclipseVerdictB === "deficit", "主对照的地影结论不对");
 const powerDomain = parsed.domains.find((item) => item.model === "power");
 expect(powerDomain?.text.includes("not restated as joules") === true, "电源适用域仍把瓦特写成了焦耳");
-expect(parsed.refinement.some((row) => row.name === "temperature_envelope_low_k" && row.baseSamples === "360" && row.fineSamples === "720"), "温度细化没有使用 360 和 720");
+expect(parsed.refinement.some((row) => row.name === "body_temperature_envelope_low_k" && row.baseSamples === "360" && row.fineSamples === "720"), "温度细化没有使用 360 和 720");
 
 const altitudeText = readFileSync(join(fixtures, "compare-altitude.txt"), "utf8");
 const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
@@ -275,19 +275,19 @@ expect(batteryUsableFractionOnly.derivedFactor === "battery_usable_fraction" && 
 expect(batteryUsableFractionOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "可用比例单因素没有使用主对照的同一组样本时刻");
 expect(batteryUsableFractionOnly.scientificStatus === "unverified" && batteryUsableFractionOnly.outputMarking === "simulated", "可用比例对照的标记不对");
 expect(batteryUsableFractionOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "可用比例账本不是纯瓦特账");
-expect(batteryUsableFractionOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j", "可用比例里不变的量没有按命令行列出");
+expect(batteryUsableFractionOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j", "可用比例里不变的量没有按命令行列出");
 const usableFractionGeneration = batteryUsableFractionOnly.ledger.find((item) => item.name === "array_generation_w");
 const usableFractionMargin = batteryUsableFractionOnly.ledger.find((item) => item.name === "power_margin_w");
-const usableFractionLow = batteryUsableFractionOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const usableFractionHigh = batteryUsableFractionOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const usableFractionLow = batteryUsableFractionOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const usableFractionHigh = batteryUsableFractionOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
 const usableFractionLoad = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
 const usableFractionGen = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_generation_energy_j");
 const usableFractionUsable = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "battery_usable_energy_j");
 const usableFractionEnergyMargin = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
 expect(usableFractionGeneration?.schemeA.raw === "10.774676" && usableFractionGeneration.schemeB.raw === "10.774676" && usableFractionGeneration.difference.raw === "0.000000", "可用比例改变了发电");
 expect(usableFractionMargin?.schemeA.raw === "-19.225324" && usableFractionMargin.schemeB.raw === "-19.225324" && usableFractionMargin.difference.raw === "0.000000", "可用比例改变了功率裕度");
-expect(usableFractionLow?.schemeA.raw === "182.622705" && usableFractionLow.difference.raw === "0.000000" && usableFractionLow.marking === "simulated", "可用比例改变了温度低值");
-expect(usableFractionHigh?.schemeA.raw === "263.246147" && usableFractionHigh.difference.raw === "0.000000" && usableFractionHigh.marking === "simulated", "可用比例改变了温度高值");
+expect(usableFractionLow?.schemeA.raw === "205.973620" && usableFractionLow.difference.raw === "0.000000" && usableFractionLow.marking === "simulated", "可用比例改变了温度低值");
+expect(usableFractionHigh?.schemeA.raw === "275.017099" && usableFractionHigh.difference.raw === "0.000000" && usableFractionHigh.marking === "simulated", "可用比例改变了温度高值");
 expect(usableFractionLoad?.schemeA.raw === "61877.410238" && usableFractionLoad.difference.raw === "0.000000" && usableFractionGen?.schemeA.raw === "0.000000" && usableFractionGen.difference.raw === "0.000000", "可用比例改变了地影抽取或发电");
 expect(usableFractionUsable?.schemeA.raw === "43200.000000" && usableFractionUsable.schemeB.raw === "27000.000000" && usableFractionUsable.difference.raw === "-16200.000000" && usableFractionUsable.marking === "simulated", "可用能量没有出现命令行给出的差值");
 expect(usableFractionEnergyMargin?.schemeA.raw === "-18677.410238" && usableFractionEnergyMargin.schemeB.raw === "-34877.410238" && usableFractionEnergyMargin.difference.raw === "-16200.000000" && usableFractionEnergyMargin.marking === "simulated", "地影能量余量没有出现命令行给出的差值");
@@ -308,19 +308,19 @@ expect(batteryChargeDischargeEfficiencyOnly.derivedFactor === "battery_charge_di
 expect(batteryChargeDischargeEfficiencyOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "充放电效率单因素没有使用主对照的同一组样本时刻");
 expect(batteryChargeDischargeEfficiencyOnly.scientificStatus === "unverified" && batteryChargeDischargeEfficiencyOnly.outputMarking === "simulated", "充放电效率对照的标记不对");
 expect(batteryChargeDischargeEfficiencyOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "充放电效率账本不是纯瓦特账");
-expect(batteryChargeDischargeEfficiencyOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j", "充放电效率里不变的量没有按命令行列出");
+expect(batteryChargeDischargeEfficiencyOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j", "充放电效率里不变的量没有按命令行列出");
 const efficiencyGeneration = batteryChargeDischargeEfficiencyOnly.ledger.find((item) => item.name === "array_generation_w");
 const efficiencyMargin = batteryChargeDischargeEfficiencyOnly.ledger.find((item) => item.name === "power_margin_w");
-const efficiencyLow = batteryChargeDischargeEfficiencyOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const efficiencyHigh = batteryChargeDischargeEfficiencyOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const efficiencyLow = batteryChargeDischargeEfficiencyOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const efficiencyHigh = batteryChargeDischargeEfficiencyOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
 const efficiencyLoad = batteryChargeDischargeEfficiencyOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
 const efficiencyGen = batteryChargeDischargeEfficiencyOnly.eclipseEnergy.find((item) => item.name === "eclipse_generation_energy_j");
 const efficiencyUsable = batteryChargeDischargeEfficiencyOnly.eclipseEnergy.find((item) => item.name === "battery_usable_energy_j");
 const efficiencyEnergyMargin = batteryChargeDischargeEfficiencyOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
 expect(efficiencyGeneration?.schemeA.raw === "43.728951" && efficiencyGeneration.schemeB.raw === "43.728951" && efficiencyGeneration.difference.raw === "0.000000", "充放电效率改变了发电");
 expect(efficiencyMargin?.schemeA.raw === "13.728951" && efficiencyMargin.schemeB.raw === "13.728951" && efficiencyMargin.difference.raw === "0.000000", "充放电效率改变了功率裕度");
-expect(efficiencyLow?.schemeA.raw === "277.816568" && efficiencyLow.difference.raw === "0.000000" && efficiencyLow.marking === "simulated", "充放电效率改变了温度低值");
-expect(efficiencyHigh?.schemeA.raw === "279.991060" && efficiencyHigh.difference.raw === "0.000000" && efficiencyHigh.marking === "simulated", "充放电效率改变了温度高值");
+expect(efficiencyLow?.schemeA.raw === "255.729250" && efficiencyLow.difference.raw === "0.000000" && efficiencyLow.marking === "simulated", "充放电效率改变了温度低值");
+expect(efficiencyHigh?.schemeA.raw === "260.176601" && efficiencyHigh.difference.raw === "0.000000" && efficiencyHigh.marking === "simulated", "充放电效率改变了温度高值");
 expect(efficiencyLoad?.schemeA.raw === "0.000000" && efficiencyLoad.difference.raw === "0.000000" && efficiencyGen?.schemeA.raw === "0.000000" && efficiencyGen.difference.raw === "0.000000", "充放电效率改变了地影抽取或发电");
 expect(efficiencyUsable?.schemeA.raw === "43200.000000" && efficiencyUsable.schemeB.raw === "34560.000000" && efficiencyUsable.difference.raw === "-8640.000000" && efficiencyUsable.marking === "simulated", "充放电效率没有让可用能量出现命令行给出的差值");
 expect(efficiencyEnergyMargin?.schemeA.raw === "43200.000000" && efficiencyEnergyMargin.schemeB.raw === "34560.000000" && efficiencyEnergyMargin.difference.raw === "-8640.000000" && efficiencyEnergyMargin.marking === "simulated", "充放电效率没有让地影能量余量出现命令行给出的差值");
@@ -341,24 +341,24 @@ expect(radiatorOnly.derivedFactor === "radiator_area" && radiatorOnly.derivedBas
 expect(radiatorOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "散热面积单因素没有使用主对照的同一组样本时刻");
 expect(radiatorOnly.scientificStatus === "unverified" && radiatorOnly.outputMarking === "simulated", "散热面积对照的标记不对");
 expect(radiatorOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "散热面积账本不是纯瓦特或温度账");
-expect(radiatorOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "不变的量没有按命令行列出");
-const radiatorLow = radiatorOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const radiatorHigh = radiatorOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(radiatorLow?.marking === "simulated" && radiatorLow.unit === "K" && radiatorLow.difference.raw === "-18.547748", "温度低值没有出现命令行给出的差值");
-expect(radiatorHigh?.marking === "simulated" && radiatorHigh.unit === "K" && radiatorHigh.difference.raw === "-16.344491", "温度高值没有出现命令行给出的差值");
+expect(radiatorOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "不变的量没有按命令行列出");
+const radiatorLow = radiatorOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const radiatorHigh = radiatorOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(radiatorLow?.marking === "simulated" && radiatorLow.unit === "K" && radiatorLow.difference.raw === "-25.231660", "温度低值没有出现命令行给出的差值");
+expect(radiatorHigh?.marking === "simulated" && radiatorHigh.unit === "K" && radiatorHigh.difference.raw === "-21.165579", "温度高值没有出现命令行给出的差值");
 const radiatorGeneration = radiatorOnly.ledger.find((item) => item.name === "array_generation_w");
 const radiatorMargin = radiatorOnly.ledger.find((item) => item.name === "power_margin_w");
 expect(radiatorGeneration?.difference.raw === "0.000000" && radiatorMargin?.difference.raw === "0.000000", "散热面积改变了发电或功率裕度");
 expect(radiatorOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "散热面积改变了地影焦耳");
 expect(radiatorOnly.notes.some((note) => note.includes("差值为 0，不是变化")), "输出没有写明不变的量不是变化");
 const radiatorDomain = radiatorOnly.domains.find((item) => item.model === "thermal");
-expect(radiatorDomain?.text.includes("width_m times height_m") === true && radiatorDomain.text.includes("exposed body faces, solar arrays and radiators reject heat") === true && radiatorDomain.text.includes("no two-node model") === true && radiatorDomain.text.includes("no finite-element model") === true, "热适用域没有写明面积和单节点包络");
+expect(radiatorDomain?.text.includes("width_m times height_m") === true && radiatorDomain.text.includes("the array node owns solar-array planforms") === true && radiatorDomain.text.includes("the two nodes do not exchange heat") === true && radiatorDomain.text.includes("no finite-element model") === true, "热适用域没有写明面积和单节点包络");
 expect(arrayAreaOnly.differenceClass === "single_factor" && arrayAreaOnly.singleFactor === "solar_arrays.width_m" && JSON.stringify(arrayAreaOnly.changedInputs) === JSON.stringify(["solar_arrays[0].width_m", "solar_arrays[1].width_m"]), "帆板面积对照不是单因素");
 expect(arrayAreaOnly.derivedFactor === "array_area" && arrayAreaOnly.derivedBase === "scheme-a" && arrayAreaOnly.derivedOther === "scheme-array-area" && arrayAreaOnly.derivedSource === "canonical_bytes", "帆板面积派生说明不对");
 expect(arrayAreaOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "帆板面积单因素没有使用主对照的同一组样本时刻");
 expect(arrayAreaOnly.scientificStatus === "unverified" && arrayAreaOnly.outputMarking === "simulated", "帆板面积对照的标记不对");
 expect(arrayAreaOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "帆板面积账本不是纯瓦特或温度账");
-expect(arrayAreaOnly.unchangedQuantities === "eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板面积里不变的量没有按命令行列出");
+expect(arrayAreaOnly.unchangedQuantities === "body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板面积里不变的量没有按命令行列出");
 const arrayAreaGeneration = arrayAreaOnly.ledger.find((item) => item.name === "array_generation_w");
 const arrayAreaMargin = arrayAreaOnly.ledger.find((item) => item.name === "power_margin_w");
 const arrayAreaAux = arrayAreaOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -369,10 +369,10 @@ expect(
   arrayAreaGeneration !== undefined && differenceText(unchangedNames(arrayAreaOnly.unchangedQuantities), "array_generation_w", arrayAreaGeneration.difference) === "43.728951",
   "帆板发电的差值被写成了不变",
 );
-const arrayAreaLow = arrayAreaOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const arrayAreaHigh = arrayAreaOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(arrayAreaLow?.marking === "simulated" && arrayAreaLow.unit === "K" && arrayAreaLow.difference.raw === "8.373573", "温度低值没有出现命令行给出的差值");
-expect(arrayAreaHigh?.marking === "simulated" && arrayAreaHigh.unit === "K" && arrayAreaHigh.difference.raw === "7.644388", "温度高值没有出现命令行给出的差值");
+const arrayAreaLow = arrayAreaOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const arrayAreaHigh = arrayAreaOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(arrayAreaLow?.marking === "simulated" && arrayAreaLow.unit === "K" && arrayAreaLow.difference.raw === "0.000000", "温度低值没有出现命令行给出的差值");
+expect(arrayAreaHigh?.marking === "simulated" && arrayAreaHigh.unit === "K" && arrayAreaHigh.difference.raw === "0.000000", "温度高值没有出现命令行给出的差值");
 expect(arrayAreaOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "帆板面积改变了地影焦耳");
 const arrayAreaUnchanged = unchangedNames(arrayAreaOnly.unchangedQuantities);
 for (const name of arrayAreaUnchanged) {
@@ -382,7 +382,7 @@ for (const name of arrayAreaUnchanged) {
     expect(differenceText(arrayAreaUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(arrayAreaUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(arrayAreaUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(arrayAreaUnchanged, "body_temperature_envelope_low_k") === true && isListedUnchanged(arrayAreaUnchanged, "array_temperature_envelope_low_k") === true, "相消的节点温度没有列入不变的量");
 expect(isListedUnchanged(arrayAreaUnchanged, "array_generation_w") === false && isListedUnchanged(arrayAreaUnchanged, "power_margin_w") === false, "发电或功率裕度被列入不变的量");
 const arrayAreaPower = arrayAreaOnly.domains.find((item) => item.model === "power");
 expect(arrayAreaPower?.text.includes("width_m times height_m") === true && arrayAreaPower.text.includes("authorized geometric size for generation") === true, "电源适用域没有写明帆板面积");
@@ -391,7 +391,7 @@ expect(arrayCellEfficiencyOnly.derivedFactor === "array_cell_efficiency" && arra
 expect(arrayCellEfficiencyOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "电池效率单因素没有使用主对照的同一组样本时刻");
 expect(arrayCellEfficiencyOnly.scientificStatus === "unverified" && arrayCellEfficiencyOnly.outputMarking === "simulated", "电池效率对照的标记不对");
 expect(arrayCellEfficiencyOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "电池效率账本不是纯瓦特或温度账");
-expect(arrayCellEfficiencyOnly.unchangedQuantities === "eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "电池效率里不变的量没有按命令行列出");
+expect(arrayCellEfficiencyOnly.unchangedQuantities === "body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "电池效率里不变的量没有按命令行列出");
 const cellEfficiencyGeneration = arrayCellEfficiencyOnly.ledger.find((item) => item.name === "array_generation_w");
 const cellEfficiencyMargin = arrayCellEfficiencyOnly.ledger.find((item) => item.name === "power_margin_w");
 const cellEfficiencyAux = arrayCellEfficiencyOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -404,10 +404,10 @@ expect(
   cellEfficiencyGeneration !== undefined && differenceText(unchangedNames(arrayCellEfficiencyOnly.unchangedQuantities), "array_generation_w", cellEfficiencyGeneration.difference) === "14.576317",
   "帆板发电的差值被写成了不变",
 );
-const cellEfficiencyLow = arrayCellEfficiencyOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const cellEfficiencyHigh = arrayCellEfficiencyOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(cellEfficiencyLow?.marking === "simulated" && cellEfficiencyLow.unit === "K" && cellEfficiencyLow.schemeA.raw === "277.816568" && cellEfficiencyLow.schemeB.raw === "272.502483" && cellEfficiencyLow.difference.raw === "-5.314085", "温度低值没有出现命令行给出的差值");
-expect(cellEfficiencyHigh?.marking === "simulated" && cellEfficiencyHigh.unit === "K" && cellEfficiencyHigh.schemeA.raw === "279.991060" && cellEfficiencyHigh.schemeB.raw === "274.804544" && cellEfficiencyHigh.difference.raw === "-5.186515", "温度高值没有出现命令行给出的差值");
+const cellEfficiencyLow = arrayCellEfficiencyOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const cellEfficiencyHigh = arrayCellEfficiencyOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(cellEfficiencyLow?.marking === "simulated" && cellEfficiencyLow.unit === "K" && cellEfficiencyLow.schemeA.raw === "305.188877" && cellEfficiencyLow.schemeB.raw === "294.438079" && cellEfficiencyLow.difference.raw === "-10.750798", "温度低值没有出现命令行给出的差值");
+expect(cellEfficiencyHigh?.marking === "simulated" && cellEfficiencyHigh.unit === "K" && cellEfficiencyHigh.schemeA.raw === "305.188877" && cellEfficiencyHigh.schemeB.raw === "294.438079" && cellEfficiencyHigh.difference.raw === "-10.750798", "温度高值没有出现命令行给出的差值");
 expect(arrayCellEfficiencyOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "电池效率改变了地影焦耳");
 const cellEfficiencyUnchanged = unchangedNames(arrayCellEfficiencyOnly.unchangedQuantities);
 for (const name of cellEfficiencyUnchanged) {
@@ -417,7 +417,7 @@ for (const name of cellEfficiencyUnchanged) {
     expect(differenceText(cellEfficiencyUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(cellEfficiencyUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(cellEfficiencyUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(cellEfficiencyUnchanged, "array_temperature_envelope_low_k") === false && isListedUnchanged(cellEfficiencyUnchanged, "array_temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
 expect(isListedUnchanged(cellEfficiencyUnchanged, "array_generation_w") === false && isListedUnchanged(cellEfficiencyUnchanged, "power_margin_w") === false && isListedUnchanged(cellEfficiencyUnchanged, "bus_load_w") === false, "发电、功率裕度或合成负载被列入不变的量");
 const cellEfficiencyPower = arrayCellEfficiencyOnly.domains.find((item) => item.model === "power");
 expect(cellEfficiencyPower?.text.includes("shared solar-array cell_efficiency") === true && cellEfficiencyPower.text.includes("not a cell I-V library") === true, "电源适用域没有写明电池效率");
@@ -429,7 +429,7 @@ expect(arrayPackingFactorOnly.derivedFactor === "array_packing_factor" && arrayP
 expect(arrayPackingFactorOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "装填因子单因素没有使用主对照的同一组样本时刻");
 expect(arrayPackingFactorOnly.scientificStatus === "unverified" && arrayPackingFactorOnly.outputMarking === "simulated", "装填因子对照的标记不对");
 expect(arrayPackingFactorOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "装填因子账本不是纯瓦特或温度账");
-expect(arrayPackingFactorOnly.unchangedQuantities === "eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "装填因子里不变的量没有按命令行列出");
+expect(arrayPackingFactorOnly.unchangedQuantities === "body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "装填因子里不变的量没有按命令行列出");
 const packingGeneration = arrayPackingFactorOnly.ledger.find((item) => item.name === "array_generation_w");
 const packingMargin = arrayPackingFactorOnly.ledger.find((item) => item.name === "power_margin_w");
 const packingAux = arrayPackingFactorOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -442,10 +442,10 @@ expect(
   packingGeneration !== undefined && differenceText(unchangedNames(arrayPackingFactorOnly.unchangedQuantities), "array_generation_w", packingGeneration.difference) === "-9.717545",
   "帆板发电的差值被写成了不变",
 );
-const packingLow = arrayPackingFactorOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const packingHigh = arrayPackingFactorOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(packingLow?.marking === "simulated" && packingLow.unit === "K" && packingLow.schemeA.raw === "277.816568" && packingLow.schemeB.raw === "274.721995" && packingLow.difference.raw === "-3.094573", "温度低值没有出现命令行给出的差值");
-expect(packingHigh?.marking === "simulated" && packingHigh.unit === "K" && packingHigh.schemeA.raw === "279.991060" && packingHigh.schemeB.raw === "276.969607" && packingHigh.difference.raw === "-3.021452", "温度高值没有出现命令行给出的差值");
+const packingLow = arrayPackingFactorOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const packingHigh = arrayPackingFactorOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(packingLow?.marking === "simulated" && packingLow.unit === "K" && packingLow.schemeA.raw === "305.188877" && packingLow.schemeB.raw === "298.993564" && packingLow.difference.raw === "-6.195313", "温度低值没有出现命令行给出的差值");
+expect(packingHigh?.marking === "simulated" && packingHigh.unit === "K" && packingHigh.schemeA.raw === "305.188877" && packingHigh.schemeB.raw === "298.993564" && packingHigh.difference.raw === "-6.195313", "温度高值没有出现命令行给出的差值");
 expect(arrayPackingFactorOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "装填因子改变了地影焦耳");
 const packingUnchanged = unchangedNames(arrayPackingFactorOnly.unchangedQuantities);
 for (const name of packingUnchanged) {
@@ -455,7 +455,7 @@ for (const name of packingUnchanged) {
     expect(differenceText(packingUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(packingUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(packingUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(packingUnchanged, "array_temperature_envelope_low_k") === false && isListedUnchanged(packingUnchanged, "array_temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
 expect(isListedUnchanged(packingUnchanged, "array_generation_w") === false && isListedUnchanged(packingUnchanged, "power_margin_w") === false && isListedUnchanged(packingUnchanged, "bus_load_w") === false, "发电、功率裕度或合成负载被列入不变的量");
 const packingPower = arrayPackingFactorOnly.domains.find((item) => item.model === "power");
 expect(packingPower?.text.includes("shared solar-array packing_factor") === true && packingPower.text.includes("not a shadowing model") === true, "电源适用域没有写明装填因子");
@@ -467,7 +467,7 @@ expect(arraySolarAbsorptanceOnly.derivedFactor === "array_solar_absorptance" && 
 expect(arraySolarAbsorptanceOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "帆板太阳吸收率单因素没有使用主对照的同一组样本时刻");
 expect(arraySolarAbsorptanceOnly.scientificStatus === "unverified" && arraySolarAbsorptanceOnly.outputMarking === "simulated", "帆板太阳吸收率对照的标记不对");
 expect(arraySolarAbsorptanceOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "帆板太阳吸收率账本不是纯瓦特或温度账");
-expect(arraySolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板太阳吸收率里不变的量没有按命令行列出");
+expect(arraySolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板太阳吸收率里不变的量没有按命令行列出");
 const arraySolarGeneration = arraySolarAbsorptanceOnly.ledger.find((item) => item.name === "array_generation_w");
 const arraySolarMargin = arraySolarAbsorptanceOnly.ledger.find((item) => item.name === "power_margin_w");
 const arraySolarAux = arraySolarAbsorptanceOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -480,10 +480,10 @@ expect(
   arraySolarGeneration !== undefined && differenceText(unchangedNames(arraySolarAbsorptanceOnly.unchangedQuantities), "array_generation_w", arraySolarGeneration.difference) === "不变",
   "差值为 0 的帆板发电没有写成不变",
 );
-const arraySolarLow = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const arraySolarHigh = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(arraySolarLow?.marking === "simulated" && arraySolarLow.unit === "K" && arraySolarLow.schemeA.raw === "277.816568" && arraySolarLow.schemeB.raw === "264.287952" && arraySolarLow.difference.raw === "-13.528615", "温度低值没有出现命令行给出的差值");
-expect(arraySolarHigh?.marking === "simulated" && arraySolarHigh.unit === "K" && arraySolarHigh.schemeA.raw === "279.991060" && arraySolarHigh.schemeB.raw === "266.807315" && arraySolarHigh.difference.raw === "-13.183745", "温度高值没有出现命令行给出的差值");
+const arraySolarLow = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const arraySolarHigh = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(arraySolarLow?.marking === "simulated" && arraySolarLow.unit === "K" && arraySolarLow.schemeA.raw === "305.188877" && arraySolarLow.schemeB.raw === "276.589009" && arraySolarLow.difference.raw === "-28.599867", "温度低值没有出现命令行给出的差值");
+expect(arraySolarHigh?.marking === "simulated" && arraySolarHigh.unit === "K" && arraySolarHigh.schemeA.raw === "305.188877" && arraySolarHigh.schemeB.raw === "276.589009" && arraySolarHigh.difference.raw === "-28.599867", "温度高值没有出现命令行给出的差值");
 expect(arraySolarAbsorptanceOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "帆板太阳吸收率改变了地影焦耳");
 const arraySolarUnchanged = unchangedNames(arraySolarAbsorptanceOnly.unchangedQuantities);
 for (const name of arraySolarUnchanged) {
@@ -493,7 +493,7 @@ for (const name of arraySolarUnchanged) {
     expect(differenceText(arraySolarUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(arraySolarUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(arraySolarUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(arraySolarUnchanged, "array_temperature_envelope_low_k") === false && isListedUnchanged(arraySolarUnchanged, "array_temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
 expect(isListedUnchanged(arraySolarUnchanged, "array_generation_w") === true && isListedUnchanged(arraySolarUnchanged, "power_margin_w") === true, "差值为 0 的发电或功率裕度没有列入不变的量");
 expect(isListedUnchanged(arraySolarUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(arraySolarUnchanged, "eclipse_duration_s") === false && isListedUnchanged(arraySolarUnchanged, "orbit_altitude_m") === false && isListedUnchanged(arraySolarUnchanged, "bus_load_w") === false, "差值为 0 的日照分数、地影时长、高度或合成负载被改写成不变");
 const arraySolarSun = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
@@ -516,7 +516,7 @@ expect(arraySubstrateSolarAbsorptanceOnly.derivedFactor === "array_substrate_sol
 expect(arraySubstrateSolarAbsorptanceOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "基板太阳吸收率单因素没有使用主对照的同一组样本时刻");
 expect(arraySubstrateSolarAbsorptanceOnly.scientificStatus === "unverified" && arraySubstrateSolarAbsorptanceOnly.outputMarking === "simulated", "基板太阳吸收率对照的标记不对");
 expect(arraySubstrateSolarAbsorptanceOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "基板太阳吸收率账本不是纯瓦特或温度账");
-expect(arraySubstrateSolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "基板太阳吸收率里不变的量没有按命令行列出");
+expect(arraySubstrateSolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "基板太阳吸收率里不变的量没有按命令行列出");
 const arraySubstrateGeneration = arraySubstrateSolarAbsorptanceOnly.ledger.find((item) => item.name === "array_generation_w");
 const arraySubstrateMargin = arraySubstrateSolarAbsorptanceOnly.ledger.find((item) => item.name === "power_margin_w");
 const arraySubstrateAux = arraySubstrateSolarAbsorptanceOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -529,10 +529,10 @@ expect(
   arraySubstrateGeneration !== undefined && differenceText(unchangedNames(arraySubstrateSolarAbsorptanceOnly.unchangedQuantities), "array_generation_w", arraySubstrateGeneration.difference) === "不变",
   "差值为 0 的帆板发电没有写成不变",
 );
-const arraySubstrateLow = arraySubstrateSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const arraySubstrateHigh = arraySubstrateSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(arraySubstrateLow?.marking === "simulated" && arraySubstrateLow.unit === "K" && arraySubstrateLow.schemeA.raw === "277.816568" && arraySubstrateLow.schemeB.raw === "280.883492" && arraySubstrateLow.difference.raw === "3.066924", "基板太阳吸收率的温度低值没有出现命令行给出的差值");
-expect(arraySubstrateHigh?.marking === "simulated" && arraySubstrateHigh.unit === "K" && arraySubstrateHigh.schemeA.raw === "279.991060" && arraySubstrateHigh.schemeB.raw === "282.988579" && arraySubstrateHigh.difference.raw === "2.997519", "基板太阳吸收率的温度高值没有出现命令行给出的差值");
+const arraySubstrateLow = arraySubstrateSolarAbsorptanceOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const arraySubstrateHigh = arraySubstrateSolarAbsorptanceOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(arraySubstrateLow?.marking === "simulated" && arraySubstrateLow.unit === "K" && arraySubstrateLow.schemeA.raw === "305.188877" && arraySubstrateLow.schemeB.raw === "311.167843" && arraySubstrateLow.difference.raw === "5.978967", "基板太阳吸收率的温度低值没有出现命令行给出的差值");
+expect(arraySubstrateHigh?.marking === "simulated" && arraySubstrateHigh.unit === "K" && arraySubstrateHigh.schemeA.raw === "305.188877" && arraySubstrateHigh.schemeB.raw === "311.167843" && arraySubstrateHigh.difference.raw === "5.978967", "基板太阳吸收率的温度高值没有出现命令行给出的差值");
 expect(arraySubstrateSolarAbsorptanceOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "基板太阳吸收率改变了地影焦耳");
 const arraySubstrateUnchanged = unchangedNames(arraySubstrateSolarAbsorptanceOnly.unchangedQuantities);
 for (const name of arraySubstrateUnchanged) {
@@ -542,7 +542,7 @@ for (const name of arraySubstrateUnchanged) {
     expect(differenceText(arraySubstrateUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(arraySubstrateUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(arraySubstrateUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(arraySubstrateUnchanged, "array_temperature_envelope_low_k") === false && isListedUnchanged(arraySubstrateUnchanged, "array_temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
 expect(isListedUnchanged(arraySubstrateUnchanged, "array_generation_w") === true && isListedUnchanged(arraySubstrateUnchanged, "power_margin_w") === true, "差值为 0 的发电或功率裕度没有列入不变的量");
 expect(isListedUnchanged(arraySubstrateUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(arraySubstrateUnchanged, "eclipse_duration_s") === false && isListedUnchanged(arraySubstrateUnchanged, "orbit_altitude_m") === false && isListedUnchanged(arraySubstrateUnchanged, "bus_load_w") === false, "差值为 0 的日照分数、地影时长、高度或合成负载被改写成不变");
 const arraySubstrateSun = arraySubstrateSolarAbsorptanceOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
@@ -565,7 +565,7 @@ expect(eclipseLoadOnly.derivedFactor === "eclipse_load" && eclipseLoadOnly.deriv
 expect(eclipseLoadOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "地影负载单因素没有使用主对照的同一组样本时刻");
 expect(eclipseLoadOnly.scientificStatus === "unverified" && eclipseLoadOnly.outputMarking === "simulated", "地影负载对照的标记不对");
 expect(eclipseLoadOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "地影负载账本不是纯瓦特或温度账");
-expect(eclipseLoadOnly.unchangedQuantities === "array_generation_w generated_power_w eclipse_generation_energy_j battery_usable_energy_j", "地影负载里不变的量没有按命令行列出");
+expect(eclipseLoadOnly.unchangedQuantities === "array_generation_w generated_power_w array_temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j", "地影负载里不变的量没有按命令行列出");
 const eclipseLoadDuration = eclipseLoadOnly.rows.find((item) => item.name === "eclipse_duration_s");
 expect(eclipseLoadDuration?.difference.raw === "0.000000" && eclipseLoadDuration.schemeA.raw === "2062.580341", "发表用的地影负载对照初态地影时长不是大于 0 的命令行原文");
 const eclipseLoadJ = eclipseLoadOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
@@ -586,10 +586,10 @@ const eclipseLoadGeneration = eclipseLoadOnly.ledger.find((item) => item.name ==
 const eclipseLoadMargin = eclipseLoadOnly.ledger.find((item) => item.name === "power_margin_w");
 expect(eclipseLoadGeneration?.difference.raw === "0.000000" && eclipseLoadGeneration.schemeA.raw === "10.774676", "地影负载改变了帆板发电");
 expect(eclipseLoadMargin?.difference.raw === "-10.666254" && eclipseLoadMargin.schemeA.raw === "-19.225324" && eclipseLoadMargin.schemeB.raw === "-29.891577" && eclipseLoadMargin.role === "system_total", "地影负载没有通过合成负载改动功率裕度");
-const eclipseLoadLow = eclipseLoadOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const eclipseLoadHigh = eclipseLoadOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(eclipseLoadLow?.difference.raw === "13.003029" && eclipseLoadLow.schemeA.raw === "182.622705" && eclipseLoadLow.schemeB.raw === "195.625735", "地影负载的温度低值没有按合成负载写出");
-expect(eclipseLoadHigh?.difference.raw === "4.700019" && eclipseLoadHigh.schemeA.raw === "263.246147" && eclipseLoadHigh.schemeB.raw === "267.946166", "地影负载的温度高值没有按合成负载写出");
+const eclipseLoadLow = eclipseLoadOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const eclipseLoadHigh = eclipseLoadOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(eclipseLoadLow?.difference.raw === "14.665652" && eclipseLoadLow.schemeA.raw === "205.973620" && eclipseLoadLow.schemeB.raw === "220.639272", "地影负载的温度低值没有按合成负载写出");
+expect(eclipseLoadHigh?.difference.raw === "6.608832" && eclipseLoadHigh.schemeA.raw === "275.017099" && eclipseLoadHigh.schemeB.raw === "281.625931", "地影负载的温度高值没有按合成负载写出");
 const eclipseLoadBus = eclipseLoadOnly.auxiliary.find((item) => item.name === "bus_load_w");
 expect(eclipseLoadBus?.marking === "simulated" && eclipseLoadBus.schemeA.raw === "30.000000" && eclipseLoadBus.schemeB.raw === "40.666254" && eclipseLoadBus.difference.raw === "10.666254", "地影负载没有改动合成后的轨道平均负载");
 const eclipseLoadUnchanged = unchangedNames(eclipseLoadOnly.unchangedQuantities);
@@ -601,7 +601,7 @@ for (const name of eclipseLoadUnchanged) {
   }
 }
 expect(isListedUnchanged(eclipseLoadUnchanged, "eclipse_load_energy_j") === false && isListedUnchanged(eclipseLoadUnchanged, "eclipse_energy_margin_j") === false, "有差值的地影焦耳被列入不变的量");
-expect(isListedUnchanged(eclipseLoadUnchanged, "power_margin_w") === false && isListedUnchanged(eclipseLoadUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(eclipseLoadUnchanged, "temperature_envelope_high_k") === false, "有差值的功率裕度或温度被列入不变的量");
+expect(isListedUnchanged(eclipseLoadUnchanged, "power_margin_w") === false && isListedUnchanged(eclipseLoadUnchanged, "body_temperature_envelope_low_k") === false && isListedUnchanged(eclipseLoadUnchanged, "body_temperature_envelope_high_k") === false, "有差值的功率裕度或温度被列入不变的量");
 expect(
   eclipseLoadMargin !== undefined && differenceText(eclipseLoadUnchanged, "power_margin_w", eclipseLoadMargin.difference) === "-10.666254",
   "功率裕度的差值被写成了不变",
@@ -616,26 +616,26 @@ expect(sunlitLoadOnly.differenceClass === "single_factor" && sunlitLoadOnly.sing
 expect(sunlitLoadOnly.derivedFactor === "sunlit_load" && sunlitLoadOnly.derivedBase === "scheme-b" && sunlitLoadOnly.derivedOther === "scheme-sunlit-load" && sunlitLoadOnly.derivedSource === "canonical_bytes", "日照负载派生说明不对");
 expect(sunlitLoadOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "日照负载单因素没有使用主对照的同一组样本时刻");
 expect(sunlitLoadOnly.scientificStatus === "unverified" && sunlitLoadOnly.outputMarking === "simulated", "日照负载对照的标记不对");
-expect(sunlitLoadOnly.unchangedQuantities === "array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "日照负载里不变的量没有按命令行列出");
+expect(sunlitLoadOnly.unchangedQuantities === "array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_high_k", "日照负载里不变的量没有按命令行列出");
 const sunlitMargin = sunlitLoadOnly.ledger.find((item) => item.name === "power_margin_w");
 const sunlitGeneration = sunlitLoadOnly.ledger.find((item) => item.name === "array_generation_w");
 const sunlitBus = sunlitLoadOnly.auxiliary.find((item) => item.name === "bus_load_w");
 const sunlitWatts = sunlitLoadOnly.auxiliary.find((item) => item.name === "sunlit_load_w");
 const sunlitJ = sunlitLoadOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
 const sunlitMarginJ = sunlitLoadOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
-const sunlitLow = sunlitLoadOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const sunlitHigh = sunlitLoadOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const sunlitLow = sunlitLoadOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const sunlitHigh = sunlitLoadOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
 expect(sunlitGeneration?.difference.raw === "0.000000" && sunlitGeneration.schemeA.raw === "10.774676", "日照负载改变了帆板发电");
 expect(sunlitMargin?.difference.raw === "-19.333746" && sunlitMargin.schemeA.raw === "-19.225324" && sunlitMargin.schemeB.raw === "-38.559070" && sunlitMargin.role === "system_total", "日照负载没有让功率裕度出现命令行给出的差值");
 expect(sunlitBus?.marking === "simulated" && sunlitBus.schemeA.raw === "30.000000" && sunlitBus.schemeB.raw === "49.333746" && sunlitBus.difference.raw === "19.333746", "日照负载没有改动合成后的轨道平均负载");
 expect(sunlitWatts?.marking === "assumed" && sunlitWatts.schemeA.raw === "30.000000" && sunlitWatts.schemeB.raw === "60.000000" && sunlitWatts.difference.raw === "30.000000", "日照负载输入没有出现命令行给出的差值");
 expect(sunlitJ?.difference.raw === "0.000000" && sunlitJ.schemeA.raw === "61877.410238" && sunlitJ.schemeB.raw === "61877.410238", "日照负载改变了地影负载抽取");
 expect(sunlitMarginJ?.difference.raw === "0.000000" && sunlitMarginJ.schemeA.raw === "-18677.410238" && sunlitMarginJ.schemeB.raw === "-18677.410238", "日照负载改变了地影能量余量");
-expect(sunlitLow?.difference.raw === "21.931718" && sunlitLow.schemeA.raw === "182.622705" && sunlitLow.schemeB.raw === "204.554423", "日照负载的温度低值没有按合成负载写出");
-expect(sunlitHigh?.difference.raw === "8.344925" && sunlitHigh.schemeA.raw === "263.246147" && sunlitHigh.schemeB.raw === "271.591072", "日照负载的温度高值没有按合成负载写出");
+expect(sunlitLow?.difference.raw === "24.736001" && sunlitLow.schemeA.raw === "205.973620" && sunlitLow.schemeB.raw === "230.709620", "日照负载的温度低值没有按合成负载写出");
+expect(sunlitHigh?.difference.raw === "11.655830" && sunlitHigh.schemeA.raw === "275.017099" && sunlitHigh.schemeB.raw === "286.672930", "日照负载的温度高值没有按合成负载写出");
 const sunlitUnchanged = unchangedNames(sunlitLoadOnly.unchangedQuantities);
 expect(isListedUnchanged(sunlitUnchanged, "eclipse_load_energy_j") === true && isListedUnchanged(sunlitUnchanged, "eclipse_energy_margin_j") === true, "差值为 0 的地影焦耳没有列入不变的量");
-expect(isListedUnchanged(sunlitUnchanged, "power_margin_w") === false && isListedUnchanged(sunlitUnchanged, "temperature_envelope_low_k") === false, "有差值的功率裕度或温度被列入不变的量");
+expect(isListedUnchanged(sunlitUnchanged, "power_margin_w") === false && isListedUnchanged(sunlitUnchanged, "body_temperature_envelope_low_k") === false, "有差值的功率裕度或温度被列入不变的量");
 expect(isListedUnchanged(sunlitUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(sunlitUnchanged, "eclipse_duration_s") === false, "未被点名的 0 被列入不变的量");
 expect(
   sunlitJ !== undefined && differenceText(sunlitUnchanged, "eclipse_load_energy_j", sunlitJ.difference) === "不变",
@@ -657,8 +657,8 @@ const declinationMargin = solarDeclinationOnly.ledger.find((item) => item.name =
 const declinationBus = solarDeclinationOnly.auxiliary.find((item) => item.name === "bus_load_w");
 const declinationSun = solarDeclinationOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
 const declinationEclipse = solarDeclinationOnly.rows.find((item) => item.name === "eclipse_duration_s");
-const declinationLow = solarDeclinationOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const declinationHigh = solarDeclinationOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const declinationLow = solarDeclinationOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const declinationHigh = solarDeclinationOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
 const declinationLoadJ = solarDeclinationOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
 const declinationMarginJ = solarDeclinationOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
 expect(declinationGeneration?.difference.raw === "-1.239718" && declinationGeneration.schemeA.raw === "43.728951" && declinationGeneration.schemeB.raw === "42.489233", "太阳赤纬没有让帆板发电出现命令行给出的差值");
@@ -666,12 +666,12 @@ expect(declinationMargin?.difference.raw === "-1.239718" && declinationMargin.sc
 expect(declinationSun?.difference.raw === "0.000000" && declinationSun.schemeA.raw === "1.000000" && declinationSun.schemeB.raw === "1.000000", "方案 A 的日照分数被赤纬改动");
 expect(declinationEclipse?.difference.raw === "0.000000" && declinationEclipse.schemeA.raw === "0.000000" && declinationEclipse.schemeB.raw === "0.000000", "方案 A 的地影时长被赤纬改动");
 expect(declinationBus?.marking === "simulated" && declinationBus.schemeA.raw === "30.000000" && declinationBus.schemeB.raw === "30.000000" && declinationBus.difference.raw === "0.000000", "方案 A 的合成负载被赤纬改动");
-expect(declinationLow?.schemeA.raw === "277.816568" && declinationLow.schemeB.raw === "277.011950" && declinationLow.difference.raw === "-0.804618" && declinationLow.marking === "simulated", "温度低值没有出现命令行给出的差值");
-expect(declinationHigh?.schemeA.raw === "279.991060" && declinationHigh.schemeB.raw === "281.509895" && declinationHigh.difference.raw === "1.518836" && declinationHigh.marking === "simulated", "温度高值没有出现命令行给出的差值");
+expect(declinationLow?.schemeA.raw === "255.729250" && declinationLow.schemeB.raw === "256.337661" && declinationLow.difference.raw === "0.608411" && declinationLow.marking === "simulated", "温度低值没有出现命令行给出的差值");
+expect(declinationHigh?.schemeA.raw === "260.176601" && declinationHigh.schemeB.raw === "265.271286" && declinationHigh.difference.raw === "5.094685" && declinationHigh.marking === "simulated", "温度高值没有出现命令行给出的差值");
 expect(declinationLoadJ?.difference.raw === "0.000000" && declinationLoadJ.schemeA.raw === "0.000000" && declinationMarginJ?.difference.raw === "0.000000" && declinationMarginJ.schemeA.raw === "43200.000000", "方案 A 的地影焦耳被赤纬改动");
 const declinationUnchanged = unchangedNames(solarDeclinationOnly.unchangedQuantities);
 expect(isListedUnchanged(declinationUnchanged, "eclipse_load_energy_j") === true && isListedUnchanged(declinationUnchanged, "eclipse_energy_margin_j") === true, "差值为 0 的地影焦耳没有列入不变的量");
-expect(isListedUnchanged(declinationUnchanged, "array_generation_w") === false && isListedUnchanged(declinationUnchanged, "power_margin_w") === false && isListedUnchanged(declinationUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(declinationUnchanged, "temperature_envelope_high_k") === false, "有差值的发电或温度被列入不变的量");
+expect(isListedUnchanged(declinationUnchanged, "array_generation_w") === false && isListedUnchanged(declinationUnchanged, "power_margin_w") === false && isListedUnchanged(declinationUnchanged, "body_temperature_envelope_low_k") === false && isListedUnchanged(declinationUnchanged, "array_temperature_envelope_high_k") === false, "有差值的发电或温度被列入不变的量");
 expect(isListedUnchanged(declinationUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(declinationUnchanged, "eclipse_duration_s") === false && isListedUnchanged(declinationUnchanged, "orbit_altitude_m") === false && isListedUnchanged(declinationUnchanged, "bus_load_w") === false, "差值为 0 的日照分数、地影时长、高度或合成负载被改写成不变");
 expect(
   declinationSun !== undefined && differenceText(declinationUnchanged, "illumination_sunlit_fraction", declinationSun.difference) === "0",
@@ -689,11 +689,11 @@ expect(radiatorEmissivityOnly.derivedFactor === "radiator_emissivity" && radiato
 expect(radiatorEmissivityOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "散热发射率单因素没有使用主对照的同一组样本时刻");
 expect(radiatorEmissivityOnly.scientificStatus === "unverified" && radiatorEmissivityOnly.outputMarking === "simulated", "散热发射率对照的标记不对");
 expect(radiatorEmissivityOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "散热发射率账本不是纯瓦特或温度账");
-expect(radiatorEmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "散热发射率里不变的量没有按命令行列出");
-const emissivityLow = radiatorEmissivityOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const emissivityHigh = radiatorEmissivityOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(emissivityLow?.marking === "simulated" && emissivityLow.unit === "K" && emissivityLow.schemeA.raw === "277.816568" && emissivityLow.schemeB.raw === "287.749091" && emissivityLow.difference.raw === "9.932523", "温度低值没有出现命令行给出的差值");
-expect(emissivityHigh?.marking === "simulated" && emissivityHigh.unit === "K" && emissivityHigh.schemeA.raw === "279.991060" && emissivityHigh.schemeB.raw === "290.001326" && emissivityHigh.difference.raw === "10.010266", "温度高值没有出现命令行给出的差值");
+expect(radiatorEmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "散热发射率里不变的量没有按命令行列出");
+const emissivityLow = radiatorEmissivityOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const emissivityHigh = radiatorEmissivityOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(emissivityLow?.marking === "simulated" && emissivityLow.unit === "K" && emissivityLow.schemeA.raw === "255.729250" && emissivityLow.schemeB.raw === "271.434816" && emissivityLow.difference.raw === "15.705566", "温度低值没有出现命令行给出的差值");
+expect(emissivityHigh?.marking === "simulated" && emissivityHigh.unit === "K" && emissivityHigh.schemeA.raw === "260.176601" && emissivityHigh.schemeB.raw === "276.155300" && emissivityHigh.difference.raw === "15.978700", "温度高值没有出现命令行给出的差值");
 const emissivityGeneration = radiatorEmissivityOnly.ledger.find((item) => item.name === "array_generation_w");
 const emissivityMargin = radiatorEmissivityOnly.ledger.find((item) => item.name === "power_margin_w");
 const emissivityAux = radiatorEmissivityOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -709,9 +709,9 @@ for (const name of emissivityUnchanged) {
     expect(differenceText(emissivityUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(emissivityUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(emissivityUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(emissivityUnchanged, "body_temperature_envelope_low_k") === false && isListedUnchanged(emissivityUnchanged, "body_temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
 expect(
-  emissivityLow !== undefined && differenceText(emissivityUnchanged, "temperature_envelope_low_k", emissivityLow.difference) === "9.932523",
+  emissivityLow !== undefined && differenceText(emissivityUnchanged, "body_temperature_envelope_low_k", emissivityLow.difference) === "15.705566",
   "温度低值的差值被写成了不变",
 );
 expect(
@@ -726,11 +726,11 @@ expect(radiatorSolarAbsorptanceOnly.derivedFactor === "radiator_solar_absorptanc
 expect(radiatorSolarAbsorptanceOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "太阳吸收率单因素没有使用主对照的同一组样本时刻");
 expect(radiatorSolarAbsorptanceOnly.scientificStatus === "unverified" && radiatorSolarAbsorptanceOnly.outputMarking === "simulated", "太阳吸收率对照的标记不对");
 expect(radiatorSolarAbsorptanceOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "太阳吸收率账本不是纯瓦特或温度账");
-expect(radiatorSolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j temperature_envelope_low_k", "太阳吸收率里不变的量没有按命令行列出");
-const absorptanceLow = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const absorptanceHigh = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(absorptanceLow?.marking === "simulated" && absorptanceLow.unit === "K" && absorptanceLow.schemeA.raw === "277.816568" && absorptanceLow.schemeB.raw === "277.816568" && absorptanceLow.difference.raw === "0.000000", "温度低值不应随太阳吸收率改变");
-expect(absorptanceHigh?.marking === "simulated" && absorptanceHigh.unit === "K" && absorptanceHigh.schemeA.raw === "279.991060" && absorptanceHigh.schemeB.raw === "285.012427" && absorptanceHigh.difference.raw === "5.021367", "温度高值没有出现命令行给出的差值");
+expect(radiatorSolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j body_temperature_envelope_low_k array_temperature_envelope_low_k array_temperature_envelope_high_k", "太阳吸收率里不变的量没有按命令行列出");
+const absorptanceLow = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const absorptanceHigh = radiatorSolarAbsorptanceOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(absorptanceLow?.marking === "simulated" && absorptanceLow.unit === "K" && absorptanceLow.schemeA.raw === "255.729250" && absorptanceLow.schemeB.raw === "255.729250" && absorptanceLow.difference.raw === "0.000000", "温度低值不应随太阳吸收率改变");
+expect(absorptanceHigh?.marking === "simulated" && absorptanceHigh.unit === "K" && absorptanceHigh.schemeA.raw === "260.176601" && absorptanceHigh.schemeB.raw === "270.007808" && absorptanceHigh.difference.raw === "9.831207", "温度高值没有出现命令行给出的差值");
 const absorptanceGeneration = radiatorSolarAbsorptanceOnly.ledger.find((item) => item.name === "array_generation_w");
 const absorptanceMargin = radiatorSolarAbsorptanceOnly.ledger.find((item) => item.name === "power_margin_w");
 const absorptanceAux = radiatorSolarAbsorptanceOnly.auxiliary.find((item) => item.name === "generated_power_w");
@@ -746,13 +746,13 @@ for (const name of absorptanceUnchanged) {
     expect(differenceText(absorptanceUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
   }
 }
-expect(isListedUnchanged(absorptanceUnchanged, "temperature_envelope_low_k") === true && isListedUnchanged(absorptanceUnchanged, "temperature_envelope_high_k") === false, "温度包络的不变端和变化端列错了");
+expect(isListedUnchanged(absorptanceUnchanged, "body_temperature_envelope_low_k") === true && isListedUnchanged(absorptanceUnchanged, "body_temperature_envelope_high_k") === false, "温度包络的不变端和变化端列错了");
 expect(
-  absorptanceHigh !== undefined && differenceText(absorptanceUnchanged, "temperature_envelope_high_k", absorptanceHigh.difference) === "5.021367",
+  absorptanceHigh !== undefined && differenceText(absorptanceUnchanged, "body_temperature_envelope_high_k", absorptanceHigh.difference) === "9.831207",
   "温度高值的差值被写成了不变",
 );
 expect(
-  absorptanceLow !== undefined && differenceText(absorptanceUnchanged, "temperature_envelope_low_k", absorptanceLow.difference) === "不变",
+  absorptanceLow !== undefined && differenceText(absorptanceUnchanged, "body_temperature_envelope_low_k", absorptanceLow.difference) === "不变",
   "差值为 0 的温度低值没有写成不变",
 );
 expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
@@ -761,58 +761,58 @@ expect(absorptanceDomain?.text.includes("scales that face's direct solar absorpt
 expect(albedoOnly.differenceClass === "single_factor" && albedoOnly.singleFactor === "assumptions.albedo.value" && JSON.stringify(albedoOnly.changedInputs) === JSON.stringify(["assumptions.albedo.value"]), "反照率对照不是单因素");
 expect(albedoOnly.derivedFactor === "albedo" && albedoOnly.derivedBase === "scheme-a" && albedoOnly.derivedOther === "scheme-albedo" && albedoOnly.derivedSource === "canonical_bytes", "反照率派生说明不对");
 expect(albedoOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "反照率单因素没有使用主对照的同一组样本时刻");
-expect(albedoOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "反照率里不变的量没有按命令行列出");
-const albedoLow = albedoOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const albedoHigh = albedoOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(albedoLow?.marking === "simulated" && albedoLow.unit === "K" && albedoLow.schemeA.raw === "277.816568" && albedoLow.schemeB.raw === "278.858783" && albedoLow.difference.raw === "1.042216", "温度低值没有出现命令行给出的差值");
-expect(albedoHigh?.marking === "simulated" && albedoHigh.unit === "K" && albedoHigh.schemeA.raw === "279.991060" && albedoHigh.schemeB.raw === "281.009356" && albedoHigh.difference.raw === "1.018296", "温度高值没有出现命令行给出的差值");
+expect(albedoOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "反照率里不变的量没有按命令行列出");
+const albedoLow = albedoOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const albedoHigh = albedoOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(albedoLow?.marking === "simulated" && albedoLow.unit === "K" && albedoLow.schemeA.raw === "255.729250" && albedoLow.schemeB.raw === "257.876561" && albedoLow.difference.raw === "2.147312", "温度低值没有出现命令行给出的差值");
+expect(albedoHigh?.marking === "simulated" && albedoHigh.unit === "K" && albedoHigh.schemeA.raw === "260.176601" && albedoHigh.schemeB.raw === "262.217358" && albedoHigh.difference.raw === "2.040757", "温度高值没有出现命令行给出的差值");
 const albedoGeneration = albedoOnly.ledger.find((item) => item.name === "array_generation_w");
 const albedoMargin = albedoOnly.ledger.find((item) => item.name === "power_margin_w");
 expect(albedoGeneration?.difference.raw === "0.000000" && albedoMargin?.difference.raw === "0.000000", "反照率改变了发电或功率裕度");
 expect(albedoOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J"), "反照率改变了地影焦耳");
-expect(albedoOnly.notes.some((note) => note.includes("已经缩放进单节点稳态包络") && note.includes("不进入帆板发电")), "输出没有写明反照率缩放包络吸收");
+expect(albedoOnly.notes.some((note) => note.includes("已经缩放进该面所在节点的稳态包络") && note.includes("不进入帆板发电")), "输出没有写明反照率缩放包络吸收");
 const albedoDomain = albedoOnly.domains.find((item) => item.model === "thermal");
 expect(albedoDomain?.text.includes("SAT-REQ-005 albedo changes only assumptions.albedo.value") === true && albedoDomain.text.includes("does not change orbit illumination, electrical generation or eclipse joules") === true && albedoDomain.text.includes("no view factor") === true && albedoDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明反照率");
 expect(earthIrOnly.differenceClass === "single_factor" && earthIrOnly.singleFactor === "assumptions.earth_ir_w_m2.value" && JSON.stringify(earthIrOnly.changedInputs) === JSON.stringify(["assumptions.earth_ir_w_m2.value"]), "地球红外对照不是单因素");
 expect(earthIrOnly.derivedFactor === "earth_ir" && earthIrOnly.derivedBase === "scheme-a" && earthIrOnly.derivedOther === "scheme-earth-ir" && earthIrOnly.derivedSource === "canonical_bytes", "地球红外派生说明不对");
 expect(earthIrOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "地球红外单因素没有使用主对照的同一组样本时刻");
-expect(earthIrOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "地球红外里不变的量没有按命令行列出");
-const earthIrLow = earthIrOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const earthIrHigh = earthIrOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(earthIrLow?.marking === "simulated" && earthIrLow.unit === "K" && earthIrLow.schemeA.raw === "277.816568" && earthIrLow.schemeB.raw === "276.451173" && earthIrLow.difference.raw === "-1.365395", "地球红外温度低值没有出现命令行给出的差值");
-expect(earthIrHigh?.marking === "simulated" && earthIrHigh.unit === "K" && earthIrHigh.schemeA.raw === "279.991060" && earthIrHigh.schemeB.raw === "278.657535" && earthIrHigh.difference.raw === "-1.333525", "地球红外温度高值没有出现命令行给出的差值");
+expect(earthIrOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "地球红外里不变的量没有按命令行列出");
+const earthIrLow = earthIrOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const earthIrHigh = earthIrOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(earthIrLow?.marking === "simulated" && earthIrLow.unit === "K" && earthIrLow.schemeA.raw === "255.729250" && earthIrLow.schemeB.raw === "254.051166" && earthIrLow.difference.raw === "-1.678083", "地球红外温度低值没有出现命令行给出的差值");
+expect(earthIrHigh?.marking === "simulated" && earthIrHigh.unit === "K" && earthIrHigh.schemeA.raw === "260.176601" && earthIrHigh.schemeB.raw === "258.584164" && earthIrHigh.difference.raw === "-1.592437", "地球红外温度高值没有出现命令行给出的差值");
 const earthIrGeneration = earthIrOnly.ledger.find((item) => item.name === "array_generation_w");
 const earthIrMargin = earthIrOnly.ledger.find((item) => item.name === "power_margin_w");
 expect(earthIrGeneration?.difference.raw === "0.000000" && earthIrMargin?.difference.raw === "0.000000", "地球红外改变了发电或功率裕度");
 expect(earthIrOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J"), "地球红外改变了地影焦耳");
-expect(earthIrOnly.notes.some((note) => note.includes("已经缩放进单节点稳态包络") && note.includes("不进入帆板发电")), "输出没有写明地球红外缩放包络吸收");
+expect(earthIrOnly.notes.some((note) => note.includes("已经缩放进该面所在节点的稳态包络") && note.includes("不进入帆板发电")), "输出没有写明地球红外缩放包络吸收");
 const earthIrDomain = earthIrOnly.domains.find((item) => item.model === "thermal");
 expect(earthIrDomain?.text.includes("SAT-REQ-005 earth_ir changes only assumptions.earth_ir_w_m2.value") === true && earthIrDomain.text.includes("earth_ir does not change orbit illumination, electrical generation or eclipse joules") === true && earthIrDomain.text.includes("no view factor") === true && earthIrDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明地球红外");
 expect(arrayIREmissivityOnly.differenceClass === "single_factor" && arrayIREmissivityOnly.singleFactor === "solar_arrays.ir_emissivity" && JSON.stringify(arrayIREmissivityOnly.changedInputs) === JSON.stringify(["solar_arrays[0].ir_emissivity", "solar_arrays[1].ir_emissivity"]), "帆板红外发射率对照不是单因素");
 expect(arrayIREmissivityOnly.derivedFactor === "array_ir_emissivity" && arrayIREmissivityOnly.derivedBase === "scheme-a" && arrayIREmissivityOnly.derivedOther === "scheme-array-ir-emissivity" && arrayIREmissivityOnly.derivedSource === "canonical_bytes", "帆板红外发射率派生说明不对");
-expect(arrayIREmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板红外发射率里不变的量没有按命令行列出");
-const arrayIRLow = arrayIREmissivityOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const arrayIRHigh = arrayIREmissivityOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(arrayIRLow?.marking === "simulated" && arrayIRLow.schemeA.raw === "277.816568" && arrayIRLow.schemeB.raw === "289.961493" && arrayIRLow.difference.raw === "12.144925", "帆板红外发射率温度低值没有出现命令行给出的差值");
-expect(arrayIRHigh?.marking === "simulated" && arrayIRHigh.schemeA.raw === "279.991060" && arrayIRHigh.schemeB.raw === "292.231044" && arrayIRHigh.difference.raw === "12.239985", "帆板红外发射率温度高值没有出现命令行给出的差值");
+expect(arrayIREmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j body_temperature_envelope_low_k body_temperature_envelope_high_k", "帆板红外发射率里不变的量没有按命令行列出");
+const arrayIRLow = arrayIREmissivityOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const arrayIRHigh = arrayIREmissivityOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(arrayIRLow?.marking === "simulated" && arrayIRLow.schemeA.raw === "305.188877" && arrayIRLow.schemeB.raw === "348.482466" && arrayIRLow.difference.raw === "43.293589", "帆板红外发射率温度低值没有出现命令行给出的差值");
+expect(arrayIRHigh?.marking === "simulated" && arrayIRHigh.schemeA.raw === "305.188877" && arrayIRHigh.schemeB.raw === "348.482466" && arrayIRHigh.difference.raw === "43.293589", "帆板红外发射率温度高值没有出现命令行给出的差值");
 expect(arrayIREmissivityOnly.notes.some((note) => note.includes("不是背面发射率") && note.includes("不是已接受的科学输入")), "输出没有写明帆板红外发射只用一面");
 const arrayIRDomain = arrayIREmissivityOnly.domains.find((item) => item.model === "thermal");
 expect(arrayIRDomain?.text.includes("SAT-REQ-005 array_ir_emissivity changes only that shared ir_emissivity") === true && arrayIRDomain.text.includes("not a scientifically accepted input") === true, "热适用域没有写明帆板红外发射率");
 expect(bodySolarAbsorptanceOnly.differenceClass === "single_factor" && bodySolarAbsorptanceOnly.singleFactor === "body.faces.solar_absorptance" && bodySolarAbsorptanceOnly.changedInputs.length === 6, "本体太阳吸收率对照不是单因素");
 expect(bodySolarAbsorptanceOnly.derivedFactor === "body_solar_absorptance" && bodySolarAbsorptanceOnly.derivedOther === "scheme-body-solar-absorptance", "本体太阳吸收率派生说明不对");
-expect(bodySolarAbsorptanceOnly.unchangedQuantities === arrayIREmissivityOnly.unchangedQuantities, "本体太阳吸收率里不变的量没有按命令行列出");
-const bodySolarLow = bodySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const bodySolarHigh = bodySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(bodySolarLow?.marking === "simulated" && bodySolarLow.schemeA.raw === "277.816568" && bodySolarLow.schemeB.raw === "266.427248" && bodySolarLow.difference.raw === "-11.389320", "本体太阳吸收率温度低值没有出现命令行给出的差值");
-expect(bodySolarHigh?.marking === "simulated" && bodySolarHigh.schemeA.raw === "279.991060" && bodySolarHigh.schemeB.raw === "269.170450" && bodySolarHigh.difference.raw === "-10.820609", "本体太阳吸收率温度高值没有出现命令行给出的差值");
+expect(bodySolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "本体太阳吸收率里不变的量没有按命令行列出");
+const bodySolarLow = bodySolarAbsorptanceOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const bodySolarHigh = bodySolarAbsorptanceOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(bodySolarLow?.marking === "simulated" && bodySolarLow.schemeA.raw === "255.729250" && bodySolarLow.schemeB.raw === "229.840708" && bodySolarLow.difference.raw === "-25.888541", "本体太阳吸收率温度低值没有出现命令行给出的差值");
+expect(bodySolarHigh?.marking === "simulated" && bodySolarHigh.schemeA.raw === "260.176601" && bodySolarHigh.schemeB.raw === "236.561801" && bodySolarHigh.difference.raw === "-23.614799", "本体太阳吸收率温度高值没有出现命令行给出的差值");
 expect(bodyIREmissivityOnly.differenceClass === "single_factor" && bodyIREmissivityOnly.singleFactor === "body.faces.ir_emissivity" && bodyIREmissivityOnly.changedInputs.length === 6, "本体红外发射率对照不是单因素");
 expect(bodyIREmissivityOnly.derivedFactor === "body_ir_emissivity" && bodyIREmissivityOnly.derivedOther === "scheme-body-ir-emissivity", "本体红外发射率派生说明不对");
-expect(bodyIREmissivityOnly.unchangedQuantities === arrayIREmissivityOnly.unchangedQuantities, "本体红外发射率里不变的量没有按命令行列出");
-const bodyIRLow = bodyIREmissivityOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
-const bodyIRHigh = bodyIREmissivityOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
-expect(bodyIRLow?.marking === "simulated" && bodyIRLow.schemeA.raw === "277.816568" && bodyIRLow.schemeB.raw === "285.670258" && bodyIRLow.difference.raw === "7.853690", "本体红外发射率温度低值没有出现命令行给出的差值");
-expect(bodyIRHigh?.marking === "simulated" && bodyIRHigh.schemeA.raw === "279.991060" && bodyIRHigh.schemeB.raw === "287.923258" && bodyIRHigh.difference.raw === "7.932199", "本体红外发射率温度高值没有出现命令行给出的差值");
-expect(bodyIREmissivityOnly.notes.some((note) => note.includes("不是两节点") && note.includes("不是多层隔热网络")), "输出没有写明本体红外发射仍是单节点");
+expect(bodyIREmissivityOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k", "本体红外发射率里不变的量没有按命令行列出");
+const bodyIRLow = bodyIREmissivityOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const bodyIRHigh = bodyIREmissivityOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+expect(bodyIRLow?.marking === "simulated" && bodyIRLow.schemeA.raw === "255.729250" && bodyIRLow.schemeB.raw === "267.719128" && bodyIRLow.difference.raw === "11.989878", "本体红外发射率温度低值没有出现命令行给出的差值");
+expect(bodyIRHigh?.marking === "simulated" && bodyIRHigh.schemeA.raw === "260.176601" && bodyIRHigh.schemeB.raw === "272.454581" && bodyIRHigh.difference.raw === "12.277980", "本体红外发射率温度高值没有出现命令行给出的差值");
+expect(bodyIREmissivityOnly.notes.some((note) => note.includes("不是多节点热网络") && note.includes("不是多层隔热网络")), "输出没有写明本体红外发射仍是单节点");
 expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity", "授权因素登记顺序不对");
 expect(FACTOR_VIEWS.length === 23, "授权因素不是二十三项");
 checkNamedCases(fixture);
@@ -849,10 +849,11 @@ expect(radiatorWatts.every((row) => row.unit === "W"), "瓦特账本的单位不
 expect(!radiatorWatts.some((row) => row.unit === "K" || row.unit === "J"), "瓦特账本含有温度或焦耳");
 const radiatorTemperature = temperatureRows(radiatorOnly.rows);
 const radiatorTemperatureLedger = temperatureLedgerRows(radiatorOnly.ledger);
-expect(radiatorTemperature.map((row) => row.name).join(" ") === "temperature_envelope_low_k temperature_envelope_high_k", "温度包络没有按低值、高值分开");
-expect(radiatorTemperatureLedger.map((row) => row.name).join(" ") === "temperature_envelope_low_k temperature_envelope_high_k", "账本里的温度包络没有按低值、高值分开");
-expect(radiatorTemperature.every((row) => row.unit === "K" && differenceText(radiatorUnchanged, row.name, row.difference) !== "不变"), "温度包络被写成了不变");
-for (const name of ["temperature_envelope_low_k", "temperature_envelope_high_k"] as const) {
+expect(radiatorTemperature.map((row) => row.name).join(" ") === "body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k", "温度包络没有按低值、高值分开");
+expect(radiatorTemperatureLedger.map((row) => row.name).join(" ") === "body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k", "账本里的温度包络没有按低值、高值分开");
+expect(radiatorTemperature.filter((row) => row.name.startsWith("body_")).every((row) => row.unit === "K" && differenceText(radiatorUnchanged, row.name, row.difference) !== "不变"), "本体节点温度被写成了不变");
+expect(radiatorTemperature.filter((row) => row.name.startsWith("array_")).every((row) => differenceText(radiatorUnchanged, row.name, row.difference) === "不变"), "帆板节点温度没有写成不变");
+for (const name of ["body_temperature_envelope_low_k", "body_temperature_envelope_high_k", "array_temperature_envelope_low_k", "array_temperature_envelope_high_k"] as const) {
   const value = radiatorOnly.rows.find((row) => row.name === name);
   const ledger = radiatorOnly.ledger.find((row) => row.name === name);
   expect(
@@ -867,8 +868,8 @@ expect(
   altitudeMargin !== undefined && differenceText([], "power_margin_w", altitudeMargin.difference) === displayCliNumber(altitudeMargin.difference.raw, altitudeMargin.difference.present),
   "没有点名时不应改写功率裕度差值",
 );
-expect(otherValueRows(radiatorOnly.rows).every((row) => row.name !== "temperature_envelope_low_k" && row.name !== "temperature_envelope_high_k"), "其他对照量仍含温度包络");
-expect(otherValueRows(parsed.rows).some((row) => row.name === "power_margin_w") && !otherValueRows(parsed.rows).some((row) => row.name === "temperature_envelope_low_k"), "主对照的温度包络没有从瓦特对照量里分开");
+expect(otherValueRows(radiatorOnly.rows).every((row) => row.name !== "body_temperature_envelope_low_k" && row.name !== "body_temperature_envelope_high_k" && row.name !== "array_temperature_envelope_low_k" && row.name !== "array_temperature_envelope_high_k"), "其他对照量仍含温度包络");
+expect(otherValueRows(parsed.rows).some((row) => row.name === "power_margin_w") && !otherValueRows(parsed.rows).some((row) => row.name === "body_temperature_envelope_low_k"), "主对照的温度包络没有从瓦特对照量里分开");
 expect(listedUnchanged(radiatorOnly).some((item) => item.name === "generated_power_w" && item.marking === "simulated"), "辅助发电没有进入不变的量分区");
 expect(listedUnchanged(radiatorOnly).some((item) => item.name === "eclipse_energy_margin_j" && item.unit === "J" && item.marking === "simulated"), "地影余量没有进入不变的量分区");
 expect(wattLedgerRows(parsed.ledger).every((row) => row.unit === "W") && temperatureLedgerRows(parsed.ledger).every((row) => row.unit === "K" && row.role === "thermal"), "主对照的瓦特账本和温度包络没有分开");
@@ -1005,8 +1006,8 @@ function checkNamedCases(fixture: DisplayFixture): void {
     expect(item.notes.some((note) => note.includes("这不是单因素结论")), `${item.analysisCase} 没有写明不是单因素结论`);
     expect(!item.notes.some((note) => note.includes("方案差值")), `${item.analysisCase} 被写成了方案差值`);
     expect(differenceIntro(item).includes(item.analysisCaseLabel) && differenceIntro(item).includes("这不是单因素结论"), `${item.analysisCase} 的差值说明不对`);
-    const low = item.rows.find((row) => row.name === "temperature_envelope_low_k");
-    const high = item.rows.find((row) => row.name === "temperature_envelope_high_k");
+    const low = item.rows.find((row) => row.name === "body_temperature_envelope_low_k");
+    const high = item.rows.find((row) => row.name === "body_temperature_envelope_high_k");
     expect(low?.marking === "simulated" && high?.marking === "simulated" && low.unit === "K" && high.unit === "K", `${item.analysisCase} 温度包络标记不对`);
   }
   expect(hottest.caseFactors.map((factor) => `${factor.factor}\t${factor.value}\t${factor.unit}`).join("\n") === [
@@ -1038,10 +1039,10 @@ function checkNamedCases(fixture: DisplayFixture): void {
     "solar_arrays[1].substrate_solar_absorptance",
     "solar_arrays[1].width_m",
   ]), "最热 changed_inputs 不对");
-  const hotLow = hottest.rows.find((row) => row.name === "temperature_envelope_low_k");
-  const hotHigh = hottest.rows.find((row) => row.name === "temperature_envelope_high_k");
-  expect(hotLow?.schemeA.raw === "277.816568" && hotLow.schemeB.raw === "321.897454" && hotLow.difference.raw === "44.080886", "最热温度低值没有出现命令行给出的差值");
-  expect(hotHigh?.schemeA.raw === "279.991060" && hotHigh.schemeB.raw === "323.819532" && hotHigh.difference.raw === "43.828473", "最热温度高值没有出现命令行给出的差值");
+  const hotLow = hottest.rows.find((row) => row.name === "body_temperature_envelope_low_k");
+  const hotHigh = hottest.rows.find((row) => row.name === "body_temperature_envelope_high_k");
+  expect(hotLow?.schemeA.raw === "255.729250" && hotLow.schemeB.raw === "312.712692" && hotLow.difference.raw === "56.983443", "最热温度低值没有出现命令行给出的差值");
+  expect(hotHigh?.schemeA.raw === "260.176601" && hotHigh.schemeB.raw === "318.760069" && hotHigh.difference.raw === "58.583469", "最热温度高值没有出现命令行给出的差值");
   const hotGeneration = hottest.ledger.find((row) => row.name === "array_generation_w");
   const hotMargin = hottest.ledger.find((row) => row.name === "power_margin_w");
   const hotBus = hottest.auxiliary.find((row) => row.name === "bus_load_w");
@@ -1065,10 +1066,10 @@ function checkNamedCases(fixture: DisplayFixture): void {
     "earth_ir\t100\tW/m2",
   ].join("\n"), "最冷假定值与命令行不一致");
   expect(!coldest.caseFactors.some((factor) => factor.factor === "sunlit_load" || factor.factor === "eclipse_load" || factor.factor === "altitude" || factor.factor === "ltan"), "最冷工况改了负载或轨道");
-  const coldLow = coldest.rows.find((row) => row.name === "temperature_envelope_low_k");
-  const coldHigh = coldest.rows.find((row) => row.name === "temperature_envelope_high_k");
-  expect(coldLow?.schemeA.raw === "277.816568" && coldLow.schemeB.raw === "229.217002" && coldLow.difference.raw === "-48.599566", "最冷温度低值没有出现命令行给出的差值");
-  expect(coldHigh?.schemeA.raw === "279.991060" && coldHigh.schemeB.raw === "230.689363" && coldHigh.difference.raw === "-49.301696", "最冷温度高值没有出现命令行给出的差值");
+  const coldLow = coldest.rows.find((row) => row.name === "body_temperature_envelope_low_k");
+  const coldHigh = coldest.rows.find((row) => row.name === "body_temperature_envelope_high_k");
+  expect(coldLow?.schemeA.raw === "255.729250" && coldLow.schemeB.raw === "222.634280" && coldLow.difference.raw === "-33.094969", "最冷温度低值没有出现命令行给出的差值");
+  expect(coldHigh?.schemeA.raw === "260.176601" && coldHigh.schemeB.raw === "224.538575" && coldHigh.difference.raw === "-35.638025", "最冷温度高值没有出现命令行给出的差值");
   const coldGeneration = coldest.ledger.find((row) => row.name === "array_generation_w");
   const coldBus = coldest.auxiliary.find((row) => row.name === "bus_load_w");
   expect(coldGeneration?.difference.raw === "-21.054680" && coldGeneration.schemeB.raw === "22.674271", "最冷发电没有出现命令行给出的差值");
@@ -1080,10 +1081,10 @@ function checkNamedCases(fixture: DisplayFixture): void {
     "eclipse_load\tassumptions.eclipse_load_w.value\t0\tW",
   ].join("\n"), "整轨断电的因素不是两段 0 W 负载");
   expect(JSON.stringify(unpowered.changedInputs) === JSON.stringify(["assumptions.eclipse_load_w.value", "assumptions.sunlit_load_w.value"]), "整轨断电 changed_inputs 不对");
-  const offLow = unpowered.rows.find((row) => row.name === "temperature_envelope_low_k");
-  const offHigh = unpowered.rows.find((row) => row.name === "temperature_envelope_high_k");
-  expect(offLow?.schemeA.raw === "182.622705" && offLow.schemeB.raw === "104.996230" && offLow.difference.raw === "-77.626475", "整轨断电温度低值没有出现命令行给出的差值");
-  expect(offHigh?.schemeA.raw === "263.246147" && offHigh.schemeB.raw === "248.470457" && offHigh.difference.raw === "-14.775691", "整轨断电温度高值没有出现命令行给出的差值");
+  const offLow = unpowered.rows.find((row) => row.name === "body_temperature_envelope_low_k");
+  const offHigh = unpowered.rows.find((row) => row.name === "body_temperature_envelope_high_k");
+  expect(offLow?.schemeA.raw === "205.973620" && offLow.schemeB.raw === "118.421494" && offLow.difference.raw === "-87.552126", "整轨断电温度低值没有出现命令行给出的差值");
+  expect(offHigh?.schemeA.raw === "275.017099" && offHigh.schemeB.raw === "253.310988" && offHigh.difference.raw === "-21.706112", "整轨断电温度高值没有出现命令行给出的差值");
   const offGeneration = unpowered.ledger.find((row) => row.name === "array_generation_w");
   const offBus = unpowered.auxiliary.find((row) => row.name === "bus_load_w");
   const offEclipse = unpowered.rows.find((row) => row.name === "eclipse_duration_s");
@@ -1125,19 +1126,19 @@ function missingSample(): string {
     "refinement_samples: 720",
     "refinement_marking: simulated",
     "column\tquantity\tunit\tmarking\tscheme_a\tscheme_b\tdifference",
-    "value\ttemperature_envelope_low_k\tK\tsimulated\tmissing\tmissing\tmissing",
+    "value\tbody_temperature_envelope_low_k\tK\tsimulated\tmissing\tmissing\tmissing",
     "auxiliary",
     "auxiliary\tbus_load_w\tW\tassumed\t1.000000\t1.000000\t0.000000",
     "applicability",
     "domain\tenvironment\tcircular SSO approximation; no epoch; assumed nadir_body_axes",
     "ledger",
-    "ledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\tradiators\tsimulated\tmissing\tmissing\tmissing",
+    "ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\tbody_node\tsimulated\tmissing\tmissing\tmissing",
     "eclipse_energy",
     "eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
     "eclipse_verdict\tscheme_a\tcarries\tsimulated",
     "eclipse_verdict\tscheme_b\tcarries\tsimulated",
     "refinement",
-    "refinement\ttemperature_envelope_low_k\tK\tscheme_a\t360\t720\tmissing\tmissing\tmissing",
+    "refinement\tbody_temperature_envelope_low_k\tK\tscheme_a\t360\t720\tmissing\tmissing\tmissing",
     "note: 缺值保持缺失。",
     "",
   ].join("\n");

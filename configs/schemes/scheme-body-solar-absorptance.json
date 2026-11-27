@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-body-solar-absorptance",
   "name": "本体太阳吸收率对照",
-  "note": "轨道、姿态、帆板和散热面与方案 A 相同。六个本体面的 solar_absorptance 从 0.5 改为 0.2，来源仍是 assumed。六个面共享同一值。它只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，但仍不进入热账。供 compare-factor 以方案 A 为初态只改这一共同吸收率。不是视角系数，也不是两节点。",
+  "note": "轨道、姿态、帆板和散热面与方案 A 相同。六个本体面的 solar_absorptance 从 0.5 改为 0.2，来源仍是 assumed。六个面共享同一值。它只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，但仍不进入热账。供 compare-factor 以方案 A 为初态只改这一共同吸收率。吸收进入本体节点。不是视角系数，也不是多节点热网络。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {

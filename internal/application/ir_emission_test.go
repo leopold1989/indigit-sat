@@ -12,8 +12,8 @@ func TestBodyAndArrayInfraredEmissionContrasts(t *testing.T) {
 	base, _ := load(t, "../../configs/schemes/scheme-a.json")
 	domain := thermal.Applicability()
 	for _, phrase := range []string{
-		"exposed body faces, solar arrays and radiators reject heat",
-		"no two-node model",
+		"the array node owns solar-array planforms",
+		"the two nodes do not exchange heat",
 		"not a second face and not a back-side emissivity",
 		"not a scientifically accepted input",
 		"SAT-REQ-005 array_ir_emissivity changes only that shared ir_emissivity",
@@ -30,7 +30,8 @@ func TestBodyAndArrayInfraredEmissionContrasts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTemperature(t, arrayCmp, "277.816568", "289.961493", "12.144925", "279.991060", "292.231044", "12.239985")
+	assertTemperature(t, arrayCmp, "array", "305.188877", "348.482466", "43.293589", "305.188877", "348.482466", "43.293589")
+	assertTemperature(t, arrayCmp, "body", "255.729250", "255.729250", "0.000000", "260.176601", "260.176601", "0.000000")
 	if arrayCmp.A.OutputMarking != "simulated" || arrayCmp.A.ScientificStatus != "unverified" {
 		t.Fatalf("标记 = %s %s", arrayCmp.A.OutputMarking, arrayCmp.A.ScientificStatus)
 	}
@@ -40,14 +41,16 @@ func TestBodyAndArrayInfraredEmissionContrasts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTemperature(t, solarCmp, "277.816568", "266.427248", "-11.389320", "279.991060", "269.170450", "-10.820609")
+	assertTemperature(t, solarCmp, "body", "255.729250", "229.840708", "-25.888541", "260.176601", "236.561801", "-23.614799")
+	assertTemperature(t, solarCmp, "array", "305.188877", "305.188877", "0.000000", "305.188877", "305.188877", "0.000000")
 
 	bodyIR, _ := load(t, "../../configs/schemes/scheme-body-ir-emissivity.json")
 	irCmp, err := compareOpticalFactor(t, base, bodyIR, FactorBodyIREmissivity)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTemperature(t, irCmp, "277.816568", "285.670258", "7.853690", "279.991060", "287.923258", "7.932199")
+	assertTemperature(t, irCmp, "body", "255.729250", "267.719128", "11.989878", "260.176601", "272.454581", "12.277980")
+	assertTemperature(t, irCmp, "array", "305.188877", "305.188877", "0.000000", "305.188877", "305.188877", "0.000000")
 
 	fresh, _ := load(t, "../../configs/schemes/scheme-a.json")
 	tiny := fresh
@@ -115,10 +118,10 @@ func compareOpticalFactor(t *testing.T, base, other core.Scheme, factor string) 
 	return CompareDerived(base, other, derived, baseResult, derivedResult, factor)
 }
 
-func assertTemperature(t *testing.T, cmp Comparison, lowA, lowB, lowDiff, highA, highB, highDiff string) {
+func assertTemperature(t *testing.T, cmp Comparison, node, lowA, lowB, lowDiff, highA, highB, highDiff string) {
 	t.Helper()
-	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
-	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	low := mustCompare(t, cmp.Rows, node+"_temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, node+"_temperature_envelope_high_k")
 	if cell(true, low.A) != lowA || cell(true, low.B) != lowB || cell(true, low.Diff) != lowDiff {
 		t.Fatalf("温度低值 = %s %s %s", cell(true, low.A), cell(true, low.B), cell(true, low.Diff))
 	}

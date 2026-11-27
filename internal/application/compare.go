@@ -511,15 +511,15 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == BatteryChargeDischargeEfficiencyPath:
 		notes = append(notes, "仅蓄电池充放电效率发生变化，其余物理输入相同。现有单圈地影账只有可用能量这一处可以乘入效率：地影发电在当前模型里是 0 J，也没有日照充电能量项，所以充电与放电合成一个因素。可用能量等于假定容量乘可用比例再乘这一效率。余量等于可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。发电、功率裕度和温度包络不使用这一效率。差值为 0 的发电、功率裕度、温度包络端、地影负载抽取和地影发电列在 unchanged_quantities，不是变化。可用能量和地影能量余量留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。绝对差至少 1 J 才发表，不用 1 W 或 1 K 当作门槛。这不是电池 I-V 库，也不是多圈荷电状态，也不是峰值负载时段。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "radiators[0].width_m":
-		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一个单节点稳态；暴露本体面、帆板和散热面的红外发射都在这一包络里。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
+		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。散热面属于本体节点，宽度只改变本体节点的发射面积。帆板节点不与本体节点交换热量，所以帆板温度不随这一宽度改变。差值为 0 的帆板温度列入不变的量。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorEmissivityPath:
 		notes = append(notes, "仅第一块散热面的红外发射率发生变化，其余物理输入相同。这一发射率同时用于该散热面的热辐射和地球红外吸收。地球红外吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的地球红外吸收不随发射率改变。温度包络是这两项一起算出的净结果。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化；若有差值，按对照表读取。这仍是未验证估算。没有视角系数，也不是多节点热网络。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorSolarAbsorptancePath:
 		notes = append(notes, "仅第一块散热面的太阳吸收率发生变化，其余物理输入相同。这一吸收率只缩放该散热面的太阳直射吸收和反照吸收，不缩放地球红外吸收，也不进入帆板发电。反照吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的反照吸收不随吸收率改变。入射余弦为 0 的样本不因吸收率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。这仍是未验证估算。没有视角系数，也不是多节点热网络，也不是涂覆库。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == AlbedoPath:
-		notes = append(notes, "仅假定地球反照率发生变化，其余物理输入相同。这一反照率已经缩放进单节点稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。它不进入帆板发电，也不改动日照分数与地影时长。入射余弦为 0 的样本不因反照率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。")
+		notes = append(notes, "仅假定地球反照率发生变化，其余物理输入相同。这一反照率已经缩放进该面所在节点的稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。默认 body_fixed 下帆板法向的天底分量为 0，所以这一反照进入本体节点，不进入帆板节点。它不进入帆板发电，也不改动日照分数与地影时长。入射余弦为 0 的样本不因反照率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。两侧都缺失的温度端不写成不变。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EarthIRPath:
-		notes = append(notes, "仅假定地球红外通量发生变化，其余物理输入相同。这一通量已经缩放进单节点稳态包络里各面的地球红外吸收，吸收项还乘该面的红外发射率和朝向天底的分量。它不进入帆板发电，也不改动日照分数与地影时长。地球红外吸收在日照与地影样本上都计入，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。")
+		notes = append(notes, "仅假定地球红外通量发生变化，其余物理输入相同。这一通量已经缩放进该面所在节点的稳态包络里各面的地球红外吸收，吸收项还乘该面的红外发射率和朝向天底的分量。默认 body_fixed 下帆板法向的天底分量为 0，所以这一通量进入本体节点，不进入帆板节点。它不进入帆板发电，也不改动日照分数与地影时长。地球红外吸收在日照与地影样本上都计入，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。两侧都缺失的温度端不写成不变。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。")
 	case class == ClassSingleFactor && factor == ArrayWidthPath:
 		notes = append(notes, "仅发电表面共同的宽度发生变化，各翼宽度相同，高度不变，平面面积等于宽度乘高度。这一面积进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。温度包络和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayCellEfficiencyPath:
@@ -529,11 +529,11 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 	case class == ClassSingleFactor && factor == ArraySolarAbsorptancePath:
 		notes = append(notes, "仅发电表面共同的太阳吸收率发生变化，各翼吸收率相同。这一吸收率是直射残差里电池区的 α_sc，也仍缩放未拆分的整面反照。直射残差按装填因子拆成电池区与基板区，不把吸收低于电转换的部分钳成 0。它不进入帆板发电。电池效率、装填因子、基板太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是多节点热网络，也不是涂覆库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayIREmissivityPath:
-		notes = append(notes, "仅发电表面共同的红外发射率发生变化，各翼数值相同。这一发射率进入该翼在单节点包络里的热辐射，也在天底分量不为 0 时进入地球红外吸收。发射使用已有的一面平面面积，不是背面发射率。它不进入帆板发电。电池效率、装填因子、太阳吸收率、基板太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。文献只告知单节点外表面发射写法，不是已接受的科学输入。这不是视角系数，也不是两节点，也不是多层隔热网络。这仍是未验证估算。")
+		notes = append(notes, "仅发电表面共同的红外发射率发生变化，各翼数值相同。这一发射率进入该翼在帆板节点里的热辐射，也在天底分量不为 0 时进入地球红外吸收。发射使用已有的一面平面面积，不是背面发射率。本体节点不与帆板节点交换热量，所以本体温度不随这一发射率改变。它不进入帆板发电。电池效率、装填因子、太阳吸收率、基板太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。帆板节点温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度、本体温度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。Totani 等 2014 只作为先做双节点再做多节点的流程参考，不是已接受的科学输入。这不是视角系数，也不是多节点热网络，也不是多层隔热网络。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == BodySolarAbsorptancePath:
-		notes = append(notes, "仅本体面共同的太阳吸收率发生变化，六个面数值相同。这一吸收率只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。红外发射率和 thermal_role 保持不变。温度包络可以只有低值或高值出现差值。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是两节点，也不是涂覆库。这仍是未验证估算。")
+		notes = append(notes, "仅本体面共同的太阳吸收率发生变化，六个面数值相同。这一吸收率只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。红外发射率和 thermal_role 保持不变。帆板节点不与本体节点交换热量，所以帆板温度不随这一吸收率改变。本体节点温度包络可以只有低值或高值出现差值。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是多节点热网络，也不是涂覆库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == BodyIREmissivityPath:
-		notes = append(notes, "仅本体面共同的红外发射率发生变化，六个面数值相同。暴露面的这一发射率同时用于热辐射和地球红外吸收。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。太阳吸收率和 thermal_role 保持不变。它不进入帆板发电。温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是两节点，也不是多层隔热网络。这仍是未验证估算。")
+		notes = append(notes, "仅本体面共同的红外发射率发生变化，六个面数值相同。暴露面的这一发射率同时用于本体节点的热辐射和地球红外吸收。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。太阳吸收率和 thermal_role 保持不变。它不进入帆板发电。帆板节点不与本体节点交换热量。本体节点温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度、帆板温度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是多节点热网络，也不是多层隔热网络。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArraySubstrateSolarAbsorptancePath:
 		notes = append(notes, "仅发电表面共同的基板太阳吸收率发生变化，各翼数值相同。直射残差的基板区是 substrate_solar_absorptance 乘 (1-packing_factor)，电池区仍是 solar_absorptance 乘 (1-cell_efficiency) 乘 packing_factor。反照仍用整面 solar_absorptance，不拆分，也不乘 (1-cell_efficiency)。发电不乘太阳吸收率，所以这一字段不进入帆板发电，残差也不是功率账瓦特的补数。电池效率、装填因子、太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。温度包络两端都要出现至少 1 K 的差才发表；瓦特量若同时移动，绝对差也至少 1 W。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是夹胶因子，也不是温度相关效率，也不是多节点热网络。文献只告知残差写法，不是已接受的科学输入。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
@@ -611,7 +611,11 @@ func unchangedRadiatorQuantities(rows, aux []Row, book []LedgerRow, eclipse []Ec
 			return nil, fmt.Errorf("散热面积改变了不该随面积变化的量 %s", name)
 		}
 	}
-	return names, nil
+	temps, err := numericZeros(ledger.TemperatureNames(), rows, aux, book, eclipse)
+	if err != nil {
+		return nil, err
+	}
+	return append(names, temps...), nil
 }
 
 // unchangedAlbedoQuantities 只收录差值为 0 的发电、功率裕度、地影焦耳和温度包络端。
@@ -631,20 +635,12 @@ func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerR
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度、地影焦耳或温度包络 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedRadiatorEmissivityQuantities 只收录差值为 0 的发电、功率裕度和地影焦耳。
@@ -658,18 +654,12 @@ func unchangedRadiatorEmissivityQuantities(rows, aux []Row, book []LedgerRow, ec
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedBatteryUsableFractionQuantities 只收录差值为 0 的发电、功率裕度、温度包络、
@@ -681,22 +671,14 @@ func unchangedBatteryUsableFractionQuantities(rows, aux []Row, book []LedgerRow,
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedEclipseLoadQuantities 只收录差值为 0 的发电、功率裕度、温度包络，
@@ -707,22 +689,14 @@ func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse [
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedSolarDeclinationQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
@@ -732,24 +706,16 @@ func unchangedSolarDeclinationQuantities(rows, aux []Row, book []LedgerRow, ecli
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedSunlitLoadQuantities 只收录差值为 0 的发电、地影焦耳和温度包络。
@@ -762,20 +728,12 @@ func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、地影焦耳或温度包络 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedArraySolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
@@ -785,92 +743,108 @@ func unchangedArraySolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow,
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedArrayPackingFactorQuantities 只收录差值为 0 的温度包络和地影焦耳。
 // 发电和功率裕度应有差值，不在这张候选名单里。有差值的温度端留在对照表里。
 func unchangedArrayPackingFactorQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
 	names := []string{
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedArrayCellEfficiencyQuantities 只收录差值为 0 的温度包络和地影焦耳。
 // 发电和功率裕度应有差值，不在这张候选名单里。有差值的温度端留在对照表里。
 func unchangedArrayCellEfficiencyQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
 	names := []string{
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
 	}
-	var unchanged []string
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少温度包络或地影焦耳 %s", name)
-		}
-		if diff == 0 {
-			unchanged = append(unchanged, name)
-		}
-	}
-	return unchanged, nil
+	return numericZeros(names, rows, aux, book, eclipse)
 }
 
 // unchangedArrayAreaQuantities 只收录差值为 0 的温度包络和地影焦耳。
 // 有差值的量留在对照表里，不写进 unchanged_quantities。
 func unchangedArrayAreaQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
 	names := []string{
-		"temperature_envelope_low_k",
-		"temperature_envelope_high_k",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
 	}
+	return numericZeros(names, rows, aux, book, eclipse)
+}
+
+type quantityView struct {
+	aPresent    bool
+	bPresent    bool
+	diff        float64
+	diffPresent bool
+	found       bool
+}
+
+func viewQuantity(name string, rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) quantityView {
+	for _, row := range rows {
+		if row.Name == name {
+			return quantityView{aPresent: row.APresent, bPresent: row.BPresent, diff: row.Diff, diffPresent: row.DiffPresent, found: true}
+		}
+	}
+	for _, row := range aux {
+		if row.Name == name {
+			return quantityView{aPresent: row.APresent, bPresent: row.BPresent, diff: row.Diff, diffPresent: row.DiffPresent, found: true}
+		}
+	}
+	for _, row := range book {
+		if row.Name == name {
+			return quantityView{aPresent: row.APresent, bPresent: row.BPresent, diff: row.Diff, diffPresent: row.DiffPresent, found: true}
+		}
+	}
+	for _, row := range eclipse {
+		if row.Name == name {
+			return quantityView{aPresent: row.APresent, bPresent: row.BPresent, diff: row.Diff, diffPresent: row.DiffPresent, found: true}
+		}
+	}
+	return quantityView{}
+}
+
+// numericZeros 收录两侧都有数且差值为 0 的量。
+// 两侧都缺失或只有一侧有数时不收录，也不把缺值当成 0 K。
+func numericZeros(names []string, rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
 	var unchanged []string
 	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少温度包络或地影焦耳 %s", name)
+		view := viewQuantity(name, rows, aux, book, eclipse)
+		if !view.found {
+			return nil, fmt.Errorf("缺少 %s", name)
 		}
-		if diff == 0 {
+		if view.diffPresent && view.diff == 0 {
 			unchanged = append(unchanged, name)
 		}
 	}

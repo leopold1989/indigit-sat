@@ -84,7 +84,12 @@ export function factorView(key: FactorKey): (typeof FACTOR_VIEWS)[number] {
   return view;
 }
 
-export const TEMPERATURE_QUANTITIES = ["temperature_envelope_low_k", "temperature_envelope_high_k"] as const;
+export const TEMPERATURE_QUANTITIES = [
+  "body_temperature_envelope_low_k",
+  "body_temperature_envelope_high_k",
+  "array_temperature_envelope_low_k",
+  "array_temperature_envelope_high_k",
+] as const;
 
 export function factorPanelId(key: FactorKey): string {
   return `factor-${key}`;

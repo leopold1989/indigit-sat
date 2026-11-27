@@ -4,7 +4,7 @@
 
 2026-11-26 下载并计算了 REF-001 至 REF-016 的哈希。哈希来自当时取得的字节，不是估计值。正文没有通读，没有改写需求验收门槛，也没有把任何来源标成科学验证、校准集或独立验证集。
 
-2026-11-27 增补 REF-017 至 REF-026，用作早期权衡的公开论文。这一批只把许可明确允许再分发的全文写入 `docs/references/trade/`，并且只为这些入库文件计算 SHA-256。下载被拒绝，或者版权声明不允许再分发的条目，只登记公开出处，不入库，也不记录哈希。没有编造散列。每条的 scientific_status 都是 unverified，都不是已经科学验收的项目输入。正文没有通读，没有改写需求验收门槛，也没有把论文中的温度、功率或材料数字写入求解器、夹具或方案。这次登记是 SAT-REQ-009 的公开来源记录，不开始阶段 F，也不代替 SAT-REQ-007。
+2026-11-27 增补 REF-017 至 REF-026，用作早期权衡的公开论文。这一批只把许可明确允许再分发的全文写入 `docs/references/trade/`，并且只为这些入库文件计算 SHA-256。下载被拒绝，或者版权声明不允许再分发的条目，只登记公开出处，不入库，也不记录哈希。没有编造散列。每条的 scientific_status 都是 unverified，都不是已经科学验收的项目输入。除 REF-017 在议题 #59 里读过流程以外，正文没有通读。那一次阅读没有摘录数字，也没有写入求解器。没有改写需求验收门槛，也没有把论文中的温度、功率或材料数字写入求解器、夹具或方案。这次登记是 SAT-REQ-009 的公开来源记录，不开始阶段 F，也不代替 SAT-REQ-007。
 
 第一切片的单位、坐标与时间合同写在 [docs/DATA_CONTRACT.md](DATA_CONTRACT.md)。那份合同记录本切片实际使用的单位词、本体坐标和升交点地方时 LTAN。它不是用下列文献核对后的科学结论。这些登记仍然只是输入。文献里的参考系、时间尺度和换算没有被抄进方案配置，方案里的常数仍是 assumed。
 
@@ -39,7 +39,7 @@
 
 ## 每条引用
 
-状态对全部条目相同：已登记，许可已记录，正文未通读，未用于校准或独立验证。缺的量记为缺失，不补造。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
+状态对全部条目相同：已登记，许可已记录，未用于校准或独立验证。缺的量记为缺失，不补造。除 REF-017 在议题 #59 里读过流程以外，正文未通读。REF-017 的流程阅读没有摘录光学数或温度，也没有计算 SHA-256。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
 
 ### REF-001
 
@@ -196,7 +196,7 @@
 - 作者：Tsuyoshi Totani、Ryota Inoue、Hiroto Ogawa、Tilok Kumar Das、Masashi Wakita、Harunori Nagata。题名 *New Procedure for Thermal Design of Micro- and Nano-satellites Pointing to Earth*。*Transactions of the Japan Society for Aeronautical and Space Sciences, Aerospace Technology Japan*，Vol. 12, No. ists29, pp. Pf_11–Pf_20，2014。DOI：https://doi.org/10.2322/tastj.12.Pf_11 。文章页：https://www.jstage.jst.go.jp/article/tastj/12/ists29/12_Pf_11/_article 。PDF：https://www.jstage.jst.go.jp/article/tastj/12/ists29/12_Pf_11/_pdf 。10 页。
 - 2026-11-27 文章页写明 “JOURNAL FREE ACCESS”。PDF 首页版权行是 “Copyright© 2014 by the Japan Society for Aeronautical and Space Sciences and ISTS. All rights reserved.” 免费阅读不是再分发许可。全文没有入库。没有计算 SHA-256，也没有编造哈希。
 - 这是对地指向微纳卫星热设计流程的期刊论文，用作早期权衡参考。本登记不摘录公式、光学性质或温度范围，也不把文中的卫星尺寸写成方案输入。
-- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。2026-11-27 为议题 #59 读了流程：文中的两节点是内结构与外结构，由视角系数耦合。本切片的两个节点是帆板与本体，节点之间不交换热量。没有摘录光学数或温度，没有计算 SHA-256。
 - 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-018
