@@ -200,6 +200,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := eolDegradation(a.EOLDegradation); err != nil {
 		return err
 	}
+	if err := designMarginFraction(a.DesignMarginFraction); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
 }
 
@@ -405,6 +408,13 @@ func lineLossFraction(v float64) error {
 func eolDegradation(v float64) error {
 	if !umath.Finite(v) || v < 0 || v >= 1 {
 		return reject("assumptions.eol_degradation", "必须在 [0, 1)。0 表示仍用寿初电池效率")
+	}
+	return nil
+}
+
+func designMarginFraction(v float64) error {
+	if !umath.Finite(v) || v < 0 || v >= 1 {
+		return reject("assumptions.design_margin_fraction", "必须在 [0, 1)。0 表示不另计设计裕度")
 	}
 	return nil
 }

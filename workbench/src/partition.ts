@@ -18,6 +18,7 @@ export const FACTOR_VIEWS = [
   { key: "iam", label: "入射角修正", title: "只改可选入射角修正系数" },
   { key: "eol", label: "寿命末期退化", title: "只改可选寿命末期退化分数" },
   { key: "line_loss", label: "线损", title: "只改可选线损分数" },
+  { key: "design_margin", label: "设计裕度", title: "只改可选设计裕度分数" },
   { key: "array_solar_absorptance", label: "帆板太阳吸收率", title: "只改帆板共同太阳吸收率" },
   { key: "array_substrate_solar_absorptance", label: "基板太阳吸收率", title: "只改帆板共同基板太阳吸收率" },
   { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
@@ -76,7 +77,7 @@ export const FACTOR_GROUPS = [
   { label: "轨道与光照", keys: ["altitude", "ltan", "solar_declination"] },
   { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
   { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction", "battery_charge_discharge_efficiency"] },
-  { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_efficiency_temperature_coeff", "array_packing_factor", "iam", "eol", "line_loss", "array_solar_absorptance", "array_substrate_solar_absorptance"] },
+  { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_efficiency_temperature_coeff", "array_packing_factor", "iam", "eol", "line_loss", "design_margin", "array_solar_absorptance", "array_substrate_solar_absorptance"] },
   { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "array_ir_emissivity", "body_ir_emissivity", "body_solar_absorptance", "albedo", "earth_ir"] },
 ] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];
 

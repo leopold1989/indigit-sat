@@ -206,6 +206,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == DesignMarginFractionPath {
+		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == ArrayPackingFactorPath {
 		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -530,7 +536,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == BatteryChargeDischargeEfficiencyPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath || path == AlbedoPath || path == EarthIRPath || path == IamB0Path || path == EOLDegradationPath || path == LineLossFractionPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == BatteryChargeDischargeEfficiencyPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath || path == AlbedoPath || path == EarthIRPath || path == IamB0Path || path == EOLDegradationPath || path == LineLossFractionPath || path == DesignMarginFractionPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -579,6 +585,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅可选寿命末期退化分数发生变化，其余物理输入相同。0 表示仍用寿初电池效率，发电与缺省相同。非零时有效电池效率等于 cell_efficiency 乘 (1 − eol_degradation)。发电使用这一有效效率。帆板直射热残差的电池区也使用同一有效效率，所以少转换的阳光留在残差里，帆板节点温度可以跟着变。基板区、反照、地球红外、本体面和散热面不乘这一分数。它排在入射余弦和可选入射角修正之后、线损之前。效率温度系数的公式、范围和既有适用文字不改，温度修正仍不写回残差；系数非零时公式仍从 cell_efficiency 出发，再乘 (1 − eol_degradation)，所读温度可以因残差里的有效效率而移动。线损仍只缩放已经算出的电功率，不写回残差。入射角修正的公式、范围和残差写回不改。地影样本仍是 0 W，所以地影焦耳不随它改变。差值为 0 的本体温度端和四项地影焦耳列在 unchanged_quantities。有差值的帆板温度端留在对照表。两侧都缺失的温度端不写成不变，也不写成 0 K。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是入射角，也不是设计裕度，也不是电池 I-V 库，也不是光学光线追踪。NASA MSFC 立方星电源讲义只作为流程说明：寿命末期写在入射角之后、线损那一组和设计裕度之前。本因素只取寿命末期退化，不抄讲义里的百分数，也不取设计裕度。示例分数是假定圆整值，不是讲义里的剩余 93%，也不是已接受的科学输入。讲义算例少掉的 7% 在方案 A 上高于 1 W，所以这个示例不是为了跨过门槛而故意加大的陡峭假设。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == LineLossFractionPath:
 		notes = append(notes, "仅可选线损分数发生变化，其余物理输入相同。0 表示不另计线损，发电与缺省相同。非零时送到母线的电功率等于电池效率、装填因子、入射余弦和可选温度修正已经算出的电功率再乘 (1 − line_loss_fraction)。这一分数不写回直射热残差，温度包络不随它改变。地影样本仍是 0 W，所以地影焦耳不随它改变。差值为 0 的温度端和四项地影焦耳列在 unchanged_quantities。两侧都缺失的温度端不写成不变，也不写成 0 K。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是入射角，也不是寿命末期退化，也不是设计裕度，也不是 MPPT，也不是二极管压降，也不是线束电阻网络。NASA MSFC 立方星电源讲义只作为流程说明：线损写在入射角和寿命末期之后、设计裕度之前的一组里，并与 MPPT 和二极管合在一起。本因素只取线损这一项，不抄讲义里的百分数。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == DesignMarginFractionPath:
+		notes = append(notes, "仅可选设计裕度分数发生变化，其余物理输入相同。0 表示不另计设计裕度，发电与缺省相同。非零时，线损已经缩放过的电功率再乘 (1 − design_margin_fraction)。这一分数是规划降额，不写回直射热残差，温度包络不随它改变。它排在线损之后。线损仍只缩放已经算出的电功率，不写回残差。寿命末期退化的公式、范围和残差写回不改。入射角修正的公式、范围和残差写回不改。效率温度系数的公式、范围和既有适用文字不改，修正仍不写回残差。地影样本仍是 0 W，所以地影焦耳不随它改变。差值为 0 的温度端和四项地影焦耳列在 unchanged_quantities。两侧都缺失的温度端不写成不变，也不写成 0 K。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是入射角，也不是寿命末期退化，也不是线损，也不是 MPPT，也不是二极管压降，也不是把负载加大，也不是把帆板面积加大。NASA MSFC 立方星电源讲义只作为流程说明：growth margin 与 designers margin 写在线损那一组之后。本因素只取设计裕度这一项降额，不抄讲义里的百分数，也不把面积或负载改成另一项因素。示例分数是假定圆整值。讲义量级的裕度在方案 A 上高于 1 W，所以这个示例不是为了跨过门槛而故意加大的陡峭假设。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayPackingFactorPath:
 		notes = append(notes, "仅发电表面共同的装填因子发生变化，各翼装填因子相同。这一装填因子进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是遮挡模型，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArraySolarAbsorptancePath:

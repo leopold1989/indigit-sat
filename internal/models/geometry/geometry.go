@@ -32,6 +32,7 @@ type Surface struct {
 	IamB0                          float64
 	LineLossFraction               float64
 	EOLDegradation                 float64
+	DesignMarginFraction           float64
 	PackingFactor                  float64
 	SubstrateSolarAbsorptance      float64
 	GeneratesPower                 bool
@@ -99,6 +100,7 @@ func Build(s core.Scheme) (Model, error) {
 		surface.IamB0 = s.Assumptions.IamB0
 		surface.LineLossFraction = s.Assumptions.LineLossFraction
 		surface.EOLDegradation = s.Assumptions.EOLDegradation
+		surface.DesignMarginFraction = s.Assumptions.DesignMarginFraction
 		surface.PackingFactor = array.PackingFactor
 		surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.GeneratesPower = true
