@@ -161,7 +161,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	eclipse, err := battery.Evaluate(eclipseLoad, eclipseDuration, generationJ, s.Assumptions.Battery.EnergyCapacityJ.Value, s.Assumptions.Battery.UsableFraction.Value)
+	eclipse, err := battery.Evaluate(eclipseLoad, eclipseDuration, generationJ, s.Assumptions.Battery.EnergyCapacityJ.Value, s.Assumptions.Battery.UsableFraction.Value, s.Assumptions.Battery.ChargeDischargeEfficiency.Value)
 	if err != nil {
 		return Result{}, err
 	}
@@ -201,6 +201,7 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: "eclipse_load_w", Unit: "W", Marking: s.Assumptions.EclipseLoadW.Source, Value: eclipseLoad, Present: true},
 		{Name: "battery_energy_capacity_j", Unit: "J", Marking: s.Assumptions.Battery.EnergyCapacityJ.Source, Value: s.Assumptions.Battery.EnergyCapacityJ.Value, Present: true},
 		{Name: "battery_usable_fraction", Unit: "1", Marking: s.Assumptions.Battery.UsableFraction.Source, Value: s.Assumptions.Battery.UsableFraction.Value, Present: true},
+		{Name: "battery_charge_discharge_efficiency", Unit: "1", Marking: s.Assumptions.Battery.ChargeDischargeEfficiency.Source, Value: s.Assumptions.Battery.ChargeDischargeEfficiency.Value, Present: true},
 	}
 	modeNote, err := attitude.Summary(s.Assumptions.AttitudeMode.Mode)
 	if err != nil {

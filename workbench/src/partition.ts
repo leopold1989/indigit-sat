@@ -9,6 +9,7 @@ export const FACTOR_VIEWS = [
   { key: "array_pointing", label: "帆板指向", title: "只改帆板指向" },
   { key: "battery_capacity", label: "蓄电池容量", title: "只改蓄电池能量容量" },
   { key: "battery_usable_fraction", label: "可用比例", title: "只改蓄电池可用比例" },
+  { key: "battery_charge_discharge_efficiency", label: "充放电效率", title: "只改蓄电池充放电效率" },
   { key: "radiator_area", label: "散热面积", title: "只改散热面宽度" },
   { key: "array_area", label: "帆板面积", title: "只改帆板共同宽度" },
   { key: "array_cell_efficiency", label: "电池效率", title: "只改帆板共同电池效率" },
@@ -32,7 +33,7 @@ export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
 export const FACTOR_GROUPS = [
   { label: "轨道与光照", keys: ["altitude", "ltan", "solar_declination"] },
   { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
-  { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction"] },
+  { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction", "battery_charge_discharge_efficiency"] },
   { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor", "array_solar_absorptance"] },
   { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "albedo", "earth_ir"] },
 ] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];

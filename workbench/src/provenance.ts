@@ -43,6 +43,7 @@ export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
   pushPaired(items, schemeA, arrayPointingItem(schemeA), schemeB, arrayPointingItem(schemeB));
   pushPaired(items, schemeA, batteryCapacityItem(schemeA), schemeB, batteryCapacityItem(schemeB));
   pushPaired(items, schemeA, batteryFractionItem(schemeA), schemeB, batteryFractionItem(schemeB));
+  pushPaired(items, schemeA, batteryEfficiencyItem(schemeA), schemeB, batteryEfficiencyItem(schemeB));
   for (const field of ASSUMPTIONS) {
     pushPaired(items, schemeA, assumptionItem(schemeA, field), schemeB, assumptionItem(schemeB, field));
   }
@@ -202,7 +203,7 @@ function batteryCapacityItem(side: SideBundle): Draft {
     valueText: note.length > 0 && quantity !== null ? `${value}。${note}` : value,
     source: quantity?.source ?? "缺失",
     unit: quantity?.unit ?? "缺失",
-    frame: "方案里的储能，作用在一次地影区间。可用能量由命令行用容量乘可用比例写出。不是充电控制器。",
+    frame: "方案里的储能，作用在一次地影区间。可用能量由命令行用容量乘可用比例再乘充放电效率写出。不是充电控制器。",
     origin: `${schemePath(side)}#assumptions.battery.energy_capacity_j。${NO_REGISTRY}`,
   };
 }
@@ -217,6 +218,19 @@ function batteryFractionItem(side: SideBundle): Draft {
     unit: quantity?.unit ?? "缺失",
     frame: "一次地影允许取出的假定份额。不是充放电效率，不是温度降额，不是佩克特定律，也不是健康状态。",
     origin: `${schemePath(side)}#assumptions.battery.usable_fraction。${NO_REGISTRY}`,
+  };
+}
+
+function batteryEfficiencyItem(side: SideBundle): Draft {
+  const battery = assumptionRecord(side).battery;
+  const quantity = isRecord(battery) ? readQuantity(battery.charge_discharge_efficiency) : null;
+  return {
+    label: "蓄电池充放电效率",
+    valueText: quantity === null ? "缺失" : `${quantity.value} ${quantity.unit}`,
+    source: quantity?.source ?? "缺失",
+    unit: quantity?.unit ?? "缺失",
+    frame: "假定的单圈充放电效率，范围 (0, 1]，默认 1。现有账只把它乘进可用能量。不是电池 I-V 库，也不是多圈荷电状态。",
+    origin: `${schemePath(side)}#assumptions.battery.charge_discharge_efficiency。${NO_REGISTRY}`,
   };
 }
 

@@ -824,6 +824,167 @@ func TestBatteryUsableFractionChangesEclipseJoulesOnly(t *testing.T) {
 	}
 }
 
+func TestBatteryChargeDischargeEfficiencyChangesEclipseJoulesOnly(t *testing.T) {
+	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
+	other, _ := load(t, "../../configs/schemes/scheme-battery-charge-discharge-efficiency.json")
+	if base.Assumptions.Battery.ChargeDischargeEfficiency.Value != 1 || other.Assumptions.Battery.ChargeDischargeEfficiency.Value != 0.8 {
+		t.Fatalf("充放电效率 = %g %g", base.Assumptions.Battery.ChargeDischargeEfficiency.Value, other.Assumptions.Battery.ChargeDischargeEfficiency.Value)
+	}
+	if base.Assumptions.Battery.EnergyCapacityJ.Value != 54000 || other.Assumptions.Battery.EnergyCapacityJ.Value != 54000 {
+		t.Fatal("容量应当保持 54000 J")
+	}
+	if base.Assumptions.Battery.UsableFraction.Value != 0.8 || other.Assumptions.Battery.UsableFraction.Value != 0.8 {
+		t.Fatal("可用比例应当保持 0.8")
+	}
+	if base.Assumptions.Battery.ChargeDischargeEfficiency.Source != core.SourceAssumed || other.Assumptions.Battery.ChargeDischargeEfficiency.Source != core.SourceAssumed {
+		t.Fatal("充放电效率的来源不是 assumed")
+	}
+	same := other
+	same.Assumptions.Battery.ChargeDischargeEfficiency.Value = 1
+	if _, err := DeriveSingleFactor(base, same, FactorBatteryChargeDischargeEfficiency); err == nil {
+		t.Fatal("充放电效率没有变化时不应派生")
+	}
+	resized := other
+	resized.Assumptions.Battery.EnergyCapacityJ.Value = 108000
+	if _, err := DeriveSingleFactor(base, resized, FactorBatteryChargeDischargeEfficiency); err == nil {
+		t.Fatal("容量不一致时不应只改充放电效率")
+	}
+	refraction := other
+	refraction.Assumptions.Battery.UsableFraction.Value = 0.5
+	if _, err := DeriveSingleFactor(base, refraction, FactorBatteryChargeDischargeEfficiency); err == nil {
+		t.Fatal("可用比例不一致时不应只改充放电效率")
+	}
+	relabeled := other
+	relabeled.Assumptions.Battery.ChargeDischargeEfficiency.Source = core.SourceEstimated
+	if _, err := DeriveSingleFactor(base, relabeled, FactorBatteryChargeDischargeEfficiency); err == nil {
+		t.Fatal("来源类别不一致时不应只改充放电效率")
+	}
+	tiny := other
+	tiny.Assumptions.Battery.ChargeDischargeEfficiency.Value = 0.99999
+	tinyDerived, err := DeriveSingleFactor(base, tiny, FactorBatteryChargeDischargeEfficiency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinySum, err := CanonicalSource(tinyDerived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseResult, err := Run(base, baseHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinyResult, err := Run(tinyDerived, tinySum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CompareDerived(base, tiny, tinyDerived, baseResult, tinyResult, FactorBatteryChargeDischargeEfficiency); err == nil {
+		t.Fatal("可用能量和地影能量余量不到 1 J 时不应发表充放电效率对照")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorBatteryChargeDischargeEfficiency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Assumptions.Battery.ChargeDischargeEfficiency.Value != 0.8 || derived.Assumptions.Battery.EnergyCapacityJ.Value != 54000 || derived.Assumptions.Battery.UsableFraction.Value != 0.8 {
+		t.Fatalf("派生蓄电池 = %+v", derived.Assumptions.Battery)
+	}
+	sum, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorBatteryChargeDischargeEfficiency)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != BatteryChargeDischargeEfficiencyPath || !slices.Equal(cmp.Changed, []string{BatteryChargeDischargeEfficiencyPath}) {
+		t.Fatalf("分类 = %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	duration := mustCompare(t, cmp.Rows, "eclipse_duration_s")
+	if duration.A != 0 || duration.Diff != 0 {
+		t.Fatalf("方案 A 的地影时长 = %g，差值 %g", duration.A, duration.Diff)
+	}
+	generation := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	margin := mustLedgerCompare(t, cmp.Ledger, "power_margin_w")
+	if math.Abs(generation.Diff) >= 1 || math.Abs(margin.Diff) >= 1 {
+		t.Fatal("方案 A 出现了至少 1 W 的差，这一因素不应进入瓦特账")
+	}
+	if cell(true, generation.A) != "43.728951" || cell(true, generation.B) != "43.728951" || cell(true, generation.Diff) != "0.000000" {
+		t.Fatalf("发电 = %s %s %s", cell(true, generation.A), cell(true, generation.B), cell(true, generation.Diff))
+	}
+	if cell(true, margin.A) != "13.728951" || cell(true, margin.B) != "13.728951" || cell(true, margin.Diff) != "0.000000" {
+		t.Fatalf("功率裕度 = %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
+	}
+	low := mustCompare(t, cmp.Rows, "temperature_envelope_low_k")
+	high := mustCompare(t, cmp.Rows, "temperature_envelope_high_k")
+	if cell(true, low.A) != "372.353197" || cell(true, low.Diff) != "0.000000" || cell(true, high.A) != "375.191071" || cell(true, high.Diff) != "0.000000" {
+		t.Fatalf("温度 = %s %s / %s %s", cell(true, low.A), cell(true, low.Diff), cell(true, high.A), cell(true, high.Diff))
+	}
+	bus := mustCompare(t, cmp.Auxiliary, "bus_load_w")
+	if bus.Diff != 0 || bus.A != 30 || slices.Contains(cmp.UnchangedQuantities, "bus_load_w") {
+		t.Fatalf("合成负载被改写: %+v，不变量 %v", bus, cmp.UnchangedQuantities)
+	}
+	loadJ := mustEclipse(t, cmp.Eclipse, "eclipse_load_energy_j")
+	genJ := mustEclipse(t, cmp.Eclipse, "eclipse_generation_energy_j")
+	usableJ := mustEclipse(t, cmp.Eclipse, "battery_usable_energy_j")
+	marginJ := mustEclipse(t, cmp.Eclipse, "eclipse_energy_margin_j")
+	if cell(true, loadJ.A) != "0.000000" || cell(true, loadJ.Diff) != "0.000000" || genJ.Diff != 0 {
+		t.Fatalf("地影抽取或发电被改动: %+v %+v", loadJ, genJ)
+	}
+	if cell(true, usableJ.A) != "43200.000000" || cell(true, usableJ.B) != "34560.000000" || cell(true, usableJ.Diff) != "-8640.000000" {
+		t.Fatalf("可用能量 = %s %s %s", cell(true, usableJ.A), cell(true, usableJ.B), cell(true, usableJ.Diff))
+	}
+	if cell(true, marginJ.A) != "43200.000000" || cell(true, marginJ.B) != "34560.000000" || cell(true, marginJ.Diff) != "-8640.000000" {
+		t.Fatalf("地影能量余量 = %s %s %s", cell(true, marginJ.A), cell(true, marginJ.B), cell(true, marginJ.Diff))
+	}
+	if cmp.VerdictA != battery.VerdictCarries || cmp.VerdictB != battery.VerdictCarries {
+		t.Fatalf("结论 = %s %s", cmp.VerdictA, cmp.VerdictB)
+	}
+	wantUnchanged := []string{"array_generation_w", "generated_power_w", "power_margin_w", "temperature_envelope_low_k", "temperature_envelope_high_k", "eclipse_load_energy_j", "eclipse_generation_energy_j"}
+	if !slices.Equal(cmp.UnchangedQuantities, wantUnchanged) {
+		t.Fatalf("不变量 = %v", cmp.UnchangedQuantities)
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 被写成不变", name)
+		}
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.charge_discharge_efficiency.value",
+		"changed_inputs: assumptions.battery.charge_discharge_efficiency.value",
+		"derived_factor: battery_charge_discharge_efficiency",
+		"derived_base: scheme-a",
+		"derived_other: scheme-battery-charge-discharge-efficiency",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t13.728951\t0.000000",
+		"value\ttemperature_envelope_low_k\tK\tsimulated\t372.353197\t372.353197\t0.000000",
+		"value\ttemperature_envelope_high_k\tK\tsimulated\t375.191071\t375.191071\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_verdict\tscheme_a\tcarries\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"仅蓄电池充放电效率发生变化",
+		"合成一个因素",
+		"至少 1 J",
+		"不用 1 W 或 1 K",
+		"scientific_status: unverified",
+		"battery_charge_discharge_efficiency changes only assumptions.battery.charge_discharge_efficiency.value",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\tbattery_usable_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") {
+		t.Fatal("焦耳项进入了账本段")
+	}
+}
+
 func TestRadiatorWidthChangesOnlyTheTemperatureEnvelope(t *testing.T) {
 	base, baseHash := load(t, "../../configs/schemes/scheme-a.json")
 	other, _ := load(t, "../../configs/schemes/scheme-radiator.json")

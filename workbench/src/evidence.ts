@@ -29,8 +29,8 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
       status,
     },
     {
-      item: "蓄电池能量容量与可用比例",
-      source: "方案 assumptions.battery。示例来源类别是 assumed。不是充放电效率、温度模型、佩克特定律或健康状态。",
+      item: "蓄电池能量容量、可用比例与充放电效率",
+      source: "方案 assumptions.battery。示例来源类别是 assumed。充放电效率默认 1，只乘进可用能量。不是分开的充电与放电、温度模型、佩克特定律或健康状态。",
       mark: "assumed",
       status,
     },

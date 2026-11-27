@@ -55,7 +55,8 @@
     "battery": {
       "energy_capacity_j": {"value": 108000, "unit": "J", "source": "assumed"},
       "usable_fraction": {"value": 0.8, "unit": "1", "source": "assumed"},
-      "note": "假定的蓄电池能量容量，单位 J。可用比例是一次地影允许取出的份额，来源 assumed。不是充放电效率，不是温度模型，不是佩克特定律，也不是健康状态。地影焦耳收支不加入 power_margin_w。"
+      "charge_discharge_efficiency": {"value": 1, "unit": "1", "source": "assumed"},
+      "note": "假定的蓄电池能量容量，单位 J。可用比例是一次地影允许取出的份额，来源 assumed。充放电效率 charge_discharge_efficiency 无量纲，来源 assumed，范围 (0, 1]，默认 1。此前账本没有这一项，等价于不另计损耗。它把可用能量再乘这一效率。可用比例本身不是这一效率。不是温度模型，不是佩克特定律，也不是健康状态，也不是电池 I-V 库，也不是多圈荷电状态。地影焦耳收支不加入 power_margin_w。"
     }
   },
   "body": {

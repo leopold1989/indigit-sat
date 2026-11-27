@@ -9,24 +9,25 @@ import (
 )
 
 const (
-	FactorAltitude                 = "altitude"
-	FactorLTAN                     = "ltan"
-	FactorAttitude                 = "attitude"
-	FactorArrayPointing            = "array_pointing"
-	FactorBatteryCapacity          = "battery_capacity"
-	FactorBatteryUsableFraction    = "battery_usable_fraction"
-	FactorRadiatorArea             = "radiator_area"
-	FactorRadiatorEmissivity       = "radiator_emissivity"
-	FactorRadiatorSolarAbsorptance = "radiator_solar_absorptance"
-	FactorArrayArea                = "array_area"
-	FactorArrayCellEfficiency      = "array_cell_efficiency"
-	FactorArrayPackingFactor       = "array_packing_factor"
-	FactorArraySolarAbsorptance    = "array_solar_absorptance"
-	FactorEclipseLoad              = "eclipse_load"
-	FactorSunlitLoad               = "sunlit_load"
-	FactorSolarDeclination         = "solar_declination"
-	FactorAlbedo                   = "albedo"
-	FactorEarthIR                  = "earth_ir"
+	FactorAltitude                         = "altitude"
+	FactorLTAN                             = "ltan"
+	FactorAttitude                         = "attitude"
+	FactorArrayPointing                    = "array_pointing"
+	FactorBatteryCapacity                  = "battery_capacity"
+	FactorBatteryUsableFraction            = "battery_usable_fraction"
+	FactorBatteryChargeDischargeEfficiency = "battery_charge_discharge_efficiency"
+	FactorRadiatorArea                     = "radiator_area"
+	FactorRadiatorEmissivity               = "radiator_emissivity"
+	FactorRadiatorSolarAbsorptance         = "radiator_solar_absorptance"
+	FactorArrayArea                        = "array_area"
+	FactorArrayCellEfficiency              = "array_cell_efficiency"
+	FactorArrayPackingFactor               = "array_packing_factor"
+	FactorArraySolarAbsorptance            = "array_solar_absorptance"
+	FactorEclipseLoad                      = "eclipse_load"
+	FactorSunlitLoad                       = "sunlit_load"
+	FactorSolarDeclination                 = "solar_declination"
+	FactorAlbedo                           = "albedo"
+	FactorEarthIR                          = "earth_ir"
 )
 
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
@@ -88,6 +89,10 @@ const readableJoule = 1
 // 无量纲，来源 assumed，范围 (0, 1]。它已经把容量读成可用能量。
 const BatteryUsableFractionPath = "assumptions.battery.usable_fraction.value"
 
+// BatteryChargeDischargeEfficiencyPath 是一次地影充放电效率的授权路径。changed_inputs 只列出这一项。
+// 无量纲，来源 assumed，范围 (0, 1]。默认 1。现有账只有可用能量这一处可以乘入它。
+const BatteryChargeDischargeEfficiencyPath = "assumptions.battery.charge_discharge_efficiency.value"
+
 // DeriveSingleFactor 复制 base，只改一项授权参数。
 // 数值来自 other。单位、来源和其余物理输入保持 base。
 // 方案编号、名称和说明会改写，但它们不参与单因素分类。
@@ -141,6 +146,9 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		if other.Assumptions.Battery.UsableFraction.Value != base.Assumptions.Battery.UsableFraction.Value || other.Assumptions.Battery.UsableFraction.Unit != base.Assumptions.Battery.UsableFraction.Unit || other.Assumptions.Battery.UsableFraction.Source != base.Assumptions.Battery.UsableFraction.Source {
 			return core.Scheme{}, fmt.Errorf("可用比例不一致，不能只改蓄电池容量")
 		}
+		if other.Assumptions.Battery.ChargeDischargeEfficiency != base.Assumptions.Battery.ChargeDischargeEfficiency {
+			return core.Scheme{}, fmt.Errorf("充放电效率不一致，不能只改蓄电池容量")
+		}
 		if other.Assumptions.Battery.EnergyCapacityJ.Unit != base.Assumptions.Battery.EnergyCapacityJ.Unit {
 			return core.Scheme{}, fmt.Errorf("蓄电池容量单位不一致，不能只改数值")
 		}
@@ -157,6 +165,12 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 			return core.Scheme{}, err
 		}
 		derived.Assumptions.Battery.UsableFraction.Value = other.Assumptions.Battery.UsableFraction.Value
+		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
+	case FactorBatteryChargeDischargeEfficiency:
+		if err := batteryChargeDischargeEfficiencyFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.Battery.ChargeDischargeEfficiency.Value = other.Assumptions.Battery.ChargeDischargeEfficiency.Value
 		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
 	case FactorRadiatorArea:
 		if err := radiatorWidthFactor(base, other); err != nil {
@@ -236,7 +250,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -316,6 +330,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 			return Comparison{}, err
 		}
 	}
+	if factor == FactorBatteryChargeDischargeEfficiency {
+		if err := batteryChargeDischargeEfficiencyMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
 	if factor == FactorEclipseLoad {
 		if err := eclipseLoadJoulesMoved(cmp); err != nil {
 			return Comparison{}, err
@@ -386,6 +405,8 @@ func factorPath(factor string) string {
 		return "assumptions.battery.energy_capacity_j.value"
 	case FactorBatteryUsableFraction:
 		return BatteryUsableFractionPath
+	case FactorBatteryChargeDischargeEfficiency:
+		return BatteryChargeDischargeEfficiencyPath
 	case FactorRadiatorArea:
 		return "radiators[0].width_m"
 	case FactorRadiatorEmissivity:
@@ -764,6 +785,9 @@ func batteryUsableFractionFactor(base, other core.Scheme) error {
 	if leftCap.Value != rightCap.Value || leftCap.Unit != rightCap.Unit || leftCap.Source != rightCap.Source {
 		return fmt.Errorf("蓄电池容量不一致，不能只改可用比例")
 	}
+	if base.Assumptions.Battery.ChargeDischargeEfficiency != other.Assumptions.Battery.ChargeDischargeEfficiency {
+		return fmt.Errorf("充放电效率不一致，不能只改可用比例")
+	}
 	left := base.Assumptions.Battery.UsableFraction
 	right := other.Assumptions.Battery.UsableFraction
 	if left.Unit != right.Unit {
@@ -774,6 +798,73 @@ func batteryUsableFractionFactor(base, other core.Scheme) error {
 	}
 	if left.Value == right.Value {
 		return fmt.Errorf("可用比例没有变化")
+	}
+	return nil
+}
+
+// batteryChargeDischargeEfficiencyFactor 确认 other 只提供新的充放电效率。
+// 单位和来源类别必须与初态相同。容量和可用比例的数值、单位和来源必须相同。
+// 说明文字不参与分类。现有账只有可用能量这一处可以乘入这一效率。
+func batteryChargeDischargeEfficiencyFactor(base, other core.Scheme) error {
+	leftCap := base.Assumptions.Battery.EnergyCapacityJ
+	rightCap := other.Assumptions.Battery.EnergyCapacityJ
+	if leftCap.Value != rightCap.Value || leftCap.Unit != rightCap.Unit || leftCap.Source != rightCap.Source {
+		return fmt.Errorf("蓄电池容量不一致，不能只改充放电效率")
+	}
+	leftFraction := base.Assumptions.Battery.UsableFraction
+	rightFraction := other.Assumptions.Battery.UsableFraction
+	if leftFraction.Value != rightFraction.Value || leftFraction.Unit != rightFraction.Unit || leftFraction.Source != rightFraction.Source {
+		return fmt.Errorf("可用比例不一致，不能只改充放电效率")
+	}
+	left := base.Assumptions.Battery.ChargeDischargeEfficiency
+	right := other.Assumptions.Battery.ChargeDischargeEfficiency
+	if left.Unit != right.Unit {
+		return fmt.Errorf("充放电效率单位不一致，不能只改数值")
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("充放电效率的来源类别不一致，不能只改数值")
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("充放电效率没有变化")
+	}
+	return nil
+}
+
+// batteryChargeDischargeEfficiencyMoved 要求可用能量和地影能量余量都出现至少 1 J 的绝对差。
+// 这一效率已经把容量乘可用比例再乘效率，读成可用能量。它不进入瓦特账或温度包络。
+// 不用 1 W 或 1 K 当作发表门槛。发电、功率裕度、温度包络、地影负载抽取和地影发电必须差值为 0，
+// 并已列入 unchanged_quantities。日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func batteryChargeDischargeEfficiencyMoved(cmp Comparison) error {
+	for _, name := range []string{"battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableJoule {
+			return fmt.Errorf("充放电效率没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+	} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("充放电效率不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
 	}
 	return nil
 }

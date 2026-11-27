@@ -29,6 +29,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing > workbench/public/fixtures/compare-array-pointing.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery.json --factor battery_capacity > workbench/public/fixtures/compare-battery.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-battery-usable-fraction.json --factor battery_usable_fraction > workbench/public/fixtures/compare-battery-usable-fraction.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-battery-charge-discharge-efficiency.json --factor battery_charge_discharge_efficiency > workbench/public/fixtures/compare-battery-charge-discharge-efficiency.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator.json --factor radiator_area > workbench/public/fixtures/compare-radiator.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-area.json --factor array_area > workbench/public/fixtures/compare-array-area.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-cell-efficiency.json --factor array_cell_efficiency > workbench/public/fixtures/compare-array-cell-efficiency.txt
@@ -50,7 +51,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面十八份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面十九份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -60,6 +61,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 帆板指向 | `compare-array-pointing.txt` | `--factor array_pointing`，初态方案 A |
 | 蓄电池容量 | `compare-battery.txt` | `--factor battery_capacity`，初态方案 B |
 | 可用比例 | `compare-battery-usable-fraction.txt` | `--factor battery_usable_fraction`，初态方案 B。锚点 `#factor-battery_usable_fraction`。分组在「负载与蓄电池」 |
+| 充放电效率 | `compare-battery-charge-discharge-efficiency.txt` | `--factor battery_charge_discharge_efficiency`，初态方案 A。锚点 `#factor-battery_charge_discharge_efficiency`。分组在「负载与蓄电池」，排在可用比例之后 |
 | 散热面积 | `compare-radiator.txt` | `--factor radiator_area`，初态方案 A |
 | 帆板面积 | `compare-array-area.txt` | `--factor array_area`，初态方案 A。锚点 `#factor-array_area` |
 | 电池效率 | `compare-array-cell-efficiency.txt` | `--factor array_cell_efficiency`，初态方案 A。锚点 `#factor-array_cell_efficiency` |
@@ -73,7 +75,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 日照负载 | `compare-sunlit-load.txt` | `--factor sunlit_load`，初态方案 B。锚点 `#factor-sunlit_load` |
 | 太阳赤纬 | `compare-solar-declination.txt` | `--factor solar_declination`，初态方案 A。锚点 `#factor-solar_declination` |
 
-选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
+选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
 
 ## 成像过境
 
