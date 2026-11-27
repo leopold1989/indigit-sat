@@ -268,7 +268,7 @@ function referenceSection(reference: { text: string } | { error: string }): HTML
       h("div", {}, [
         h("small", { text: "可选参考 / 非权威" }),
         h("h2", { text: "地影参考" }),
-        h("p", { text: "这是 sat reference-eclipse 的原文。它不是二十九个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
+        h("p", { text: "这是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
       ]),
     ]),
     h("p", { className: "marks" }, [

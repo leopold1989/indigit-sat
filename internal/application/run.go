@@ -120,6 +120,8 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	conductance := s.Assumptions.BodyRadiatorConductanceWPerK
+	arrayBody := s.Assumptions.ArrayBodyConductanceWPerK
 	var generated, fineGenerated float64
 	if coeff == 0 {
 		generated, err = power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count, pointing)
@@ -130,8 +132,9 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-	} else {
+	} else if arrayBody == 0 {
 		// 一次电修正：温度来自常效率残差，不把修正后的效率写回热账，也不再解温度。
+		// 帆板到本体导热为 0 时，所读温度仍是孤立帆板节点，与这一项加入之前相同。
 		baseTemps, err := thermal.ArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
 		if err != nil {
 			return Result{}, err
@@ -148,13 +151,41 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
+	} else {
+		// 一次电修正：所读温度是该样本上耦合后的帆板节点，不是孤立帆板温度。
+		// 修正后的效率仍不写回直射残差，也不再解一次温度。
+		baseTemps, err := thermal.CoupledArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance)
+		if err != nil {
+			return Result{}, err
+		}
+		generated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, baseGrid.Count, pointing, arrayNodeSamples(baseTemps))
+		if err != nil {
+			return Result{}, err
+		}
+		fineTemps, err := thermal.CoupledArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance)
+		if err != nil {
+			return Result{}, err
+		}
+		fineGenerated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, fineN, pointing, arrayNodeSamples(fineTemps))
+		if err != nil {
+			return Result{}, err
+		}
 	}
-	conductance := s.Assumptions.BodyRadiatorConductanceWPerK
-	nodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, conductance)
-	if err != nil {
-		return Result{}, err
+	var nodes thermal.Nodes
+	var fineNodes thermal.Nodes
+	if arrayBody == 0 {
+		nodes, err = thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, conductance)
+		if err != nil {
+			return Result{}, err
+		}
+		fineNodes, err = thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, conductance)
+	} else {
+		nodes, err = thermal.SteadyNodesArrayBody(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance)
+		if err != nil {
+			return Result{}, err
+		}
+		fineNodes, err = thermal.SteadyNodesArrayBody(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance)
 	}
-	fineNodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, conductance)
 	if err != nil {
 		return Result{}, err
 	}
@@ -266,7 +297,11 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if !nodes.Body.LowPresent || !nodes.Body.HighPresent || !nodes.Array.LowPresent || !nodes.Array.HighPresent || (nodes.RadiatorNode && (!nodes.Radiator.LowPresent || !nodes.Radiator.HighPresent)) {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
-	if nodes.RadiatorNode {
+	if arrayBody > 0 && nodes.RadiatorNode {
+		notes = append(notes, "三个稳态节点：帆板、本体、散热面。帆板到本体是 Q = G (T_array - T_body)，本体到散热面是 Q = G (T_body - T_radiator)。没有视角系数，也没有辐射导体。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
+	} else if arrayBody > 0 {
+		notes = append(notes, "帆板节点与本体节点按 Q = G (T_array - T_body) 耦合。散热面仍留在本体节点。没有视角系数，也没有辐射导体。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
+	} else if nodes.RadiatorNode {
 		notes = append(notes, "散热面是第三个稳态节点 radiator_node。它与本体节点之间只有假定线性导热，没有视角系数。帆板节点仍不交换热量。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
 	}
 	return Result{

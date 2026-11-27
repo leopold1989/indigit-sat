@@ -154,6 +154,7 @@ const arrayIREmissivityText = readFileSync(join(fixtures, "compare-array-ir-emis
 const bodySolarAbsorptanceText = readFileSync(join(fixtures, "compare-body-solar-absorptance.txt"), "utf8");
 const bodyIREmissivityText = readFileSync(join(fixtures, "compare-body-ir-emissivity.txt"), "utf8");
 const bodyRadiatorConductanceText = readFileSync(join(fixtures, "compare-body-radiator-conductance.txt"), "utf8");
+const arrayBodyConductanceText = readFileSync(join(fixtures, "compare-array-body-conductance.txt"), "utf8");
 const altitude = parseCompare(altitudeText);
 const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
@@ -181,6 +182,7 @@ const arrayIREmissivityOnly = parseCompare(arrayIREmissivityText);
 const bodySolarAbsorptanceOnly = parseCompare(bodySolarAbsorptanceText);
 const bodyIREmissivityOnly = parseCompare(bodyIREmissivityText);
 const bodyRadiatorConductanceOnly = parseCompare(bodyRadiatorConductanceText);
+const arrayBodyConductanceOnly = parseCompare(arrayBodyConductanceText);
 expect(fixture.factors.altitude.cli_text === altitudeText && JSON.stringify(fixture.factors.altitude.compare) === JSON.stringify(altitude), "高度单因素夹具与命令行文本不一致");
 expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.factors.ltan.compare) === JSON.stringify(ltanOnly), "LTAN 单因素夹具与命令行文本不一致");
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
@@ -212,6 +214,7 @@ expect(fixture.factors.array_ir_emissivity.cli_text === arrayIREmissivityText &&
 expect(fixture.factors.body_solar_absorptance.cli_text === bodySolarAbsorptanceText && JSON.stringify(fixture.factors.body_solar_absorptance.compare) === JSON.stringify(bodySolarAbsorptanceOnly), "本体太阳吸收率单因素夹具与命令行文本不一致");
 expect(fixture.factors.body_ir_emissivity.cli_text === bodyIREmissivityText && JSON.stringify(fixture.factors.body_ir_emissivity.compare) === JSON.stringify(bodyIREmissivityOnly), "本体红外发射率单因素夹具与命令行文本不一致");
 expect(fixture.factors.body_radiator_conductance.cli_text === bodyRadiatorConductanceText && JSON.stringify(fixture.factors.body_radiator_conductance.compare) === JSON.stringify(bodyRadiatorConductanceOnly), "本体到散热面导热单因素夹具与命令行文本不一致");
+expect(fixture.factors.array_body_conductance.cli_text === arrayBodyConductanceText && JSON.stringify(fixture.factors.array_body_conductance.compare) === JSON.stringify(arrayBodyConductanceOnly), "帆板到本体导热单因素夹具与命令行文本不一致");
 expect(altitude.differenceClass === "single_factor" && altitude.singleFactor === "orbit.altitude_m.value" && JSON.stringify(altitude.changedInputs) === JSON.stringify(["orbit.altitude_m.value"]), "高度对照不是单因素");
 expect(ltanOnly.differenceClass === "single_factor" && ltanOnly.singleFactor === "orbit.nodal_local_time_h.value" && JSON.stringify(ltanOnly.changedInputs) === JSON.stringify(["orbit.nodal_local_time_h.value"]), "LTAN 对照不是单因素");
 expect(altitude.derivedFactor === "altitude" && altitude.derivedBase === "scheme-a" && altitude.derivedOther === "scheme-b" && altitude.derivedSource === "canonical_bytes", "高度派生说明不对");
@@ -941,13 +944,32 @@ expect(isListedUnchanged(unchangedNames(bodyRadiatorConductanceOnly.unchangedQua
 const conductanceThermal = bodyRadiatorConductanceOnly.domains.find((item) => item.model === "thermal");
 expect(conductanceThermal?.text.includes("body-to-radiator conductance") === true && conductanceThermal.text.includes("no multi-node thermal network") === true && conductanceThermal.text.includes("not a Thermal Desktop replacement") === true, "热适用域没有写明可选散热节点");
 expect(bodyRadiatorConductanceOnly.notes.some((note) => note.includes("仅可选本体到散热面导热发生变化") && note.includes("不是为了跨过门槛而故意加大的陡峭假设")), "输出没有写明导热是假定圆整值");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity,body_radiator_conductance", "授权因素登记顺序不对");
-expect(FACTOR_VIEWS.length === 29, "授权因素不是二十九项");
+expect(arrayBodyConductanceOnly.differenceClass === "single_factor" && arrayBodyConductanceOnly.singleFactor === "assumptions.array_body_conductance_w_per_k" && JSON.stringify(arrayBodyConductanceOnly.changedInputs) === JSON.stringify(["assumptions.array_body_conductance_w_per_k"]), "帆板到本体导热对照不是单因素");
+expect(arrayBodyConductanceOnly.derivedFactor === "array_body_conductance" && arrayBodyConductanceOnly.derivedBase === "scheme-a" && arrayBodyConductanceOnly.derivedOther === "scheme-array-body-conductance" && arrayBodyConductanceOnly.derivedSource === "canonical_bytes", "帆板到本体导热派生说明不对");
+expect(arrayBodyConductanceOnly.scientificStatus === "unverified" && arrayBodyConductanceOnly.outputMarking === "simulated", "帆板到本体导热对照的标记不对");
+expect(arrayBodyConductanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板到本体导热里不变的量没有按命令行列出");
+const arrayBodyBodyLow = arrayBodyConductanceOnly.rows.find((item) => item.name === "body_temperature_envelope_low_k");
+const arrayBodyBodyHigh = arrayBodyConductanceOnly.rows.find((item) => item.name === "body_temperature_envelope_high_k");
+const arrayBodyArrayLow = arrayBodyConductanceOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const arrayBodyArrayHigh = arrayBodyConductanceOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(arrayBodyBodyLow?.schemeA.raw === "255.729250" && arrayBodyBodyLow.schemeB.raw === "257.204205" && arrayBodyBodyLow.difference.raw === "1.474955", "帆板到本体导热没有让本体温度低值出现命令行给出的差值");
+expect(arrayBodyBodyHigh?.schemeA.raw === "260.176601" && arrayBodyBodyHigh.schemeB.raw === "261.454796" && arrayBodyBodyHigh.difference.raw === "1.278196", "帆板到本体导热没有让本体温度高值出现命令行给出的差值");
+expect(arrayBodyArrayLow?.schemeA.raw === "305.188877" && arrayBodyArrayLow.schemeB.raw === "303.762947" && arrayBodyArrayLow.difference.raw === "-1.425930", "帆板到本体导热没有让帆板温度低值出现命令行给出的差值");
+expect(arrayBodyArrayHigh?.schemeA.raw === "305.188877" && arrayBodyArrayHigh.schemeB.raw === "303.890047" && arrayBodyArrayHigh.difference.raw === "-1.298830", "帆板到本体导热没有让帆板温度高值出现命令行给出的差值");
+expect(arrayBodyConductanceOnly.rows.some((item) => item.name.startsWith("radiator_temperature_")) === false, "帆板到本体导热不应拆出散热节点");
+expect(arrayBodyConductanceOnly.ledger.find((item) => item.name === "array_generation_w")?.difference.raw === "0.000000", "帆板到本体导热改变了发电");
+expect(arrayBodyConductanceOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "帆板到本体导热改变了地影焦耳");
+expect(isListedUnchanged(unchangedNames(arrayBodyConductanceOnly.unchangedQuantities), "illumination_sunlit_fraction") === false && isListedUnchanged(unchangedNames(arrayBodyConductanceOnly.unchangedQuantities), "eclipse_duration_s") === false && isListedUnchanged(unchangedNames(arrayBodyConductanceOnly.unchangedQuantities), "orbit_altitude_m") === false && isListedUnchanged(unchangedNames(arrayBodyConductanceOnly.unchangedQuantities), "bus_load_w") === false, "光照、地影时长、高度或合成负载被写成不变");
+const arrayBodyThermal = arrayBodyConductanceOnly.domains.find((item) => item.model === "thermal");
+expect(arrayBodyThermal?.text.includes("array-to-body conductance") === true && arrayBodyThermal.text.includes("no multi-node thermal network") === true && arrayBodyThermal.text.includes("not a Thermal Desktop replacement") === true, "热适用域没有写明可选帆板到本体导热");
+expect(arrayBodyConductanceOnly.notes.some((note) => note.includes("Q = G (T_array - T_body)") && note.includes("偏陡的假定 what-if") && note.includes("0.0063") && note.includes("不是 DET")), "输出没有写明帆板到本体导热是偏陡的假定");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity,body_radiator_conductance,array_body_conductance", "授权因素登记顺序不对");
+expect(FACTOR_VIEWS.length === 30, "授权因素不是三十项");
 checkNamedCases(fixture);
 expect(parsed.analysisCase === "" && parsed.caseFactors.length === 0 && parsed.differenceClass === "scheme", "主对照被写成了命名工况");
 expect(differenceColumnLabel("named_case") === "工况差值" && differenceColumnLabel("scheme") === "方案差值" && differenceColumnLabel("single_factor") === "单因素差值", "差值列标题不对");
 const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
-expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance,array_ir_emissivity,body_ir_emissivity,body_solar_absorptance,albedo,earth_ir,body_radiator_conductance", "单因素分组顺序不对");
+expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance,array_ir_emissivity,body_ir_emissivity,body_solar_absorptance,albedo,earth_ir,body_radiator_conductance,array_body_conductance", "单因素分组顺序不对");
 expect(FACTOR_GROUPS.map((group) => group.label).join(",") === "轨道与光照,姿态与指向,负载与蓄电池,帆板发电,热控", "单因素分组标签不对");
 expect(new Set(groupedKeys).size === groupedKeys.length && groupedKeys.length === FACTOR_VIEWS.length && FACTOR_VIEWS.every((view) => groupedKeys.includes(view.key)), "单因素分组没有覆盖全部授权因素");
 for (const view of FACTOR_VIEWS) {
@@ -1140,7 +1162,7 @@ const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
 const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
-expect(FACTOR_VIEWS.length === 29, "地影参考不能变成第三十个因素");
+expect(FACTOR_VIEWS.length === 30, "地影参考不能变成第三十一个因素");
 
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
