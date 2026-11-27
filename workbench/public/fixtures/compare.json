@@ -24,6 +24,7 @@
     "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load",
     "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-emissivity.json --factor radiator_emissivity",
     "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-solar-absorptance.json --factor radiator_solar_absorptance",
+    "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-albedo.json --factor albedo",
     "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load",
     "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-solar-declination.json --factor solar_declination",
     "go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json",
@@ -13010,6 +13011,842 @@
           "这一对照从既有方案派生：初态是 scheme-a，只改一项授权参数，采样时刻与两侧相同。取值来自 scheme-radiator-solar-absorptance。"
         ],
         "unchangedQuantities": "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j temperature_envelope_low_k"
+      }
+    },
+    "albedo": {
+      "cli_text": "indigit-sat compare\nmodel_id: sso-trade-estimate/v0\nscientific_status: unverified\noutput_marking: simulated\nnode_kind: ltan\nbeta_mapping: ltan\ndifference_class: single_factor\nsingle_factor: assumptions.albedo.value\nscheme_a.id: scheme-a\nscheme_a.frozen_identity: sha256:7dd9dbdde4d25e66cb93532c0e7d546ea5ebecc527d7d3162118aa30fead5a99\nscheme_a.source_sha256: sha256:9e7764422d504eb3e45b0db6db69df50ffc5993829dce76fb87ef9c105ce0090\nscheme_b.id: scheme-a-albedo\nscheme_b.frozen_identity: sha256:41674cf09479abf1300dda215132b9837c43820f31002cb1fed363eafa5ab529\nscheme_b.source_sha256: sha256:41674cf09479abf1300dda215132b9837c43820f31002cb1fed363eafa5ab529\nchanged_inputs: assumptions.albedo.value\nderived_factor: albedo\nderived_base: scheme-a\nderived_other: scheme-albedo\nderived_source: canonical_bytes\nunchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j\nsamples_per_orbit: 360\nsample_span: one_nodal_orbit\nshared_sample_times: psi\nsample_psi_formula: psi=-pi+(i+0.5)*2*pi/360\nsample_times_sha256: sha256:9e19cbd96656b0ca238f63ff43fecb2b8b9accea7c778244706c775e49e2d2d9\nsample_psi_first_rad: -3.132866\nsample_psi_last_rad: 3.132866\nrefinement_samples: 720\nrefinement_marking: simulated\ncolumn\tquantity\tunit\tmarking\tscheme_a\tscheme_b\tdifference\nvalue\torbit_altitude_m\tm\tassumed\t500000.000000\t500000.000000\t0.000000\nvalue\tnodal_local_time_h\th\tltan\t6.000000\t6.000000\t0.000000\nvalue\tillumination_sunlit_fraction\t1\tsimulated\t1.000000\t1.000000\t0.000000\nvalue\teclipse_duration_s\ts\tsimulated\t0.000000\t0.000000\t0.000000\nvalue\tpower_margin_w\tW\tsimulated\t13.728951\t13.728951\t0.000000\nvalue\ttemperature_envelope_low_k\tK\tsimulated\t372.353197\t373.713149\t1.359952\nvalue\ttemperature_envelope_high_k\tK\tsimulated\t375.191071\t376.520613\t1.329542\nauxiliary\nauxiliary\torbit_period_s\ts\tsimulated\t5676.978029\t5676.978029\t0.000000\nauxiliary\tinclination_rad\trad\tsimulated\t1.699982\t1.699982\t0.000000\nauxiliary\tbeta_rad\trad\tsimulated\t-1.441611\t-1.441611\t0.000000\nauxiliary\teclipse_fraction\t1\tsimulated\t0.000000\t0.000000\t0.000000\nauxiliary\tgenerated_power_w\tW\tsimulated\t43.728951\t43.728951\t0.000000\nauxiliary\tsunlit_load_w\tW\tassumed\t30.000000\t30.000000\t0.000000\nauxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000\nauxiliary\teclipse_load_w\tW\tassumed\t30.000000\t30.000000\t0.000000\nauxiliary\tbattery_energy_capacity_j\tJ\tassumed\t54000.000000\t54000.000000\t0.000000\nauxiliary\tbattery_usable_fraction\t1\tassumed\t0.800000\t0.800000\t0.000000\napplicability\ndomain\tenvironment\tcircular SSO approximation; no epoch; assumed nadir_body_axes; spherical Earth; cylindrical umbra; no penumbra; no atmosphere; no precise ephemeris; J2 sun-synchronous inclination as written in this package; LTAN beta mapping; assumed solar_declination_rad in rad enters that existing beta mapping and is not a dated season, not a precise ephemeris, and not an epoch; SAT-REQ-005 solar_declination changes only assumptions.solar_declination_rad.value and holds altitude, LTAN, attitude, array pointing, array and radiator geometry, cell efficiency, packing factor and optical properties fixed; LTDN is not computed\ndomain\tgeometry\tcircular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; each panel planform area is width_m times height_m; thickness does not enter that area; the mesh is not the geometry authority; attitude mode and array pointing do not rewrite these body-frame normals or the exported mesh\ndomain\tattitude\tcircular SSO approximation; no epoch; assumed nadir_body_axes; prescribed kinematic attitude mode, not a 6-DOF state and not a control law; nadir_pointing keeps body axes coincident with nadir_body_axes; velocity_roll_to_zenith maps body (x, y, z) to nadir_body_axes (x, z, -y), a constant right-handed rotation of -pi/2 about +X, so body +Y points to assumed zenith; the same rotation at every psi sample; no attitude integrator; no angular rate; no control torque; surface centers are not moved; the glTF mesh stays in the body frame; eclipse geometry does not use this rotation\ndomain\tarray_pointing\tcircular SSO approximation; no epoch; assumed nadir_body_axes; prescribed array pointing, not a gimbal mechanism, not a 6-DOF state, and not a control law; applied after the attitude mode has written stored normals into assumed nadir_body_axes; body_fixed keeps each generating-surface normal as that stored normal; sun_facing replaces each generating-surface normal at every psi sample with the sun direction (cos beta sin psi, sin beta, -cos beta cos psi), so the incidence cosine is 1 on sunlit samples; both wings point independently at that same sun direction; this is not a shared hinge; surface centers are not moved; body faces and radiators are not repointed; eclipse geometry does not use this pointing and eclipse samples still contribute 0 W; thermal solar cosine and the nadir component of generating surfaces use the same replaced normal, including on eclipse samples; the glTF mesh stays in the body frame with the stored normals; no array-drive integrator; no angular rate; no actuator torque\ndomain\tpower\tcircular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; normals are already expressed in assumed nadir_body_axes by the attitude mode, then selected by array pointing; body_fixed keeps those normals; sun_facing uses the sun direction so the incidence cosine is 1 outside eclipse; generating-surface planform area is width_m times height_m in m2, not a thickness-inclusive mesh area; the authorized geometric size for generation is the shared solar-array width_m in m with height_m held fixed on every wing; the authorized dimensionless cell efficiency is the shared solar-array cell_efficiency, source assumed, held to the same value on every wing, with packing_factor, solar absorptance, width_m, height_m, thickness and the normal held fixed; it scales electrical generation and is not a temperature-dependent efficiency and not a cell I-V library; the authorized dimensionless packing factor is the shared solar-array packing_factor, source assumed, in (0, 1], held to the same value on every wing, with cell_efficiency, solar absorptance, width_m, height_m, thickness and the normal held fixed; it scales electrical generation and is not a shadowing model and not a cell I-V library; orbit-average watts have no battery term and are not restated as joules; power_margin_w subtracts the composed orbit-average bus_load_w; bus_load_w equals assumptions.sunlit_load_w times the published illumination_sunlit_fraction plus assumptions.eclipse_load_w times one minus that fraction; that fraction comes from the existing circular-umbra geometry and is not a second illumination model; the composed bus_load_w is simulated and is not a third assumed input; assumptions.sunlit_load_w and assumptions.eclipse_load_w are not watt ports; each changes power_margin_w only through the composed bus_load_w; neither interval load changes array generation; the shared solar-array solar_absorptance does not scale electrical generation; SAT-REQ-005 array_solar_absorptance changes only that shared absorptance and holds cell_efficiency, packing_factor, width_m, height_m, thickness and the normal fixed\ndomain\tbattery\tcircular SSO approximation; no epoch; assumed nadir_body_axes; eclipse-interval energy in joules beside the watt ledger; geometric eclipse duration is the eclipse fraction times the orbital period and is not the full period; load energy is assumptions.eclipse_load_w times that duration and does not use assumptions.sunlit_load_w; default schemes set sunlit_load_w and eclipse_load_w both to 30 W so the composed bus_load_w stays 30 W and those joules match the orbit-average load times the same duration; eclipse_load_w is not a watt port and affects the watt ledger only through the composed bus_load_w; generation energy is the mean power of the published eclipse samples times that same duration; the current power model sets eclipse samples to 0 W so generation energy is 0 J; if the geometric eclipse contains no sample the generation energy is still 0 J because the model has no in-eclipse generation term; usable energy is nameplate capacity in J times an assumed usable fraction in (0, 1]; that fraction is not charge or discharge efficiency, not a temperature derating, not Peukert, and not state of health; margin is usable energy plus generation minus load; margin >= 0 verdict carries; margin < 0 verdict deficit; role eclipse_joule; sign not_in_power_total; these joules are not added to power_margin_w; not a charge controller; no battery temperature model; one eclipse interval only; no state of charge carried across orbits; battery_usable_fraction changes only assumptions.battery.usable_fraction.value and keeps energy_capacity_j; that fraction already scales usable energy and does not enter the watt ledger or the temperature envelope\ndomain\tthermal\tcircular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; solar cosine and the nadir-facing component use normals already expressed in assumed nadir_body_axes by the attitude mode; generating surfaces then use array pointing, so sun_facing replaces their normal with the sun direction at every psi sample, including eclipse samples; body faces and radiators are not repointed; Earth infrared uses thermal emissivity and that nadir-facing component only; radiator planform area is width_m times height_m in m2, not the meshed surface area; the authorized geometric size for that area is the first radiator width_m in m with height_m held fixed; solar, albedo and Earth-infrared absorption on the radiator use that same planform area; the first radiator ir_emissivity is used both for that radiator's heat rejection and for its Earth-infrared absorption; Earth-infrared absorption is also multiplied by the nadir-facing component, so a zero component leaves that face's Earth-infrared absorption unchanged; the published temperature envelope is the net of those two uses; SAT-REQ-005 radiator_emissivity changes only radiators[0].ir_emissivity and holds solar absorptance, width, height and the normal fixed; the first radiator solar_absorptance scales that face's direct solar absorption and its albedo absorption and does not scale Earth-infrared absorption or electrical generation; a sample with zero solar cosine on that face does not change its heat when absorptance changes, so one end of the published temperature envelope can stay fixed while the other moves; SAT-REQ-005 radiator_solar_absorptance changes only radiators[0].solar_absorptance and holds ir_emissivity, width, height and the normal fixed; assumptions.albedo already scales reflected Earth irradiance on sunlit samples across every surface by multiplying solar constant, surface area, solar absorptance and the nadir-facing component; SAT-REQ-005 albedo changes only assumptions.albedo.value and holds solar constant, Earth infrared flux, geometry, optics and loads fixed; albedo does not change orbit illumination, electrical generation or eclipse joules; array electrical generation does not use radiator area; electrical heat uses the composed orbit-average bus_load_w; assumptions.sunlit_load_w and assumptions.eclipse_load_w are not thermal ports and enter the temperature envelope only through that composed bus_load_w; on a generating surface the heat residual is absorbed solar minus the electrical conversion that uses cell_efficiency and packing_factor, so the shared cell_efficiency or the shared packing_factor can move the published temperature envelope; SAT-REQ-005 array_cell_efficiency changes only that shared cell_efficiency and holds packing_factor, solar absorptance, width, height and array pointing fixed; SAT-REQ-005 array_packing_factor changes only that shared packing_factor and holds cell_efficiency, solar absorptance, width, height and array pointing fixed; absorbed solar on a generating face is already scaled by that face's solar_absorptance, including the direct term and the albedo term that still multiplies the nadir-facing component, so the shared array solar_absorptance moves the electrical-conversion residual and does not enter electrical generation; when absorbed solar is below the electrical conversion the residual is clamped at zero; SAT-REQ-005 array_solar_absorptance changes only the shared solar-array solar_absorptance and holds cell_efficiency, packing_factor, ir_emissivity, width, height and array pointing fixed; generation leftover is not a heat input; no coatings suite; no multi-node thermal network; no view factor and no mutual occlusion\nledger\nledger\tillumination_sunlit_fraction\t1\tcontext\tnot_in_power_total\tenvironment\tsimulated\t1.000000\t1.000000\t0.000000\nledger\teclipse_duration_s\ts\tcontext\tnot_in_power_total\tenvironment\tsimulated\t0.000000\t0.000000\t0.000000\nledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000\nledger\tbus_load_w\tW\tpower_port\tnegative_draw\tcomposed.bus_load_w\tsimulated\t-30.000000\t-30.000000\t0.000000\nledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t13.728951\t0.000000\nledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\tradiators\tsimulated\t372.353197\t373.713149\t1.359952\nledger\ttemperature_envelope_high_k\tK\tthermal\tnot_in_power_total\tradiators\tsimulated\t375.191071\t376.520613\t1.329542\neclipse_energy\neclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000\neclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000\neclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000\neclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000\neclipse_verdict\tscheme_a\tcarries\tsimulated\neclipse_verdict\tscheme_b\tcarries\tsimulated\nrefinement\nrefinement\tsampled_eclipse_fraction\t1\tscheme_a\t360\t720\t0.000000\t0.000000\t0.000000\nrefinement\tarray_generation_w\tW\tscheme_a\t360\t720\t43.728951\t43.728951\t0.000000\nrefinement\tpower_margin_w\tW\tscheme_a\t360\t720\t13.728951\t13.728951\t0.000000\nrefinement\ttemperature_envelope_low_k\tK\tscheme_a\t360\t720\t372.353197\t372.347457\t0.005740\nrefinement\ttemperature_envelope_high_k\tK\tscheme_a\t360\t720\t375.191071\t375.191051\t0.000019\nrefinement\tsampled_eclipse_fraction\t1\tscheme_b\t360\t720\t0.000000\t0.000000\t0.000000\nrefinement\tarray_generation_w\tW\tscheme_b\t360\t720\t43.728951\t43.728951\t0.000000\nrefinement\tpower_margin_w\tW\tscheme_b\t360\t720\t13.728951\t13.728951\t0.000000\nrefinement\ttemperature_envelope_low_k\tK\tscheme_b\t360\t720\t373.713149\t373.707472\t0.005677\nrefinement\ttemperature_envelope_high_k\tK\tscheme_b\t360\t720\t376.520613\t376.520594\t0.000019\nnote: scientific_status 为 unverified。这些数字不是测量，也不是独立验证。\nnote: 光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 simulated。\nnote: 节点地方时是升交点地方时 LTAN，词为 ltan，单位 h，范围 [0, 24)。\nnote: LTDN 是降交点地方时，不是方案输入。圆轨道太阳同步轨道上，它与 LTAN 通常约差 12 小时；这是派生说明，不是另一项冻结输入，也不是已核对的结论。\nnote: beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω−α = (LTAN − 12) × π/12。本切片不计算 LTDN 一支。\nnote: 光照是日照时间分数，单位 1。地影是每轨地影时长，单位 s。二者是 simulated。\nnote: 轨道部分只使用圆轨道、球地球、圆柱本影和 J2 太阳同步倾角，没有半影、大气或精密星历。\nnote: 姿态参考系仍是假定的对地本体轴 nadir_body_axes：+X 沿迹，+Y 轨道法向，+Z 天底。attitude_mode 是冻结的运动学模式词，不是姿态控制，也不是六自由度。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体向量 (x, y, z) 写成 (x, z, -y)，本体 +Y 指向假定天顶。地影不使用这个旋转。glTF 网格仍在本体坐标。\nnote: array_pointing 是冻结的帆板指向词，作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持那些存储法向。sun_facing 在每个 ψ 把发电表面的法向换成同一坐标里的太阳方向，日照样本上的入射余弦为 1；两翼独立指向同一方向，不是共用铰链。本体面和散热面不改指向。地影几何不使用这个指向，地影样本发电仍为 0。表面中心不移动。glTF 仍使用存储法向。这不是帆板驱动，也不是六自由度。\nnote: 温度是辐射器单节点稳态包络，单位 K，不是热有限元。本体和帆板的红外辐射没有计入散热。\nnote: 散热面的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 radiator_area 只改 radiators[0].width_m，单位 m，并保持该面的 height_m。这块面积不进入帆板发电、power_margin_w 或地影焦耳。\nnote: 第一块散热面的红外发射率同时用于该面的热辐射和地球红外吸收，温度包络是这两项的净结果。SAT-REQ-005 的 radiator_emissivity 只改 radiators[0].ir_emissivity，并保持太阳吸收率、宽度、高度和法向。默认方案保持 0.85。这不是涂覆库，没有视角系数，也不是多节点热网络。\nnote: 第一块散热面的太阳吸收率只缩放该面的太阳直射吸收和反照吸收，不缩放地球红外吸收，也不进入帆板发电。SAT-REQ-005 的 radiator_solar_absorptance 只改 radiators[0].solar_absorptance，无量纲，来源 assumed，并保持红外发射率、宽度、高度和法向。默认方案保持 0.2。入射余弦为 0 的样本不因这一吸收率改变热流。这不是涂覆库，没有视角系数，也不是多节点热网络。\nnote: 假定地球反照率 assumptions.albedo 无量纲，来源 assumed，默认方案为 0.3。它已经缩放进稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。SAT-REQ-005 的 albedo 只改 assumptions.albedo.value，并保持太阳常数、地球红外通量、几何、光学属性和负载不变。它不进入帆板发电，也不改动日照分数与地影时长。这不是视角系数库，也不是多节点热网络。\nnote: 帆板的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 array_area 只改各翼共同的 width_m，单位 m，并保持 height_m。两翼宽度必须相同。这一面积进入帆板发电。\nnote: 帆板电池效率 cell_efficiency 无量纲，来源 assumed。默认方案两翼都是 0.3。SAT-REQ-005 的 array_cell_efficiency 只改各翼共同的 cell_efficiency，并保持 packing_factor、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼效率必须相同。这一效率进入帆板发电。它不是温度相关效率，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一效率改变。\nnote: 帆板装填因子 packing_factor 无量纲，来源 assumed，范围是 (0, 1]。默认方案两翼都是 0.9。SAT-REQ-005 的 array_packing_factor 只改各翼共同的 packing_factor，并保持 cell_efficiency、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼装填因子必须相同。这一装填因子进入帆板发电。它不是遮挡模型，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一装填因子改变。\nnote: 帆板太阳吸收率 solar_absorptance 无量纲，来源 assumed。默认方案两翼都是 0.92。它已经缩放这些帆板面吸收的太阳直射和反照，热残差是吸收减去按 cell_efficiency 与 packing_factor 转出的电功率；吸收低于电转换时残差记 0。SAT-REQ-005 的 array_solar_absorptance 只改各翼共同的 solar_absorptance，并保持 cell_efficiency、packing_factor、红外发射率、宽度、高度、厚度、法向和帆板指向。两翼吸收率必须相同。这一吸收率不进入帆板发电。它不是视角系数，也不是多节点热网络，也不是涂覆库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。\nnote: 太阳赤纬 assumptions.solar_declination_rad 单位 rad，来源 assumed。默认方案保持 0。它进入已有的 LTAN β 公式，不是精密星历，不是带日期的季节模型，也不引入历元。SAT-REQ-005 的 solar_declination 只改 assumptions.solar_declination_rad.value，并保持高度、LTAN、姿态、帆板指向、帆板与散热几何、电池效率、装填因子和光学属性。日照分数、地影时长、发电、功率裕度、地影焦耳和温度包络按实际差值读取。两段负载相等时，合成的 bus_load_w 不因日照分数改变。合成公式不改。\nnote: 蓄电池可用比例 assumptions.battery.usable_fraction 无量纲，来源 assumed，范围 (0, 1]。默认方案是 0.8。它已经把假定容量读成一次地影的可用能量。SAT-REQ-005 的 battery_usable_fraction 只改 assumptions.battery.usable_fraction.value，并保持能量容量。它不进入瓦特账，也不进入温度包络。这不是充放电效率，也不是电池 I-V 库，也不是多圈荷电状态。\nnote: 地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。\nnote: 功率裕度是轨道平均发电减去合成的 bus_load_w，单位 W。bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)。日照分数用已经发表的圆轨道圆柱本影结果，不另建照度模型。合成结果标记 simulated，不是第三个独立假定输入。默认方案的日照负载与地影负载都是 30 W，所以合成后的 bus_load_w 仍是 30 W。assumptions.sunlit_load_w 与 assumptions.eclipse_load_w 都不是瓦特端口；它们只通过合成后的 bus_load_w 进入瓦特账。电热残差使用这一合成负载，所以只改其中一段时温度包络可能跟着变。地影焦耳抽取只使用 eclipse_load_w，不使用日照负载。地影区间的负载抽取、地影发电、可用能量和余量写在账本旁，单位 J。负载抽取等于 eclipse_load_w 乘几何地影时长。地影发电等于地影样本功率的平均乘同一时长；当前模型里这些样本是 0 W，所以地影发电能量是 0 J。可用能量等于假定容量乘假定可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时 eclipse_verdict 为 carries，小于 0 时为 deficit。这些焦耳数不加入 power_margin_w。若方案 JSON 仍写 assumptions.bus_load_w，它只作为与上述合成一致的记录，来源必须是 simulated；不一致则拒绝，不发表结果。这不是充电控制器，也不是多圈荷电状态，也不是工作模式库，也不是已验证的供电结论。\nnote: 轨道平均使用固定的 360 个样本。这是方法参数，不是精度门。\nnote: 采样覆盖一个交点周期。共享采样时刻是同一组 ψ，不是 UTC。发表用的轨道平均使用 360 个样本。时间细化用 720 个样本，并记录绝对差。这是工程证据，不是精度门。\nnote: 能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。\nnote: 每个参与模型的适用域写在 domain 行，其中包括 circular SSO approximation、no epoch 和 assumed nadir_body_axes，以及本切片已经声明的简化。这是工程记录，不是领域评审通过。\nnote: 失败的对照或导出不写出已接受状态，也不留下半成品文件。\nnote: 权威几何是方案参数，单位 m。glTF 只是显示副本，元数据保持 simulated 与 unverified。\nnote: 本切片没有历元，也不使用 UTC、TT、TDB 或 UT1。\nnote: 仅假定地球反照率发生变化，其余物理输入相同。这一反照率已经缩放进单节点稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。它不进入帆板发电，也不改动日照分数与地影时长。入射余弦为 0 的样本不因反照率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。\nnote: scheme_a: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。\nnote: scheme_a: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。\nnote: scheme_a: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。\nnote: scheme_b: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。\nnote: scheme_b: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。\nnote: scheme_b: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。\nnote: 这一对照从既有方案派生：初态是 scheme-a，只改一项授权参数，采样时刻与两侧相同。取值来自 scheme-albedo。\n",
+      "compare": {
+        "modelId": "sso-trade-estimate/v0",
+        "scientificStatus": "unverified",
+        "outputMarking": "simulated",
+        "nodeKind": "ltan",
+        "betaMapping": "ltan",
+        "differenceClass": "single_factor",
+        "singleFactor": "assumptions.albedo.value",
+        "schemeA": {
+          "id": "scheme-a",
+          "frozenIdentity": "sha256:7dd9dbdde4d25e66cb93532c0e7d546ea5ebecc527d7d3162118aa30fead5a99",
+          "sourceSha256": "sha256:9e7764422d504eb3e45b0db6db69df50ffc5993829dce76fb87ef9c105ce0090"
+        },
+        "schemeB": {
+          "id": "scheme-a-albedo",
+          "frozenIdentity": "sha256:41674cf09479abf1300dda215132b9837c43820f31002cb1fed363eafa5ab529",
+          "sourceSha256": "sha256:41674cf09479abf1300dda215132b9837c43820f31002cb1fed363eafa5ab529"
+        },
+        "changedInputs": [
+          "assumptions.albedo.value"
+        ],
+        "derivedFactor": "albedo",
+        "derivedBase": "scheme-a",
+        "derivedOther": "scheme-albedo",
+        "derivedSource": "canonical_bytes",
+        "samplesPerOrbit": "360",
+        "sampleSpan": "one_nodal_orbit",
+        "sharedSampleTimes": "psi",
+        "samplePsiFormula": "psi=-pi+(i+0.5)*2*pi/360",
+        "sampleTimesSha256": "sha256:9e19cbd96656b0ca238f63ff43fecb2b8b9accea7c778244706c775e49e2d2d9",
+        "samplePsiFirstRad": "-3.132866",
+        "samplePsiLastRad": "3.132866",
+        "refinementSamples": "720",
+        "refinementMarking": "simulated",
+        "rows": [
+          {
+            "kind": "value",
+            "name": "orbit_altitude_m",
+            "unit": "m",
+            "marking": "assumed",
+            "schemeA": {
+              "raw": "500000.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "500000.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "nodal_local_time_h",
+            "unit": "h",
+            "marking": "ltan",
+            "schemeA": {
+              "raw": "6.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "6.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "illumination_sunlit_fraction",
+            "unit": "1",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "1.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "1.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "eclipse_duration_s",
+            "unit": "s",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "power_margin_w",
+            "unit": "W",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "temperature_envelope_low_k",
+            "unit": "K",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "372.353197",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "373.713149",
+              "present": true
+            },
+            "difference": {
+              "raw": "1.359952",
+              "present": true
+            }
+          },
+          {
+            "kind": "value",
+            "name": "temperature_envelope_high_k",
+            "unit": "K",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "375.191071",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "376.520613",
+              "present": true
+            },
+            "difference": {
+              "raw": "1.329542",
+              "present": true
+            }
+          }
+        ],
+        "auxiliary": [
+          {
+            "kind": "auxiliary",
+            "name": "orbit_period_s",
+            "unit": "s",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "5676.978029",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "5676.978029",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "inclination_rad",
+            "unit": "rad",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "1.699982",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "1.699982",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "beta_rad",
+            "unit": "rad",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "-1.441611",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "-1.441611",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "eclipse_fraction",
+            "unit": "1",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "generated_power_w",
+            "unit": "W",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "sunlit_load_w",
+            "unit": "W",
+            "marking": "assumed",
+            "schemeA": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "bus_load_w",
+            "unit": "W",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "eclipse_load_w",
+            "unit": "W",
+            "marking": "assumed",
+            "schemeA": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "30.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "battery_energy_capacity_j",
+            "unit": "J",
+            "marking": "assumed",
+            "schemeA": {
+              "raw": "54000.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "54000.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "kind": "auxiliary",
+            "name": "battery_usable_fraction",
+            "unit": "1",
+            "marking": "assumed",
+            "schemeA": {
+              "raw": "0.800000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.800000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          }
+        ],
+        "domains": [
+          {
+            "model": "environment",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; spherical Earth; cylindrical umbra; no penumbra; no atmosphere; no precise ephemeris; J2 sun-synchronous inclination as written in this package; LTAN beta mapping; assumed solar_declination_rad in rad enters that existing beta mapping and is not a dated season, not a precise ephemeris, and not an epoch; SAT-REQ-005 solar_declination changes only assumptions.solar_declination_rad.value and holds altitude, LTAN, attitude, array pointing, array and radiator geometry, cell efficiency, packing factor and optical properties fixed; LTDN is not computed"
+          },
+          {
+            "model": "geometry",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; parametric body, solar arrays, and radiators; dimensions and normals are scheme inputs; each panel planform area is width_m times height_m; thickness does not enter that area; the mesh is not the geometry authority; attitude mode and array pointing do not rewrite these body-frame normals or the exported mesh"
+          },
+          {
+            "model": "attitude",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed kinematic attitude mode, not a 6-DOF state and not a control law; nadir_pointing keeps body axes coincident with nadir_body_axes; velocity_roll_to_zenith maps body (x, y, z) to nadir_body_axes (x, z, -y), a constant right-handed rotation of -pi/2 about +X, so body +Y points to assumed zenith; the same rotation at every psi sample; no attitude integrator; no angular rate; no control torque; surface centers are not moved; the glTF mesh stays in the body frame; eclipse geometry does not use this rotation"
+          },
+          {
+            "model": "array_pointing",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; prescribed array pointing, not a gimbal mechanism, not a 6-DOF state, and not a control law; applied after the attitude mode has written stored normals into assumed nadir_body_axes; body_fixed keeps each generating-surface normal as that stored normal; sun_facing replaces each generating-surface normal at every psi sample with the sun direction (cos beta sin psi, sin beta, -cos beta cos psi), so the incidence cosine is 1 on sunlit samples; both wings point independently at that same sun direction; this is not a shared hinge; surface centers are not moved; body faces and radiators are not repointed; eclipse geometry does not use this pointing and eclipse samples still contribute 0 W; thermal solar cosine and the nadir component of generating surfaces use the same replaced normal, including on eclipse samples; the glTF mesh stays in the body frame with the stored normals; no array-drive integrator; no angular rate; no actuator torque"
+          },
+          {
+            "model": "power",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; fixed-sample orbit average over one nodal orbit; eclipse samples contribute 0 W; generating surfaces only; sun-facing side only; normals are already expressed in assumed nadir_body_axes by the attitude mode, then selected by array pointing; body_fixed keeps those normals; sun_facing uses the sun direction so the incidence cosine is 1 outside eclipse; generating-surface planform area is width_m times height_m in m2, not a thickness-inclusive mesh area; the authorized geometric size for generation is the shared solar-array width_m in m with height_m held fixed on every wing; the authorized dimensionless cell efficiency is the shared solar-array cell_efficiency, source assumed, held to the same value on every wing, with packing_factor, solar absorptance, width_m, height_m, thickness and the normal held fixed; it scales electrical generation and is not a temperature-dependent efficiency and not a cell I-V library; the authorized dimensionless packing factor is the shared solar-array packing_factor, source assumed, in (0, 1], held to the same value on every wing, with cell_efficiency, solar absorptance, width_m, height_m, thickness and the normal held fixed; it scales electrical generation and is not a shadowing model and not a cell I-V library; orbit-average watts have no battery term and are not restated as joules; power_margin_w subtracts the composed orbit-average bus_load_w; bus_load_w equals assumptions.sunlit_load_w times the published illumination_sunlit_fraction plus assumptions.eclipse_load_w times one minus that fraction; that fraction comes from the existing circular-umbra geometry and is not a second illumination model; the composed bus_load_w is simulated and is not a third assumed input; assumptions.sunlit_load_w and assumptions.eclipse_load_w are not watt ports; each changes power_margin_w only through the composed bus_load_w; neither interval load changes array generation; the shared solar-array solar_absorptance does not scale electrical generation; SAT-REQ-005 array_solar_absorptance changes only that shared absorptance and holds cell_efficiency, packing_factor, width_m, height_m, thickness and the normal fixed"
+          },
+          {
+            "model": "battery",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; eclipse-interval energy in joules beside the watt ledger; geometric eclipse duration is the eclipse fraction times the orbital period and is not the full period; load energy is assumptions.eclipse_load_w times that duration and does not use assumptions.sunlit_load_w; default schemes set sunlit_load_w and eclipse_load_w both to 30 W so the composed bus_load_w stays 30 W and those joules match the orbit-average load times the same duration; eclipse_load_w is not a watt port and affects the watt ledger only through the composed bus_load_w; generation energy is the mean power of the published eclipse samples times that same duration; the current power model sets eclipse samples to 0 W so generation energy is 0 J; if the geometric eclipse contains no sample the generation energy is still 0 J because the model has no in-eclipse generation term; usable energy is nameplate capacity in J times an assumed usable fraction in (0, 1]; that fraction is not charge or discharge efficiency, not a temperature derating, not Peukert, and not state of health; margin is usable energy plus generation minus load; margin >= 0 verdict carries; margin < 0 verdict deficit; role eclipse_joule; sign not_in_power_total; these joules are not added to power_margin_w; not a charge controller; no battery temperature model; one eclipse interval only; no state of charge carried across orbits; battery_usable_fraction changes only assumptions.battery.usable_fraction.value and keeps energy_capacity_j; that fraction already scales usable energy and does not enter the watt ledger or the temperature envelope"
+          },
+          {
+            "model": "thermal",
+            "text": "circular SSO approximation; no epoch; assumed nadir_body_axes; single radiator node; steady min and max envelope; no finite-element model; body and array infrared emission is not counted as heat rejection; solar cosine and the nadir-facing component use normals already expressed in assumed nadir_body_axes by the attitude mode; generating surfaces then use array pointing, so sun_facing replaces their normal with the sun direction at every psi sample, including eclipse samples; body faces and radiators are not repointed; Earth infrared uses thermal emissivity and that nadir-facing component only; radiator planform area is width_m times height_m in m2, not the meshed surface area; the authorized geometric size for that area is the first radiator width_m in m with height_m held fixed; solar, albedo and Earth-infrared absorption on the radiator use that same planform area; the first radiator ir_emissivity is used both for that radiator's heat rejection and for its Earth-infrared absorption; Earth-infrared absorption is also multiplied by the nadir-facing component, so a zero component leaves that face's Earth-infrared absorption unchanged; the published temperature envelope is the net of those two uses; SAT-REQ-005 radiator_emissivity changes only radiators[0].ir_emissivity and holds solar absorptance, width, height and the normal fixed; the first radiator solar_absorptance scales that face's direct solar absorption and its albedo absorption and does not scale Earth-infrared absorption or electrical generation; a sample with zero solar cosine on that face does not change its heat when absorptance changes, so one end of the published temperature envelope can stay fixed while the other moves; SAT-REQ-005 radiator_solar_absorptance changes only radiators[0].solar_absorptance and holds ir_emissivity, width, height and the normal fixed; assumptions.albedo already scales reflected Earth irradiance on sunlit samples across every surface by multiplying solar constant, surface area, solar absorptance and the nadir-facing component; SAT-REQ-005 albedo changes only assumptions.albedo.value and holds solar constant, Earth infrared flux, geometry, optics and loads fixed; albedo does not change orbit illumination, electrical generation or eclipse joules; array electrical generation does not use radiator area; electrical heat uses the composed orbit-average bus_load_w; assumptions.sunlit_load_w and assumptions.eclipse_load_w are not thermal ports and enter the temperature envelope only through that composed bus_load_w; on a generating surface the heat residual is absorbed solar minus the electrical conversion that uses cell_efficiency and packing_factor, so the shared cell_efficiency or the shared packing_factor can move the published temperature envelope; SAT-REQ-005 array_cell_efficiency changes only that shared cell_efficiency and holds packing_factor, solar absorptance, width, height and array pointing fixed; SAT-REQ-005 array_packing_factor changes only that shared packing_factor and holds cell_efficiency, solar absorptance, width, height and array pointing fixed; absorbed solar on a generating face is already scaled by that face's solar_absorptance, including the direct term and the albedo term that still multiplies the nadir-facing component, so the shared array solar_absorptance moves the electrical-conversion residual and does not enter electrical generation; when absorbed solar is below the electrical conversion the residual is clamped at zero; SAT-REQ-005 array_solar_absorptance changes only the shared solar-array solar_absorptance and holds cell_efficiency, packing_factor, ir_emissivity, width, height and array pointing fixed; generation leftover is not a heat input; no coatings suite; no multi-node thermal network; no view factor and no mutual occlusion"
+          }
+        ],
+        "ledger": [
+          {
+            "name": "illumination_sunlit_fraction",
+            "unit": "1",
+            "role": "context",
+            "sign": "not_in_power_total",
+            "owner": "environment",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "1.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "1.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "eclipse_duration_s",
+            "unit": "s",
+            "role": "context",
+            "sign": "not_in_power_total",
+            "owner": "environment",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "array_generation_w",
+            "unit": "W",
+            "role": "power_port",
+            "sign": "positive_supply",
+            "owner": "solar_arrays",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "bus_load_w",
+            "unit": "W",
+            "role": "power_port",
+            "sign": "negative_draw",
+            "owner": "composed.bus_load_w",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "-30.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "-30.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "power_margin_w",
+            "unit": "W",
+            "role": "system_total",
+            "sign": "sum_of_power_ports",
+            "owner": "ledger",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_low_k",
+            "unit": "K",
+            "role": "thermal",
+            "sign": "not_in_power_total",
+            "owner": "radiators",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "372.353197",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "373.713149",
+              "present": true
+            },
+            "difference": {
+              "raw": "1.359952",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_high_k",
+            "unit": "K",
+            "role": "thermal",
+            "sign": "not_in_power_total",
+            "owner": "radiators",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "375.191071",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "376.520613",
+              "present": true
+            },
+            "difference": {
+              "raw": "1.329542",
+              "present": true
+            }
+          }
+        ],
+        "eclipseEnergy": [
+          {
+            "name": "eclipse_load_energy_j",
+            "unit": "J",
+            "role": "eclipse_joule",
+            "sign": "not_in_power_total",
+            "owner": "assumptions.eclipse_load_w",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "eclipse_generation_energy_j",
+            "unit": "J",
+            "role": "eclipse_joule",
+            "sign": "not_in_power_total",
+            "owner": "solar_arrays",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "battery_usable_energy_j",
+            "unit": "J",
+            "role": "eclipse_joule",
+            "sign": "not_in_power_total",
+            "owner": "assumptions.battery",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "43200.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "43200.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "eclipse_energy_margin_j",
+            "unit": "J",
+            "role": "eclipse_joule",
+            "sign": "not_in_power_total",
+            "owner": "assumptions.battery",
+            "marking": "simulated",
+            "schemeA": {
+              "raw": "43200.000000",
+              "present": true
+            },
+            "schemeB": {
+              "raw": "43200.000000",
+              "present": true
+            },
+            "difference": {
+              "raw": "0.000000",
+              "present": true
+            }
+          }
+        ],
+        "eclipseVerdictA": "carries",
+        "eclipseVerdictB": "carries",
+        "refinement": [
+          {
+            "name": "sampled_eclipse_fraction",
+            "unit": "1",
+            "scheme": "scheme_a",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "fine": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "array_generation_w",
+            "unit": "W",
+            "scheme": "scheme_a",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "fine": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "power_margin_w",
+            "unit": "W",
+            "scheme": "scheme_a",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "fine": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_low_k",
+            "unit": "K",
+            "scheme": "scheme_a",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "372.353197",
+              "present": true
+            },
+            "fine": {
+              "raw": "372.347457",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.005740",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_high_k",
+            "unit": "K",
+            "scheme": "scheme_a",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "375.191071",
+              "present": true
+            },
+            "fine": {
+              "raw": "375.191051",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000019",
+              "present": true
+            }
+          },
+          {
+            "name": "sampled_eclipse_fraction",
+            "unit": "1",
+            "scheme": "scheme_b",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "fine": {
+              "raw": "0.000000",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "array_generation_w",
+            "unit": "W",
+            "scheme": "scheme_b",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "fine": {
+              "raw": "43.728951",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "power_margin_w",
+            "unit": "W",
+            "scheme": "scheme_b",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "fine": {
+              "raw": "13.728951",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000000",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_low_k",
+            "unit": "K",
+            "scheme": "scheme_b",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "373.713149",
+              "present": true
+            },
+            "fine": {
+              "raw": "373.707472",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.005677",
+              "present": true
+            }
+          },
+          {
+            "name": "temperature_envelope_high_k",
+            "unit": "K",
+            "scheme": "scheme_b",
+            "baseSamples": "360",
+            "fineSamples": "720",
+            "base": {
+              "raw": "376.520613",
+              "present": true
+            },
+            "fine": {
+              "raw": "376.520594",
+              "present": true
+            },
+            "absDelta": {
+              "raw": "0.000019",
+              "present": true
+            }
+          }
+        ],
+        "notes": [
+          "scientific_status 为 unverified。这些数字不是测量，也不是独立验证。",
+          "光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 simulated。",
+          "节点地方时是升交点地方时 LTAN，词为 ltan，单位 h，范围 [0, 24)。",
+          "LTDN 是降交点地方时，不是方案输入。圆轨道太阳同步轨道上，它与 LTAN 通常约差 12 小时；这是派生说明，不是另一项冻结输入，也不是已核对的结论。",
+          "beta 使用 sin β = cos δ sin i sin(Ω−α) + sin δ cos i，其中 Ω−α = (LTAN − 12) × π/12。本切片不计算 LTDN 一支。",
+          "光照是日照时间分数，单位 1。地影是每轨地影时长，单位 s。二者是 simulated。",
+          "轨道部分只使用圆轨道、球地球、圆柱本影和 J2 太阳同步倾角，没有半影、大气或精密星历。",
+          "姿态参考系仍是假定的对地本体轴 nadir_body_axes：+X 沿迹，+Y 轨道法向，+Z 天底。attitude_mode 是冻结的运动学模式词，不是姿态控制，也不是六自由度。nadir_pointing 不旋转法向。velocity_roll_to_zenith 把本体向量 (x, y, z) 写成 (x, z, -y)，本体 +Y 指向假定天顶。地影不使用这个旋转。glTF 网格仍在本体坐标。",
+          "array_pointing 是冻结的帆板指向词，作用在姿态模式已经写进假定 nadir_body_axes 的法向之后。body_fixed 保持那些存储法向。sun_facing 在每个 ψ 把发电表面的法向换成同一坐标里的太阳方向，日照样本上的入射余弦为 1；两翼独立指向同一方向，不是共用铰链。本体面和散热面不改指向。地影几何不使用这个指向，地影样本发电仍为 0。表面中心不移动。glTF 仍使用存储法向。这不是帆板驱动，也不是六自由度。",
+          "温度是辐射器单节点稳态包络，单位 K，不是热有限元。本体和帆板的红外辐射没有计入散热。",
+          "散热面的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 radiator_area 只改 radiators[0].width_m，单位 m，并保持该面的 height_m。这块面积不进入帆板发电、power_margin_w 或地影焦耳。",
+          "第一块散热面的红外发射率同时用于该面的热辐射和地球红外吸收，温度包络是这两项的净结果。SAT-REQ-005 的 radiator_emissivity 只改 radiators[0].ir_emissivity，并保持太阳吸收率、宽度、高度和法向。默认方案保持 0.85。这不是涂覆库，没有视角系数，也不是多节点热网络。",
+          "第一块散热面的太阳吸收率只缩放该面的太阳直射吸收和反照吸收，不缩放地球红外吸收，也不进入帆板发电。SAT-REQ-005 的 radiator_solar_absorptance 只改 radiators[0].solar_absorptance，无量纲，来源 assumed，并保持红外发射率、宽度、高度和法向。默认方案保持 0.2。入射余弦为 0 的样本不因这一吸收率改变热流。这不是涂覆库，没有视角系数，也不是多节点热网络。",
+          "假定地球反照率 assumptions.albedo 无量纲，来源 assumed，默认方案为 0.3。它已经缩放进稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。SAT-REQ-005 的 albedo 只改 assumptions.albedo.value，并保持太阳常数、地球红外通量、几何、光学属性和负载不变。它不进入帆板发电，也不改动日照分数与地影时长。这不是视角系数库，也不是多节点热网络。",
+          "帆板的平面面积是 width_m 乘 height_m，单位 m²，不是带厚度的网格表面积。SAT-REQ-005 的 array_area 只改各翼共同的 width_m，单位 m，并保持 height_m。两翼宽度必须相同。这一面积进入帆板发电。",
+          "帆板电池效率 cell_efficiency 无量纲，来源 assumed。默认方案两翼都是 0.3。SAT-REQ-005 的 array_cell_efficiency 只改各翼共同的 cell_efficiency，并保持 packing_factor、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼效率必须相同。这一效率进入帆板发电。它不是温度相关效率，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一效率改变。",
+          "帆板装填因子 packing_factor 无量纲，来源 assumed，范围是 (0, 1]。默认方案两翼都是 0.9。SAT-REQ-005 的 array_packing_factor 只改各翼共同的 packing_factor，并保持 cell_efficiency、太阳吸收率、宽度、高度、厚度、法向和帆板指向。两翼装填因子必须相同。这一装填因子进入帆板发电。它不是遮挡模型，也不是电池 I-V 曲线库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。地影样本发电仍是 0 W，所以地影焦耳不随这一装填因子改变。",
+          "帆板太阳吸收率 solar_absorptance 无量纲，来源 assumed。默认方案两翼都是 0.92。它已经缩放这些帆板面吸收的太阳直射和反照，热残差是吸收减去按 cell_efficiency 与 packing_factor 转出的电功率；吸收低于电转换时残差记 0。SAT-REQ-005 的 array_solar_absorptance 只改各翼共同的 solar_absorptance，并保持 cell_efficiency、packing_factor、红外发射率、宽度、高度、厚度、法向和帆板指向。两翼吸收率必须相同。这一吸收率不进入帆板发电。它不是视角系数，也不是多节点热网络，也不是涂覆库。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。",
+          "太阳赤纬 assumptions.solar_declination_rad 单位 rad，来源 assumed。默认方案保持 0。它进入已有的 LTAN β 公式，不是精密星历，不是带日期的季节模型，也不引入历元。SAT-REQ-005 的 solar_declination 只改 assumptions.solar_declination_rad.value，并保持高度、LTAN、姿态、帆板指向、帆板与散热几何、电池效率、装填因子和光学属性。日照分数、地影时长、发电、功率裕度、地影焦耳和温度包络按实际差值读取。两段负载相等时，合成的 bus_load_w 不因日照分数改变。合成公式不改。",
+          "蓄电池可用比例 assumptions.battery.usable_fraction 无量纲，来源 assumed，范围 (0, 1]。默认方案是 0.8。它已经把假定容量读成一次地影的可用能量。SAT-REQ-005 的 battery_usable_fraction 只改 assumptions.battery.usable_fraction.value，并保持能量容量。它不进入瓦特账，也不进入温度包络。这不是充放电效率，也不是电池 I-V 库，也不是多圈荷电状态。",
+          "地球红外吸收使用热发射率，并假定只有朝向天底的分量看见地球。",
+          "功率裕度是轨道平均发电减去合成的 bus_load_w，单位 W。bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)。日照分数用已经发表的圆轨道圆柱本影结果，不另建照度模型。合成结果标记 simulated，不是第三个独立假定输入。默认方案的日照负载与地影负载都是 30 W，所以合成后的 bus_load_w 仍是 30 W。assumptions.sunlit_load_w 与 assumptions.eclipse_load_w 都不是瓦特端口；它们只通过合成后的 bus_load_w 进入瓦特账。电热残差使用这一合成负载，所以只改其中一段时温度包络可能跟着变。地影焦耳抽取只使用 eclipse_load_w，不使用日照负载。地影区间的负载抽取、地影发电、可用能量和余量写在账本旁，单位 J。负载抽取等于 eclipse_load_w 乘几何地影时长。地影发电等于地影样本功率的平均乘同一时长；当前模型里这些样本是 0 W，所以地影发电能量是 0 J。可用能量等于假定容量乘假定可用比例。余量等于可用能量加地影发电再减负载抽取。余量大于或等于 0 时 eclipse_verdict 为 carries，小于 0 时为 deficit。这些焦耳数不加入 power_margin_w。若方案 JSON 仍写 assumptions.bus_load_w，它只作为与上述合成一致的记录，来源必须是 simulated；不一致则拒绝，不发表结果。这不是充电控制器，也不是多圈荷电状态，也不是工作模式库，也不是已验证的供电结论。",
+          "轨道平均使用固定的 360 个样本。这是方法参数，不是精度门。",
+          "采样覆盖一个交点周期。共享采样时刻是同一组 ψ，不是 UTC。发表用的轨道平均使用 360 个样本。时间细化用 720 个样本，并记录绝对差。这是工程证据，不是精度门。",
+          "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s 和温度包络的符号是 not_in_power_total，不进入瓦特合计。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。",
+          "每个参与模型的适用域写在 domain 行，其中包括 circular SSO approximation、no epoch 和 assumed nadir_body_axes，以及本切片已经声明的简化。这是工程记录，不是领域评审通过。",
+          "失败的对照或导出不写出已接受状态，也不留下半成品文件。",
+          "权威几何是方案参数，单位 m。glTF 只是显示副本，元数据保持 simulated 与 unverified。",
+          "本切片没有历元，也不使用 UTC、TT、TDB 或 UT1。",
+          "仅假定地球反照率发生变化，其余物理输入相同。这一反照率已经缩放进单节点稳态包络里各面在日照样本上的反照吸收，反照项还乘该面朝向天底的分量。它不进入帆板发电，也不改动日照分数与地影时长。入射余弦为 0 的样本不因反照率改变热流，所以温度包络可以只有低值或高值出现差值。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化。差值为 0 的温度包络端也列入不变的量；有差值的一端留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这仍是未验证估算。没有视角系数库，也不是多节点热网络。",
+          "scheme_a: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。",
+          "scheme_a: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。",
+          "scheme_a: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。",
+          "scheme_b: attitude_mode: nadir_pointing。本体轴与假定的 nadir_body_axes 重合，表面法向不旋转。不是姿态控制，也不是六自由度。来源类别是 assumed。",
+          "scheme_b: array_pointing: body_fixed。发电表面继续使用姿态模式写进假定 nadir_body_axes 的存储法向。不是帆板驱动，也不是六自由度。来源类别是 assumed。",
+          "scheme_b: eclipse_verdict 为 carries：地影焦耳余量大于或等于 0。这不是 power_margin_w，也不是已验证的供电结论。",
+          "这一对照从既有方案派生：初态是 scheme-a，只改一项授权参数，采样时刻与两侧相同。取值来自 scheme-albedo。"
+        ],
+        "unchangedQuantities": "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j"
       }
     },
     "sunlit_load": {

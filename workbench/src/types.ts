@@ -137,6 +137,7 @@ export interface DisplayFixture {
     eclipse_load: FactorFixture;
     radiator_emissivity: FactorFixture;
     radiator_solar_absorptance: FactorFixture;
+    albedo: FactorFixture;
     sunlit_load: FactorFixture;
     solar_declination: FactorFixture;
   };

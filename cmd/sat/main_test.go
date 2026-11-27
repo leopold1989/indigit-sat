@@ -460,6 +460,49 @@ func TestCompareRadiatorSolarAbsorptanceFactor(t *testing.T) {
 	}
 }
 
+func TestCompareAlbedoFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-albedo.json",
+		"--factor", "albedo",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.albedo.value",
+		"changed_inputs: assumptions.albedo.value",
+		"derived_factor: albedo",
+		"derived_base: scheme-a",
+		"derived_other: scheme-albedo",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"已经缩放进单节点稳态包络",
+		"不进入帆板发电",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\ttemperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\ttemperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"SAT-REQ-005 albedo changes only assumptions.albedo.value",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
 func TestCompareArrayAreaFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{
