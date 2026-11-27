@@ -20,17 +20,18 @@ const (
 
 // Surface 是估算用的单面。面积来自参数，不来自三角形求和。
 type Surface struct {
-	Name                      string
-	Role                      string
-	Area                      float64
-	Normal                    umath.Vec3
-	SolarAbsorptance          float64
-	IREmissivity              float64
-	ThermalRole               string
-	CellEfficiency            float64
-	PackingFactor             float64
-	SubstrateSolarAbsorptance float64
-	GeneratesPower            bool
+	Name                           string
+	Role                           string
+	Area                           float64
+	Normal                         umath.Vec3
+	SolarAbsorptance               float64
+	IREmissivity                   float64
+	ThermalRole                    string
+	CellEfficiency                 float64
+	EfficiencyTemperatureCoeffPerK float64
+	PackingFactor                  float64
+	SubstrateSolarAbsorptance      float64
+	GeneratesPower                 bool
 }
 
 // FaceRecord 保留本体每个面的参数，供导出元数据使用。
@@ -91,6 +92,7 @@ func Build(s core.Scheme) (Model, error) {
 		mesh.PackingFactor = array.PackingFactor
 		mesh.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.CellEfficiency = array.CellEfficiency
+		surface.EfficiencyTemperatureCoeffPerK = array.EfficiencyTemperatureCoeffPerK
 		surface.PackingFactor = array.PackingFactor
 		surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.GeneratesPower = true

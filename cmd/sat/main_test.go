@@ -677,6 +677,62 @@ func TestCompareArrayCellEfficiencyFactor(t *testing.T) {
 	}
 }
 
+func TestCompareArrayEfficiencyTemperatureCoeffFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-efficiency-temperature-coeff.json",
+		"--factor", "array_efficiency_temperature_coeff",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.efficiency_temperature_coeff_per_k",
+		"changed_inputs: solar_arrays[0].efficiency_temperature_coeff_per_k solar_arrays[1].efficiency_temperature_coeff_per_k",
+		"derived_factor: array_efficiency_temperature_coeff",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-efficiency-temperature-coeff",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.594431\t-1.134521",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.594431\t-1.134521",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"一次电修正",
+		"不是 DET",
+		"不把修正写成 0 K",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"domain\tpower\t",
+		"efficiency_temperature_coeff_per_k",
+		"not a DET voltage model",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.HasPrefix(line, "unchanged_quantities:") && strings.Contains(line, banned) {
+				t.Fatalf("%s 被写成不变: %s", banned, line)
+			}
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
 func TestCompareArrayPackingFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

@@ -75,6 +75,12 @@ func Validate(s Scheme) error {
 		if err := unitInterval(path+".cell_efficiency", array.CellEfficiency); err != nil {
 			return err
 		}
+		if err := efficiencyTemperatureCoeff(path+".efficiency_temperature_coeff_per_k", array.EfficiencyTemperatureCoeffPerK); err != nil {
+			return err
+		}
+		if i > 0 && array.EfficiencyTemperatureCoeffPerK != s.SolarArrays[0].EfficiencyTemperatureCoeffPerK {
+			return reject("solar_arrays.efficiency_temperature_coeff_per_k", "两翼必须相同")
+		}
 		if err := openUnitInterval(path+".packing_factor", array.PackingFactor); err != nil {
 			return err
 		}
@@ -369,6 +375,13 @@ func requireToken(path, value string) error {
 func unitInterval(path string, v float64) error {
 	if !umath.Finite(v) || v < 0 || v > 1 {
 		return reject(path, "必须在 [0, 1]")
+	}
+	return nil
+}
+
+func efficiencyTemperatureCoeff(path string, v float64) error {
+	if !umath.Finite(v) || v < EfficiencyTemperatureCoeffMinPerK || v > EfficiencyTemperatureCoeffMaxPerK {
+		return reject(path, "必须在 [-0.01, 0]，单位 1/K。0 是常效率路径")
 	}
 	return nil
 }

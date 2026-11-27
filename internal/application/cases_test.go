@@ -12,14 +12,14 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		FactorAltitude: true, FactorLTAN: true, FactorAttitude: true, FactorArrayPointing: true,
 		FactorBatteryCapacity: true, FactorBatteryUsableFraction: true, FactorBatteryChargeDischargeEfficiency: true,
 		FactorRadiatorArea: true, FactorRadiatorEmissivity: true, FactorRadiatorSolarAbsorptance: true,
-		FactorArrayArea: true, FactorArrayCellEfficiency: true, FactorArrayPackingFactor: true,
+		FactorArrayArea: true, FactorArrayCellEfficiency: true, FactorArrayEfficiencyTemperatureCoeff: true, FactorArrayPackingFactor: true,
 		FactorArraySolarAbsorptance: true, FactorArraySubstrateSolarAbsorptance: true,
 		FactorEclipseLoad: true, FactorSunlitLoad: true, FactorSolarDeclination: true,
 		FactorAlbedo: true, FactorEarthIR: true,
 		FactorArrayIREmissivity: true, FactorBodySolarAbsorptance: true, FactorBodyIREmissivity: true,
 	}
-	if len(allowed) != 23 {
-		t.Fatalf("授权因素应是 23 项，得到 %d", len(allowed))
+	if len(allowed) != 24 {
+		t.Fatalf("授权因素应是 24 项，得到 %d", len(allowed))
 	}
 	cases := AnalysisCases()
 	if len(cases) < 3 {
@@ -72,6 +72,9 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		}
 		if item.ID == CaseUnpowered && (len(seen) != 2 || !seen[FactorSunlitLoad] || !seen[FactorEclipseLoad]) {
 			t.Fatalf("整轨断电只能改两段负载")
+		}
+		if seen[FactorArrayEfficiencyTemperatureCoeff] {
+			t.Fatalf("%s 不应改效率温度系数", item.ID)
 		}
 	}
 }

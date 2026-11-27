@@ -135,6 +135,7 @@ const batteryChargeDischargeEfficiencyText = readFileSync(join(fixtures, "compar
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const arrayCellEfficiencyText = readFileSync(join(fixtures, "compare-array-cell-efficiency.txt"), "utf8");
+const arrayEfficiencyTemperatureCoeffText = readFileSync(join(fixtures, "compare-array-efficiency-temperature-coeff.txt"), "utf8");
 const arrayPackingFactorText = readFileSync(join(fixtures, "compare-array-packing-factor.txt"), "utf8");
 const arraySolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-solar-absorptance.txt"), "utf8");
 const arraySubstrateSolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-substrate-solar-absorptance.txt"), "utf8");
@@ -158,6 +159,7 @@ const batteryChargeDischargeEfficiencyOnly = parseCompare(batteryChargeDischarge
 const radiatorOnly = parseCompare(radiatorText);
 const arrayAreaOnly = parseCompare(arrayAreaText);
 const arrayCellEfficiencyOnly = parseCompare(arrayCellEfficiencyText);
+const arrayEfficiencyTemperatureCoeffOnly = parseCompare(arrayEfficiencyTemperatureCoeffText);
 const arrayPackingFactorOnly = parseCompare(arrayPackingFactorText);
 const arraySolarAbsorptanceOnly = parseCompare(arraySolarAbsorptanceText);
 const arraySubstrateSolarAbsorptanceOnly = parseCompare(arraySubstrateSolarAbsorptanceText);
@@ -179,6 +181,7 @@ expect(fixture.factors.battery_charge_discharge_efficiency.cli_text === batteryC
 expect(fixture.factors.radiator_area.cli_text === radiatorText && JSON.stringify(fixture.factors.radiator_area.compare) === JSON.stringify(radiatorOnly), "散热面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(fixture.factors.array_area.compare) === JSON.stringify(arrayAreaOnly), "帆板面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_cell_efficiency.cli_text === arrayCellEfficiencyText && JSON.stringify(fixture.factors.array_cell_efficiency.compare) === JSON.stringify(arrayCellEfficiencyOnly), "电池效率单因素夹具与命令行文本不一致");
+expect(fixture.factors.array_efficiency_temperature_coeff.cli_text === arrayEfficiencyTemperatureCoeffText && JSON.stringify(fixture.factors.array_efficiency_temperature_coeff.compare) === JSON.stringify(arrayEfficiencyTemperatureCoeffOnly), "效率温度系数单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_packing_factor.cli_text === arrayPackingFactorText && JSON.stringify(fixture.factors.array_packing_factor.compare) === JSON.stringify(arrayPackingFactorOnly), "装填因子单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_solar_absorptance.cli_text === arraySolarAbsorptanceText && JSON.stringify(fixture.factors.array_solar_absorptance.compare) === JSON.stringify(arraySolarAbsorptanceOnly), "帆板太阳吸收率单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_substrate_solar_absorptance.cli_text === arraySubstrateSolarAbsorptanceText && JSON.stringify(fixture.factors.array_substrate_solar_absorptance.compare) === JSON.stringify(arraySubstrateSolarAbsorptanceOnly), "基板太阳吸收率单因素夹具与命令行文本不一致");
@@ -388,6 +391,20 @@ const arrayAreaPower = arrayAreaOnly.domains.find((item) => item.model === "powe
 expect(arrayAreaPower?.text.includes("width_m times height_m") === true && arrayAreaPower.text.includes("authorized geometric size for generation") === true, "电源适用域没有写明帆板面积");
 expect(arrayCellEfficiencyOnly.differenceClass === "single_factor" && arrayCellEfficiencyOnly.singleFactor === "solar_arrays.cell_efficiency" && JSON.stringify(arrayCellEfficiencyOnly.changedInputs) === JSON.stringify(["solar_arrays[0].cell_efficiency", "solar_arrays[1].cell_efficiency"]), "电池效率对照不是单因素");
 expect(arrayCellEfficiencyOnly.derivedFactor === "array_cell_efficiency" && arrayCellEfficiencyOnly.derivedBase === "scheme-a" && arrayCellEfficiencyOnly.derivedOther === "scheme-array-cell-efficiency" && arrayCellEfficiencyOnly.derivedSource === "canonical_bytes", "电池效率派生说明不对");
+expect(arrayEfficiencyTemperatureCoeffOnly.differenceClass === "single_factor" && arrayEfficiencyTemperatureCoeffOnly.singleFactor === "solar_arrays.efficiency_temperature_coeff_per_k" && JSON.stringify(arrayEfficiencyTemperatureCoeffOnly.changedInputs) === JSON.stringify(["solar_arrays[0].efficiency_temperature_coeff_per_k", "solar_arrays[1].efficiency_temperature_coeff_per_k"]), "效率温度系数对照不是单因素");
+expect(arrayEfficiencyTemperatureCoeffOnly.derivedFactor === "array_efficiency_temperature_coeff" && arrayEfficiencyTemperatureCoeffOnly.derivedBase === "scheme-a" && arrayEfficiencyTemperatureCoeffOnly.derivedOther === "scheme-array-efficiency-temperature-coeff" && arrayEfficiencyTemperatureCoeffOnly.derivedSource === "canonical_bytes", "效率温度系数派生说明不对");
+expect(arrayEfficiencyTemperatureCoeffOnly.scientificStatus === "unverified" && arrayEfficiencyTemperatureCoeffOnly.outputMarking === "simulated", "效率温度系数对照的标记不对");
+expect(arrayEfficiencyTemperatureCoeffOnly.unchangedQuantities === "body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "效率温度系数里不变的量没有按命令行列出");
+const temperatureCoeffGeneration = arrayEfficiencyTemperatureCoeffOnly.ledger.find((item) => item.name === "array_generation_w");
+const temperatureCoeffMargin = arrayEfficiencyTemperatureCoeffOnly.ledger.find((item) => item.name === "power_margin_w");
+expect(temperatureCoeffGeneration?.schemeA.raw === "43.728951" && temperatureCoeffGeneration.schemeB.raw === "42.594431" && temperatureCoeffGeneration.difference.raw === "-1.134521", "效率温度系数没有让帆板发电出现命令行给出的差值");
+expect(temperatureCoeffMargin?.schemeA.raw === "13.728951" && temperatureCoeffMargin.schemeB.raw === "12.594431" && temperatureCoeffMargin.difference.raw === "-1.134521", "效率温度系数没有让功率裕度出现命令行给出的差值");
+const temperatureCoeffLow = arrayEfficiencyTemperatureCoeffOnly.rows.find((item) => item.name === "array_temperature_envelope_low_k");
+const temperatureCoeffHigh = arrayEfficiencyTemperatureCoeffOnly.rows.find((item) => item.name === "array_temperature_envelope_high_k");
+expect(temperatureCoeffLow?.difference.raw === "0.000000" && temperatureCoeffLow.schemeA.raw === "305.188877" && temperatureCoeffHigh?.difference.raw === "0.000000" && temperatureCoeffHigh.schemeA.raw === "305.188877", "效率温度系数改动了帆板温度");
+expect(isListedUnchanged(unchangedNames(arrayEfficiencyTemperatureCoeffOnly.unchangedQuantities), "illumination_sunlit_fraction") === false && isListedUnchanged(unchangedNames(arrayEfficiencyTemperatureCoeffOnly.unchangedQuantities), "eclipse_duration_s") === false && isListedUnchanged(unchangedNames(arrayEfficiencyTemperatureCoeffOnly.unchangedQuantities), "bus_load_w") === false, "光照、地影时长或合成负载被写成不变");
+const temperatureCoeffPower = arrayEfficiencyTemperatureCoeffOnly.domains.find((item) => item.model === "power");
+expect(temperatureCoeffPower?.text.includes("efficiency_temperature_coeff_per_k") === true && temperatureCoeffPower.text.includes("not a DET voltage model") === true, "电源适用域没有写明效率温度系数");
 expect(arrayCellEfficiencyOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "电池效率单因素没有使用主对照的同一组样本时刻");
 expect(arrayCellEfficiencyOnly.scientificStatus === "unverified" && arrayCellEfficiencyOnly.outputMarking === "simulated", "电池效率对照的标记不对");
 expect(arrayCellEfficiencyOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "电池效率账本不是纯瓦特或温度账");
@@ -813,13 +830,13 @@ const bodyIRHigh = bodyIREmissivityOnly.rows.find((item) => item.name === "body_
 expect(bodyIRLow?.marking === "simulated" && bodyIRLow.schemeA.raw === "255.729250" && bodyIRLow.schemeB.raw === "267.719128" && bodyIRLow.difference.raw === "11.989878", "本体红外发射率温度低值没有出现命令行给出的差值");
 expect(bodyIRHigh?.marking === "simulated" && bodyIRHigh.schemeA.raw === "260.176601" && bodyIRHigh.schemeB.raw === "272.454581" && bodyIRHigh.difference.raw === "12.277980", "本体红外发射率温度高值没有出现命令行给出的差值");
 expect(bodyIREmissivityOnly.notes.some((note) => note.includes("不是多节点热网络") && note.includes("不是多层隔热网络")), "输出没有写明本体红外发射仍是单节点");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity", "授权因素登记顺序不对");
-expect(FACTOR_VIEWS.length === 23, "授权因素不是二十三项");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity", "授权因素登记顺序不对");
+expect(FACTOR_VIEWS.length === 24, "授权因素不是二十四项");
 checkNamedCases(fixture);
 expect(parsed.analysisCase === "" && parsed.caseFactors.length === 0 && parsed.differenceClass === "scheme", "主对照被写成了命名工况");
 expect(differenceColumnLabel("named_case") === "工况差值" && differenceColumnLabel("scheme") === "方案差值" && differenceColumnLabel("single_factor") === "单因素差值", "差值列标题不对");
 const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
-expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,array_substrate_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance,array_ir_emissivity,body_ir_emissivity,body_solar_absorptance,albedo,earth_ir", "单因素分组顺序不对");
+expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,array_solar_absorptance,array_substrate_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance,array_ir_emissivity,body_ir_emissivity,body_solar_absorptance,albedo,earth_ir", "单因素分组顺序不对");
 expect(FACTOR_GROUPS.map((group) => group.label).join(",") === "轨道与光照,姿态与指向,负载与蓄电池,帆板发电,热控", "单因素分组标签不对");
 expect(new Set(groupedKeys).size === groupedKeys.length && groupedKeys.length === FACTOR_VIEWS.length && FACTOR_VIEWS.every((view) => groupedKeys.includes(view.key)), "单因素分组没有覆盖全部授权因素");
 for (const view of FACTOR_VIEWS) {

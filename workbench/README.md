@@ -33,6 +33,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator.json --factor radiator_area > workbench/public/fixtures/compare-radiator.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-area.json --factor array_area > workbench/public/fixtures/compare-array-area.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-cell-efficiency.json --factor array_cell_efficiency > workbench/public/fixtures/compare-array-cell-efficiency.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-efficiency-temperature-coeff.json --factor array_efficiency_temperature_coeff > workbench/public/fixtures/compare-array-efficiency-temperature-coeff.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-packing-factor.json --factor array_packing_factor > workbench/public/fixtures/compare-array-packing-factor.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-solar-absorptance.json --factor array_solar_absorptance > workbench/public/fixtures/compare-array-solar-absorptance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-substrate-solar-absorptance.json --factor array_substrate_solar_absorptance > workbench/public/fixtures/compare-array-substrate-solar-absorptance.txt
@@ -58,7 +59,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十三份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十四份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -72,6 +73,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 散热面积 | `compare-radiator.txt` | `--factor radiator_area`，初态方案 A |
 | 帆板面积 | `compare-array-area.txt` | `--factor array_area`，初态方案 A。锚点 `#factor-array_area` |
 | 电池效率 | `compare-array-cell-efficiency.txt` | `--factor array_cell_efficiency`，初态方案 A。锚点 `#factor-array_cell_efficiency` |
+| 效率温度系数 | `compare-array-efficiency-temperature-coeff.txt` | `--factor array_efficiency_temperature_coeff`，初态方案 A。锚点 `#factor-array_efficiency_temperature_coeff`。分组在「帆板发电」，排在电池效率之后。浏览器不把这一系数乘进发电 |
 | 装填因子 | `compare-array-packing-factor.txt` | `--factor array_packing_factor`，初态方案 A。锚点 `#factor-array_packing_factor` |
 | 帆板太阳吸收率 | `compare-array-solar-absorptance.txt` | `--factor array_solar_absorptance`，初态方案 A。锚点 `#factor-array_solar_absorptance`。分组在「帆板发电」 |
 | 基板太阳吸收率 | `compare-array-substrate-solar-absorptance.txt` | `--factor array_substrate_solar_absorptance`，初态方案 A。锚点 `#factor-array_substrate_solar_absorptance`。分组在「帆板发电」，排在帆板太阳吸收率之后 |
@@ -86,7 +88,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 本体太阳吸收率 | `compare-body-solar-absorptance.txt` | `--factor body_solar_absorptance`，初态方案 A。锚点 `#factor-body_solar_absorptance`。分组在「热控」 |
 | 本体红外发射率 | `compare-body-ir-emissivity.txt` | `--factor body_ir_emissivity`，初态方案 A。锚点 `#factor-body_ir_emissivity`。分组在「热控」 |
 
-命名工况另有一节，不占上面二十三个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
+命名工况另有一节，不占上面二十四个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|

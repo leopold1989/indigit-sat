@@ -116,13 +116,38 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		return Result{}, err
 	}
 	pointing := s.Assumptions.ArrayPointing.Mode
-	generated, err := power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count, pointing)
+	coeff, err := power.SharedEfficiencyTemperatureCoeff(surfaces)
 	if err != nil {
 		return Result{}, err
 	}
-	fineGenerated, err := power.OrbitAverageWattsN(surfaces, est, solar, fineN, pointing)
-	if err != nil {
-		return Result{}, err
+	var generated, fineGenerated float64
+	if coeff == 0 {
+		generated, err = power.OrbitAverageWattsN(surfaces, est, solar, baseGrid.Count, pointing)
+		if err != nil {
+			return Result{}, err
+		}
+		fineGenerated, err = power.OrbitAverageWattsN(surfaces, est, solar, fineN, pointing)
+		if err != nil {
+			return Result{}, err
+		}
+	} else {
+		// 一次电修正：温度来自常效率残差，不把修正后的效率写回热账，也不再解温度。
+		baseTemps, err := thermal.ArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
+		if err != nil {
+			return Result{}, err
+		}
+		generated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, baseGrid.Count, pointing, arrayNodeSamples(baseTemps))
+		if err != nil {
+			return Result{}, err
+		}
+		fineTemps, err := thermal.ArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing)
+		if err != nil {
+			return Result{}, err
+		}
+		fineGenerated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, fineN, pointing, arrayNodeSamples(fineTemps))
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	nodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
 	if err != nil {
@@ -367,4 +392,12 @@ func refine(name, unit string, baseN, fineN int, base, fine float64, basePresent
 		row.DeltaPresent = true
 	}
 	return row, nil
+}
+
+func arrayNodeSamples(samples []thermal.SampleTemperature) []power.ArrayNodeSample {
+	out := make([]power.ArrayNodeSample, len(samples))
+	for i, sample := range samples {
+		out[i] = power.ArrayNodeSample{Kelvin: sample.K, Present: sample.Present}
+	}
+	return out
 }
