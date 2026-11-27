@@ -39,10 +39,13 @@
 | REF-029 | Selvadurai 等，2022，6U 低温制冷热控 | https://doi.org/10.3390/app12062858 | CC BY 4.0 | `references/trade/mdpi-applsci-12-02858.pdf` | 可选散热节点的导热数量级，1.5 W/K 不写入求解器 | Applied Sciences，2022 | unverified，不是科学验收输入 |
 | REF-030 | ECSS-E-ST-31C，热控制 | https://ecss.nl/standard/ecss-e-st-31c-thermal-control/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 集总热节点的流程说明 | 2008-11-15 | unverified，不是科学验收输入 |
 | REF-031 | ECSS-E-HB-31-01 Part 4A，热分析手册 | https://ecss.nl/hbstms/ecss-e-hb-31-01-part-4a-thermal-design-data-analysis-guidelines-and-thermal-analysis-handbook/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 线性导热写法，视角系数不计算 | 手册部分 | unverified，不是科学验收输入 |
+| REF-032 | Fernández-Soler 等，2023，热解石墨片作为立方星被动热控 | https://doi.org/10.1016/j.asr.2023.03.019 | CC BY-NC-ND 4.0；全文未入库 | 仅引用，无 SHA-256 | 展开帆板铰链与导热索的数量级，不写入求解器 | Advances in Space Research 71 (2023) 4431–4442 | unverified，不是科学验收输入 |
 
 ## 每条引用
 
 状态对全部条目相同：已登记，许可已记录，未用于校准或独立验证。缺的量记为缺失，不补造。除 REF-017 在议题 #59 里读过流程以外，REF-017 至 REF-026 的正文未通读。REF-017 的流程阅读没有摘录光学数或温度，也没有计算 SHA-256。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
+
+2026-11-27 增补 REF-032，供议题 #63 的第二切片选择可选帆板到本体导热的数量级。读过 Fernández-Soler、Torralbo、Pérez-Grande、Tubío Pardavila 与 Anzai，*Study of pyrolitic graphite sheet potential as thermal passive element in CubeSats*，*Advances in Space Research* 71 (2023) 4431–4442，DOI https://doi.org/10.1016/j.asr.2023.03.019 。许可是 CC BY-NC-ND 4.0，不允许再分发全文，所以不入库，不计算 SHA-256，也不写入 `EXTERNAL.tsv`。没有编造散列。第 3.3.1 节把展开帆板与本体之间的铝铰链每处写成 0.0021 W/K，文中用了三处。第 3.3.4 节把估计的导热索写成展开帆板 0.2 W/K、本体安装帆板 0.4 W/K，这是模型估计，不是对本方案的测量。这些数不写入求解器、默认方案或夹具。发表示例是偏陡的假定 what-if 0.04 W/K。scientific_status 是 unverified，不是已经科学验收的项目输入。不开始阶段 F，也不代替 SAT-REQ-007。
 
 2026-11-27 增补 REF-029 至 REF-031，供议题 #63 的第一切片选择可选散热节点。REF-029 按 CC BY 4.0 入库，SHA-256 来自当天下载的出版者 PDF，不是估计值。读过该文表 6：散热器到结构写成 1.5 W/K，作者把它归到手册螺栓界面，不是本方案的测量。这个 1.5 不写入求解器。发表示例是假定圆整值 1 W/K。REF-030 与 REF-031 只登记公开出处。ECSS 版权不允许把全文放进本仓库，所以不入库，也不计算 SHA-256，也不写入 `EXTERNAL.tsv`。没有编造散列。这三条的 scientific_status 都是 unverified，都不是已经科学验收的项目输入。不开始阶段 F，也不代替 SAT-REQ-007。
 
@@ -297,6 +300,14 @@
 - ECSS 版权不允许把全文放进本仓库。全文没有入库。没有计算 SHA-256，也没有编造哈希，也没有写入 `EXTERNAL.tsv`。
 - 只用来确认集总节点是公开标准里的写法。不把标准里的网络规模、材料或试验门槛写入求解器。
 - scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
+- 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-032
+
+- 作者：Alejandro Fernández-Soler、Ignacio Torralbo、Isabel Pérez-Grande、Ricardo Tubío Pardavila、Taka Anzai。题名 *Study of pyrolitic graphite sheet potential as thermal passive element in CubeSats*。*Advances in Space Research* 71 (2023) 4431–4442。DOI：https://doi.org/10.1016/j.asr.2023.03.019 。许可：Creative Commons Attribution-NonCommercial-NoDerivatives (CC BY-NC-ND) 4.0。
+- 2026-11-27 读过第 3.3.1 节和第 3.3.4 节的导热数量级。展开帆板与本体之间的铝铰链每处是 0.0021 W/K，文中按三处并列。估计的导热索是展开帆板 0.2 W/K、本体安装帆板 0.4 W/K。这些是该文模型里的数，不是对本方案的测量。求解器不抄入 0.0021、0.0063、0.2 或 0.4。发表示例是偏陡的假定 what-if 0.04 W/K。0.0063 W/K 在方案 A 上四端都不到 1 K。0.2 W/K 在方案 A 上已经超过 5 K，所以 0.04 不是把示例抬到这条导热索。
+- CC BY-NC-ND 4.0 不允许再分发全文。全文没有入库。没有计算 SHA-256，也没有编造哈希，也没有写入 `EXTERNAL.tsv`。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。不是飞行预测。
 - 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-031

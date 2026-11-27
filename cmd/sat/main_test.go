@@ -971,6 +971,60 @@ func TestCompareBodyRadiatorConductanceFactor(t *testing.T) {
 	}
 }
 
+func TestCompareArrayBodyConductanceFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-body-conductance.json",
+		"--factor", "array_body_conductance",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.array_body_conductance_w_per_k",
+		"changed_inputs: assumptions.array_body_conductance_w_per_k",
+		"derived_factor: array_body_conductance",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-body-conductance",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t257.204205\t1.474955",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t261.454796\t1.278196",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t303.762947\t-1.425930",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t303.890047\t-1.298830",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
+		"Q = G (T_array - T_body)",
+		"0.0063",
+		"偏陡的假定 what-if",
+		"不是 DET",
+		"不是可靠的冷况预测",
+		"不是 Thermal Desktop",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "radiator_temperature_envelope", "body_temperature_envelope", "array_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+		if strings.Contains(line, "radiator_temperature_envelope") {
+			t.Fatalf("这一因素不应拆出散热节点: %s", line)
+		}
+	}
+}
+
 func TestCompareArrayPackingFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

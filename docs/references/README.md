@@ -30,7 +30,7 @@ cd docs/references
 
 `.cache/` 不得提交。
 
-REF-017、REF-018、REF-019、REF-022、REF-024、REF-025、REF-028、REF-030 和 REF-031 没有写入 `EXTERNAL.tsv`。这些全文的版权声明不允许再分发进本仓库，或者只作引用。本批不为它们计算或保存 SHA-256。REF-027 是 Orekit 与 Hipparchus 的 jar。许可允许再分发，但 jar 没有放进本目录。它们的 SHA-256 写在 REFERENCES.md，由 2026-11-27 的下载字节算出。不写入本目录的 `SHA256SUMS`，`fetch-and-verify.sh --fetch-external` 也不会下载它们。地影参考夹具的散列在 `configs/reference/SHA256SUMS`，那是记录下来的 JSON，不是这里的原始文献。
+REF-017、REF-018、REF-019、REF-022、REF-024、REF-025、REF-028、REF-030、REF-031 和 REF-032 没有写入 `EXTERNAL.tsv`。这些全文的版权声明不允许再分发进本仓库，或者只作引用。本批不为它们计算或保存 SHA-256。REF-027 是 Orekit 与 Hipparchus 的 jar。许可允许再分发，但 jar 没有放进本目录。它们的 SHA-256 写在 REFERENCES.md，由 2026-11-27 的下载字节算出。不写入本目录的 `SHA256SUMS`，`fetch-and-verify.sh --fetch-external` 也不会下载它们。地影参考夹具的散列在 `configs/reference/SHA256SUMS`，那是记录下来的 JSON，不是这里的原始文献。
 
 ## 会继续更新的数据
 

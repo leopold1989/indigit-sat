@@ -206,6 +206,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := bodyRadiatorConductance(a.BodyRadiatorConductanceWPerK); err != nil {
 		return err
 	}
+	if err := arrayBodyConductance(a.ArrayBodyConductanceWPerK); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
 }
 
@@ -425,6 +428,13 @@ func designMarginFraction(v float64) error {
 func bodyRadiatorConductance(v float64) error {
 	if !umath.Finite(v) || v < 0 || v > BodyRadiatorConductanceMaxWPerK {
 		return reject("assumptions.body_radiator_conductance_w_per_k", "必须在 [0, 20]，单位 W/K。0 表示散热面仍留在本体节点")
+	}
+	return nil
+}
+
+func arrayBodyConductance(v float64) error {
+	if !umath.Finite(v) || v < 0 || v > ArrayBodyConductanceMaxWPerK {
+		return reject("assumptions.array_body_conductance_w_per_k", "必须在 [0, 20]，单位 W/K。0 表示帆板节点仍不与本体交换热量")
 	}
 	return nil
 }

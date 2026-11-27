@@ -98,6 +98,7 @@ export const FIXTURE_COMMANDS = [
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-solar-absorptance.json --factor body_solar_absorptance",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-ir-emissivity.json --factor body_ir_emissivity",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-radiator-conductance.json --factor body_radiator_conductance",
+  "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-body-conductance.json --factor array_body_conductance",
   "go run ./cmd/sat cases",
   "go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json",
   "go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json",
