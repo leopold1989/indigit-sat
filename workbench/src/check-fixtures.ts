@@ -1088,6 +1088,37 @@ expect(exportB.includes("scientific_status: unverified") && exportB.includes("ou
 expect(fixture.export_gltf.scheme_a === exportA && fixture.export_gltf.scheme_b === exportB, "export 原文没有放进夹具");
 expect(isRecord(fixture.scheme_a) && isRecord(fixture.scheme_b), "方案对象缺失");
 
+const referenceText = readFileSync(join(fixtures, "reference-eclipse.txt"), "utf8");
+expect(referenceText.split("indigit-sat reference-eclipse").length === 3, "地影参考原文应有两份命令输出");
+for (const phrase of [
+  "role: reference_only",
+  "authority: published_cylindrical_umbra",
+  "replaces_published_output: false",
+  "scientific_status: unverified",
+  "output_marking: simulated",
+  "reference_shadow: conical_umbra",
+  "published_model: cylindrical_umbra",
+  "frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+  "published_eclipse_duration_s: 0.000000",
+  "reference_eclipse_duration_s: 0.000000",
+  "difference_reference_minus_published_s: 0.000000",
+  "published_eclipse_duration_s: 2062.580341",
+  "reference_eclipse_duration_s: 2053.227009",
+  "difference_reference_minus_published_s: -9.353332",
+  "unchanged_quantities: none",
+  "temperature: not_in_this_report",
+  "setup_check_role: not_published",
+]) {
+  expect(referenceText.includes(phrase), `地影参考原文缺少 ${phrase}`);
+}
+expect(!referenceText.includes("unchanged_quantities: eclipse_duration_s"), "地影参考把地影时长写成了不变");
+expect(!referenceText.includes("unchanged_quantities: illumination_sunlit_fraction"), "地影参考把日照分数写成了不变");
+const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
+expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
+expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
+expect(FACTOR_VIEWS.length === 28, "地影参考不能变成第二十九个因素");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exitCode = 1;

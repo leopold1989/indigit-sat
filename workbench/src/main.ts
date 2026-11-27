@@ -15,7 +15,8 @@ if (!(root instanceof HTMLElement)) {
 try {
   const fixture = await loadDisplayFixture();
   const access = await loadAccess();
-  const view = renderWorkbench(root, fixture, access);
+  const reference = await loadReferenceEclipse();
+  const view = renderWorkbench(root, fixture, access, reference);
   for (const mount of view.gltf) {
     void mountGltf(mount);
   }
@@ -35,6 +36,18 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : "无法读取显示夹具";
   renderLoadError(root, message);
+}
+
+async function loadReferenceEclipse(): Promise<{ text: string } | { error: string }> {
+  try {
+    const url = publicUrl("fixtures/reference-eclipse.txt");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
+    return { text: await response.text() };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "无法读取地影参考";
+    return { error: message };
+  }
 }
 
 async function loadAccess(): Promise<{ doc: ReturnType<typeof parseAccessDocument>; gltfUrl: string } | { error: string }> {

@@ -1,0 +1,81 @@
+{
+  "schema": "indigit-sat.eclipse-reference/v0",
+  "role": "reference_only",
+  "authority": false,
+  "scientific_status": "unverified",
+  "output_marking": "simulated",
+  "not_validation_reference": true,
+  "not_measured": true,
+  "replaces_published_output": false,
+  "ran_utc": "2026-11-27T12:49:27Z",
+  "runtime": "OpenJDK 21.0.13.0.3",
+  "tool": {
+    "name": "orekit",
+    "version": "13.1.10",
+    "license": "Apache-2.0",
+    "detector": "org.orekit.propagation.events.EclipseDetector",
+    "mode": "withUmbra",
+    "margin_rad": 0,
+    "maven": "org.orekit:orekit:13.1.10",
+    "hipparchus_version": "4.0.3",
+    "hipparchus_license": "Apache-2.0",
+    "jar_sha256": {
+      "orekit-13.1.10.jar": "fa1bce7ce87ee53764597b139cd7f4cef0e6be851fd0e81878b4432853832f53",
+      "orekit-13.1.10-sources.jar": "ced9e6d420b268a26755f58f4216ef1fe2493ec6de6c288862de58dc330ddf73",
+      "hipparchus-core-4.0.3.jar": "5af54dc3c21b8d85e1264157ee91d93fa67e68c825cfb38834dc2bbb9b0f6583",
+      "hipparchus-filtering-4.0.3.jar": "279eece43411f372bd8340355cb89101def0bf9b1b6824231b76181d1ec63a81",
+      "hipparchus-fitting-4.0.3.jar": "3712c3b4f43d9c12bf7b7aad187764f4b3c09cc962504899d8951eb310b1e4be",
+      "hipparchus-geometry-4.0.3.jar": "19594d5106ec6a46951e859e2924bfcade02a834c06c56bd3d2130a74f0fbb7e",
+      "hipparchus-ode-4.0.3.jar": "75f0f0b3fdcd99d13e9c394b7ae809cce5a9c22f1c14b1b90a5109ed951467fe",
+      "hipparchus-optim-4.0.3.jar": "4bc0dbb5c6d5fefda5db9d92141c6cbb807174a1d491a85df46bcc57a67b8992",
+      "hipparchus-stat-4.0.3.jar": "8b066e3060dc119efcce241fb0720a3b9e59c026d0f5fe9e70abfd5e22d3817b"
+    }
+  },
+  "setup": {
+    "earth_radius_m": 6378137,
+    "earth_flattening": 0,
+    "mu_m3_s2": 3.986004418e14,
+    "j2": 0.00108263,
+    "sun_sync_period_s": 31556925.2,
+    "solar_declination_rad": 0,
+    "sun_radius_m": 6.957e8,
+    "sun_distance_m": 149597870700,
+    "sun_direction": "fixed_inertial_plus_x",
+    "epoch": "none",
+    "propagator": "KeplerianPropagator",
+    "eccentricity": 0,
+    "max_check_s": 600,
+    "threshold_s": 1e-06,
+    "raan_formula": "(ltan_h - 12) * pi / 12"
+  },
+  "cases": [
+    {
+      "id": "scheme-a",
+      "altitude_m": 500000,
+      "nodal_local_time_h": 6,
+      "reference_eclipse_duration_s": 0,
+      "events": 0,
+      "cylindrical_detector_duration_s": 0,
+      "cylindrical_detector_events": 0,
+      "cylindrical_detector_role": "setup_check_not_published"
+    },
+    {
+      "id": "scheme-b",
+      "altitude_m": 600000,
+      "nodal_local_time_h": 10.5,
+      "reference_eclipse_duration_s": 2053.227009085239,
+      "events": 2,
+      "cylindrical_detector_duration_s": 2062.580341274737,
+      "cylindrical_detector_events": 2,
+      "cylindrical_detector_role": "setup_check_not_published"
+    }
+  ],
+  "setup_differences": [
+    "发表权威是本仓库圆柱本影：太阳方向取平行光，没有半影，地球是球，没有历元。地影时长等于地影分数乘二体轨道周期。参考值不写回这个数，也不写回日照分数或能量账。",
+    "参考工具只选 Orekit 13.1.10 的 EclipseDetector，调用 withUmbra，角裕度 0。Orekit 自 10.0 起遮挡体是旋转椭球；这次把扁率设为 0，半径用方案里的 6378137 m，所以遮挡体是球。被遮挡体半径是 Orekit 常量 SUN_RADIUS，即 6.957e8 m；距离是 IAU_2012_ASTRONOMICAL_UNIT，即 149597870700 m；方向固定在自建惯性系的 +X。有限日面半径使影子成为圆锥本影，不是圆柱本影。",
+    "轨道是偏心率为 0 的开普勒圆轨道，引力参数用方案里的 3.986004418e14 m3/s2。倾角用与 internal/models/environment 相同的 J2 太阳同步式算一次后写入根数，传播不再加 J2。升交点赤经等于 (LTAN - 12) 乘 π/12，太阳赤经取 0，赤纬用方案里的 0，以便与已有 beta 公式一致。AbsoluteDate.ARBITRARY_EPOCH 只当作传播时钟，不是天文历元，也没有太阳星历。",
+    "事件检测用 Orekit 默认最大检查间隔 600 s，阈值 1e-6 s。方案 A 没有事件，时长是 0 s。方案 B 有一次进入和一次离开。",
+    "同一次运行还调用了 Orekit 的 CylindricalShadowEclipseDetector，只为核对轨道是否设成同一几何。方案 B 上它给出 2062.580341274737 s，与已发表圆柱本影在打印到 6 位小数时同为 2062.580341 s。因此参考圆锥本影比已发表圆柱本影短 9.353332 s，这个差来自影子形状，不是高度或 LTAN 设错。圆柱检测器的时长不进入对照列，也不覆盖权威输出。半影检测器没有使用。没有运行 GMAT，也没有把两个开源库拼进同一次对照。",
+    "这不是与 STK 或 GMAT 等价，也不是飞行预测。Neta 与 Vallado 1998 只用来区分圆柱影和圆锥本影，Orekit 源码说明圆柱模型比圆锥模型粗；这两处都不是已接受的科学输入。输出标记 simulated，科学状态 unverified。"
+  ]
+}

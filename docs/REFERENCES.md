@@ -277,6 +277,26 @@
 - scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
 - 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
+### REF-027
+
+- 软件：Orekit 13.1.10，Apache-2.0。坐标 `org.orekit:orekit:13.1.10`。它依赖 Hipparchus 4.0.3，也是 Apache-2.0。项目页：https://www.orekit.org/ 。Maven Central：https://repo1.maven.org/maven2/org/orekit/orekit/13.1.10/ 。
+- 2026-11-27 从 Maven Central 下载未修改 jar，并用 `sha256sum` 计算下面这些散列。jar 没有入库，也没有写入 `docs/references/SHA256SUMS` 或 `EXTERNAL.tsv`。`fetch-and-verify.sh --fetch-external` 不会去下载它们。
+- `orekit-13.1.10.jar` SHA-256：`fa1bce7ce87ee53764597b139cd7f4cef0e6be851fd0e81878b4432853832f53`。8 538 689 字节。
+- `orekit-13.1.10-sources.jar` SHA-256：`ced9e6d420b268a26755f58f4216ef1fe2493ec6de6c288862de58dc330ddf73`。7 466 619 字节。只用来读检测器源码，不放进运行时类路径。
+- Hipparchus 4.0.3：`hipparchus-core` `5af54dc3c21b8d85e1264157ee91d93fa67e68c825cfb38834dc2bbb9b0f6583`，`hipparchus-filtering` `279eece43411f372bd8340355cb89101def0bf9b1b6824231b76181d1ec63a81`，`hipparchus-fitting` `3712c3b4f43d9c12bf7b7aad187764f4b3c09cc962504899d8951eb310b1e4be`，`hipparchus-geometry` `19594d5106ec6a46951e859e2924bfcade02a834c06c56bd3d2130a74f0fbb7e`，`hipparchus-ode` `75f0f0b3fdcd99d13e9c394b7ae809cce5a9c22f1c14b1b90a5109ed951467fe`，`hipparchus-optim` `4bc0dbb5c6d5fefda5db9d92141c6cbb807174a1d491a85df46bcc57a67b8992`，`hipparchus-stat` `8b066e3060dc119efcce241fb0720a3b9e59c026d0f5fe9e70abfd5e22d3817b`。
+- 2026-11-27 读过 EclipseDetector、OccultationEngine 和 CylindricalShadowEclipseDetector 的源码。EclipseDetector 的 withUmbra 用有限被遮挡体半径，影子是圆锥本影。CylindricalShadowEclipseDetector 自己的说明把圆柱模型写成比圆锥模型粗、但算得更快。这次基准只用 withUmbra 作为参考量。圆柱检测器只核对轨道是否设成同一几何，不进入发表对照。半影没有使用。源码里的 Montenbruck 与 Gill 2000 只出现在光通量模型的注释里；本切片没有使用那个通量模型，也没有把那本书当作算法依据。
+- 运行环境是 OpenJDK 21.0.13.0.3。确认运行时间 2026-11-27T12:49:27Z。记下的时长在 `configs/reference/orekit-eclipse-umbra.json`。该 JSON 的 SHA-256 是 `5d80fcdb72c9518023d700be350b50e47d1b46728c1d341f3fc971653d13be64`，写在同目录 `SHA256SUMS` 和 Go 常量里。这是夹具字节的散列，不是科学验收编号。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。不是与 STK 或 GMAT 等价，也不是飞行预测。
+- 不进入默认求解路径。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-028
+
+- 作者：Beny Neta、David Vallado。题名 *On Satellite Umbra/Penumbra Entry and Exit Positions*。*Journal of the Astronautical Sciences*，Vol. 46, No. 1，1998 年 1–3 月，pp. 91–103。公开教员 PDF：https://faculty.nps.edu/bneta/papers/UmbraPenumbra.pdf 。
+- 2026-11-27 读过该公开 PDF 的网页文本。文章区分平行光下的圆柱影和有限日面半径下的圆锥本影、半影。期刊排版稿有版权。全文没有入库。没有计算 SHA-256，也没有编造哈希，也没有写入 `EXTERNAL.tsv`。
+- 这次只用来选择圆锥本影作为唯一参考量，并记下它和已发表圆柱本影的设置差。文中的式子没有抄进求解器。不是已接受的科学输入。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
+- 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
 ## 明确没有入库的邻近来源
 
 DE440/DE441 行星历二进制、NAIF 高精度地球 PCK，以及整份 SATCAT 或大批 GP，体积和更新方式都不适合直接提交。需要时按下载页、版本和 SHA-256 另行登记。付费墙论文和未确认许可的全文没有下载。Caltech SSL 热方法 PDF 在更早一次检索中因服务器返回 500 没有取得。本批不登记该文件，也不为它补造哈希。

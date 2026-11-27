@@ -33,6 +33,7 @@ export function renderWorkbench(
   root: HTMLElement,
   fixture: DisplayFixture,
   access: { doc: AccessDocument; gltfUrl: string } | { error: string },
+  reference: { text: string } | { error: string },
 ): { gltf: GltfMount[]; access: AccessMount | null } {
   const compare = fixture.compare;
   const provenance = buildProvenance(fixture);
@@ -81,6 +82,7 @@ export function renderWorkbench(
       anchor("工况", "#cases"),
       anchor("单因素", "#factors"),
       anchor("成像过境", "#access"),
+      anchor("地影参考", "#reference-eclipse"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
       anchor("证据", "#evidence"),
@@ -109,6 +111,7 @@ export function renderWorkbench(
       h("p", { className: "side-title", text: "模型层级" }),
       modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
       modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、能量账本和地影焦耳收支来自 Go 命令行。"),
+      modelRow("地影参考", "只读", "可选的 Orekit 圆锥本影记录。不是权威光照，浏览器不重算。"),
       modelRow("刚体与姿态", "演示", "成像过境只播放 Go 的本体姿态和万向架采样。不是姿态控制，也不是六自由度。"),
       modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
       modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
@@ -243,13 +246,38 @@ export function renderWorkbench(
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, caseSection(fixture.cases), factorSection(fixture.factors), accessSection.section, geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, caseSection(fixture.cases), factorSection(fixture.factors), accessSection.section, referenceSection(reference), geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,
   );
 
   return { gltf: [mountA.mount, mountB.mount], access: accessSection.mount };
+}
+
+function referenceSection(reference: { text: string } | { error: string }): HTMLElement {
+  if ("error" in reference) {
+    return h("section", { className: "panel", attrs: { id: "reference-eclipse" } }, [
+      h("h2", { text: "地影参考" }),
+      h("p", { className: "notice", text: reference.error, attrs: { role: "alert" } }),
+      h("p", { text: "浏览器不重算地影。权威地影时长仍是已发表的圆柱本影。" }),
+    ]);
+  }
+  return h("section", { className: "panel", attrs: { id: "reference-eclipse" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "可选参考 / 非权威" }),
+        h("h2", { text: "地影参考" }),
+        h("p", { text: "这是 sat reference-eclipse 的原文。它不是二十八个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
+      ]),
+    ]),
+    h("p", { className: "marks" }, [
+      h("span", { className: "badge badge-unverified", text: "未验证" }),
+      h("span", { className: "badge badge-sim", text: "仿真 / simulated" }),
+      h("span", { className: "badge", text: "参考 / 非权威" }),
+    ]),
+    h("pre", { text: reference.text }),
+  ]);
 }
 
 function schemeCard(

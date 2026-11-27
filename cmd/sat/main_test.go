@@ -1475,6 +1475,101 @@ func TestCasesCLIListsAndApplies(t *testing.T) {
 	}
 }
 
+func TestReferenceEclipseCLI(t *testing.T) {
+	reference := "../../configs/reference/orekit-eclipse-umbra.json"
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"reference-eclipse",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--reference", reference,
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"indigit-sat reference-eclipse",
+		"frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"published_eclipse_duration_s: 0.000000",
+		"reference_eclipse_duration_s: 0.000000",
+		"difference_reference_minus_published_s: 0.000000",
+		"unchanged_quantities: none",
+		"temperature: not_in_this_report",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	stdout.Reset()
+	code = Execute([]string{
+		"reference-eclipse",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--reference", reference,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text = stdout.String()
+	for _, want := range []string{
+		"published_eclipse_duration_s: 2062.580341",
+		"reference_eclipse_duration_s: 2053.227009",
+		"difference_reference_minus_published_s: -9.353332",
+		"setup_check_role: not_published",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"compare", "--a", "../../configs/schemes/scheme-a.json", "--b", "../../configs/schemes/scheme-b.json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatal(stderr.String())
+	}
+	if strings.Contains(stdout.String(), "reference_only") || strings.Contains(stdout.String(), "conical_umbra") {
+		t.Fatal("默认对照不该出现参考标记")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"reference-eclipse",
+		"--scheme", "../../configs/schemes/scheme-solar-declination.json",
+		"--reference", reference,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("赤纬不同的方案应被拒绝，stdout=%q stderr=%s", stdout.String(), stderr.String())
+	}
+
+	body, err := os.ReadFile(reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body[20] ^= 0x01
+	tampered := filepath.Join(t.TempDir(), "tampered.json")
+	if err := os.WriteFile(tampered, body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"reference-eclipse",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--reference", tampered,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("改过的夹具应被拒绝，stdout=%q stderr=%s", stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"reference-eclipse", "--scheme", "../../configs/schemes/scheme-a.json"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参考路径应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))
