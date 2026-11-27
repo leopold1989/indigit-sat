@@ -34,6 +34,7 @@
 | m3/s2 | 引力参数 | |
 | W/m2 | 太阳常数、地球红外 | |
 | W | 发电、负载、功率裕度 | 轨道平均功率。地影焦耳不进入这一合计 |
+| W/K | 可选本体到散热面导热 | 来源 assumed。0 表示散热面仍留在本体节点。范围 [0, 20] |
 | J | 蓄电池能量容量、地影区间能量 | 焦耳。只用于冻结容量和账本旁的地影收支 |
 | K | 温度包络 | |
 | 1 | J2、反照率、日照分数、地影分数、吸收率、发射率、效率、填充因子 | 无量纲 |
@@ -174,7 +175,7 @@
 
 帆板发电不使用散热面积。因此 `array_generation_w`、辅助输出里的 `generated_power_w`、`power_margin_w` 和地影焦耳项不随这一宽度改变。命令行用 `unchanged_quantities` 列出这些量，并写明差值为 0，不是变化。温度包络的差值另行打印。这些输出仍是 simulated。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
-适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：两个稳态节点、节点之间不交换热量、无有限元、不是多节点热网络、暴露本体面和散热面计入本体节点、帆板计入帆板节点、遮挡面不计入、帆板不另造背面发射率、平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、这块面的吸收使用同一面积、发电不使用散热面积、无视角系数、无相互遮挡。
+适用域在圆轨道太阳同步近似、无历元和假定的 `nadir_body_axes` 之外，再写明：默认路径是两个稳态节点、节点之间不交换热量、无有限元、默认路径不是多节点热网络、暴露本体面和散热面计入本体节点、帆板计入帆板节点、遮挡面不计入、帆板不另造背面发射率、平面面积是 `width_m` 乘 `height_m`、授权尺寸是第一块散热面的宽度且高度保持不变、这块面的吸收使用同一面积、发电不使用散热面积、无视角系数、无相互遮挡。可选本体到散热面导热为正时，散热面另成一个节点，见下文；这一散热面积因素不改那一项。
 
 ### 散热面红外发射率
 
@@ -304,6 +305,20 @@
 
 电源适用域再写明：可选设计裕度分数无量纲，来源 assumed，范围 [0, 1)，默认 0 且 0 不进入冻结身份；0 不再另乘；非零时把线损之后的电功率再乘 (1 − design_margin_fraction)，不写回热残差。热适用域再写明：这一分数不进入残差，也不是线束欧姆热节点。效率温度系数的模型、范围 [-0.006, 0] 和既有适用文字不改。线损分数的模型、范围 [0, 1) 和残差划分不改。寿命末期退化的模型、范围 [0, 1) 和残差写回不改。入射角修正的模型、范围 [0, 5] 和残差写回不改。
 
+### 可选本体到散热面导热
+
+`assumptions.body_radiator_conductance_w_per_k` 单位 W/K，来源 assumed，范围 [0, 20]。它写在方案的 `assumptions` 上。默认是 0。JSON 可以不写这一字段；0 不进入冻结身份。不改这一项时，已有对照的分类以及瓦特、温度和焦耳数与原先一致。方案 A 与方案 B 都不写这一字段。最热、最冷、整轨断电三份命名工况也不写它。
+
+议题 [#63](https://github.com/leopold1989/indigit-sat/issues/63) 的第一切片只做这一项。命令行因素名是 `body_radiator_conductance`。`compare-factor --factor body_radiator_conductance` 遵守 SAT-REQ-005：保持初态，只把这个导热换成另一份方案的导热。`changed_inputs` 只有 `assumptions.body_radiator_conductance_w_per_k`。几何、轨道、姿态、帆板指向、电池效率、装填因子、效率温度系数、入射角修正、寿命末期退化、线损分数、设计裕度、吸收率、发射率、负载和蓄电池保持不变。导热相同则拒绝。大于 20 或负值则拒绝。说明文字不参与单因素分类。
+
+0 时散热面的吸收和 εA 仍留在本体节点。两个节点不交换热量。正数把全部散热面拆成第三个稳态节点 `radiator_node`。本体节点只保留暴露本体面，并继续接收合成后的 `bus_load_w`。耦合是 Q = G (T_body - T_radiator)，单位 W。没有视角系数，也没有辐射导体。帆板节点不参与这一耦合，包络与导热为 0 时相同。包络取各样本温度的最低和最高，不是先取热流极值再做一次平衡。样本得不到两个正的有限温度时不进入包络，也不写成 0 K。导热为正的一侧才有 `radiator_temperature_envelope_low_k` 与 `radiator_temperature_envelope_high_k`。另一侧缺失，不写成 0 K，也不写入 `unchanged_quantities`。
+
+示例 1 W/K 是假定圆整值。Selvadurai 等 2022（REF-029）表 6 把散热器到结构写成 1.5 W/K，作者把它归到航天器热控手册的螺栓界面表，不是本方案的测量，也不写入求解器。1.5 W/K 在方案 A 上把本体节点变为 266.692574 / 270.199019 K，相对孤立的 255.729250 / 260.176601 K 两端都超过 10 K，所以 1 不是为了跨过 1 K 门槛而故意加大的陡峭假设。ECSS-E-ST-31C 把热数学模型写成由导热、辐射和换热导体连接的集总节点；ECSS-E-HB-31-01 Part 4A 把线性导热写成 Q = G (T2 - T1)。这两份标准只说明节点和线性导热的写法，全文不入库，式子里的视角系数不计算。它们不是已接受的科学输入。
+
+示例初态是方案 A。另一取值来自 `scheme-body-radiator-conductance`：导热从缺省的 0 改为 1 W/K。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-radiator-conductance.json --factor body_radiator_conductance`。本体节点从 255.729250 / 260.176601 K 变为 270.487378 / 273.683286 K，差值 14.758128 K 与 13.506685 K。散热节点在导热一侧是 239.022987 / 245.363470 K。帆板节点保持 305.188877 / 305.188877 K。`array_generation_w` 保持 43.728951 W，`power_margin_w` 保持 13.728951 W，四项地影焦耳差值为 0，都写入 `unchanged_quantities`。合成的 `bus_load_w` 两侧都是 30 W，差值 0，不写入 `unchanged_quantities`。`illumination_sunlit_fraction`、`eclipse_duration_s` 和轨道高度即使差值为 0 也不写入不变。
+
+热适用域再写明：默认发表路径仍是两个孤立节点，仍没有多节点热网络；可选导热单位 W/K，来源 assumed，范围 [0, 20]，默认 0 且 0 不进入冻结身份；正数把散热面拆成一个节点，并用 Q = G (T_body - T_radiator) 与本体节点耦合。效率温度系数、入射角修正、寿命末期退化、线损分数和设计裕度仍不写回这一残差。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 Thermal Desktop。写进本节只表示议题 #63 的第一切片已经写入。议题仍然开着。不写 Fixes #63。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不开始暂缓的议题 #74。
+
 ### 帆板装填因子
 
 每块帆板的 `packing_factor` 无量纲，范围是 (0, 1]。它写在帆板对象上，来源类别用该翼的 `source`。示例方案写 `assumed`。默认方案，包括方案 A 和方案 B，两翼都是 0.9。不改这一项时，已有对照的分类以及瓦特、温度和焦耳数与原先一致。
@@ -417,7 +432,7 @@
 - 轨道平均负载：派生的 `bus_load_w`，单位 W，标记 simulated。它等于日照负载乘已发表的日照分数，再加上地影负载乘地影分数。功率裕度是轨道平均发电减去这个合成负载。它不是第三个假定输入。
 - 地影负载：方案里的地影区间功率，单位 W，所有者是 `assumptions.eclipse_load_w`。地影焦耳只使用它。它不是瓦特端口；它通过合成后的 `bus_load_w` 影响瓦特账和温度包络。
 - 蓄电池：方案里的能量容量，单位 J，作用在一次地影区间。可用比例无量纲。地影负载抽取、地影发电、可用能量和余量的单位是 J，所有者分别是 `assumptions.eclipse_load_w`、发电帆板和 `assumptions.battery`。它们不进入瓦特合计。
-- 温度：两个稳态节点，单位 K。帆板节点拥有帆板平面，本体节点拥有暴露本体面和散热面。每个节点用自己的温度做 εAσT⁴。两个节点不交换热量。遮挡本体面不计入。帆板只用已有的一面平面。散热面面积是 `width_m` 乘 `height_m`，单位 m²。这不是多节点热网络，也不是飞行预测。散热面积单因素只改第一块散热面的 `width_m`，单位 m，高度保持初态。同一块面的 `ir_emissivity` 无量纲，同时用于热辐射和地球红外吸收；发射率单因素只改 `radiators[0].ir_emissivity`，默认 0.85。帆板平面面积进入吸收热残差，所以发电面积的单因素可以改变温度包络。发电表面的热残差还减去使用 `cell_efficiency` 与 `packing_factor` 的电功率，所以共同电池效率或共同装填因子也可以改变温度包络。发电表面吸收的太阳已经乘该面的 `solar_absorptance`，所以共同帆板太阳吸收率也可以改变温度包络，但不改变发电。电热残差仍使用合成后的轨道平均 `bus_load_w`，发电余量不是热输入。缺温度保持缺失，不写成 0 K。
+- 温度：默认是两个稳态节点，单位 K。帆板节点拥有帆板平面，本体节点拥有暴露本体面和散热面。每个节点用自己的温度做 εAσT⁴。这两个节点不交换热量。可选 `assumptions.body_radiator_conductance_w_per_k` 大于 0 时，散热面成为第三个稳态节点，耦合是 Q = G (T_body - T_radiator)，单位 W，G 的单位是 W/K。没有视角系数。0 或 JSON 缺省时仍是两个节点。遮挡本体面不计入。帆板只用已有的一面平面。散热面面积是 `width_m` 乘 `height_m`，单位 m²。这不是一般热网络，也不是飞行预测，也不是 Thermal Desktop。散热面积单因素只改第一块散热面的 `width_m`，单位 m，高度保持初态。同一块面的 `ir_emissivity` 无量纲，同时用于热辐射和地球红外吸收；发射率单因素只改 `radiators[0].ir_emissivity`，默认 0.85。帆板平面面积进入吸收热残差，所以发电面积的单因素可以改变温度包络。发电表面的热残差还减去使用 `cell_efficiency` 与 `packing_factor` 的电功率，所以共同电池效率或共同装填因子也可以改变温度包络。发电表面吸收的太阳已经乘该面的 `solar_absorptance`，所以共同帆板太阳吸收率也可以改变温度包络，但不改变发电。电热残差仍使用合成后的轨道平均 `bus_load_w`，发电余量不是热输入。缺温度保持缺失，不写成 0 K。
 
 ### 对照量的标记
 
@@ -432,8 +447,9 @@
 | `battery_usable_energy_j` | J | simulated。假定容量乘假定可用比例再乘假定充放电效率。默认效率是 1 |
 | `eclipse_energy_margin_j` | J | simulated。可用能量加地影发电再减负载抽取。不进入 `power_margin_w` |
 | `eclipse_verdict` | `carries` 或 `deficit` | simulated。余量大于或等于 0 为 carries，小于 0 为 deficit |
-| `body_temperature_envelope_low_k`、`body_temperature_envelope_high_k` | K | simulated。本体节点稳态包络的低值和高值。所有者 `body_node`。暴露本体面和散热面的红外发射计入这一节点 |
+| `body_temperature_envelope_low_k`、`body_temperature_envelope_high_k` | K | simulated。本体节点稳态包络的低值和高值。所有者 `body_node`。默认路径上暴露本体面和散热面的红外发射计入这一节点。可选导热为正时，本体节点只保留暴露本体面 |
 | `array_temperature_envelope_low_k`、`array_temperature_envelope_high_k` | K | simulated。帆板节点稳态包络的低值和高值。所有者 `array_node`。帆板只用已有的一面平面。可以缺失，不写成 0 K |
+| `radiator_temperature_envelope_low_k`、`radiator_temperature_envelope_high_k` | K | simulated。只在可选本体到散热面导热为正时列出。所有者 `radiator_node`。导热为 0 的一侧缺失，不写成 0 K，也不写入 unchanged_quantities |
 | glTF 元数据 | m（顶点） | `scientific_status` 为 unverified，`output_marking` 为 simulated |
 
 方案的 `scientific_status` 只能是 `unverified`。`output_marking` 只能是 `simulated`，表示计算输出的标记，不把输入来源改成 simulated。
@@ -453,6 +469,7 @@
 | `power_margin_w` | W | `system_total` | `sum_of_power_ports` | 账本。只等于各 `power_port` 之和 |
 | `body_temperature_envelope_low_k`、`body_temperature_envelope_high_k` | K | `thermal` | `not_in_power_total` | `body_node`。本体节点稳态包络，不进入瓦特合计 |
 | `array_temperature_envelope_low_k`、`array_temperature_envelope_high_k` | K | `thermal` | `not_in_power_total` | `array_node`。帆板节点稳态包络，不进入瓦特合计 |
+| `radiator_temperature_envelope_low_k`、`radiator_temperature_envelope_high_k` | K | `thermal` | `not_in_power_total` | `radiator_node`。只在可选导热为正时列入账本。不进入瓦特合计。缺值不写成 0 K |
 
 系统功率合计只加角色为 `power_port` 的项。`power_margin_w` 就是这个合计，不再加一次。光照、地影和温度不是瓦特端口。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的焦耳收支写在账本旁边，角色是 `eclipse_joule`，不加入这个合计。辅助输出里的容量和可用比例保留方案自己的 `source`；算出来的地影焦耳标记为 simulated。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。缺温度保持缺失，不写成 0 K，也不改功率合计。
 

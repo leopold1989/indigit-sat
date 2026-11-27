@@ -13,13 +13,13 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		FactorBatteryCapacity: true, FactorBatteryUsableFraction: true, FactorBatteryChargeDischargeEfficiency: true,
 		FactorRadiatorArea: true, FactorRadiatorEmissivity: true, FactorRadiatorSolarAbsorptance: true,
 		FactorArrayArea: true, FactorArrayCellEfficiency: true, FactorArrayEfficiencyTemperatureCoeff: true, FactorArrayPackingFactor: true, FactorIAM: true, FactorEOL: true, FactorLineLoss: true, FactorDesignMargin: true,
-		FactorArraySolarAbsorptance: true, FactorArraySubstrateSolarAbsorptance: true,
+		FactorArraySolarAbsorptance: true, FactorArraySubstrateSolarAbsorptance: true, FactorBodyRadiatorConductance: true,
 		FactorEclipseLoad: true, FactorSunlitLoad: true, FactorSolarDeclination: true,
 		FactorAlbedo: true, FactorEarthIR: true,
 		FactorArrayIREmissivity: true, FactorBodySolarAbsorptance: true, FactorBodyIREmissivity: true,
 	}
-	if len(allowed) != 28 {
-		t.Fatalf("授权因素应是 28 项，得到 %d", len(allowed))
+	if len(allowed) != 29 {
+		t.Fatalf("授权因素应是 29 项，得到 %d", len(allowed))
 	}
 	cases := AnalysisCases()
 	if len(cases) < 3 {
@@ -87,6 +87,9 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		}
 		if seen[FactorDesignMargin] {
 			t.Fatalf("%s 不应改设计裕度分数", item.ID)
+		}
+		if seen[FactorBodyRadiatorConductance] {
+			t.Fatalf("%s 不应改本体到散热面导热", item.ID)
 		}
 	}
 }
