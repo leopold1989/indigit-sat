@@ -39,6 +39,9 @@ func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, s
 	if _, err := SharedIamB0(surfaces); err != nil {
 		return 0, err
 	}
+	if _, err := SharedEOLDegradation(surfaces); err != nil {
+		return 0, err
+	}
 	sum := 0.0
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
@@ -79,6 +82,9 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 		return 0, fmt.Errorf("地影时长不是有限非负数")
 	}
 	if _, err := SharedIamB0(surfaces); err != nil {
+		return 0, err
+	}
+	if _, err := SharedEOLDegradation(surfaces); err != nil {
 		return 0, err
 	}
 	frac, err := SharedLineLossFraction(surfaces)
@@ -134,6 +140,9 @@ func InstantWatts(surfaces []geometry.Surface, sun umath.Vec3, solarConstant flo
 	if _, err := SharedIamB0(surfaces); err != nil {
 		return 0, err
 	}
+	if _, err := SharedEOLDegradation(surfaces); err != nil {
+		return 0, err
+	}
 	sum := 0.0
 	for _, surface := range surfaces {
 		watts, err := contributionW(surface, sun, solarConstant, pointing, inEclipse)
@@ -174,6 +183,63 @@ func SharedLineLossFraction(surfaces []geometry.Surface) (float64, error) {
 		return 0, fmt.Errorf("线损分数超出 [0, 1)")
 	}
 	return frac, nil
+}
+
+// SharedEOLDegradation 读取各发电表面共同的寿命末期退化分数。
+// 没有发电表面时返回 0。两翼数值不同则拒绝。0 表示仍用寿初电池效率。
+func SharedEOLDegradation(surfaces []geometry.Surface) (float64, error) {
+	seen := false
+	eol := 0.0
+	for _, surface := range surfaces {
+		if !surface.GeneratesPower {
+			continue
+		}
+		if !seen {
+			eol = surface.EOLDegradation
+			seen = true
+			continue
+		}
+		if surface.EOLDegradation != eol {
+			return 0, fmt.Errorf("各发电表面的寿命末期退化分数不相同")
+		}
+	}
+	if !umath.Finite(eol) || eol < 0 || eol >= 1 {
+		return 0, fmt.Errorf("寿命末期退化分数超出 [0, 1)")
+	}
+	return eol, nil
+}
+
+// EffectiveCellEfficiency 是寿命末期之后、用于发电和电池区直射残差的效率。
+// eol 为 0 时原样返回 cell，不另做一次乘法。
+// 非零时返回 cell * (1 - eol)。这是假定的标量，不是电池 I-V，也不是已接受的科学输入。
+func EffectiveCellEfficiency(cell, eol float64) (float64, error) {
+	if eol == 0 {
+		return cell, nil
+	}
+	got, err := applyEOL(cell, eol)
+	if err != nil {
+		return 0, err
+	}
+	if !umath.Finite(got) || got < 0 || got > 1 {
+		return 0, fmt.Errorf("寿命末期之后的电池效率超出 [0, 1]")
+	}
+	return got, nil
+}
+
+// applyEOL 把已经算好的量乘 (1 − 寿命末期退化分数)。
+// 分数为 0 时原样返回，不另做一次乘法。
+func applyEOL(value, eol float64) (float64, error) {
+	if eol == 0 {
+		return value, nil
+	}
+	if !umath.Finite(eol) || eol < 0 || eol >= 1 {
+		return 0, fmt.Errorf("寿命末期退化分数超出 [0, 1)")
+	}
+	got := value * (1 - eol)
+	if !umath.Finite(got) {
+		return 0, fmt.Errorf("寿命末期退化后的量不是有限数")
+	}
+	return got, nil
 }
 
 // SharedIamB0 读取各发电表面共同的入射角修正系数。
@@ -271,5 +337,9 @@ func contributionW(surface geometry.Surface, sun umath.Vec3, solarConstant float
 	if err != nil {
 		return 0, err
 	}
-	return solarConstant * surface.Area * surface.CellEfficiency * surface.PackingFactor * beam, nil
+	eta, err := EffectiveCellEfficiency(surface.CellEfficiency, surface.EOLDegradation)
+	if err != nil {
+		return 0, err
+	}
+	return solarConstant * surface.Area * eta * surface.PackingFactor * beam, nil
 }

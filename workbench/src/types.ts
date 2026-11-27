@@ -150,6 +150,7 @@ export interface DisplayFixture {
     array_efficiency_temperature_coeff: FactorFixture;
     array_packing_factor: FactorFixture;
     iam: FactorFixture;
+    eol: FactorFixture;
     line_loss: FactorFixture;
     array_solar_absorptance: FactorFixture;
     array_substrate_solar_absorptance: FactorFixture;

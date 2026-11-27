@@ -10,6 +10,42 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
 )
 
+func TestEOLScalesGenerationAndRejectsUnequalWings(t *testing.T) {
+	base := []geometry.Surface{{
+		Name:           "zenith",
+		Role:           geometry.RoleSolarArray,
+		Area:           1,
+		Normal:         umath.Vec3{Z: -1},
+		CellEfficiency: 1,
+		PackingFactor:  1,
+		GeneratesPower: true,
+	}}
+	off := OrbitAverageWatts(base, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	on := []geometry.Surface{base[0]}
+	on[0].EOLDegradation = 0.03
+	got := OrbitAverageWatts(on, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	want := off * (1 - 0.03)
+	if math.Abs(got-want) > 1e-9 {
+		t.Fatalf("寿命末期后的平均 = %g，期望 %g", got, want)
+	}
+	if off == got {
+		t.Fatal("0.03 没有改变发电")
+	}
+	eta, err := EffectiveCellEfficiency(0.3, 0)
+	if err != nil || eta != 0.3 {
+		t.Fatalf("分数为 0 时效率 = %g %v", eta, err)
+	}
+	eta, err = EffectiveCellEfficiency(0.3, 0.03)
+	if err != nil || eta != 0.3*(1-0.03) {
+		t.Fatalf("有效效率 = %g %v", eta, err)
+	}
+	unequal := []geometry.Surface{on[0], on[0]}
+	unequal[1].EOLDegradation = 0.1
+	if _, err := OrbitAverageWattsN(unequal, environment.Estimate{}, 1000, 4, core.ArrayPointingBodyFixed); err == nil {
+		t.Fatal("两翼寿命末期退化分数不同却被接受")
+	}
+}
+
 func TestLineLossScalesDeliveredAverage(t *testing.T) {
 	base := []geometry.Surface{{
 		Name:           "zenith",

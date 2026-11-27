@@ -152,6 +152,9 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 	if _, err := power.SharedIamB0(surfaces); err != nil {
 		return 0, 0, err
 	}
+	if _, err := power.SharedEOLDegradation(surfaces); err != nil {
+		return 0, 0, err
+	}
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
 	bodyQ := busLoad
@@ -180,7 +183,12 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 				// 发电模型仍是 η*F_p*入射，不乘 α_sc，所以这里不是功率账瓦特的补数。
 				// 反照仍用整面 α_sc，不拆分，也不乘 (1-η)。
 				// 入射角修正乘在与发电相同的直射余弦上。系数为 0 时不另乘。
-				cell := surface.SolarAbsorptance * (1 - surface.CellEfficiency) * surface.PackingFactor
+				// 寿命末期为 0 时电池区仍用 cell_efficiency。非零时改用同一有效效率。
+				eta, err := power.EffectiveCellEfficiency(surface.CellEfficiency, surface.EOLDegradation)
+				if err != nil {
+					return 0, 0, err
+				}
+				cell := surface.SolarAbsorptance * (1 - eta) * surface.PackingFactor
 				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
 				beam := cos
 				if cos > 0 && surface.IamB0 != 0 {
