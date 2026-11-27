@@ -203,6 +203,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := designMarginFraction(a.DesignMarginFraction); err != nil {
 		return err
 	}
+	if err := bodyRadiatorConductance(a.BodyRadiatorConductanceWPerK); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
 }
 
@@ -415,6 +418,13 @@ func eolDegradation(v float64) error {
 func designMarginFraction(v float64) error {
 	if !umath.Finite(v) || v < 0 || v >= 1 {
 		return reject("assumptions.design_margin_fraction", "必须在 [0, 1)。0 表示不另计设计裕度")
+	}
+	return nil
+}
+
+func bodyRadiatorConductance(v float64) error {
+	if !umath.Finite(v) || v < 0 || v > BodyRadiatorConductanceMaxWPerK {
+		return reject("assumptions.body_radiator_conductance_w_per_k", "必须在 [0, 20]，单位 W/K。0 表示散热面仍留在本体节点")
 	}
 	return nil
 }

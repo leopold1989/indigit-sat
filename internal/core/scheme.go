@@ -29,6 +29,9 @@ const (
 	// IamB0Max 是可选入射角修正系数的假定上界，无量纲。
 	// 0 使修正恒为 1。5 是假定的圆整上界，用来挡住更大的系数，不是盖板测量，也不是已接受的科学输入。
 	IamB0Max = 5
+	// BodyRadiatorConductanceMaxWPerK 是可选本体到散热面导热的假定上界，单位 W/K。
+	// 0 表示不拆节点。20 高于公开表里散热器到结构约 1.5 W/K、铝件到铝件约 10 W/K 的数量级，只用来挡住更大的误输入，不是材料极限，也不是已接受的科学输入。
+	BodyRadiatorConductanceMaxWPerK = 20
 )
 
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
@@ -102,6 +105,10 @@ type Assumptions struct {
 	// 0 或 JSON 缺省表示不再把已经算出的电功率乘 (1 − 分数)。
 	// 它是规划降额，不是热项。omitempty 使 0 不进入冻结身份，与缺省字段相同。
 	DesignMarginFraction float64 `json:"design_margin_fraction,omitempty"`
+	// BodyRadiatorConductanceWPerK 是可选的本体到散热面线性导热，单位 W/K，来源 assumed。
+	// 0 或 JSON 缺省表示散热面仍留在本体节点，不进入冻结身份。
+	// 正数把散热面拆成第三个稳态节点。这不是测量，也不是视角系数。
+	BodyRadiatorConductanceWPerK float64 `json:"body_radiator_conductance_w_per_k,omitempty"`
 	// RecordedBusLoadW 不是方案输入。方案 JSON 若仍写 bus_load_w，只把它留在这里，
 	// 供运行时核对与合成结果是否一致。json:"-" 使它不进入冻结身份，也不参与单因素分类。
 	RecordedBusLoadW *Quantity `json:"-"`

@@ -30,7 +30,7 @@
 
 ## 第一切片命令
 
-下面命令打印的光照、地影、功率裕度和温度是 simulated，科学状态是 unverified。温度是两个稳态节点：帆板节点与本体节点，二者不交换热量。节点地方时标为升交点地方时 LTAN（词 `ltan`）。LTDN 不是方案输入。
+下面命令打印的光照、地影、功率裕度和温度是 simulated，科学状态是 unverified。默认温度是两个稳态节点：帆板节点与本体节点，二者不交换热量。可选本体到散热面导热大于 0 时，散热面成为第三个稳态节点。0 或 JSON 缺省时仍是两个节点。节点地方时标为升交点地方时 LTAN（词 `ltan`）。LTDN 不是方案输入。
 
 ```bash
 go test ./...
@@ -51,6 +51,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-eol.json --factor eol
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-line-loss.json --factor line_loss
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-design-margin.json --factor design_margin
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-radiator-conductance.json --factor body_radiator_conductance
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-solar-absorptance.json --factor array_solar_absorptance
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-substrate-solar-absorptance.json --factor array_substrate_solar_absorptance
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load
@@ -71,7 +72,7 @@ go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-a.json --refe
 go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-b.json --reference configs/reference/orekit-eclipse-umbra.json
 ```
 
-`sat reference-eclipse` 是可选命令。不运行它时，对照、二十八个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 仍然开着。
+`sat reference-eclipse` 是可选命令。不运行它时，对照、二十九个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 仍然开着。
 
 `sat cases` 列出三份命名工况。`sat apply-case` 把其中一份套到它声明的初态上，并写出每一项假定值。`difference_class` 是 `named_case`，不是单因素结论，也不是方案差值。最热和最冷的初态是方案 A。最热不改装填因子：所选吸收率与效率下，降低装填因子会升温，与默认系数下装填因子下降则降温的已发表对照不同号。方案 A 的地影时长为 0，所以最热也不改地影负载。整轨断电的初态是方案 B，只把日照负载和地影负载设为 0 W；没有授权因素可以关掉帆板发电。这些数字是 simulated，科学状态 unverified。这仍不是阶段 F。
 
@@ -81,7 +82,7 @@ go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-b.json --refe
 
 ## 工作台
 
-`workbench/` 只呈现上面的对照和 glTF。命名工况在「工况」一节，锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。浏览器不套用因素。单因素夹具在页面上按子系统分成五组：轨道与光照（轨道高度、升交点地方时 LTAN、太阳赤纬）、姿态与指向（姿态模式、帆板指向）、负载与蓄电池（日照负载、地影负载、蓄电池容量、可用比例、充放电效率）、帆板发电（帆板面积、电池效率、装填因子、入射角修正、寿命末期退化、线损、帆板太阳吸收率）、热控（散热面积、散热发射率、太阳吸收率）。左侧「单因素夹具」用同一分组。成像过境仍是独立的 `#access`。可用比例的锚点是 `#factor-battery_usable_fraction`，分组在「负载与蓄电池」。充放电效率的锚点是 `#factor-battery_charge_discharge_efficiency`，也在这一组，排在可用比例之后。电池效率的锚点是 `#factor-array_cell_efficiency`。装填因子的锚点是 `#factor-array_packing_factor`。入射角修正的锚点是 `#factor-iam`，分组在「帆板发电」，排在装填因子之后。浏览器不把入射角修正乘进发电，也不重算发电或温度。寿命末期退化的锚点是 `#factor-eol`，分组在「帆板发电」，排在入射角修正之后。浏览器不把寿命末期退化乘进发电，也不重算发电或温度。线损的锚点是 `#factor-line_loss`，分组在「帆板发电」，排在寿命末期退化之后。浏览器不把线损乘进发电。设计裕度的锚点是 `#factor-design_margin`，分组在「帆板发电」，排在线损之后。浏览器不把设计裕度乘进发电，也不重算发电或温度。帆板太阳吸收率的锚点是 `#factor-array_solar_absorptance`。地影负载的锚点是 `#factor-eclipse_load`。散热发射率的锚点是 `#factor-radiator_emissivity`。太阳吸收率的锚点是 `#factor-radiator_solar_absorptance`。日照负载的锚点是 `#factor-sunlit_load`。太阳赤纬的锚点是 `#factor-solar_declination`。每一份对照分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。进入该目录后：
+`workbench/` 只呈现上面的对照和 glTF。命名工况在「工况」一节，锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。浏览器不套用因素。单因素夹具在页面上按子系统分成五组：轨道与光照（轨道高度、升交点地方时 LTAN、太阳赤纬）、姿态与指向（姿态模式、帆板指向）、负载与蓄电池（日照负载、地影负载、蓄电池容量、可用比例、充放电效率）、帆板发电（帆板面积、电池效率、装填因子、入射角修正、寿命末期退化、线损、帆板太阳吸收率）、热控（散热面积、散热发射率、太阳吸收率、本体到散热面导热）。左侧「单因素夹具」用同一分组。成像过境仍是独立的 `#access`。可用比例的锚点是 `#factor-battery_usable_fraction`，分组在「负载与蓄电池」。充放电效率的锚点是 `#factor-battery_charge_discharge_efficiency`，也在这一组，排在可用比例之后。电池效率的锚点是 `#factor-array_cell_efficiency`。装填因子的锚点是 `#factor-array_packing_factor`。入射角修正的锚点是 `#factor-iam`，分组在「帆板发电」，排在装填因子之后。浏览器不把入射角修正乘进发电，也不重算发电或温度。寿命末期退化的锚点是 `#factor-eol`，分组在「帆板发电」，排在入射角修正之后。浏览器不把寿命末期退化乘进发电，也不重算发电或温度。线损的锚点是 `#factor-line_loss`，分组在「帆板发电」，排在寿命末期退化之后。浏览器不把线损乘进发电。设计裕度的锚点是 `#factor-design_margin`，分组在「帆板发电」，排在线损之后。浏览器不把设计裕度乘进发电，也不重算发电或温度。本体到散热面导热的锚点是 `#factor-body_radiator_conductance`，分组在「热控」末尾。浏览器不把这一导热写进温度，也不重算温度。帆板太阳吸收率的锚点是 `#factor-array_solar_absorptance`。地影负载的锚点是 `#factor-eclipse_load`。散热发射率的锚点是 `#factor-radiator_emissivity`。太阳吸收率的锚点是 `#factor-radiator_solar_absorptance`。日照负载的锚点是 `#factor-sunlit_load`。太阳赤纬的锚点是 `#factor-solar_declination`。每一份对照分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。进入该目录后：
 
 ```bash
 npm ci

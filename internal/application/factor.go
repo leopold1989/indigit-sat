@@ -28,6 +28,7 @@ const (
 	FactorEOL                              = "eol"
 	FactorLineLoss                         = "line_loss"
 	FactorDesignMargin                     = "design_margin"
+	FactorBodyRadiatorConductance          = "body_radiator_conductance"
 	FactorArraySolarAbsorptance            = "array_solar_absorptance"
 	FactorArraySubstrateSolarAbsorptance   = "array_substrate_solar_absorptance"
 	FactorArrayIREmissivity                = "array_ir_emissivity"
@@ -67,6 +68,10 @@ const EOLDegradationPath = "assumptions.eol_degradation"
 // DesignMarginFractionPath 是可选设计裕度分数的授权路径。changed_inputs 只列出这一项。
 // 无量纲，来源 assumed，范围 [0, 1)。默认 0。0 不进入 JSON，也不进入冻结身份。
 const DesignMarginFractionPath = "assumptions.design_margin_fraction"
+
+// BodyRadiatorConductancePath 是可选本体到散热面导热的授权路径。changed_inputs 只列出这一项。
+// 单位 W/K，来源 assumed，范围 [0, 20]。默认 0。0 不进入 JSON，也不进入冻结身份。
+const BodyRadiatorConductancePath = "assumptions.body_radiator_conductance_w_per_k"
 
 // ArrayPackingFactorPath 是发电表面共同装填因子的授权路径。
 // 默认方案有两翼，两翼的 packing_factor 必须相同。changed_inputs 仍列出每一翼的 packing_factor。
@@ -289,6 +294,11 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 			return core.Scheme{}, err
 		}
 		derived.Assumptions.DesignMarginFraction = other.Assumptions.DesignMarginFraction
+	case FactorBodyRadiatorConductance:
+		if err := bodyRadiatorConductanceFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.BodyRadiatorConductanceWPerK = other.Assumptions.BodyRadiatorConductanceWPerK
 	case FactorArraySolarAbsorptance:
 		if err := arraySolarAbsorptanceFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -357,7 +367,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、body_radiator_conductance、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -469,6 +479,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorDesignMargin {
 		if err := designMarginMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorBodyRadiatorConductance {
+		if err := bodyRadiatorConductanceMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -593,6 +608,8 @@ func factorPath(factor string) string {
 		return LineLossFractionPath
 	case FactorDesignMargin:
 		return DesignMarginFractionPath
+	case FactorBodyRadiatorConductance:
+		return BodyRadiatorConductancePath
 	case FactorArraySolarAbsorptance:
 		return ArraySolarAbsorptancePath
 	case FactorArraySubstrateSolarAbsorptance:
@@ -1313,6 +1330,58 @@ func designMarginMoved(cmp Comparison) error {
 		if slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
 		}
+	}
+	return nil
+}
+
+// bodyRadiatorConductanceMoved 要求本体节点两端都至少差 1 K。
+// 帆板节点、发电、功率裕度和地影焦耳保持不变。散热节点只在导热为正的一侧出现，不写成 0 K，也不写成不变。
+func bodyRadiatorConductanceMoved(cmp Comparison) error {
+	if err := requireBothEndsMoved(cmp, ledger.BodyTemperatureNames(), "本体到散热面导热"); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.ArrayTemperatureNames(), "本体到散热面导热"); err != nil {
+		return err
+	}
+	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("本体到散热面导热不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range ledger.RadiatorTemperatureNames() {
+		view := viewQuantity(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !view.found {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		if view.aPresent == view.bPresent || view.diffPresent {
+			return fmt.Errorf("%s 应只在导热为正的一侧有温度，且差值缺失", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 不是两侧都有的温度，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
+}
+
+// bodyRadiatorConductanceFactor 确认 other 提供一个不同的本体到散热面导热。
+// 单位 W/K，来源 assumed，范围 [0, 20]。0 是关闭。
+func bodyRadiatorConductanceFactor(base, other core.Scheme) error {
+	left := base.Assumptions.BodyRadiatorConductanceWPerK
+	right := other.Assumptions.BodyRadiatorConductanceWPerK
+	if math.IsNaN(right) || math.IsInf(right, 0) || right < 0 || right > core.BodyRadiatorConductanceMaxWPerK {
+		return fmt.Errorf("本体到散热面导热必须在 [0, 20]，单位 W/K")
+	}
+	if left == right {
+		return fmt.Errorf("本体到散热面导热没有变化")
 	}
 	return nil
 }

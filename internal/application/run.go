@@ -149,11 +149,12 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 			return Result{}, err
 		}
 	}
-	nodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing)
+	conductance := s.Assumptions.BodyRadiatorConductanceWPerK
+	nodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, conductance)
 	if err != nil {
 		return Result{}, err
 	}
-	fineNodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing)
+	fineNodes, err := thermal.SteadyNodesN(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, conductance)
 	if err != nil {
 		return Result{}, err
 	}
@@ -170,18 +171,23 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		return Result{}, fmt.Errorf("估算没有得到有限数")
 	}
 	book, err := ledger.Compose(ledger.Inputs{
-		SunlitFraction:              est.SunlitFraction,
-		EclipseDurationS:            eclipseDuration,
-		ArrayGenerationW:            generated,
-		BusLoadW:                    load,
-		BodyTemperatureLowK:         nodes.Body.LowK,
-		BodyTemperatureHighK:        nodes.Body.HighK,
-		BodyTemperatureLowPresent:   nodes.Body.LowPresent,
-		BodyTemperatureHighPresent:  nodes.Body.HighPresent,
-		ArrayTemperatureLowK:        nodes.Array.LowK,
-		ArrayTemperatureHighK:       nodes.Array.HighK,
-		ArrayTemperatureLowPresent:  nodes.Array.LowPresent,
-		ArrayTemperatureHighPresent: nodes.Array.HighPresent,
+		SunlitFraction:                 est.SunlitFraction,
+		EclipseDurationS:               eclipseDuration,
+		ArrayGenerationW:               generated,
+		BusLoadW:                       load,
+		BodyTemperatureLowK:            nodes.Body.LowK,
+		BodyTemperatureHighK:           nodes.Body.HighK,
+		BodyTemperatureLowPresent:      nodes.Body.LowPresent,
+		BodyTemperatureHighPresent:     nodes.Body.HighPresent,
+		ArrayTemperatureLowK:           nodes.Array.LowK,
+		ArrayTemperatureHighK:          nodes.Array.HighK,
+		ArrayTemperatureLowPresent:     nodes.Array.LowPresent,
+		ArrayTemperatureHighPresent:    nodes.Array.HighPresent,
+		RadiatorNode:                   nodes.RadiatorNode,
+		RadiatorTemperatureLowK:        nodes.Radiator.LowK,
+		RadiatorTemperatureHighK:       nodes.Radiator.HighK,
+		RadiatorTemperatureLowPresent:  nodes.Radiator.LowPresent,
+		RadiatorTemperatureHighPresent: nodes.Radiator.HighPresent,
 	})
 	if err != nil {
 		return Result{}, err
@@ -221,6 +227,12 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		{Name: ledger.NameArrayTemperatureLow, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Array.LowK, Present: nodes.Array.LowPresent},
 		{Name: ledger.NameArrayTemperatureHigh, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Array.HighK, Present: nodes.Array.HighPresent},
 	}
+	if nodes.RadiatorNode {
+		values = append(values,
+			Marked{Name: ledger.NameRadiatorTemperatureLow, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Radiator.LowK, Present: nodes.Radiator.LowPresent},
+			Marked{Name: ledger.NameRadiatorTemperatureHigh, Unit: "K", Marking: core.OutputMarkingSimulated, Value: nodes.Radiator.HighK, Present: nodes.Radiator.HighPresent},
+		)
+	}
 	auxiliary := []Marked{
 		{Name: "orbit_period_s", Unit: "s", Marking: core.OutputMarkingSimulated, Value: est.PeriodS, Present: true},
 		{Name: "inclination_rad", Unit: "rad", Marking: core.OutputMarkingSimulated, Value: est.InclinationRad, Present: true},
@@ -251,8 +263,11 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		pointNote + "来源类别是 " + s.Assumptions.ArrayPointing.Source + "。",
 		verdictNote,
 	}
-	if !nodes.Body.LowPresent || !nodes.Body.HighPresent || !nodes.Array.LowPresent || !nodes.Array.HighPresent {
+	if !nodes.Body.LowPresent || !nodes.Body.HighPresent || !nodes.Array.LowPresent || !nodes.Array.HighPresent || (nodes.RadiatorNode && (!nodes.Radiator.LowPresent || !nodes.Radiator.HighPresent)) {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
+	}
+	if nodes.RadiatorNode {
+		notes = append(notes, "散热面是第三个稳态节点 radiator_node。它与本体节点之间只有假定线性导热，没有视角系数。帆板节点仍不交换热量。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
 	}
 	return Result{
 		SchemeID:          s.ID,
@@ -355,6 +370,17 @@ func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineG
 	}
 	if err := add(ledger.NameArrayTemperatureHigh, "K", nodes.Array.HighK, fine.Array.HighK, nodes.Array.HighPresent, fine.Array.HighPresent); err != nil {
 		return nil, err
+	}
+	if nodes.RadiatorNode || fine.RadiatorNode {
+		if nodes.RadiatorNode != fine.RadiatorNode {
+			return nil, fmt.Errorf("粗样本和细样本的散热节点开关不一致")
+		}
+		if err := add(ledger.NameRadiatorTemperatureLow, "K", nodes.Radiator.LowK, fine.Radiator.LowK, nodes.Radiator.LowPresent, fine.Radiator.LowPresent); err != nil {
+			return nil, err
+		}
+		if err := add(ledger.NameRadiatorTemperatureHigh, "K", nodes.Radiator.HighK, fine.Radiator.HighK, nodes.Radiator.HighPresent, fine.Radiator.HighPresent); err != nil {
+			return nil, err
+		}
 	}
 	return rows, nil
 }

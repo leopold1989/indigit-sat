@@ -4450,6 +4450,143 @@ func TestDesignMarginScalesGenerationOnly(t *testing.T) {
 	}
 }
 
+func TestBodyRadiatorConductanceSplitsTheRadiatorNode(t *testing.T) {
+	base, hash := load(t, "../../configs/schemes/scheme-a.json")
+	canonical, err := core.Canonical(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(canonical), "body_radiator_conductance_w_per_k") {
+		t.Fatal("默认 0 进入了冻结身份")
+	}
+	identity, _, err := core.Identity(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("方案 A 冻结身份变了: %s", identity)
+	}
+	explicit := base
+	explicit.Assumptions.BodyRadiatorConductanceWPerK = 0
+	same, _, err := core.Identity(explicit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same != identity {
+		t.Fatal("写明的 0 与缺省字段不是同一个冻结身份")
+	}
+	other, _ := load(t, "../../configs/schemes/scheme-body-radiator-conductance.json")
+	if other.Assumptions.BodyRadiatorConductanceWPerK != 1 || base.Assumptions.BodyRadiatorConductanceWPerK != 0 || other.Assumptions.DesignMarginFraction != 0 || other.Assumptions.LineLossFraction != 0 || other.Assumptions.EOLDegradation != 0 || other.Assumptions.IamB0 != 0 {
+		t.Fatalf("导热 %g，初态 %g", other.Assumptions.BodyRadiatorConductanceWPerK, base.Assumptions.BodyRadiatorConductanceWPerK)
+	}
+	tooBig := other
+	tooBig.Assumptions.BodyRadiatorConductanceWPerK = 21
+	if _, err := DeriveSingleFactor(base, tooBig, FactorBodyRadiatorConductance); err == nil {
+		t.Fatal("超过 20 W/K 的导热应被拒绝")
+	}
+	negative := other
+	negative.Assumptions.BodyRadiatorConductanceWPerK = -0.1
+	if _, err := DeriveSingleFactor(base, negative, FactorBodyRadiatorConductance); err == nil {
+		t.Fatal("负的导热应被拒绝")
+	}
+	if _, err := DeriveSingleFactor(base, base, FactorBodyRadiatorConductance); err == nil {
+		t.Fatal("导热没有变化却被接受")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorBodyRadiatorConductance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Assumptions.BodyRadiatorConductanceWPerK != 1 || derived.Assumptions.DesignMarginFraction != 0 || derived.Assumptions.IamB0 != 0 || derived.Assumptions.EOLDegradation != 0 || derived.Assumptions.LineLossFraction != 0 {
+		t.Fatal("派生方案改了不该改的假定")
+	}
+	baseResult, err := Run(base, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedHash, _, err := core.Identity(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, derivedHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorBodyRadiatorConductance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != BodyRadiatorConductancePath || !slices.Equal(cmp.Changed, []string{BodyRadiatorConductancePath}) {
+		t.Fatalf("分类 %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	bodyLow := mustCompare(t, cmp.Rows, ledger.NameBodyTemperatureLow)
+	bodyHigh := mustCompare(t, cmp.Rows, ledger.NameBodyTemperatureHigh)
+	arrayLow := mustCompare(t, cmp.Rows, ledger.NameArrayTemperatureLow)
+	arrayHigh := mustCompare(t, cmp.Rows, ledger.NameArrayTemperatureHigh)
+	radLow := mustCompare(t, cmp.Rows, ledger.NameRadiatorTemperatureLow)
+	radHigh := mustCompare(t, cmp.Rows, ledger.NameRadiatorTemperatureHigh)
+	if cell(bodyLow.APresent, bodyLow.A) != "255.729250" || cell(bodyLow.BPresent, bodyLow.B) != "270.487378" || cell(bodyLow.DiffPresent, bodyLow.Diff) != "14.758128" {
+		t.Fatalf("本体低值 %s %s %s", cell(bodyLow.APresent, bodyLow.A), cell(bodyLow.BPresent, bodyLow.B), cell(bodyLow.DiffPresent, bodyLow.Diff))
+	}
+	if cell(bodyHigh.APresent, bodyHigh.A) != "260.176601" || cell(bodyHigh.BPresent, bodyHigh.B) != "273.683286" || cell(bodyHigh.DiffPresent, bodyHigh.Diff) != "13.506685" {
+		t.Fatalf("本体高值 %s %s %s", cell(bodyHigh.APresent, bodyHigh.A), cell(bodyHigh.BPresent, bodyHigh.B), cell(bodyHigh.DiffPresent, bodyHigh.Diff))
+	}
+	if cell(arrayLow.DiffPresent, arrayLow.Diff) != "0.000000" || cell(arrayHigh.APresent, arrayHigh.A) != "305.188877" || cell(arrayHigh.BPresent, arrayHigh.B) != "305.188877" {
+		t.Fatal("帆板节点不应随导热改变")
+	}
+	if radLow.APresent || !radLow.BPresent || radLow.DiffPresent || cell(radLow.BPresent, radLow.B) != "239.022987" {
+		t.Fatalf("散热低值应只在导热一侧出现: %+v", radLow)
+	}
+	if radHigh.APresent || !radHigh.BPresent || radHigh.DiffPresent || cell(radHigh.BPresent, radHigh.B) != "245.363470" {
+		t.Fatalf("散热高值应只在导热一侧出现: %+v", radHigh)
+	}
+	for _, name := range []string{ledger.NameRadiatorTemperatureLow, ledger.NameRadiatorTemperatureHigh, "illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 被写成不变", name)
+		}
+	}
+	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", ledger.NameArrayTemperatureLow, ledger.NameArrayTemperatureHigh} {
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	gen := mustLedgerCompare(t, cmp.Ledger, "array_generation_w")
+	if cell(gen.DiffPresent, gen.Diff) != "0.000000" || cell(true, gen.A) != "43.728951" {
+		t.Fatal("发电不应随导热改变")
+	}
+	handbook := other
+	handbook.Assumptions.BodyRadiatorConductanceWPerK = 1.5
+	handbookDerived, err := DeriveSingleFactor(base, handbook, FactorBodyRadiatorConductance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handbookHash, _, err := core.Identity(handbookDerived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handbookResult, err := Run(handbookDerived, handbookHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handbookCmp, err := CompareDerived(base, handbook, handbookDerived, baseResult, handbookResult, FactorBodyRadiatorConductance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hLow := mustCompare(t, handbookCmp.Rows, ledger.NameBodyTemperatureLow)
+	hHigh := mustCompare(t, handbookCmp.Rows, ledger.NameBodyTemperatureHigh)
+	if math.Abs(hLow.Diff) < 1 || math.Abs(hHigh.Diff) < 1 {
+		t.Fatalf("1.5 W/K 在方案 A 上没有超过 1 K: %g %g", hLow.Diff, hHigh.Diff)
+	}
+	if cell(hLow.BPresent, hLow.B) != "266.692574" || cell(hHigh.BPresent, hHigh.B) != "270.199019" {
+		t.Fatalf("1.5 W/K 本体 %s %s", cell(hLow.BPresent, hLow.B), cell(hHigh.BPresent, hHigh.B))
+	}
+	text := FormatCompare(cmp)
+	for _, want := range []string{"simulated", "unverified", "radiator_node", "assumed", "不是 Thermal Desktop"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("对照缺少 %s", want)
+		}
+	}
+}
+
 func load(t *testing.T, path string) (core.Scheme, string) {
 	t.Helper()
 	s, hash, err := schemejson.Load(path)

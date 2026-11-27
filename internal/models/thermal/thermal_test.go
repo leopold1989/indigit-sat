@@ -124,11 +124,11 @@ func TestGeneratingSurfaceSolarAbsorptanceScalesTheExistingResidual(t *testing.T
 		epsA := 0.12 * 0.85
 		return math.Pow(q/(stefanBoltzmann*epsA), 0.25)
 	}
-	high, err := SteadyNodesN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	high, err := SteadyNodesN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	low, err := SteadyNodesN([]geometry.Surface{array(0.6), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	low, err := SteadyNodesN([]geometry.Surface{array(0.6), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestGeneratingSurfaceAlbedoStaysWholeFace(t *testing.T) {
 	q := direct + albedo + earth
 	epsA := 0.12 * 0.85
 	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
-	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestLowCellAbsorptanceIsNotClampedToZero(t *testing.T) {
 	q := 1361 * 0.12 * coeff
 	epsA := 0.12 * 0.85
 	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
-	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0, 0, 30, 1, core.ArrayPointingBodyFixed)
+	nodes, err := SteadyNodesN([]geometry.Surface{array, radiator}, est, 1361, 0, 0, 30, 1, core.ArrayPointingBodyFixed, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -165,6 +165,7 @@ export interface DisplayFixture {
     array_ir_emissivity: FactorFixture;
     body_solar_absorptance: FactorFixture;
     body_ir_emissivity: FactorFixture;
+    body_radiator_conductance: FactorFixture;
   };
   cases: {
     hottest: CaseFixture;

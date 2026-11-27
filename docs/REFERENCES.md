@@ -36,10 +36,15 @@
 | REF-024 | Gomez-San-Juan 等，小卫星太阳电池板热电模型 | https://doi.org/10.1109/TAES.2020.3048797 | IEEE 版本无开放许可；ICES 稿为 UPM 版权 | 仅引用，无 SHA-256 | 早期太阳电池板热电权衡，未接入模型 | 期刊论文与相关会议稿 | unverified，不是科学验收输入 |
 | REF-025 | Dalibot 与 Tustain，SPEQTRE 初步热设计 | https://ttu-ir.tdl.org/server/api/core/bitstreams/6b3a5d50-0483-427d-afad-63e1433bc0c9/content | UKRI STFC RAL Space 版权；全文未入库 | 仅引用，无 SHA-256 | 早期热设计权衡，未接入模型 | ICES-2020-167 | unverified，不是科学验收输入 |
 | REF-026 | Huang 与 Bu，2025，轻量微卫星热设计 | https://doi.org/10.3390/aerospace12010052 | CC BY 4.0 | `references/trade/mdpi-aerospace-12-00052.pdf` | 早期热设计权衡，未接入模型 | Aerospace，2025 | unverified，不是科学验收输入 |
+| REF-029 | Selvadurai 等，2022，6U 低温制冷热控 | https://doi.org/10.3390/app12062858 | CC BY 4.0 | `references/trade/mdpi-applsci-12-02858.pdf` | 可选散热节点的导热数量级，1.5 W/K 不写入求解器 | Applied Sciences，2022 | unverified，不是科学验收输入 |
+| REF-030 | ECSS-E-ST-31C，热控制 | https://ecss.nl/standard/ecss-e-st-31c-thermal-control/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 集总热节点的流程说明 | 2008-11-15 | unverified，不是科学验收输入 |
+| REF-031 | ECSS-E-HB-31-01 Part 4A，热分析手册 | https://ecss.nl/hbstms/ecss-e-hb-31-01-part-4a-thermal-design-data-analysis-guidelines-and-thermal-analysis-handbook/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 线性导热写法，视角系数不计算 | 手册部分 | unverified，不是科学验收输入 |
 
 ## 每条引用
 
-状态对全部条目相同：已登记，许可已记录，未用于校准或独立验证。缺的量记为缺失，不补造。除 REF-017 在议题 #59 里读过流程以外，正文未通读。REF-017 的流程阅读没有摘录光学数或温度，也没有计算 SHA-256。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
+状态对全部条目相同：已登记，许可已记录，未用于校准或独立验证。缺的量记为缺失，不补造。除 REF-017 在议题 #59 里读过流程以外，REF-017 至 REF-026 的正文未通读。REF-017 的流程阅读没有摘录光学数或温度，也没有计算 SHA-256。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
+
+2026-11-27 增补 REF-029 至 REF-031，供议题 #63 的第一切片选择可选散热节点。REF-029 按 CC BY 4.0 入库，SHA-256 来自当天下载的出版者 PDF，不是估计值。读过该文表 6：散热器到结构写成 1.5 W/K，作者把它归到手册螺栓界面，不是本方案的测量。这个 1.5 不写入求解器。发表示例是假定圆整值 1 W/K。REF-030 与 REF-031 只登记公开出处。ECSS 版权不允许把全文放进本仓库，所以不入库，也不计算 SHA-256，也不写入 `EXTERNAL.tsv`。没有编造散列。这三条的 scientific_status 都是 unverified，都不是已经科学验收的项目输入。不开始阶段 F，也不代替 SAT-REQ-007。
 
 ### REF-001
 
@@ -276,6 +281,31 @@
 - 这是轻量微卫星热设计与热平衡试验的开放获取论文，用作早期权衡参考。本登记不摘录温度差、材料或功率，也不把文中试验写成已经复核的验证。
 - scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
 - 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-029
+
+- 作者：Shanmugasundaram Selvadurai、Amal Chandran、David Valentini、Bret Lamphrecht。题名 *Thermal Design, Analysis and Test of a 6U CubeSat with a Cryocooled Infrared Spectrometer*。PDF 信息页的作者拼写是 Lamphrecht。*Applied Sciences* 2022, 12, 2858。DOI：https://doi.org/10.3390/app12062858 。许可：Creative Commons Attribution (CC BY) 4.0，https://creativecommons.org/licenses/by/4.0/ 。
+- 2026-11-27，https://www.mdpi.com/2076-3417/12/6/2858/pdf 返回 403。入库字节来自出版者附件地址 https://mdpi-res.com/d_attachment/applsci/applsci-12-02858/article_deploy/applsci-12-02858.pdf 。PDF 信息写明作者为上述四人，并含 https://creativecommons.org/ 链接。10 页。未修改。
+- SHA-256：`dc8c473c22461cf99a36286e757c61c86bf8b9eceec0ac3abde6a1aacb8ef102`。路径 `references/trade/mdpi-applsci-12-02858.pdf`。格式 PDF。9 214 410 字节。检索时间 2026-11-27T13:45:31Z。
+- 读过表 6 的接触导热。散热器到结构一栏是 1.5 W/K。作者写明这些值来自航天器热控手册的螺栓界面，不是对本方案的测量。求解器不抄入 1.5。发表示例是假定圆整值 1 W/K。1.5 W/K 在方案 A 上已经让本体节点两端都移动超过 10 K，所以 1 不是为了跨过 1 K 门槛而故意加大的陡峭假设。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。不是热真空验收，也不是飞行预测。
+- 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-030
+
+- 标准：ECSS-E-ST-31C，*Thermal control*，2008-11-15。公开页：https://ecss.nl/standard/ecss-e-st-31c-thermal-control/ 。公开 PDF 曾于 2026-11-27 读过条文位置：热数学模型是集总热容节点，由辐射、导热和对流导体连接。
+- ECSS 版权不允许把全文放进本仓库。全文没有入库。没有计算 SHA-256，也没有编造哈希，也没有写入 `EXTERNAL.tsv`。
+- 只用来确认集总节点是公开标准里的写法。不把标准里的网络规模、材料或试验门槛写入求解器。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
+- 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-031
+
+- 手册：ECSS-E-HB-31-01 Part 4A，*Thermal analysis handbook*。公开页：https://ecss.nl/hbstms/ecss-e-hb-31-01-part-4a-thermal-design-data-analysis-guidelines-and-thermal-analysis-handbook/ 。2026-11-27 读过线性导热的写法：Q = k (A/l) (T2 − T1)，也就是 Q = G (T2 − T1)。
+- ECSS 版权不允许把全文放进本仓库。全文没有入库。没有计算 SHA-256，也没有编造哈希，也没有写入 `EXTERNAL.tsv`。
+- 只用来确认线性导热可以写成 G 乘温差。手册里的视角系数、形状因子表和材料数据不写入求解器。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
+- 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-027
 
