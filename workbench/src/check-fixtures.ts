@@ -133,6 +133,7 @@ const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8"
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const arrayCellEfficiencyText = readFileSync(join(fixtures, "compare-array-cell-efficiency.txt"), "utf8");
 const arrayPackingFactorText = readFileSync(join(fixtures, "compare-array-packing-factor.txt"), "utf8");
+const arraySolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-solar-absorptance.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
 const radiatorSolarAbsorptanceText = readFileSync(join(fixtures, "compare-radiator-solar-absorptance.txt"), "utf8");
@@ -147,6 +148,7 @@ const radiatorOnly = parseCompare(radiatorText);
 const arrayAreaOnly = parseCompare(arrayAreaText);
 const arrayCellEfficiencyOnly = parseCompare(arrayCellEfficiencyText);
 const arrayPackingFactorOnly = parseCompare(arrayPackingFactorText);
+const arraySolarAbsorptanceOnly = parseCompare(arraySolarAbsorptanceText);
 const eclipseLoadOnly = parseCompare(eclipseLoadText);
 const radiatorEmissivityOnly = parseCompare(radiatorEmissivityText);
 const radiatorSolarAbsorptanceOnly = parseCompare(radiatorSolarAbsorptanceText);
@@ -159,6 +161,7 @@ expect(fixture.factors.radiator_area.cli_text === radiatorText && JSON.stringify
 expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(fixture.factors.array_area.compare) === JSON.stringify(arrayAreaOnly), "帆板面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_cell_efficiency.cli_text === arrayCellEfficiencyText && JSON.stringify(fixture.factors.array_cell_efficiency.compare) === JSON.stringify(arrayCellEfficiencyOnly), "电池效率单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_packing_factor.cli_text === arrayPackingFactorText && JSON.stringify(fixture.factors.array_packing_factor.compare) === JSON.stringify(arrayPackingFactorOnly), "装填因子单因素夹具与命令行文本不一致");
+expect(fixture.factors.array_solar_absorptance.cli_text === arraySolarAbsorptanceText && JSON.stringify(fixture.factors.array_solar_absorptance.compare) === JSON.stringify(arraySolarAbsorptanceOnly), "帆板太阳吸收率单因素夹具与命令行文本不一致");
 expect(fixture.factors.eclipse_load.cli_text === eclipseLoadText && JSON.stringify(fixture.factors.eclipse_load.compare) === JSON.stringify(eclipseLoadOnly), "地影负载单因素夹具与命令行文本不一致");
 const sunlitLoadOnly = parseCompare(sunlitLoadText);
 expect(fixture.factors.radiator_emissivity.cli_text === radiatorEmissivityText && JSON.stringify(fixture.factors.radiator_emissivity.compare) === JSON.stringify(radiatorEmissivityOnly), "散热发射率单因素夹具与命令行文本不一致");
@@ -368,6 +371,55 @@ expect(packingPower?.text.includes("shared solar-array packing_factor") === true
 const packingThermal = arrayPackingFactorOnly.domains.find((item) => item.model === "thermal");
 expect(packingThermal?.text.includes("generation leftover is not a heat input") === true && packingThermal.text.includes("array_packing_factor changes only that shared packing_factor") === true, "热适用域没有写明装填因子仍用合成负载");
 expect(arrayPackingFactorOnly.notes.some((note) => note.includes("仅发电表面共同的装填因子发生变化") && note.includes("不把发电余量当作热输入")), "输出没有写明装填因子只进入发电");
+expect(arraySolarAbsorptanceOnly.differenceClass === "single_factor" && arraySolarAbsorptanceOnly.singleFactor === "solar_arrays.solar_absorptance" && JSON.stringify(arraySolarAbsorptanceOnly.changedInputs) === JSON.stringify(["solar_arrays[0].solar_absorptance", "solar_arrays[1].solar_absorptance"]), "帆板太阳吸收率对照不是单因素");
+expect(arraySolarAbsorptanceOnly.derivedFactor === "array_solar_absorptance" && arraySolarAbsorptanceOnly.derivedBase === "scheme-a" && arraySolarAbsorptanceOnly.derivedOther === "scheme-array-solar-absorptance" && arraySolarAbsorptanceOnly.derivedSource === "canonical_bytes", "帆板太阳吸收率派生说明不对");
+expect(arraySolarAbsorptanceOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "帆板太阳吸收率单因素没有使用主对照的同一组样本时刻");
+expect(arraySolarAbsorptanceOnly.scientificStatus === "unverified" && arraySolarAbsorptanceOnly.outputMarking === "simulated", "帆板太阳吸收率对照的标记不对");
+expect(arraySolarAbsorptanceOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "帆板太阳吸收率账本不是纯瓦特或温度账");
+expect(arraySolarAbsorptanceOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j", "帆板太阳吸收率里不变的量没有按命令行列出");
+const arraySolarGeneration = arraySolarAbsorptanceOnly.ledger.find((item) => item.name === "array_generation_w");
+const arraySolarMargin = arraySolarAbsorptanceOnly.ledger.find((item) => item.name === "power_margin_w");
+const arraySolarAux = arraySolarAbsorptanceOnly.auxiliary.find((item) => item.name === "generated_power_w");
+const arraySolarBus = arraySolarAbsorptanceOnly.auxiliary.find((item) => item.name === "bus_load_w");
+expect(arraySolarGeneration?.difference.raw === "0.000000" && arraySolarGeneration.schemeA.raw === "43.728951" && arraySolarGeneration.schemeB.raw === "43.728951", "帆板太阳吸收率改变了帆板发电");
+expect(arraySolarMargin?.difference.raw === "0.000000" && arraySolarMargin.schemeA.raw === "13.728951" && arraySolarMargin.schemeB.raw === "13.728951", "帆板太阳吸收率改变了功率裕度");
+expect(arraySolarAux?.difference.raw === "0.000000" && arraySolarAux.marking === "simulated", "辅助发电被帆板太阳吸收率改动");
+expect(arraySolarBus?.difference.raw === "0.000000" && arraySolarBus.schemeA.raw === "30.000000" && arraySolarBus.marking === "simulated", "帆板太阳吸收率改动了合成后的轨道平均负载");
+expect(
+  arraySolarGeneration !== undefined && differenceText(unchangedNames(arraySolarAbsorptanceOnly.unchangedQuantities), "array_generation_w", arraySolarGeneration.difference) === "不变",
+  "差值为 0 的帆板发电没有写成不变",
+);
+const arraySolarLow = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const arraySolarHigh = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+expect(arraySolarLow?.marking === "simulated" && arraySolarLow.unit === "K" && arraySolarLow.schemeA.raw === "372.353197" && arraySolarLow.schemeB.raw === "343.032451" && arraySolarLow.difference.raw === "-29.320745", "温度低值没有出现命令行给出的差值");
+expect(arraySolarHigh?.marking === "simulated" && arraySolarHigh.unit === "K" && arraySolarHigh.schemeA.raw === "375.191071" && arraySolarHigh.schemeB.raw === "346.646199" && arraySolarHigh.difference.raw === "-28.544872", "温度高值没有出现命令行给出的差值");
+expect(arraySolarAbsorptanceOnly.eclipseEnergy.every((row) => row.difference.raw === "0.000000" && row.unit === "J" && row.marking === "simulated"), "帆板太阳吸收率改变了地影焦耳");
+const arraySolarUnchanged = unchangedNames(arraySolarAbsorptanceOnly.unchangedQuantities);
+for (const name of arraySolarUnchanged) {
+  const found = findQuantity(arraySolarAbsorptanceOnly, name);
+  expect(found !== undefined && found.difference.raw === "0.000000", `${name} 没有命令行差值 0`);
+  if (found !== undefined) {
+    expect(differenceText(arraySolarUnchanged, name, found.difference) === "不变", `${name} 应写成不变`);
+  }
+}
+expect(isListedUnchanged(arraySolarUnchanged, "temperature_envelope_low_k") === false && isListedUnchanged(arraySolarUnchanged, "temperature_envelope_high_k") === false, "有差值的温度包络被列入不变的量");
+expect(isListedUnchanged(arraySolarUnchanged, "array_generation_w") === true && isListedUnchanged(arraySolarUnchanged, "power_margin_w") === true, "差值为 0 的发电或功率裕度没有列入不变的量");
+expect(isListedUnchanged(arraySolarUnchanged, "illumination_sunlit_fraction") === false && isListedUnchanged(arraySolarUnchanged, "eclipse_duration_s") === false && isListedUnchanged(arraySolarUnchanged, "orbit_altitude_m") === false && isListedUnchanged(arraySolarUnchanged, "bus_load_w") === false, "差值为 0 的日照分数、地影时长、高度或合成负载被改写成不变");
+const arraySolarSun = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "illumination_sunlit_fraction");
+const arraySolarEclipse = arraySolarAbsorptanceOnly.rows.find((item) => item.name === "eclipse_duration_s");
+expect(
+  arraySolarSun !== undefined && arraySolarSun.difference.raw === "0.000000" && differenceText(arraySolarUnchanged, "illumination_sunlit_fraction", arraySolarSun.difference) === "0",
+  "未被点名的日照分数 0 被改写成了不变",
+);
+expect(
+  arraySolarEclipse !== undefined && arraySolarEclipse.difference.raw === "0.000000" && differenceText(arraySolarUnchanged, "eclipse_duration_s", arraySolarEclipse.difference) === "0",
+  "未被点名的地影时长 0 被改写成了不变",
+);
+const arraySolarPower = arraySolarAbsorptanceOnly.domains.find((item) => item.model === "power");
+expect(arraySolarPower?.text.includes("shared solar-array solar_absorptance does not scale electrical generation") === true, "电源适用域没有写明帆板太阳吸收率不进入发电");
+const arraySolarThermal = arraySolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
+expect(arraySolarThermal?.text.includes("array_solar_absorptance changes only the shared solar-array solar_absorptance") === true && arraySolarThermal.text.includes("does not enter electrical generation") === true && arraySolarThermal.text.includes("no view factor") === true && arraySolarThermal.text.includes("no multi-node thermal network") === true, "热适用域没有写明帆板太阳吸收率已经进入吸收残差");
+expect(arraySolarAbsorptanceOnly.notes.some((note) => note.includes("仅发电表面共同的太阳吸收率发生变化") && note.includes("不进入帆板发电")), "输出没有写明帆板太阳吸收率不进入发电");
 expect(eclipseLoadOnly.differenceClass === "single_factor" && eclipseLoadOnly.singleFactor === "assumptions.eclipse_load_w.value" && JSON.stringify(eclipseLoadOnly.changedInputs) === JSON.stringify(["assumptions.eclipse_load_w.value"]), "地影负载对照不是单因素");
 expect(eclipseLoadOnly.derivedFactor === "eclipse_load" && eclipseLoadOnly.derivedBase === "scheme-b" && eclipseLoadOnly.derivedOther === "scheme-eclipse-load" && eclipseLoadOnly.derivedSource === "canonical_bytes", "地影负载派生说明不对");
 expect(eclipseLoadOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "地影负载单因素没有使用主对照的同一组样本时刻");
@@ -566,9 +618,9 @@ expect(
 expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
 const absorptanceDomain = radiatorSolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
 expect(absorptanceDomain?.text.includes("scales that face's direct solar absorption and its albedo absorption") === true && absorptanceDomain.text.includes("does not scale Earth-infrared absorption or electrical generation") === true && absorptanceDomain.text.includes("radiator_solar_absorptance changes only radiators[0].solar_absorptance") === true && absorptanceDomain.text.includes("no view factor") === true && absorptanceDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明太阳吸收率");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素登记顺序不对");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素登记顺序不对");
 const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
-expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,array_area,array_cell_efficiency,array_packing_factor,radiator_area,radiator_emissivity,radiator_solar_absorptance", "单因素分组顺序不对");
+expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance", "单因素分组顺序不对");
 expect(FACTOR_GROUPS.map((group) => group.label).join(",") === "轨道与光照,姿态与指向,负载与蓄电池,帆板发电,热控", "单因素分组标签不对");
 expect(new Set(groupedKeys).size === groupedKeys.length && groupedKeys.length === FACTOR_VIEWS.length && FACTOR_VIEWS.every((view) => groupedKeys.includes(view.key)), "单因素分组没有覆盖全部授权因素");
 for (const view of FACTOR_VIEWS) {
