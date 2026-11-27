@@ -43,6 +43,9 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-earth-ir.json --factor earth_ir > workbench/public/fixtures/compare-earth-ir.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load > workbench/public/fixtures/compare-sunlit-load.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-solar-declination.json --factor solar_declination > workbench/public/fixtures/compare-solar-declination.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-ir-emissivity.json --factor array_ir_emissivity > workbench/public/fixtures/compare-array-ir-emissivity.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-solar-absorptance.json --factor body_solar_absorptance > workbench/public/fixtures/compare-body-solar-absorptance.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-ir-emissivity.json --factor body_ir_emissivity > workbench/public/fixtures/compare-body-ir-emissivity.txt
 go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json > workbench/public/fixtures/case-hottest.txt
 go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json > workbench/public/fixtures/case-coldest.txt
 go run ./cmd/sat apply-case --case unpowered --base configs/schemes/scheme-b.json > workbench/public/fixtures/case-unpowered.txt
@@ -55,7 +58,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十三份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -79,8 +82,11 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 地球红外 | `compare-earth-ir.txt` | `--factor earth_ir`，初态方案 A。锚点 `#factor-earth_ir` |
 | 日照负载 | `compare-sunlit-load.txt` | `--factor sunlit_load`，初态方案 B。锚点 `#factor-sunlit_load` |
 | 太阳赤纬 | `compare-solar-declination.txt` | `--factor solar_declination`，初态方案 A。锚点 `#factor-solar_declination` |
+| 帆板红外发射率 | `compare-array-ir-emissivity.txt` | `--factor array_ir_emissivity`，初态方案 A。锚点 `#factor-array_ir_emissivity`。分组在「热控」 |
+| 本体太阳吸收率 | `compare-body-solar-absorptance.txt` | `--factor body_solar_absorptance`，初态方案 A。锚点 `#factor-body_solar_absorptance`。分组在「热控」 |
+| 本体红外发射率 | `compare-body-ir-emissivity.txt` | `--factor body_ir_emissivity`，初态方案 A。锚点 `#factor-body_ir_emissivity`。分组在「热控」 |
 
-命名工况另有一节，不占上面二十个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
+命名工况另有一节，不占上面二十三个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|

@@ -1,8 +1,8 @@
 // Package thermal 计算单节点稳态温度包络。
 //
-// 这不是热有限元。散热只计辐射器的 εAσT^4，本体和帆板的红外辐射不计入。
-// 因此温度会偏高。地球红外吸收借用热发射率，并且只用朝向天底的分量。
-// 这些选择都未验证。
+// 这不是热有限元，也不是两节点。向外辐射是暴露本体面、帆板和散热面的 εAσT^4，
+// 用同一个节点温度。遮挡本体面不吸收，也不发射。帆板只用方案里已有的一面平面面积。
+// 地球红外吸收借用热发射率，并且只用朝向天底的分量。这些选择都未验证。
 package thermal
 
 import (
@@ -28,8 +28,8 @@ type Envelope struct {
 	HighPresent bool
 }
 
-// SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成辐射器平衡温度。
-// 热流不是正数，或没有辐射器发射面积时，对应温度保持缺失。
+// SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成单节点平衡温度。
+// 热流不是正数，或没有暴露面的发射面积时，对应温度保持缺失。
 func SteadyEnvelope(surfaces []geometry.Surface, est environment.Estimate, solar, albedo, earthIR, busLoad float64, pointing string) Envelope {
 	out, err := SteadyEnvelopeN(surfaces, est, solar, albedo, earthIR, busLoad, environment.SamplesPerOrbit, pointing)
 	if err != nil {
@@ -49,7 +49,7 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 	}
 	epsA := 0.0
 	for _, surface := range surfaces {
-		if surface.Role == geometry.RoleRadiator {
+		if emitsInfrared(surface) {
 			epsA += surface.Area * surface.IREmissivity
 		}
 	}
@@ -127,4 +127,19 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 		q += earthIR * surface.Area * surface.IREmissivity * nadir
 	}
 	return q, nil
+}
+
+// emitsInfrared 判断这一面是否把 εAσT^4 计入同一个节点。
+// 遮挡面已经不进入吸收，发射也跳过，避免遮挡面只排热、不吸热。
+// 帆板和散热面各只有方案里的一面平面面积，不另加背面。
+func emitsInfrared(surface geometry.Surface) bool {
+	if surface.ThermalRole == core.ThermalOccluded {
+		return false
+	}
+	switch surface.Role {
+	case geometry.RoleBody, geometry.RoleSolarArray, geometry.RoleRadiator:
+		return true
+	default:
+		return false
+	}
 }

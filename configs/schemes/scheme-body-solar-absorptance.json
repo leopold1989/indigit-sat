@@ -1,0 +1,119 @@
+{
+  "schema": "indigit-sat.scheme/v0",
+  "id": "scheme-body-solar-absorptance",
+  "name": "本体太阳吸收率对照",
+  "note": "轨道、姿态、帆板和散热面与方案 A 相同。六个本体面的 solar_absorptance 从 0.5 改为 0.2，来源仍是 assumed。六个面共享同一值。它只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，但仍不进入热账。供 compare-factor 以方案 A 为初态只改这一共同吸收率。不是视角系数，也不是两节点。",
+  "scientific_status": "unverified",
+  "output_marking": "simulated",
+  "orbit": {
+    "altitude_m": {
+      "value": 500000,
+      "unit": "m",
+      "source": "assumed"
+    },
+    "nodal_local_time_h": {
+      "value": 6,
+      "unit": "h",
+      "source": "assumed",
+      "node_kind": "ltan",
+      "note": "第一切片的节点地方时是升交点地方时 LTAN。这个小时是 assumed，不是测量。LTDN 不是本字段。"
+    }
+  },
+  "assumptions": {
+    "note": "这些数是写明的设计假设，只用来驱动未验证估算。它们不是测量，也不是从 docs/references 解出的数值。单位见数据合同，数值仍是 assumed。",
+    "attitude": "nadir_body_axes",
+    "attitude_mode": {
+      "mode": "nadir_pointing",
+      "source": "assumed",
+      "note": "假定的天底指向：本体轴与 nadir_body_axes 重合，表面法向不旋转。不是姿态控制输出，也不是六自由度状态。"
+    },
+    "array_pointing": {
+      "mode": "body_fixed",
+      "source": "assumed",
+      "note": "帆板法向保持方案里写下的本体法向，再按姿态模式写进假定的 nadir_body_axes。不是帆板驱动，也不是六自由度。"
+    },
+    "earth_radius_m": {"value": 6378137, "unit": "m", "source": "assumed"},
+    "mu_m3_s2": {"value": 3.986004418e14, "unit": "m3/s2", "source": "assumed"},
+    "j2": {"value": 0.00108263, "unit": "1", "source": "assumed"},
+    "sun_sync_period_s": {"value": 31556925.2, "unit": "s", "source": "assumed"},
+    "solar_constant_w_m2": {"value": 1361, "unit": "W/m2", "source": "assumed"},
+    "solar_declination_rad": {"value": 0, "unit": "rad", "source": "assumed"},
+    "albedo": {"value": 0.3, "unit": "1", "source": "assumed"},
+    "earth_ir_w_m2": {"value": 230, "unit": "W/m2", "source": "assumed"},
+    "sunlit_load_w": {
+      "value": 30,
+      "unit": "W",
+      "source": "assumed",
+      "note": "日照区间使用的负载，单位 W，来源 assumed。它与地影负载按已发表的 illumination_sunlit_fraction 合成轨道平均 bus_load_w。合成结果是 simulated，不是第三个独立假定输入。示例默认与 eclipse_load_w 同为 30 W，所以合成后的轨道平均负载仍是 30 W。说明不参与单因素分类。不是工作模式库，也不是负载调度器。"
+    },
+    "eclipse_load_w": {
+      "value": 30,
+      "unit": "W",
+      "source": "assumed",
+      "note": "地影区间使用的负载，单位 W，来源 assumed。地影焦耳抽取只使用这一负载，不使用日照负载。它不是瓦特端口；它只通过合成后的轨道平均 bus_load_w 影响瓦特账，电热残差也使用这一合成负载，所以温度包络可能跟着变。示例默认与 sunlit_load_w 同为 30 W，所以合成后的轨道平均负载仍是 30 W。不改这两段负载时，已有瓦特、温度和焦耳数不变。不是充电控制器，也不是多圈荷电状态。"
+    },
+    "battery": {
+      "energy_capacity_j": {"value": 54000, "unit": "J", "source": "assumed"},
+      "usable_fraction": {"value": 0.8, "unit": "1", "source": "assumed"},
+      "charge_discharge_efficiency": {"value": 1, "unit": "1", "source": "assumed"},
+      "note": "假定的蓄电池能量容量，单位 J。可用比例是一次地影允许取出的份额，来源 assumed。充放电效率 charge_discharge_efficiency 无量纲，来源 assumed，范围 (0, 1]，默认 1。此前账本没有这一项，等价于不另计损耗。它把可用能量再乘这一效率。可用比例本身不是这一效率。不是温度模型，不是佩克特定律，也不是健康状态，也不是电池 I-V 库，也不是多圈荷电状态。地影焦耳收支不加入 power_margin_w。"
+    }
+  },
+  "body": {
+    "size_m": {"x": 0.2, "y": 0.1, "z": 0.3, "unit": "m", "source": "assumed"},
+    "faces": [
+      {"name": "+X", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-X", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "+Y", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-Y", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "+Z", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "exposed", "source": "assumed"},
+      {"name": "-Z", "solar_absorptance": 0.2, "ir_emissivity": 0.8, "thermal_role": "occluded", "source": "assumed"}
+    ]
+  },
+  "solar_arrays": [
+    {
+      "name": "wing_pos_y",
+      "length_unit": "m",
+      "width_m": 0.4,
+      "height_m": 0.3,
+      "thickness_m": 0.01,
+      "normal_body": [0, 1, 0],
+      "center_body_m": [0, 0.055, 0],
+      "solar_absorptance": 0.92,
+      "ir_emissivity": 0.85,
+      "cell_efficiency": 0.3,
+      "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
+      "source": "assumed"
+    },
+    {
+      "name": "wing_neg_y",
+      "length_unit": "m",
+      "width_m": 0.4,
+      "height_m": 0.3,
+      "thickness_m": 0.01,
+      "normal_body": [0, -1, 0],
+      "center_body_m": [0, -0.055, 0],
+      "solar_absorptance": 0.92,
+      "ir_emissivity": 0.85,
+      "cell_efficiency": 0.3,
+      "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
+      "source": "assumed"
+    }
+  ],
+  "radiators": [
+    {
+      "name": "zenith_radiator",
+      "length_unit": "m",
+      "width_m": 0.5,
+      "height_m": 0.4,
+      "thickness_m": 0.008,
+      "normal_body": [0, 0, -1],
+      "center_body_m": [0, 0, -0.154],
+      "solar_absorptance": 0.2,
+      "ir_emissivity": 0.85,
+      "source": "assumed"
+    }
+  ]
+}

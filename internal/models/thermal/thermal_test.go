@@ -117,7 +117,9 @@ func TestGeneratingSurfaceSolarAbsorptanceScalesTheExistingResidual(t *testing.T
 	balance := func(alpha float64) float64 {
 		coeff := alpha*(1-0.3)*0.9 + 0.4*(1-0.9)
 		q := 30 + 1361*0.12*coeff
-		return math.Pow(q/(stefanBoltzmann*0.2*0.85), 0.25)
+		// 散热面与帆板都按已有平面面积发射。这个样本没有本体面。
+		epsA := 0.2*0.85 + 0.12*0.85
+		return math.Pow(q/(stefanBoltzmann*epsA), 0.25)
 	}
 	high, err := SteadyEnvelopeN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
@@ -165,7 +167,8 @@ func TestGeneratingSurfaceAlbedoStaysWholeFace(t *testing.T) {
 		t.Fatal("这个样本应能区分整面反照和拆分反照")
 	}
 	q := 30 + direct + albedo + earth
-	want := math.Pow(q/(stefanBoltzmann*0.2*0.85), 0.25)
+	epsA := 0.2*0.85 + 0.12*0.85
+	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
 	env, err := SteadyEnvelopeN([]geometry.Surface{array, radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
@@ -192,8 +195,9 @@ func TestLowCellAbsorptanceIsNotClampedToZero(t *testing.T) {
 		t.Fatal("这个样本应落在旧钳制区，并且新系数为正")
 	}
 	q := 30 + 1361*0.12*coeff
-	want := math.Pow(q/(stefanBoltzmann*0.2*0.85), 0.25)
-	clamped := math.Pow(30/(stefanBoltzmann*0.2*0.85), 0.25)
+	epsA := 0.2*0.85 + 0.12*0.85
+	want := math.Pow(q/(stefanBoltzmann*epsA), 0.25)
+	clamped := math.Pow(30/(stefanBoltzmann*epsA), 0.25)
 	env, err := SteadyEnvelopeN([]geometry.Surface{array, radiator}, est, 1361, 0, 0, 30, 1, core.ArrayPointingBodyFixed)
 	if err != nil {
 		t.Fatal(err)
@@ -206,9 +210,55 @@ func TestLowCellAbsorptanceIsNotClampedToZero(t *testing.T) {
 	}
 }
 
-func TestMissingRadiatorStaysMissing(t *testing.T) {
+func TestMissingEmittingAreaStaysMissing(t *testing.T) {
 	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
 	if env.LowPresent || env.HighPresent {
-		t.Fatal("没有辐射器时温度应保持缺失")
+		t.Fatal("没有发射面时温度应保持缺失")
+	}
+	occluded := SteadyEnvelope([]geometry.Surface{{
+		Name: "-Z", Role: geometry.RoleBody, Area: 0.02,
+		Normal: umath.Vec3{Z: -1}, IREmissivity: 0.8, ThermalRole: core.ThermalOccluded,
+	}}, environment.Estimate{}, 0, 0, 0, 30, core.ArrayPointingBodyFixed)
+	if occluded.LowPresent || occluded.HighPresent {
+		t.Fatal("只有遮挡本体面时温度应保持缺失")
+	}
+}
+
+func TestExposedBodyAndArrayRejectHeat(t *testing.T) {
+	// 只有负载。天顶散热面、朝 +Y 的帆板和暴露的 +Y 本体面都发射。
+	// 遮挡的 -Z 面积不进入 εA。这不是热真空试验。
+	radiator := geometry.Surface{
+		Name: "rad", Role: geometry.RoleRadiator, Area: 0.2,
+		Normal: umath.Vec3{Z: -1}, IREmissivity: 0.85, ThermalRole: core.ThermalExposed,
+	}
+	array := geometry.Surface{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 0.12,
+		Normal: umath.Vec3{Y: 1}, IREmissivity: 0.85, ThermalRole: core.ThermalExposed,
+		GeneratesPower: true,
+	}
+	body := geometry.Surface{
+		Name: "+Y", Role: geometry.RoleBody, Area: 0.06,
+		Normal: umath.Vec3{Y: 1}, SolarAbsorptance: 0.5, IREmissivity: 0.8,
+		ThermalRole: core.ThermalExposed,
+	}
+	occluded := geometry.Surface{
+		Name: "-Z", Role: geometry.RoleBody, Area: 0.02,
+		Normal: umath.Vec3{Z: -1}, IREmissivity: 0.8, ThermalRole: core.ThermalOccluded,
+	}
+	epsA := 0.2*0.85 + 0.12*0.85 + 0.06*0.8
+	want := math.Pow(30/(stefanBoltzmann*epsA), 0.25)
+	env := SteadyEnvelope([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if !env.LowPresent || math.Abs(env.LowK-want) > 1e-6 || math.Abs(env.HighK-want) > 1e-6 {
+		t.Fatalf("温度 %g %g，含本体和帆板的公式 %g", env.LowK, env.HighK, want)
+	}
+	radiatorOnly := SteadyEnvelope([]geometry.Surface{radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if !radiatorOnly.LowPresent || env.LowK >= radiatorOnly.LowK-1 {
+		t.Fatalf("加入本体和帆板发射后温度没有下降至少 1 K: %g -> %g", radiatorOnly.LowK, env.LowK)
+	}
+	// 只改遮挡面的发射率，εA 不变。
+	occluded.IREmissivity = 0.2
+	same := SteadyEnvelope([]geometry.Surface{array, body, occluded, radiator}, environment.Estimate{}, 0, 0, 230, 30, core.ArrayPointingBodyFixed)
+	if math.Abs(same.LowK-env.LowK) > 1e-9 {
+		t.Fatalf("遮挡面发射率改变了温度: %g -> %g", env.LowK, same.LowK)
 	}
 }
