@@ -83,6 +83,10 @@ type Assumptions struct {
 	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
 	SunlitLoadW         SunlitLoad    `json:"sunlit_load_w"`
 	EclipseLoadW        EclipseLoad   `json:"eclipse_load_w"`
+	// LineLossFraction 是可选的线损分数，无量纲，来源 assumed，范围 [0, 1)。
+	// 0 或 JSON 缺省表示送到母线的电功率不再另乘 (1 − 分数)。
+	// omitempty 使 0 不进入冻结身份，与缺省字段相同。
+	LineLossFraction float64 `json:"line_loss_fraction,omitempty"`
 	// RecordedBusLoadW 不是方案输入。方案 JSON 若仍写 bus_load_w，只把它留在这里，
 	// 供运行时核对与合成结果是否一致。json:"-" 使它不进入冻结身份，也不参与单因素分类。
 	RecordedBusLoadW *Quantity `json:"-"`

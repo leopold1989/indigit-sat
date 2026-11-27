@@ -737,6 +737,48 @@ func TestCompareArrayEfficiencyTemperatureCoeffFactor(t *testing.T) {
 	}
 }
 
+func TestCompareLineLossFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-line-loss.json",
+		"--factor", "line_loss",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.line_loss_fraction",
+		"changed_inputs: assumptions.line_loss_fraction",
+		"derived_factor: line_loss",
+		"derived_base: scheme-a",
+		"derived_other: scheme-line-loss",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t41.542504\t-2.186448",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t11.542504\t-2.186448",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"不是入射角",
+		"不是寿命末期",
+		"不是设计裕度",
+		"不抄讲义里的百分数",
+		"line_loss_fraction",
+		"not an incidence modifier",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
 func TestCompareArrayPackingFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

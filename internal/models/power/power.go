@@ -51,7 +51,11 @@ func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, s
 			sum += watts
 		}
 	}
-	return sum / float64(samples), nil
+	frac, err := SharedLineLossFraction(surfaces)
+	if err != nil {
+		return 0, err
+	}
+	return deliverWatts(sum/float64(samples), frac)
 }
 
 // EclipseGenerationEnergyJ 是几何地影区间上的发电能量，单位 J。
@@ -69,6 +73,10 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 	}
 	if !umath.Finite(eclipseDurationS) || eclipseDurationS < 0 {
 		return 0, fmt.Errorf("地影时长不是有限非负数")
+	}
+	frac, err := SharedLineLossFraction(surfaces)
+	if err != nil {
+		return 0, err
 	}
 	if eclipseDurationS == 0 {
 		return 0, nil
@@ -98,7 +106,7 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 	if !umath.Finite(energy) {
 		return 0, fmt.Errorf("地影发电能量不是有限数")
 	}
-	return energy, nil
+	return deliverWatts(energy, frac)
 }
 
 func validatePointing(pointing string) error {
@@ -127,7 +135,48 @@ func InstantWatts(surfaces []geometry.Surface, sun umath.Vec3, solarConstant flo
 	if !umath.Finite(sum) {
 		return 0, fmt.Errorf("样本发电不是有限数")
 	}
-	return sum, nil
+	frac, err := SharedLineLossFraction(surfaces)
+	if err != nil {
+		return 0, err
+	}
+	return deliverWatts(sum, frac)
+}
+
+// SharedLineLossFraction 读取各发电表面共同的线损分数。
+// 没有发电表面时返回 0。两翼数值不同则拒绝。0 表示不另计线损。
+func SharedLineLossFraction(surfaces []geometry.Surface) (float64, error) {
+	seen := false
+	frac := 0.0
+	for _, surface := range surfaces {
+		if !surface.GeneratesPower {
+			continue
+		}
+		if !seen {
+			frac = surface.LineLossFraction
+			seen = true
+			continue
+		}
+		if surface.LineLossFraction != frac {
+			return 0, fmt.Errorf("各发电表面的线损分数不相同")
+		}
+	}
+	if !umath.Finite(frac) || frac < 0 || frac >= 1 {
+		return 0, fmt.Errorf("线损分数超出 [0, 1)")
+	}
+	return frac, nil
+}
+
+// deliverWatts 把已经算好的电功率乘 (1 − 线损分数)。
+// 分数为 0 时原样返回，不另做一次乘法。
+func deliverWatts(watts, frac float64) (float64, error) {
+	if frac == 0 {
+		return watts, nil
+	}
+	got := watts * (1 - frac)
+	if !umath.Finite(got) {
+		return 0, fmt.Errorf("线损后的发电不是有限数")
+	}
+	return got, nil
 }
 
 // contributionW 是一块表面在一个样本上的发电。地影样本贡献 0 W。
