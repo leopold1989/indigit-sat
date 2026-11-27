@@ -17,6 +17,7 @@ export const FACTOR_VIEWS = [
   { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
   { key: "radiator_emissivity", label: "散热发射率", title: "只改散热面红外发射率" },
   { key: "radiator_solar_absorptance", label: "太阳吸收率", title: "只改散热面太阳吸收率" },
+  { key: "albedo", label: "地球反照率", title: "只改假定地球反照率" },
   { key: "sunlit_load", label: "日照负载", title: "只改日照区间负载" },
   { key: "solar_declination", label: "太阳赤纬", title: "只改假定太阳赤纬" },
 ] as const;
@@ -32,7 +33,7 @@ export const FACTOR_GROUPS = [
   { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
   { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction"] },
   { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor", "array_solar_absorptance"] },
-  { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance"] },
+  { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "albedo"] },
 ] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];
 
 export function factorView(key: FactorKey): (typeof FACTOR_VIEWS)[number] {

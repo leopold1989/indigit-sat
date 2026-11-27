@@ -37,6 +37,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load > workbench/public/fixtures/compare-eclipse-load.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-emissivity.json --factor radiator_emissivity > workbench/public/fixtures/compare-radiator-emissivity.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-radiator-solar-absorptance.json --factor radiator_solar_absorptance > workbench/public/fixtures/compare-radiator-solar-absorptance.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-albedo.json --factor albedo > workbench/public/fixtures/compare-albedo.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load > workbench/public/fixtures/compare-sunlit-load.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-solar-declination.json --factor solar_declination > workbench/public/fixtures/compare-solar-declination.txt
 go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json --out workbench/public/fixtures/imaging-access.json
@@ -48,7 +49,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面十六份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面十七份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -66,10 +67,11 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 地影负载 | `compare-eclipse-load.txt` | `--factor eclipse_load`，初态方案 B。锚点 `#factor-eclipse_load` |
 | 散热发射率 | `compare-radiator-emissivity.txt` | `--factor radiator_emissivity`，初态方案 A。锚点 `#factor-radiator_emissivity` |
 | 太阳吸收率 | `compare-radiator-solar-absorptance.txt` | `--factor radiator_solar_absorptance`，初态方案 A。锚点 `#factor-radiator_solar_absorptance` |
+| 地球反照率 | `compare-albedo.txt` | `--factor albedo`，初态方案 A。锚点 `#factor-albedo` |
 | 日照负载 | `compare-sunlit-load.txt` | `--factor sunlit_load`，初态方案 B。锚点 `#factor-sunlit_load` |
 | 太阳赤纬 | `compare-solar-declination.txt` | `--factor solar_declination`，初态方案 A。锚点 `#factor-solar_declination` |
 
-选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
+选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
 
 ## 成像过境
 
