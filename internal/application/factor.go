@@ -25,6 +25,7 @@ const (
 	FactorArrayEfficiencyTemperatureCoeff  = "array_efficiency_temperature_coeff"
 	FactorArrayPackingFactor               = "array_packing_factor"
 	FactorIAM                              = "iam"
+	FactorEOL                              = "eol"
 	FactorLineLoss                         = "line_loss"
 	FactorArraySolarAbsorptance            = "array_solar_absorptance"
 	FactorArraySubstrateSolarAbsorptance   = "array_substrate_solar_absorptance"
@@ -58,6 +59,10 @@ const IamB0Path = "assumptions.iam_b0"
 // 无量纲，来源 assumed，范围 [0, 1)。默认 0。0 不进入 JSON，也不进入冻结身份。
 const LineLossFractionPath = "assumptions.line_loss_fraction"
 
+// EOLDegradationPath 是可选寿命末期退化分数的授权路径。changed_inputs 只列出这一项。
+// 无量纲，来源 assumed，范围 [0, 1)。默认 0。0 不进入 JSON，也不进入冻结身份。
+const EOLDegradationPath = "assumptions.eol_degradation"
+
 // ArrayPackingFactorPath 是发电表面共同装填因子的授权路径。
 // 默认方案有两翼，两翼的 packing_factor 必须相同。changed_inputs 仍列出每一翼的 packing_factor。
 const ArrayPackingFactorPath = "solar_arrays.packing_factor"
@@ -86,7 +91,7 @@ const BodyIREmissivityPath = "body.faces.ir_emissivity"
 // radiator_area 与 radiator_emissivity 要求低值和高值都达到。radiator_solar_absorptance 要求低值或高值达到。
 const readableKelvin = 1
 
-// readableWatt 是 array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam 与 line_loss 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
+// readableWatt 是 array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol 与 line_loss 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
 // array_solar_absorptance 用同一瓦数，或温度端的 readableKelvin：发电、功率裕度或任一温度端有可读差才发表。
 // array_substrate_solar_absorptance 要求温度包络两端都至少 1 K；瓦特量若同时移动，绝对差也至少 1 W。
 // 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
@@ -264,6 +269,11 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 			return core.Scheme{}, err
 		}
 		derived.Assumptions.IamB0 = other.Assumptions.IamB0
+	case FactorEOL:
+		if err := eolFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.EOLDegradation = other.Assumptions.EOLDegradation
 	case FactorLineLoss:
 		if err := lineLossFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -337,7 +347,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、line_loss、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -434,6 +444,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorIAM {
 		if err := iamMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorEOL {
+		if err := eolMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -557,6 +572,8 @@ func factorPath(factor string) string {
 		return ArrayPackingFactorPath
 	case FactorIAM:
 		return IamB0Path
+	case FactorEOL:
+		return EOLDegradationPath
 	case FactorLineLoss:
 		return LineLossFractionPath
 	case FactorArraySolarAbsorptance:
@@ -1159,6 +1176,56 @@ func iamFactor(base, other core.Scheme) error {
 	}
 	if left == right {
 		return fmt.Errorf("入射角修正系数没有变化")
+	}
+	return nil
+}
+
+// eolMoved 要求轨道平均发电和功率裕度都出现至少 1 W 的绝对差。
+// 帆板温度可以随电池区残差移动。本体温度和四项地影焦耳保持不变。
+// 两侧都缺失的温度端不写成不变。
+func eolMoved(cmp Comparison) error {
+	for _, name := range []string{"array_generation_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableWatt {
+			return fmt.Errorf("寿命末期退化没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("寿命末期退化不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	if err := requireNodeStays(cmp, ledger.BodyTemperatureNames(), "寿命末期退化"); err != nil {
+		return err
+	}
+	if err := accountEnds(cmp, ledger.ArrayTemperatureNames()); err != nil {
+		return err
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
+}
+
+// eolFactor 确认 other 提供一个不同的寿命末期退化分数。
+// 无量纲，来源 assumed，范围 [0, 1)。0 是寿初。
+func eolFactor(base, other core.Scheme) error {
+	left := base.Assumptions.EOLDegradation
+	right := other.Assumptions.EOLDegradation
+	if math.IsNaN(right) || math.IsInf(right, 0) || right < 0 || right >= 1 {
+		return fmt.Errorf("寿命末期退化分数必须在 [0, 1)")
+	}
+	if left == right {
+		return fmt.Errorf("寿命末期退化分数没有变化")
 	}
 	return nil
 }

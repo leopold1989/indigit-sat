@@ -197,6 +197,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := lineLossFraction(a.LineLossFraction); err != nil {
 		return err
 	}
+	if err := eolDegradation(a.EOLDegradation); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
 }
 
@@ -395,6 +398,13 @@ func iamB0(v float64) error {
 func lineLossFraction(v float64) error {
 	if !umath.Finite(v) || v < 0 || v >= 1 {
 		return reject("assumptions.line_loss_fraction", "必须在 [0, 1)。0 表示不另计线损")
+	}
+	return nil
+}
+
+func eolDegradation(v float64) error {
+	if !umath.Finite(v) || v < 0 || v >= 1 {
+		return reject("assumptions.eol_degradation", "必须在 [0, 1)。0 表示仍用寿初电池效率")
 	}
 	return nil
 }

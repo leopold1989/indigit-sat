@@ -86,6 +86,9 @@ func OrbitAverageCorrectedN(surfaces []geometry.Surface, est environment.Estimat
 	if _, err := SharedIamB0(surfaces); err != nil {
 		return 0, err
 	}
+	if _, err := SharedEOLDegradation(surfaces); err != nil {
+		return 0, err
+	}
 	sum := 0.0
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
@@ -136,5 +139,7 @@ func contributionCorrected(surface geometry.Surface, sun umath.Vec3, solarConsta
 	if err != nil {
 		return 0, err
 	}
-	return solarConstant * surface.Area * eta * surface.PackingFactor * beam, nil
+	watts := solarConstant * surface.Area * eta * surface.PackingFactor * beam
+	// 温度公式仍是 cell_efficiency * (1 + coeff*(T-300))。寿命末期只再乘 (1 − 分数)。
+	return applyEOL(watts, surface.EOLDegradation)
 }

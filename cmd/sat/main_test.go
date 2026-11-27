@@ -826,6 +826,54 @@ func TestCompareIAMFactor(t *testing.T) {
 	}
 }
 
+func TestCompareEOLFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-eol.json",
+		"--factor", "eol",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.eol_degradation",
+		"changed_inputs: assumptions.eol_degradation",
+		"derived_factor: eol",
+		"derived_base: scheme-a",
+		"derived_other: scheme-eol",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.417083\t-1.311869",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.417083\t-1.311869",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t306.102402\t0.913525",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t306.102402\t0.913525",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"不是入射角",
+		"不是设计裕度",
+		"不是讲义里的剩余 93%",
+		"eol_degradation",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "array_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+	}
+}
+
 func TestCompareArrayPackingFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

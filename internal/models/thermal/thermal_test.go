@@ -280,6 +280,36 @@ func TestExposedBodyAndArrayRejectHeat(t *testing.T) {
 	}
 }
 
+func TestEOLRaisesCellRegionResidualOnly(t *testing.T) {
+	surface := geometry.Surface{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 2, Normal: umath.Vec3{Y: 1},
+		SolarAbsorptance: 0.92, SubstrateSolarAbsorptance: 0.4, IREmissivity: 0.85,
+		CellEfficiency: 0.3, PackingFactor: 0.9, GeneratesPower: true,
+	}
+	est := environment.Estimate{BetaRad: math.Pi / 2}
+	plain := SteadyNodes([]geometry.Surface{surface}, est, 1000, 0, 0, 0, core.ArrayPointingBodyFixed)
+	aged := surface
+	aged.EOLDegradation = 0.03
+	moved := SteadyNodes([]geometry.Surface{aged}, est, 1000, 0, 0, 0, core.ArrayPointingBodyFixed)
+	if !plain.Array.HighPresent || !moved.Array.HighPresent {
+		t.Fatal("直射残差应给出帆板温度")
+	}
+	plainCell := 0.92 * (1 - 0.3) * 0.9
+	agedCell := 0.92 * (1 - 0.3*0.97) * 0.9
+	substrate := 0.4 * (1 - 0.9)
+	want := (agedCell + substrate) / (plainCell + substrate)
+	ratio := math.Pow(moved.Array.HighK/plain.Array.HighK, 4)
+	if math.Abs(ratio-want) > 1e-9 {
+		t.Fatalf("直射残差比 %g，期望 %g", ratio, want)
+	}
+	if moved.Array.HighK <= plain.Array.HighK {
+		t.Fatal("有效效率下降后帆板温度没有上升")
+	}
+	if plain.Body.LowPresent || moved.Body.LowPresent {
+		t.Fatal("帆板直射不应进入本体节点")
+	}
+}
+
 func TestIAMScalesGeneratingDirectResidualOnly(t *testing.T) {
 	surface := geometry.Surface{
 		Name: "wing", Role: geometry.RoleSolarArray, Area: 2, Normal: umath.Vec3{Y: 1},
