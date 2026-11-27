@@ -26,6 +26,9 @@ const (
 	// 0 是常效率。-0.006 是假定的圆整上界，用来挡住 -0.01 这一档，不是数据表，也不是已接受的科学输入。
 	EfficiencyTemperatureCoeffMinPerK = -0.006
 	EfficiencyTemperatureCoeffMaxPerK = 0
+	// IamB0Max 是可选入射角修正系数的假定上界，无量纲。
+	// 0 使修正恒为 1。5 是假定的圆整上界，用来挡住更大的系数，不是盖板测量，也不是已接受的科学输入。
+	IamB0Max = 5
 )
 
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
@@ -83,6 +86,10 @@ type Assumptions struct {
 	EarthIRWM2          Quantity      `json:"earth_ir_w_m2"`
 	SunlitLoadW         SunlitLoad    `json:"sunlit_load_w"`
 	EclipseLoadW        EclipseLoad   `json:"eclipse_load_w"`
+	// IamB0 是可选的入射角修正系数，无量纲，来源 assumed，范围 [0, IamB0Max]。
+	// 0 或 JSON 缺省表示在已有入射余弦之外不再乘修正。
+	// omitempty 使 0 不进入冻结身份，与缺省字段相同。
+	IamB0 float64 `json:"iam_b0,omitempty"`
 	// LineLossFraction 是可选的线损分数，无量纲，来源 assumed，范围 [0, 1)。
 	// 0 或 JSON 缺省表示送到母线的电功率不再另乘 (1 − 分数)。
 	// omitempty 使 0 不进入冻结身份，与缺省字段相同。

@@ -3743,6 +3743,158 @@ func TestArrayEfficiencyTemperatureCoeffChangesGenerationOnly(t *testing.T) {
 	}
 }
 
+func TestIAMScalesBeamAndArrayTemperature(t *testing.T) {
+	base, hash := load(t, "../../configs/schemes/scheme-a.json")
+	canonical, err := core.Canonical(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(canonical), "iam_b0") {
+		t.Fatal("默认 0 进入了冻结身份")
+	}
+	identity, _, err := core.Identity(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("方案 A 冻结身份变了: %s", identity)
+	}
+	explicit := base
+	explicit.Assumptions.IamB0 = 0
+	same, _, err := core.Identity(explicit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same != identity {
+		t.Fatal("写明的 0 与缺省字段不是同一个冻结身份")
+	}
+	other, _ := load(t, "../../configs/schemes/scheme-iam.json")
+	if other.Assumptions.IamB0 != 3 || base.Assumptions.IamB0 != 0 || other.Assumptions.LineLossFraction != 0 {
+		t.Fatalf("入射角修正 %g %g，线损 %g", base.Assumptions.IamB0, other.Assumptions.IamB0, other.Assumptions.LineLossFraction)
+	}
+	tooSteep := other
+	tooSteep.Assumptions.IamB0 = core.IamB0Max + 1
+	if _, err := DeriveSingleFactor(base, tooSteep, FactorIAM); err == nil {
+		t.Fatal("超出范围的入射角修正系数应被拒绝")
+	}
+	negative := other
+	negative.Assumptions.IamB0 = -0.1
+	if _, err := DeriveSingleFactor(base, negative, FactorIAM); err == nil {
+		t.Fatal("负的入射角修正系数应被拒绝")
+	}
+	sameValue := base
+	if _, err := DeriveSingleFactor(base, sameValue, FactorIAM); err == nil {
+		t.Fatal("入射角修正系数没有变化却被接受")
+	}
+	derived, err := DeriveSingleFactor(base, other, FactorIAM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if derived.Assumptions.IamB0 != 3 {
+		t.Fatalf("派生系数 %g", derived.Assumptions.IamB0)
+	}
+	baseResult, err := Run(base, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedHash, _, err := core.Identity(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derivedResult, err := Run(derived, derivedHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmp, err := CompareDerived(base, other, derived, baseResult, derivedResult, FactorIAM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmp.Class != ClassSingleFactor || cmp.SingleFactor != IamB0Path || !slices.Equal(cmp.Changed, []string{IamB0Path}) {
+		t.Fatalf("分类 %s %s %v", cmp.Class, cmp.SingleFactor, cmp.Changed)
+	}
+	gen := mustLedgerTerm(t, cmp, "array_generation_w")
+	margin := mustLedgerTerm(t, cmp, "power_margin_w")
+	if cell(true, gen.A) != "43.728951" || cell(true, gen.B) != "42.626605" || cell(true, gen.Diff) != "-1.102346" {
+		t.Fatalf("发电 %s %s %s", cell(true, gen.A), cell(true, gen.B), cell(true, gen.Diff))
+	}
+	if cell(true, margin.A) != "13.728951" || cell(true, margin.B) != "12.626605" || cell(true, margin.Diff) != "-1.102346" {
+		t.Fatalf("裕度 %s %s %s", cell(true, margin.A), cell(true, margin.B), cell(true, margin.Diff))
+	}
+	for _, name := range []string{"body_temperature_envelope_low_k", "body_temperature_envelope_high_k"} {
+		row := mustLedgerTerm(t, cmp, name)
+		if cell(true, row.Diff) != "0.000000" || !slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s 差值 %s", name, cell(true, row.Diff))
+		}
+	}
+	for _, name := range []string{"array_temperature_envelope_low_k", "array_temperature_envelope_high_k"} {
+		row := mustLedgerTerm(t, cmp, name)
+		if cell(true, row.A) != "305.188877" || cell(true, row.B) != "303.247076" || cell(true, row.Diff) != "-1.941801" || slices.Contains(cmp.UnchangedQuantities, name) {
+			t.Fatalf("%s %s %s %s", name, cell(true, row.A), cell(true, row.B), cell(true, row.Diff))
+		}
+	}
+	for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, banned) {
+			t.Fatalf("%s 被写成不变", banned)
+		}
+	}
+	restored := derived
+	restored.Assumptions.IamB0 = 0
+	restoredHash, _, err := core.Identity(restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredResult, err := Run(restored, restoredHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mustRow(t, restoredResult.Auxiliary, "generated_power_w") != mustRow(t, baseResult.Auxiliary, "generated_power_w") {
+		t.Fatal("关闭入射角修正后没有回到原发电")
+	}
+
+	schemeB, hashB := load(t, "../../configs/schemes/scheme-b.json")
+	derivedB, err := DeriveSingleFactor(schemeB, other, FactorIAM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseB, err := Run(schemeB, hashB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashDerivedB, _, err := core.Identity(derivedB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resultB, err := Run(derivedB, hashDerivedB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmpB, err := CompareDerived(schemeB, other, derivedB, baseB, resultB, FactorIAM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	genB := mustLedgerTerm(t, cmpB, "array_generation_w")
+	marginB := mustLedgerTerm(t, cmpB, "power_margin_w")
+	if cell(true, genB.A) != "10.774676" || cell(true, genB.B) != "0.000000" || cell(true, genB.Diff) != "-10.774676" {
+		t.Fatalf("方案 B 发电 %s %s %s", cell(true, genB.A), cell(true, genB.B), cell(true, genB.Diff))
+	}
+	if cell(true, marginB.A) != "-19.225324" || cell(true, marginB.B) != "-30.000000" || cell(true, marginB.Diff) != "-10.774676" {
+		t.Fatalf("方案 B 裕度 %s %s %s", cell(true, marginB.A), cell(true, marginB.B), cell(true, marginB.Diff))
+	}
+	arrayLow := mustLedgerTerm(t, cmpB, "array_temperature_envelope_low_k")
+	arrayHigh := mustLedgerTerm(t, cmpB, "array_temperature_envelope_high_k")
+	if arrayLow.APresent || arrayLow.BPresent || slices.Contains(cmpB.UnchangedQuantities, "array_temperature_envelope_low_k") {
+		t.Fatal("方案 B 两侧都缺失的帆板低温被写成不变或 0 K")
+	}
+	if !arrayHigh.APresent || arrayHigh.BPresent || cell(true, arrayHigh.A) != "239.983356" || slices.Contains(cmpB.UnchangedQuantities, "array_temperature_envelope_high_k") {
+		t.Fatalf("方案 B 帆板高温 %s present %v %v", cell(true, arrayHigh.A), arrayHigh.APresent, arrayHigh.BPresent)
+	}
+	for _, name := range []string{"body_temperature_envelope_low_k", "body_temperature_envelope_high_k"} {
+		if !slices.Contains(cmpB.UnchangedQuantities, name) {
+			t.Fatalf("方案 B %s 没有保持", name)
+		}
+	}
+}
+
 func mustLedgerTerm(t *testing.T, cmp Comparison, name string) LedgerRow {
 	t.Helper()
 	for _, row := range cmp.Ledger {

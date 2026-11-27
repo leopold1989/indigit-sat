@@ -17,6 +17,7 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
 	"github.com/leopold1989/indigit-sat/internal/models/geometry"
+	"github.com/leopold1989/indigit-sat/internal/models/power"
 )
 
 // stefanBoltzmann 是 CODATA 2018 的常用值，单位 W/(m²K⁴)。
@@ -148,6 +149,9 @@ func balance(epsA, minQ, maxQ float64) Envelope {
 }
 
 func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, float64, error) {
+	if _, err := power.SharedIamB0(surfaces); err != nil {
+		return 0, 0, err
+	}
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
 	bodyQ := busLoad
@@ -175,9 +179,18 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 				// 电池区 α_sc*(1-η)*F_p，基板区 α_k*(1-F_p)。
 				// 发电模型仍是 η*F_p*入射，不乘 α_sc，所以这里不是功率账瓦特的补数。
 				// 反照仍用整面 α_sc，不拆分，也不乘 (1-η)。
+				// 入射角修正乘在与发电相同的直射余弦上。系数为 0 时不另乘。
 				cell := surface.SolarAbsorptance * (1 - surface.CellEfficiency) * surface.PackingFactor
 				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
-				absorbed += solar * surface.Area * (cell + substrate) * cos
+				beam := cos
+				if cos > 0 && surface.IamB0 != 0 {
+					scale, err := power.IncidenceScale(cos, surface.IamB0)
+					if err != nil {
+						return 0, 0, err
+					}
+					beam = cos * scale
+				}
+				absorbed += solar * surface.Area * (cell + substrate) * beam
 			} else {
 				absorbed += solar * surface.Area * surface.SolarAbsorptance * cos
 			}

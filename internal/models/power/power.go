@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
@@ -34,6 +35,9 @@ func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, s
 	}
 	if samples < 1 {
 		return 0, fmt.Errorf("样本数必须为正")
+	}
+	if _, err := SharedIamB0(surfaces); err != nil {
+		return 0, err
 	}
 	sum := 0.0
 	for i := 0; i < samples; i++ {
@@ -73,6 +77,9 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 	}
 	if !umath.Finite(eclipseDurationS) || eclipseDurationS < 0 {
 		return 0, fmt.Errorf("地影时长不是有限非负数")
+	}
+	if _, err := SharedIamB0(surfaces); err != nil {
+		return 0, err
 	}
 	frac, err := SharedLineLossFraction(surfaces)
 	if err != nil {
@@ -124,6 +131,9 @@ func InstantWatts(surfaces []geometry.Surface, sun umath.Vec3, solarConstant flo
 	if !inEclipse && (!sun.Finite() || math.Abs(sun.Len()-1) > 1e-6) {
 		return 0, fmt.Errorf("太阳方向不是单位向量")
 	}
+	if _, err := SharedIamB0(surfaces); err != nil {
+		return 0, err
+	}
 	sum := 0.0
 	for _, surface := range surfaces {
 		watts, err := contributionW(surface, sun, solarConstant, pointing, inEclipse)
@@ -166,6 +176,71 @@ func SharedLineLossFraction(surfaces []geometry.Surface) (float64, error) {
 	return frac, nil
 }
 
+// SharedIamB0 读取各发电表面共同的入射角修正系数。
+// 没有发电表面时返回 0。两翼数值不同则拒绝。0 表示在入射余弦之外不再乘修正。
+func SharedIamB0(surfaces []geometry.Surface) (float64, error) {
+	seen := false
+	b0 := 0.0
+	for _, surface := range surfaces {
+		if !surface.GeneratesPower {
+			continue
+		}
+		if !seen {
+			b0 = surface.IamB0
+			seen = true
+			continue
+		}
+		if surface.IamB0 != b0 {
+			return 0, fmt.Errorf("各发电表面的入射角修正系数不相同")
+		}
+	}
+	if !umath.Finite(b0) || b0 < 0 || b0 > core.IamB0Max {
+		return 0, fmt.Errorf("入射角修正系数超出 [0, 5]")
+	}
+	return b0, nil
+}
+
+// IncidenceScale 是正入射余弦上的附加修正。
+// b0 为 0 时返回 1，调用方继续使用原来的余弦，不再另做一次乘法。
+// 非零时修正等于 1 - b0*(1/cos - 1)。式子为负时取 0，不把负透过率写进功率。
+// 这是假定的单参数形式，不是盖板测量，也不是已接受的科学输入。
+func IncidenceScale(cos, b0 float64) (float64, error) {
+	if b0 == 0 {
+		return 1, nil
+	}
+	if !umath.Finite(cos) || cos <= 0 {
+		return 0, fmt.Errorf("入射角修正要求正的入射余弦")
+	}
+	if !umath.Finite(b0) || b0 < 0 || b0 > core.IamB0Max {
+		return 0, fmt.Errorf("入射角修正系数超出 [0, 5]")
+	}
+	iam := 1 - b0*(1/cos-1)
+	if !umath.Finite(iam) {
+		return 0, fmt.Errorf("入射角修正不是有限数")
+	}
+	if iam < 0 {
+		return 0, nil
+	}
+	return iam, nil
+}
+
+// directBeam 把已经为正的入射余弦乘上附加修正。
+// 系数为 0 时原样返回余弦，不另做一次乘法。
+func directBeam(cos, b0 float64) (float64, error) {
+	if b0 == 0 {
+		return cos, nil
+	}
+	scale, err := IncidenceScale(cos, b0)
+	if err != nil {
+		return 0, err
+	}
+	got := cos * scale
+	if !umath.Finite(got) {
+		return 0, fmt.Errorf("入射角修正后的直射因子不是有限数")
+	}
+	return got, nil
+}
+
 // deliverWatts 把已经算好的电功率乘 (1 − 线损分数)。
 // 分数为 0 时原样返回，不另做一次乘法。
 func deliverWatts(watts, frac float64) (float64, error) {
@@ -192,5 +267,9 @@ func contributionW(surface geometry.Surface, sun umath.Vec3, solarConstant float
 	if cos <= 0 {
 		return 0, nil
 	}
-	return solarConstant * surface.Area * surface.CellEfficiency * surface.PackingFactor * cos, nil
+	beam, err := directBeam(cos, surface.IamB0)
+	if err != nil {
+		return 0, err
+	}
+	return solarConstant * surface.Area * surface.CellEfficiency * surface.PackingFactor * beam, nil
 }

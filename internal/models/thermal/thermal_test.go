@@ -279,3 +279,43 @@ func TestExposedBodyAndArrayRejectHeat(t *testing.T) {
 		t.Fatalf("遮挡面发射率改变了本体温度: %g -> %g", nodes.Body.LowK, same.Body.LowK)
 	}
 }
+
+func TestIAMScalesGeneratingDirectResidualOnly(t *testing.T) {
+	surface := geometry.Surface{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 2, Normal: umath.Vec3{Y: 1},
+		SolarAbsorptance: 0.7, IREmissivity: 0.85, CellEfficiency: 0.3, PackingFactor: 0.8, GeneratesPower: true,
+	}
+	est := environment.Estimate{BetaRad: math.Asin(0.8)}
+	plain := SteadyNodes([]geometry.Surface{surface}, est, 1000, 0, 0, 0, core.ArrayPointingBodyFixed)
+	scaled := surface
+	scaled.IamB0 = 0.5
+	moved := SteadyNodes([]geometry.Surface{scaled}, est, 1000, 0, 0, 0, core.ArrayPointingBodyFixed)
+	iam := 1 - 0.5*(1/0.8-1)
+	if !plain.Array.LowPresent || !moved.Array.LowPresent {
+		t.Fatal("直射残差应给出帆板温度")
+	}
+	ratio := math.Pow(moved.Array.LowK/plain.Array.LowK, 4)
+	if math.Abs(ratio-iam) > 1e-9 {
+		t.Fatalf("直射残差缩放 %g，期望修正 %g", ratio, iam)
+	}
+	if plain.Body.LowPresent || moved.Body.LowPresent {
+		t.Fatal("帆板直射不应进入本体节点")
+	}
+	face := geometry.Surface{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 1, Normal: umath.Vec3{Y: 0.6, Z: 0.8},
+		SolarAbsorptance: 1, CellEfficiency: 0.3, PackingFactor: 1, GeneratesPower: true,
+	}
+	dimmed := face
+	dimmed.IamB0 = 3
+	_, plainQ, err := heatAt([]geometry.Surface{face}, environment.Estimate{}, 0, 1000, 0.2, 0, 0, core.ArrayPointingBodyFixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, movedQ, err := heatAt([]geometry.Surface{dimmed}, environment.Estimate{}, 0, 1000, 0.2, 0, 0, core.ArrayPointingBodyFixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plainQ == 0 || math.Abs(movedQ-plainQ) > 1e-9 {
+		t.Fatalf("直射余弦为 0 时反照被入射角修正改写: %g -> %g", plainQ, movedQ)
+	}
+}

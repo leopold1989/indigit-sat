@@ -188,6 +188,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == IamB0Path {
+		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == LineLossFractionPath {
 		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -518,7 +524,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == BatteryChargeDischargeEfficiencyPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath || path == AlbedoPath || path == EarthIRPath || path == LineLossFractionPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == BatteryChargeDischargeEfficiencyPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath || path == AlbedoPath || path == EarthIRPath || path == IamB0Path || path == LineLossFractionPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -561,6 +567,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅发电表面共同的电池效率发生变化，各翼效率相同。这一效率进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是温度相关效率，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayEfficiencyTemperatureCoeffPath:
 		notes = append(notes, "仅发电表面共同的效率温度系数发生变化，各翼数值相同。默认 0 仍是常效率，不读取温度。非零时发电使用 η = cell_efficiency × (1 + coeff × (T_array − 300 K))。这条线性关系是靠近 300 K 的一阶形式，不是飞行预测。T_array 是常效率残差下该 ψ 的帆板节点温度，不是本体节点温度。参考温度 300 K 和示例系数 -0.005 1/K 都是假定圆整值，不是数据表温度，也不是已接受的科学输入。-0.005 1/K 是偏陡的假定灵敏度，不是 30% 这一类电池的估计。直射残差仍用常效率，不把修正后的效率写回热账，也不再解一次温度。这是一次电修正，不是耦合迭代，也不是电池 I-V 库，也不是 DET 电压模型。离 300 K 大约 60 K 的结果只是线性外推，不确定度大，不是可靠的冷况增益。Gomez-San-Juan 等 IEEE TAES 2020 只作为流程边界：只随温度变化的效率对应固定最优电压；DET 还依赖蓄电池电压，需要 I-V 模型，本切片不建。文献数字不是输入。有数且差值为 0 的温度端列入不变的量。两侧都缺失的温度端不写成不变，也不写成 0 K。四项地影焦耳差值为 0。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。成像访问样本仍用常效率。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == IamB0Path:
+		notes = append(notes, "仅可选入射角修正系数发生变化，其余物理输入相同。0 表示在已有入射余弦之外不再乘修正，发电与缺省相同。非零时，余弦为正的样本上修正等于 1 - iam_b0 * (1/cos - 1)；式子为负时取 0。它不替换余弦。同一修正乘在发电和帆板直射热残差已经使用的那一项直射上，所以帆板节点温度可以跟着变。反照、地球红外、本体面和散热面不乘这一修正。线损仍只缩放已经算出的电功率，不写回残差。效率温度系数的公式、范围和既有适用文字不改，修正仍不写回残差。地影样本仍是 0 W，所以地影焦耳不随它改变。差值为 0 的本体温度端和四项地影焦耳列在 unchanged_quantities。有差值的帆板温度端留在对照表。两侧都缺失的温度端不写成不变，也不写成 0 K。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是寿命末期退化，也不是设计裕度，也不是电池 I-V 库，也不是光学光线追踪。正入射时修正为 1，所以 sun_facing 的日照样本不因这一系数改变。NASA MSFC 立方星电源讲义只作为流程说明：入射角写在寿命末期、线损那一组和设计裕度之前。本因素只取入射角修正，不抄讲义里的百分数，也不取寿命末期或设计裕度。示例系数是假定圆整值，不是盖板测量，也不是已接受的科学输入。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == LineLossFractionPath:
 		notes = append(notes, "仅可选线损分数发生变化，其余物理输入相同。0 表示不另计线损，发电与缺省相同。非零时送到母线的电功率等于电池效率、装填因子、入射余弦和可选温度修正已经算出的电功率再乘 (1 − line_loss_fraction)。这一分数不写回直射热残差，温度包络不随它改变。地影样本仍是 0 W，所以地影焦耳不随它改变。差值为 0 的温度端和四项地影焦耳列在 unchanged_quantities。两侧都缺失的温度端不写成不变，也不写成 0 K。发电和功率裕度要出现至少 1 W 的差才发表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是入射角，也不是寿命末期退化，也不是设计裕度，也不是 MPPT，也不是二极管压降，也不是线束电阻网络。NASA MSFC 立方星电源讲义只作为流程说明：线损写在入射角和寿命末期之后、设计裕度之前的一组里，并与 MPPT 和二极管合在一起。本因素只取线损这一项，不抄讲义里的百分数。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayPackingFactorPath:
