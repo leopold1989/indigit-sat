@@ -97,7 +97,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 工具链
 
-开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。拉取请求和对 `main` 的推送由 [.github/workflows/engineering.yml](../.github/workflows/engineering.yml) 运行 `go test ./...`，以及工作台的 `npm ci`、`tsc`、`eslint`、`check-fixtures`。这是工程检查。工作流通过不表示科学验收，也不开始阶段 F。见议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19)。
+开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。工程检查在本地或 Agent 环境运行：根目录 `go test ./...`，以及工作台的 `npm ci`、`tsc`、`eslint`、`check-fixtures`。这是工程检查，不是科学验收，也不开始阶段 F。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned；此前由 PR #20 合入的 GitHub Actions 工作流已删除（[#80](https://github.com/leopold1989/indigit-sat/issues/80)）。不把 Actions 当作合并门。
 
 ### 任务记录
 
@@ -115,7 +115,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 几何与显示：参数化为权威，glTF 加 Three.js 显示 | [#11](https://github.com/leopold1989/indigit-sat/issues/11) | 几何路线，SAT-REQ-004、008 | 文档写明分层。第一切片不引入 FreeCAD 或 Blender。冻结配置可复现几何并导出网格 |
 | 阶段 D：多子系统组合与能量账本 | [#15](https://github.com/leopold1989/indigit-sat/issues/15) | 阶段 D，SAT-REQ-002、003、004、005 | 能量/功率账本、适用域、一轨采样与时间细化、失败原子性。不是科学验收，不因此关闭议题 |
 | 后续切片：第一姿态方案参数 | [#17](https://github.com/leopold1989/indigit-sat/issues/17) | SAT-REQ-005、008 | 冻结姿态模式词，并让它进入能量账本。不是六自由度，不是姿态控制，不开阶段 F。写进文档不等于议题关闭 |
-| 工程检查：为 Go 测试与工作台检查加上 GitHub Actions | [#19](https://github.com/leopold1989/indigit-sat/issues/19) | SAT-REQ-004 | 拉取请求和 `main` 上运行 `go test ./...` 与工作台 `tsc`、`eslint`、`check-fixtures`。不是科学验收，不开阶段 F。写进文档不等于议题关闭 |
+| 工程检查：为 Go 测试与工作台检查加上 GitHub Actions | [#19](https://github.com/leopold1989/indigit-sat/issues/19) | SAT-REQ-004 | not_planned。本地或 Agent 环境运行 `go test ./...` 与工作台 `tsc`、`eslint`、`check-fixtures`。不是科学验收，不开阶段 F。工作流已删除，见 [#80](https://github.com/leopold1989/indigit-sat/issues/80) |
 | 后续切片：帆板指向作为能量账本的方案参数 | [#21](https://github.com/leopold1989/indigit-sat/issues/21) | SAT-REQ-005、008 | 冻结帆板指向词 `body_fixed` 与 `sun_facing`，并让它进入能量账本。同一初态只改这一项。不是六自由度，不是帆板驱动，不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：地影蓄电池能量携带作为可对照方案参数 | [#23](https://github.com/leopold1989/indigit-sat/issues/23) | SAT-REQ-005、008 | 冻结蓄电池能量容量和可用比例。地影焦耳收支写在瓦特账本旁边，不加入 `power_margin_w`。同一初态只改容量。不是充电控制器，不开阶段 F。写进文档不等于议题关闭 |
 | 后续切片：散热器面积作为温度包络的方案参数 | [#25](https://github.com/leopold1989/indigit-sat/issues/25) | SAT-REQ-005、008 | 授权几何尺寸是 `radiators[0].width_m`，单位 m。面积是该宽度乘以保持不变的高度。温度包络因此变化。发电、功率裕度和地影焦耳不变化。散热面在本体节点。不开阶段 F。写进文档不等于议题关闭 |
