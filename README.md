@@ -84,4 +84,4 @@ npm run dev
 
 `npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。
 
-拉取请求和对 `main` 的推送运行同一组工程检查，工作流是 [.github/workflows/engineering.yml](.github/workflows/engineering.yml)。根目录执行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。工作流通过只说明这些命令跑过。它不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。见议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19)。写进本节不等于议题关闭。
+工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。
