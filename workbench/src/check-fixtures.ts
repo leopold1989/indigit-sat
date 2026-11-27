@@ -19,6 +19,7 @@ import {
 } from "./labels.ts";
 import {
   differenceText,
+  FACTOR_GROUPS,
   FACTOR_VIEWS,
   findQuantity,
   isListedUnchanged,
@@ -565,7 +566,11 @@ expect(
 expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
 const absorptanceDomain = radiatorSolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
 expect(absorptanceDomain?.text.includes("scales that face's direct solar absorption and its albedo absorption") === true && absorptanceDomain.text.includes("does not scale Earth-infrared absorption or electrical generation") === true && absorptanceDomain.text.includes("radiator_solar_absorptance changes only radiators[0].solar_absorptance") === true && absorptanceDomain.text.includes("no view factor") === true && absorptanceDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明太阳吸收率");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素的显示顺序不对");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素登记顺序不对");
+const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
+expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,array_area,array_cell_efficiency,array_packing_factor,radiator_area,radiator_emissivity,radiator_solar_absorptance", "单因素分组顺序不对");
+expect(FACTOR_GROUPS.map((group) => group.label).join(",") === "轨道与光照,姿态与指向,负载与蓄电池,帆板发电,热控", "单因素分组标签不对");
+expect(new Set(groupedKeys).size === groupedKeys.length && groupedKeys.length === FACTOR_VIEWS.length && FACTOR_VIEWS.every((view) => groupedKeys.includes(view.key)), "单因素分组没有覆盖全部授权因素");
 for (const view of FACTOR_VIEWS) {
   expect(fixture.factors[view.key] !== undefined, `夹具缺少 ${view.key}`);
 }

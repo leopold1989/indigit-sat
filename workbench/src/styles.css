@@ -39,7 +39,7 @@ body.sat.light {
 
 button, input, select, a { font: inherit; }
 
-button, .side-nav a {
+button, .side-nav a, .factor-nav a {
   cursor: pointer;
   color: inherit;
   background: transparent;
@@ -53,7 +53,7 @@ button, .side-nav a {
   align-items: center;
 }
 
-button:hover, .side-nav a:hover { background: var(--soft); }
+button:hover, .side-nav a:hover, .factor-nav a:hover { background: var(--soft); }
 
 .skip {
   position: absolute;
@@ -161,7 +161,10 @@ h3 { font-size: 16px; }
 .heading p, .info { margin-top: 8px; }
 
 .side-nav, .side-group { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
-.side-nav a { justify-content: flex-start; }
+.side-nav a, .factor-nav a { justify-content: flex-start; }
+.factor-nav { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.factor-nav-group { display: flex; flex-direction: column; gap: 8px; }
+.factor-nav-label { color: var(--muted); font-size: 12px; font-weight: 700; }
 
 .scheme-card + .scheme-card { margin-top: 12px; }
 .scheme-name { margin-top: 4px; font-weight: 700; }
@@ -213,11 +216,26 @@ h3 { font-size: 16px; }
 .sheet { margin-top: 16px; }
 .domain-text { overflow-wrap: anywhere; min-width: 18rem; }
 .factor-nav-title { margin-top: 16px; }
+.factor-groups { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
+.factor-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.factor-group-label {
+  flex: 0 0 auto;
+  min-width: 6.5rem;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
 .factor-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0 4px;
+  margin: 0;
+  flex: 1 1 auto;
 }
 .factor-tabs button[aria-selected="true"] {
   background: var(--accent);

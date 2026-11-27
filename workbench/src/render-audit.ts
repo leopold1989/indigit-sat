@@ -2,10 +2,11 @@ import { h } from "./dom.ts";
 import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, signLabel, verdictLabel } from "./labels.ts";
 import {
   differenceText,
-  FACTOR_VIEWS,
+  FACTOR_GROUPS,
   factorKeyFromHash,
   factorPanelId,
   factorTabId,
+  factorView,
   isFactorKey,
   isListedUnchanged,
   listedUnchanged,
@@ -100,24 +101,52 @@ export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   ];
 }
 
+/** 把选中按钮所在分组留在粘性顶栏下面。不滚动面板本身，避免按钮被顶出视口。 */
+export function revealFactorControl(key: FactorKey): void {
+  const tab = document.getElementById(factorTabId(key));
+  if (!(tab instanceof HTMLElement)) return;
+  const header = document.querySelector("header.top");
+  const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+  const group = tab.closest(".factor-group");
+  const target = group instanceof HTMLElement ? group : tab;
+  target.style.scrollMarginTop = `${Math.ceil(headerBottom + 12)}px`;
+  target.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
 export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
-  const tabs = FACTOR_VIEWS.map((view) => {
-    const tab = h("button", {
-      className: "factor-tab",
-      text: view.label,
-      attrs: {
-        type: "button",
-        role: "tab",
-        id: factorTabId(view.key),
-        "aria-controls": factorPanelId(view.key),
-        "aria-selected": "false",
-        tabindex: "-1",
-      },
+  const groups: HTMLButtonElement[][] = [];
+  const groupNodes: HTMLElement[] = [];
+  for (const group of FACTOR_GROUPS) {
+    const groupTabs = group.keys.map((key) => {
+      const view = factorView(key);
+      const tab = h("button", {
+        className: "factor-tab",
+        text: view.label,
+        attrs: {
+          type: "button",
+          role: "tab",
+          id: factorTabId(view.key),
+          "aria-controls": factorPanelId(view.key),
+          "aria-selected": "false",
+          tabindex: "-1",
+        },
+      });
+      tab.dataset.factor = view.key;
+      return tab;
     });
-    tab.dataset.factor = view.key;
-    return tab;
-  });
-  const panels = FACTOR_VIEWS.map((view) => {
+    groups.push(groupTabs);
+    const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": group.label } }, groupTabs);
+    tablist.addEventListener("keydown", (event) => {
+      moveWithinGroup(event, groupTabs);
+    });
+    groupNodes.push(h("div", { className: "factor-group" }, [
+      h("p", { className: "factor-group-label", text: group.label }),
+      tablist,
+    ]));
+  }
+  const tabs = groups.flat();
+  const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => {
+    const view = factorView(key);
     const panel = factorPanel(view.title, factors[view.key]);
     panel.id = factorPanelId(view.key);
     panel.dataset.factor = view.key;
@@ -126,14 +155,16 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
     panel.tabIndex = 0;
     panel.hidden = true;
     return panel;
-  });
-  const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": "授权单因素" } }, tabs);
+  }));
 
   const select = (key: FactorKey): void => {
-    for (const tab of tabs) {
-      const on = tab.dataset.factor === key;
-      tab.setAttribute("aria-selected", on ? "true" : "false");
-      tab.tabIndex = on ? 0 : -1;
+    for (const groupTabs of groups) {
+      const selectedInGroup = groupTabs.some((tab) => tab.dataset.factor === key);
+      for (const [index, tab] of groupTabs.entries()) {
+        const on = tab.dataset.factor === key;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on || (!selectedInGroup && index === 0) ? 0 : -1;
+      }
     }
     for (const panel of panels) {
       panel.hidden = panel.dataset.factor !== key;
@@ -145,7 +176,7 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
     if (key === undefined) return;
     select(key);
     if (!scroll) return;
-    document.getElementById(factorPanelId(key))?.scrollIntoView({ block: "start" });
+    revealFactorControl(key);
   };
 
   for (const tab of tabs) {
@@ -161,34 +192,12 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
     });
   }
 
-  tablist.addEventListener("keydown", (event) => {
-    const current = FACTOR_VIEWS.findIndex((view) => view.key === tabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.dataset.factor);
-    const last = FACTOR_VIEWS.length - 1;
-    let next: number;
-    if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % FACTOR_VIEWS.length;
-    else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + FACTOR_VIEWS.length) % FACTOR_VIEWS.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = last;
-    else return;
-    event.preventDefault();
-    const view = FACTOR_VIEWS[next];
-    const tab = tabs[next];
-    if (view === undefined || tab === undefined) return;
-    location.hash = factorPanelId(view.key);
-    tab.focus();
-  });
-
   window.addEventListener("hashchange", () => {
     showFromHash(location.hash, true);
   });
 
   const initial = factorKeyFromHash(location.hash);
   select(initial ?? "altitude");
-  if (initial !== undefined) {
-    requestAnimationFrame(() => {
-      document.getElementById(factorPanelId(initial))?.scrollIntoView({ block: "start" });
-    });
-  }
 
   return h("section", { className: "panel", attrs: { id: "factors" } }, [
     h("div", { className: "heading" }, [
@@ -196,13 +205,30 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
         h("p", {
-          text: "一次显示一项授权因素。用下面的按钮，或左侧「单因素夹具」，切换十四份已经生成的 compare-factor 夹具。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把宽度乘高度，不把电池效率乘进发电，不把装填因子乘进发电，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把赤纬写进 β，也不重算发电、地影焦耳或温度。",
+          text: "十四份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项授权因素。用本组按钮，或左侧「单因素夹具」，切换已经生成的 compare-factor 夹具。成像过境仍是独立演示。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把宽度乘高度，不把电池效率乘进发电，不把装填因子乘进发电，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把赤纬写进 β，也不重算发电、地影焦耳或温度。",
         }),
       ]),
     ]),
-    tablist,
+    h("div", { className: "factor-groups" }, groupNodes),
     ...panels,
   ]);
+}
+
+function moveWithinGroup(event: KeyboardEvent, groupTabs: readonly HTMLButtonElement[]): void {
+  const current = groupTabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+  const last = groupTabs.length - 1;
+  let next: number;
+  if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % groupTabs.length;
+  else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + groupTabs.length) % groupTabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = last;
+  else return;
+  event.preventDefault();
+  const tab = groupTabs[next];
+  const key = tab?.dataset.factor;
+  if (tab === undefined || !isFactorKey(key)) return;
+  location.hash = `#${factorPanelId(key)}`;
+  tab.focus();
 }
 
 function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
