@@ -38,6 +38,44 @@ func TestLineLossScalesDeliveredAverage(t *testing.T) {
 	}
 }
 
+func TestIncidenceScaleIsIdentityAtZeroAndAtNormal(t *testing.T) {
+	scale, err := IncidenceScale(0.4, 0)
+	if err != nil || scale != 1 {
+		t.Fatalf("系数为 0 时修正 = %g %v", scale, err)
+	}
+	normal, err := IncidenceScale(1, 3)
+	if err != nil || normal != 1 {
+		t.Fatalf("正入射修正 = %g %v", normal, err)
+	}
+	got, err := IncidenceScale(0.8, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 1 - 0.5*(1/0.8-1)
+	if got != want {
+		t.Fatalf("修正 = %g，期望 %g", got, want)
+	}
+	clamped, err := IncidenceScale(0.5, 3)
+	if err != nil || clamped != 0 {
+		t.Fatalf("负的式子应取 0，得到 %g %v", clamped, err)
+	}
+	base := []geometry.Surface{{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 1,
+		Normal: umath.Vec3{Y: 1}, CellEfficiency: 1, PackingFactor: 1, GeneratesPower: true,
+	}}
+	off := OrbitAverageWatts(base, environment.Estimate{BetaRad: math.Pi / 2}, 1000, core.ArrayPointingBodyFixed)
+	on := []geometry.Surface{base[0]}
+	on[0].IamB0 = 3
+	if OrbitAverageWatts(on, environment.Estimate{BetaRad: math.Pi / 2}, 1000, core.ArrayPointingBodyFixed) != off {
+		t.Fatal("正入射时非零系数改变了纯余弦路径")
+	}
+	unequal := []geometry.Surface{on[0], on[0]}
+	unequal[1].IamB0 = 1
+	if _, err := OrbitAverageWattsN(unequal, environment.Estimate{}, 1000, 4, core.ArrayPointingBodyFixed); err == nil {
+		t.Fatal("两翼入射角修正系数不同却被接受")
+	}
+}
+
 func TestOrbitAverageMatchesCosineIntegral(t *testing.T) {
 	// β=0 时，天顶法向的正余弦在全轨道上的平均是 1/π。这只检验采样，不是发电测量。
 	surfaces := []geometry.Surface{{

@@ -29,6 +29,7 @@ type Surface struct {
 	ThermalRole                    string
 	CellEfficiency                 float64
 	EfficiencyTemperatureCoeffPerK float64
+	IamB0                          float64
 	LineLossFraction               float64
 	PackingFactor                  float64
 	SubstrateSolarAbsorptance      float64
@@ -94,6 +95,7 @@ func Build(s core.Scheme) (Model, error) {
 		mesh.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.CellEfficiency = array.CellEfficiency
 		surface.EfficiencyTemperatureCoeffPerK = array.EfficiencyTemperatureCoeffPerK
+		surface.IamB0 = s.Assumptions.IamB0
 		surface.LineLossFraction = s.Assumptions.LineLossFraction
 		surface.PackingFactor = array.PackingFactor
 		surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance

@@ -83,6 +83,9 @@ func OrbitAverageCorrectedN(surfaces []geometry.Surface, est environment.Estimat
 	if coeff == 0 {
 		return 0, fmt.Errorf("常效率路径不读取帆板温度")
 	}
+	if _, err := SharedIamB0(surfaces); err != nil {
+		return 0, err
+	}
 	sum := 0.0
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
@@ -122,6 +125,10 @@ func contributionCorrected(surface geometry.Surface, sun umath.Vec3, solarConsta
 	if cos <= 0 {
 		return 0, nil
 	}
+	beam, err := directBeam(cos, surface.IamB0)
+	if err != nil {
+		return 0, err
+	}
 	if surface.EfficiencyTemperatureCoeffPerK != coeff {
 		return 0, fmt.Errorf("发电表面的效率温度系数与共同值不一致")
 	}
@@ -129,5 +136,5 @@ func contributionCorrected(surface geometry.Surface, sun umath.Vec3, solarConsta
 	if err != nil {
 		return 0, err
 	}
-	return solarConstant * surface.Area * eta * surface.PackingFactor * cos, nil
+	return solarConstant * surface.Area * eta * surface.PackingFactor * beam, nil
 }

@@ -191,6 +191,9 @@ func validateAssumptions(a Assumptions) error {
 	if err := validateIntervalLoad("assumptions.eclipse_load_w", a.EclipseLoadW.Value, a.EclipseLoadW.Unit, a.EclipseLoadW.Source, a.EclipseLoadW.Note); err != nil {
 		return err
 	}
+	if err := iamB0(a.IamB0); err != nil {
+		return err
+	}
 	if err := lineLossFraction(a.LineLossFraction); err != nil {
 		return err
 	}
@@ -378,6 +381,13 @@ func requireToken(path, value string) error {
 func unitInterval(path string, v float64) error {
 	if !umath.Finite(v) || v < 0 || v > 1 {
 		return reject(path, "必须在 [0, 1]")
+	}
+	return nil
+}
+
+func iamB0(v float64) error {
+	if !umath.Finite(v) || v < 0 || v > IamB0Max {
+		return reject("assumptions.iam_b0", "必须在 [0, 5]。0 表示不再乘入射角修正")
 	}
 	return nil
 }
