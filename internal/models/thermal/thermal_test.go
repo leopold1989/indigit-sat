@@ -98,6 +98,56 @@ func TestEmissivityEntersRejectionAndEarthInfrared(t *testing.T) {
 	}
 }
 
+func TestGeneratingSurfaceSolarAbsorptanceScalesTheExistingResidual(t *testing.T) {
+	// β = π/2 时太阳一直沿 +Y，没有地影。帆板法向 +Y，天底分量为 0，反照为 0。
+	// 天顶散热面的太阳余弦和天底分量都是 0，不吸收外热流。
+	// 热流应等于负载加上已经存在的吸收减电转换残差。这不是新的热项。
+	est := environment.Estimate{BetaRad: math.Pi / 2}
+	radiator := geometry.Surface{
+		Name: "rad", Role: geometry.RoleRadiator, Area: 0.2,
+		Normal: umath.Vec3{Z: -1}, SolarAbsorptance: 0.2, IREmissivity: 0.85,
+	}
+	array := func(alpha float64) geometry.Surface {
+		return geometry.Surface{
+			Name: "wing", Role: geometry.RoleSolarArray, Area: 0.12,
+			Normal: umath.Vec3{Y: 1}, SolarAbsorptance: alpha, IREmissivity: 0.85,
+			CellEfficiency: 0.3, PackingFactor: 0.9, GeneratesPower: true,
+		}
+	}
+	balance := func(alpha float64) float64 {
+		absorbed := 1361 * 0.12 * alpha
+		electric := 1361 * 0.12 * 0.3 * 0.9
+		residual := absorbed - electric
+		if residual < 0 {
+			residual = 0
+		}
+		q := 30 + residual
+		return math.Pow(q/(stefanBoltzmann*0.2*0.85), 0.25)
+	}
+	high, err := SteadyEnvelopeN([]geometry.Surface{array(0.92), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	low, err := SteadyEnvelopeN([]geometry.Surface{array(0.6), radiator}, est, 1361, 0.3, 230, 30, 1, core.ArrayPointingBodyFixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHigh := balance(0.92)
+	wantLow := balance(0.6)
+	if !high.LowPresent || !low.LowPresent || high.ClampedArrayHeat || low.ClampedArrayHeat {
+		t.Fatalf("吸收率 0.92 与 0.6 都应给出未钳制的温度: %+v %+v", high, low)
+	}
+	if math.Abs(high.LowK-wantHigh) > 1e-6 || math.Abs(high.HighK-wantHigh) > 1e-6 {
+		t.Fatalf("0.92 的温度 %g %g，残差公式 %g", high.LowK, high.HighK, wantHigh)
+	}
+	if math.Abs(low.LowK-wantLow) > 1e-6 || math.Abs(low.HighK-wantLow) > 1e-6 {
+		t.Fatalf("0.6 的温度 %g %g，残差公式 %g", low.LowK, low.HighK, wantLow)
+	}
+	if high.LowK-low.LowK < 1 {
+		t.Fatalf("降低帆板太阳吸收率没有让温度下降至少 1 K: %g -> %g", high.LowK, low.LowK)
+	}
+}
+
 func TestMissingRadiatorStaysMissing(t *testing.T) {
 	env := SteadyEnvelope(nil, environment.Estimate{}, 1361, 0.3, 230, 30, core.ArrayPointingBodyFixed)
 	if env.LowPresent || env.HighPresent {

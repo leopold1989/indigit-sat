@@ -131,3 +131,20 @@ func TestEclipseGenerationEnergyStaysZero(t *testing.T) {
 		t.Fatal("空样本不应给出地影发电能量")
 	}
 }
+
+func TestSolarAbsorptanceDoesNotChangeGeneration(t *testing.T) {
+	base := geometry.Surface{
+		Name: "wing", Role: geometry.RoleSolarArray, Area: 0.12,
+		Normal: umath.Vec3{Y: 1}, SolarAbsorptance: 0.92,
+		CellEfficiency: 0.3, PackingFactor: 0.9, GeneratesPower: true,
+	}
+	other := base
+	other.SolarAbsorptance = 0.6
+	est := environment.Estimate{BetaRad: math.Pi / 2}
+	left := OrbitAverageWatts([]geometry.Surface{base}, est, 1361, core.ArrayPointingBodyFixed)
+	right := OrbitAverageWatts([]geometry.Surface{other}, est, 1361, core.ArrayPointingBodyFixed)
+	want := 1361 * 0.12 * 0.3 * 0.9
+	if math.Abs(left-want) > 1e-6 || left != right {
+		t.Fatalf("发电 = %g %g，公式值 %g。太阳吸收率不应进入发电", left, right, want)
+	}
+}

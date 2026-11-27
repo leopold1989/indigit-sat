@@ -180,6 +180,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == ArraySolarAbsorptancePath {
+		unchanged, err = unchangedArraySolarAbsorptanceQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == EclipseLoadPath {
 		unchanged, err = unchangedEclipseLoadQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -267,7 +273,30 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 	if sharedArrayPackingFactorChange(a, b, changed) {
 		return ClassSingleFactor, ArrayPackingFactorPath
 	}
+	if sharedArraySolarAbsorptanceChange(a, b, changed) {
+		return ClassSingleFactor, ArraySolarAbsorptancePath
+	}
 	return ClassScheme, ""
+}
+
+// sharedArraySolarAbsorptanceChange 把各翼相同的 solar_absorptance 当成一个授权参数。
+// 只改其中一翼，或两翼吸收率变得不同，都不是这一因素。
+func sharedArraySolarAbsorptanceChange(a, b core.Scheme, changed []string) bool {
+	n := len(a.SolarArrays)
+	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arraySolarAbsorptancePaths(n)) {
+		return false
+	}
+	baseAbsorptance := a.SolarArrays[0].SolarAbsorptance
+	otherAbsorptance := b.SolarArrays[0].SolarAbsorptance
+	if baseAbsorptance == otherAbsorptance {
+		return false
+	}
+	for i := range a.SolarArrays {
+		if a.SolarArrays[i].SolarAbsorptance != baseAbsorptance || b.SolarArrays[i].SolarAbsorptance != otherAbsorptance {
+			return false
+		}
+	}
+	return true
 }
 
 // sharedArrayPackingFactorChange 把各翼相同的 packing_factor 当成一个授权参数。
@@ -369,6 +398,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅发电表面共同的电池效率发生变化，各翼效率相同。这一效率进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。装填因子、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是温度相关效率，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArrayPackingFactorPath:
 		notes = append(notes, "仅发电表面共同的装填因子发生变化，各翼装填因子相同。这一装填因子进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是遮挡模型，也不是电池曲线库。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == ArraySolarAbsorptancePath:
+		notes = append(notes, "仅发电表面共同的太阳吸收率发生变化，各翼吸收率相同。这一吸收率已经缩放这些帆板面吸收的太阳直射和反照，从而改变电转换之后的热残差；吸收低于电转换时残差记 0。它不进入帆板发电。电池效率、装填因子、红外发射率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是多节点热网络，也不是涂覆库。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
 		notes = append(notes, "仅地影区间负载发生变化，其余物理输入相同。地影负载抽取等于 assumptions.eclipse_load_w 乘几何地影时长，所以 eclipse_load_energy_j 与 eclipse_energy_margin_j 出现差值。这些焦耳数不进入 power_margin_w，也不使用日照负载。地影负载不是瓦特端口；它通过合成后的轨道平均 bus_load_w 改变 power_margin_w，温度包络也可能因此改变。array_generation_w 不随这一负载改变。差值为 0 的量列在 unchanged_quantities，不是变化；有差值的瓦特和温度留在对照表里。这不是充电控制器，也不是多圈荷电状态。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == SunlitLoadPath:
@@ -570,6 +601,33 @@ func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []
 		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
 		if !ok {
 			return nil, fmt.Errorf("缺少发电、地影焦耳或温度包络 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
+}
+
+// unchangedArraySolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 不在这张候选名单里，即使差值为 0 也不改写成不变。
+func unchangedArraySolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+		"eclipse_energy_margin_j",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
 		}
 		if diff == 0 {
 			unchanged = append(unchanged, name)
