@@ -129,6 +129,7 @@ const ltanText = readFileSync(join(fixtures, "compare-ltan.txt"), "utf8");
 const attitudeText = readFileSync(join(fixtures, "compare-attitude.txt"), "utf8");
 const arrayPointingText = readFileSync(join(fixtures, "compare-array-pointing.txt"), "utf8");
 const batteryText = readFileSync(join(fixtures, "compare-battery.txt"), "utf8");
+const batteryUsableFractionText = readFileSync(join(fixtures, "compare-battery-usable-fraction.txt"), "utf8");
 const radiatorText = readFileSync(join(fixtures, "compare-radiator.txt"), "utf8");
 const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "utf8");
 const arrayCellEfficiencyText = readFileSync(join(fixtures, "compare-array-cell-efficiency.txt"), "utf8");
@@ -144,6 +145,7 @@ const ltanOnly = parseCompare(ltanText);
 const attitudeOnly = parseCompare(attitudeText);
 const arrayPointingOnly = parseCompare(arrayPointingText);
 const batteryOnly = parseCompare(batteryText);
+const batteryUsableFractionOnly = parseCompare(batteryUsableFractionText);
 const radiatorOnly = parseCompare(radiatorText);
 const arrayAreaOnly = parseCompare(arrayAreaText);
 const arrayCellEfficiencyOnly = parseCompare(arrayCellEfficiencyText);
@@ -157,6 +159,7 @@ expect(fixture.factors.ltan.cli_text === ltanText && JSON.stringify(fixture.fact
 expect(fixture.factors.attitude.cli_text === attitudeText && JSON.stringify(fixture.factors.attitude.compare) === JSON.stringify(attitudeOnly), "姿态单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_pointing.cli_text === arrayPointingText && JSON.stringify(fixture.factors.array_pointing.compare) === JSON.stringify(arrayPointingOnly), "帆板指向单因素夹具与命令行文本不一致");
 expect(fixture.factors.battery_capacity.cli_text === batteryText && JSON.stringify(fixture.factors.battery_capacity.compare) === JSON.stringify(batteryOnly), "蓄电池单因素夹具与命令行文本不一致");
+expect(fixture.factors.battery_usable_fraction.cli_text === batteryUsableFractionText && JSON.stringify(fixture.factors.battery_usable_fraction.compare) === JSON.stringify(batteryUsableFractionOnly), "可用比例单因素夹具与命令行文本不一致");
 expect(fixture.factors.radiator_area.cli_text === radiatorText && JSON.stringify(fixture.factors.radiator_area.compare) === JSON.stringify(radiatorOnly), "散热面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_area.cli_text === arrayAreaText && JSON.stringify(fixture.factors.array_area.compare) === JSON.stringify(arrayAreaOnly), "帆板面积单因素夹具与命令行文本不一致");
 expect(fixture.factors.array_cell_efficiency.cli_text === arrayCellEfficiencyText && JSON.stringify(fixture.factors.array_cell_efficiency.compare) === JSON.stringify(arrayCellEfficiencyOnly), "电池效率单因素夹具与命令行文本不一致");
@@ -245,6 +248,39 @@ expect(batteryOnly.eclipseVerdictA === "deficit" && batteryOnly.eclipseVerdictB 
 expect(batteryOnly.eclipseEnergy.every((row) => row.unit === "J" && row.role === "eclipse_joule" && row.sign === "not_in_power_total" && row.marking === "simulated"), "蓄电池地影焦耳合同不对");
 const batteryDomain = batteryOnly.domains.find((item) => item.model === "battery");
 expect(batteryDomain?.text.includes("not added to power_margin_w") === true && batteryDomain.text.includes("eclipse samples to 0 W") === true, "蓄电池适用域没有写明焦耳不进瓦特合计");
+expect(batteryUsableFractionOnly.differenceClass === "single_factor" && batteryUsableFractionOnly.singleFactor === "assumptions.battery.usable_fraction.value" && JSON.stringify(batteryUsableFractionOnly.changedInputs) === JSON.stringify(["assumptions.battery.usable_fraction.value"]), "可用比例对照不是单因素");
+expect(batteryUsableFractionOnly.derivedFactor === "battery_usable_fraction" && batteryUsableFractionOnly.derivedBase === "scheme-b" && batteryUsableFractionOnly.derivedOther === "scheme-battery-usable-fraction" && batteryUsableFractionOnly.derivedSource === "canonical_bytes", "可用比例派生说明不对");
+expect(batteryUsableFractionOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "可用比例单因素没有使用主对照的同一组样本时刻");
+expect(batteryUsableFractionOnly.scientificStatus === "unverified" && batteryUsableFractionOnly.outputMarking === "simulated", "可用比例对照的标记不对");
+expect(batteryUsableFractionOnly.ledger.every((row) => row.marking === "simulated" && row.unit !== "J"), "可用比例账本不是纯瓦特账");
+expect(batteryUsableFractionOnly.unchangedQuantities === "array_generation_w generated_power_w power_margin_w temperature_envelope_low_k temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j", "可用比例里不变的量没有按命令行列出");
+const usableFractionGeneration = batteryUsableFractionOnly.ledger.find((item) => item.name === "array_generation_w");
+const usableFractionMargin = batteryUsableFractionOnly.ledger.find((item) => item.name === "power_margin_w");
+const usableFractionLow = batteryUsableFractionOnly.rows.find((item) => item.name === "temperature_envelope_low_k");
+const usableFractionHigh = batteryUsableFractionOnly.rows.find((item) => item.name === "temperature_envelope_high_k");
+const usableFractionLoad = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_load_energy_j");
+const usableFractionGen = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_generation_energy_j");
+const usableFractionUsable = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "battery_usable_energy_j");
+const usableFractionEnergyMargin = batteryUsableFractionOnly.eclipseEnergy.find((item) => item.name === "eclipse_energy_margin_j");
+expect(usableFractionGeneration?.schemeA.raw === "10.774676" && usableFractionGeneration.schemeB.raw === "10.774676" && usableFractionGeneration.difference.raw === "0.000000", "可用比例改变了发电");
+expect(usableFractionMargin?.schemeA.raw === "-19.225324" && usableFractionMargin.schemeB.raw === "-19.225324" && usableFractionMargin.difference.raw === "0.000000", "可用比例改变了功率裕度");
+expect(usableFractionLow?.schemeA.raw === "243.124013" && usableFractionLow.difference.raw === "0.000000" && usableFractionLow.marking === "simulated", "可用比例改变了温度低值");
+expect(usableFractionHigh?.schemeA.raw === "351.586066" && usableFractionHigh.difference.raw === "0.000000" && usableFractionHigh.marking === "simulated", "可用比例改变了温度高值");
+expect(usableFractionLoad?.schemeA.raw === "61877.410238" && usableFractionLoad.difference.raw === "0.000000" && usableFractionGen?.schemeA.raw === "0.000000" && usableFractionGen.difference.raw === "0.000000", "可用比例改变了地影抽取或发电");
+expect(usableFractionUsable?.schemeA.raw === "43200.000000" && usableFractionUsable.schemeB.raw === "27000.000000" && usableFractionUsable.difference.raw === "-16200.000000" && usableFractionUsable.marking === "simulated", "可用能量没有出现命令行给出的差值");
+expect(usableFractionEnergyMargin?.schemeA.raw === "-18677.410238" && usableFractionEnergyMargin.schemeB.raw === "-34877.410238" && usableFractionEnergyMargin.difference.raw === "-16200.000000" && usableFractionEnergyMargin.marking === "simulated", "地影能量余量没有出现命令行给出的差值");
+expect(batteryUsableFractionOnly.eclipseVerdictA === "deficit" && batteryUsableFractionOnly.eclipseVerdictB === "deficit", "可用比例对照的地影结论不对");
+const usableFractionUnchanged = unchangedNames(batteryUsableFractionOnly.unchangedQuantities);
+for (const name of ["illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"]) {
+  expect(isListedUnchanged(usableFractionUnchanged, name) === false, `${name} 差值为 0 时也不改写成不变`);
+}
+expect(
+  usableFractionUsable !== undefined && differenceText(usableFractionUnchanged, "battery_usable_energy_j", usableFractionUsable.difference) === "-16200",
+  "可用能量的差值被写成了不变",
+);
+expect(batteryUsableFractionOnly.notes.some((note) => note.includes("仅蓄电池可用比例发生变化") && note.includes("不是充放电效率")), "输出没有写明可用比例只进入可用能量");
+const usableFractionDomain = batteryUsableFractionOnly.domains.find((item) => item.model === "battery");
+expect(usableFractionDomain?.text.includes("battery_usable_fraction changes only assumptions.battery.usable_fraction.value") === true && usableFractionDomain.text.includes("does not enter the watt ledger or the temperature envelope") === true, "蓄电池适用域没有写明可用比例已经进入可用能量");
 expect(radiatorOnly.differenceClass === "single_factor" && radiatorOnly.singleFactor === "radiators[0].width_m" && JSON.stringify(radiatorOnly.changedInputs) === JSON.stringify(["radiators[0].width_m"]), "散热面积对照不是单因素");
 expect(radiatorOnly.derivedFactor === "radiator_area" && radiatorOnly.derivedBase === "scheme-a" && radiatorOnly.derivedOther === "scheme-radiator" && radiatorOnly.derivedSource === "canonical_bytes", "散热面积派生说明不对");
 expect(radiatorOnly.sampleTimesSha256 === parsed.sampleTimesSha256, "散热面积单因素没有使用主对照的同一组样本时刻");
@@ -618,9 +654,9 @@ expect(
 expect(radiatorSolarAbsorptanceOnly.notes.some((note) => note.includes("只缩放该散热面的太阳直射吸收和反照吸收") && note.includes("不进入帆板发电")), "输出没有写明太阳吸收率只缩放该面的太阳吸收");
 const absorptanceDomain = radiatorSolarAbsorptanceOnly.domains.find((item) => item.model === "thermal");
 expect(absorptanceDomain?.text.includes("scales that face's direct solar absorption and its albedo absorption") === true && absorptanceDomain.text.includes("does not scale Earth-infrared absorption or electrical generation") === true && absorptanceDomain.text.includes("radiator_solar_absorptance changes only radiators[0].solar_absorptance") === true && absorptanceDomain.text.includes("no view factor") === true && absorptanceDomain.text.includes("no multi-node thermal network") === true, "热适用域没有写明太阳吸收率");
-expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,radiator_area,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素登记顺序不对");
+expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,radiator_area,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,sunlit_load,solar_declination", "授权因素登记顺序不对");
 const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
-expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance", "单因素分组顺序不对");
+expect(groupedKeys.join(",") === "altitude,ltan,solar_declination,attitude,array_pointing,sunlit_load,eclipse_load,battery_capacity,battery_usable_fraction,array_area,array_cell_efficiency,array_packing_factor,array_solar_absorptance,radiator_area,radiator_emissivity,radiator_solar_absorptance", "单因素分组顺序不对");
 expect(FACTOR_GROUPS.map((group) => group.label).join(",") === "轨道与光照,姿态与指向,负载与蓄电池,帆板发电,热控", "单因素分组标签不对");
 expect(new Set(groupedKeys).size === groupedKeys.length && groupedKeys.length === FACTOR_VIEWS.length && FACTOR_VIEWS.every((view) => groupedKeys.includes(view.key)), "单因素分组没有覆盖全部授权因素");
 for (const view of FACTOR_VIEWS) {
