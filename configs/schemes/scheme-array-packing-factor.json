@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-array-packing-factor",
   "name": "帆板装填因子对照",
-  "note": "轨道、姿态模式、帆板指向、蓄电池、帆板尺寸和电池效率与方案 A 相同。两翼 wing_pos_y 与 wing_neg_y 的 packing_factor 都改为 0.7，无量纲，两翼装填因子相同。方案 A 的装填因子是 0.9。cell_efficiency、solar_absorptance、宽度、高度、厚度、法向和帆板指向保持不变。供 compare-factor 以方案 A 为初态只改这一共同装填因子。来源仍是 assumed。这不是遮挡模型，也不是电池曲线库。",
+  "note": "轨道、姿态模式、帆板指向、蓄电池、帆板尺寸和电池效率与方案 A 相同。两翼 wing_pos_y 与 wing_neg_y 的 packing_factor 都改为 0.7，无量纲，两翼装填因子相同。方案 A 的装填因子是 0.9。cell_efficiency、solar_absorptance、substrate_solar_absorptance、宽度、高度、厚度、法向和帆板指向保持不变。供 compare-factor 以方案 A 为初态只改这一共同装填因子。来源仍是 assumed。这不是遮挡模型，也不是电池曲线库。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
@@ -83,6 +83,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.7,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     },
     {
@@ -97,6 +98,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.7,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     }
   ],

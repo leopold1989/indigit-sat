@@ -7,7 +7,7 @@
       "output_marking": "simulated",
       "geometry_authority": "parametric_scheme",
       "scheme_id": "scheme-a",
-      "frozen_identity": "sha256:c715ef64ba71b45d95f49fd9a03db71567cddd2152c678afa9cdd1af6379c42c",
+      "frozen_identity": "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
       "units": "m",
       "position_encoding": "float32",
       "body_frame": "+X along-track assumed, +Y orbit normal assumed, +Z nadir assumed",
@@ -38,7 +38,7 @@
         "output_marking": "simulated",
         "geometry_authority": "parametric_scheme",
         "scheme_id": "scheme-a",
-        "frozen_identity": "sha256:c715ef64ba71b45d95f49fd9a03db71567cddd2152c678afa9cdd1af6379c42c",
+        "frozen_identity": "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
         "units": "m",
         "position_encoding": "float32",
         "body_frame": "+X along-track assumed, +Y orbit normal assumed, +Z nadir assumed",
@@ -186,6 +186,7 @@
             "ir_emissivity": 0.85,
             "cell_efficiency": 0.3,
             "packing_factor": 0.9,
+            "substrate_solar_absorptance": 0.4,
             "scientific_status": "unverified",
             "output_marking": "simulated"
           }
@@ -217,6 +218,7 @@
             "ir_emissivity": 0.85,
             "cell_efficiency": 0.3,
             "packing_factor": 0.9,
+            "substrate_solar_absorptance": 0.4,
             "scientific_status": "unverified",
             "output_marking": "simulated"
           }

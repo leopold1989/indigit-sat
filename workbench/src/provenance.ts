@@ -326,6 +326,7 @@ function panelText(value: Record<string, unknown>, solar: boolean): string {
   if (solar) {
     parts.push(`cell_efficiency ${numberText(value.cell_efficiency)}`);
     parts.push(`packing_factor ${numberText(value.packing_factor)}`);
+    parts.push(`substrate_solar_absorptance ${numberText(value.substrate_solar_absorptance)}`);
   }
   return parts.join("，");
 }

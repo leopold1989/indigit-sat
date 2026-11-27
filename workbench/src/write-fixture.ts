@@ -22,6 +22,7 @@ const arrayAreaText = readFileSync(join(fixtures, "compare-array-area.txt"), "ut
 const arrayCellEfficiencyText = readFileSync(join(fixtures, "compare-array-cell-efficiency.txt"), "utf8");
 const arrayPackingFactorText = readFileSync(join(fixtures, "compare-array-packing-factor.txt"), "utf8");
 const arraySolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-solar-absorptance.txt"), "utf8");
+const arraySubstrateSolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-substrate-solar-absorptance.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
 const radiatorEmissivityText = readFileSync(join(fixtures, "compare-radiator-emissivity.txt"), "utf8");
 const radiatorSolarAbsorptanceText = readFileSync(join(fixtures, "compare-radiator-solar-absorptance.txt"), "utf8");
@@ -65,6 +66,7 @@ const fixture: DisplayFixture = {
     array_cell_efficiency: { cli_text: arrayCellEfficiencyText, compare: parseCompare(arrayCellEfficiencyText) },
     array_packing_factor: { cli_text: arrayPackingFactorText, compare: parseCompare(arrayPackingFactorText) },
     array_solar_absorptance: { cli_text: arraySolarAbsorptanceText, compare: parseCompare(arraySolarAbsorptanceText) },
+    array_substrate_solar_absorptance: { cli_text: arraySubstrateSolarAbsorptanceText, compare: parseCompare(arraySubstrateSolarAbsorptanceText) },
     eclipse_load: { cli_text: eclipseLoadText, compare: parseCompare(eclipseLoadText) },
     radiator_emissivity: { cli_text: radiatorEmissivityText, compare: parseCompare(radiatorEmissivityText) },
     radiator_solar_absorptance: { cli_text: radiatorSolarAbsorptanceText, compare: parseCompare(radiatorSolarAbsorptanceText) },

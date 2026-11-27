@@ -2,7 +2,7 @@
   "schema": "indigit-sat.scheme/v0",
   "id": "scheme-array-solar-absorptance",
   "name": "帆板太阳吸收率对照",
-  "note": "轨道、姿态模式、帆板指向、蓄电池、帆板尺寸、电池效率和装填因子与方案 A 相同。两翼 wing_pos_y 与 wing_neg_y 的 solar_absorptance 都改为 0.6，无量纲，两翼吸收率相同。方案 A 的太阳吸收率是 0.92。cell_efficiency、packing_factor、红外发射率、宽度、高度、厚度、法向和帆板指向保持不变。供 compare-factor 以方案 A 为初态只改这一共同太阳吸收率。来源仍是 assumed。这一吸收率已经进入帆板面的太阳吸收和电转换残差，不进入发电。这不是视角系数，也不是多节点热网络。",
+  "note": "轨道、姿态模式、帆板指向、蓄电池、帆板尺寸、电池效率和装填因子与方案 A 相同。两翼 wing_pos_y 与 wing_neg_y 的 solar_absorptance 都改为 0.6，无量纲，两翼吸收率相同。方案 A 的太阳吸收率是 0.92。cell_efficiency、packing_factor、substrate_solar_absorptance、红外发射率、宽度、高度、厚度、法向和帆板指向保持不变。供 compare-factor 以方案 A 为初态只改这一共同太阳吸收率。来源仍是 assumed。这一吸收率是直射残差里电池区的 α_sc，也仍缩放未拆分的整面反照，不进入发电。这不是视角系数，也不是多节点热网络。",
   "scientific_status": "unverified",
   "output_marking": "simulated",
   "orbit": {
@@ -83,6 +83,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     },
     {
@@ -97,6 +98,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     }
   ],

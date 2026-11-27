@@ -83,6 +83,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     },
     {
@@ -97,6 +98,7 @@
       "ir_emissivity": 0.85,
       "cell_efficiency": 0.3,
       "packing_factor": 0.9,
+      "substrate_solar_absorptance": 0.4,
       "source": "assumed"
     }
   ],

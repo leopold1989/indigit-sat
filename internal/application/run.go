@@ -223,9 +223,6 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if !env.LowPresent || !env.HighPresent {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
-	if env.ClampedArrayHeat {
-		notes = append(notes, "有帆板的电功率超过其太阳吸收，热残差已按 0 处理。")
-	}
 	return Result{
 		SchemeID:          s.ID,
 		FrozenIdentity:    identity,

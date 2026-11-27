@@ -15,6 +15,7 @@ export const FACTOR_VIEWS = [
   { key: "array_cell_efficiency", label: "电池效率", title: "只改帆板共同电池效率" },
   { key: "array_packing_factor", label: "装填因子", title: "只改帆板共同装填因子" },
   { key: "array_solar_absorptance", label: "帆板太阳吸收率", title: "只改帆板共同太阳吸收率" },
+  { key: "array_substrate_solar_absorptance", label: "基板太阳吸收率", title: "只改帆板共同基板太阳吸收率" },
   { key: "eclipse_load", label: "地影负载", title: "只改地影区间负载" },
   { key: "radiator_emissivity", label: "散热发射率", title: "只改散热面红外发射率" },
   { key: "radiator_solar_absorptance", label: "太阳吸收率", title: "只改散热面太阳吸收率" },
@@ -34,7 +35,7 @@ export const FACTOR_GROUPS = [
   { label: "轨道与光照", keys: ["altitude", "ltan", "solar_declination"] },
   { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
   { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction", "battery_charge_discharge_efficiency"] },
-  { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor", "array_solar_absorptance"] },
+  { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor", "array_solar_absorptance", "array_substrate_solar_absorptance"] },
   { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "albedo", "earth_ir"] },
 ] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];
 

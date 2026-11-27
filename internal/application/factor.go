@@ -23,6 +23,7 @@ const (
 	FactorArrayCellEfficiency              = "array_cell_efficiency"
 	FactorArrayPackingFactor               = "array_packing_factor"
 	FactorArraySolarAbsorptance            = "array_solar_absorptance"
+	FactorArraySubstrateSolarAbsorptance   = "array_substrate_solar_absorptance"
 	FactorEclipseLoad                      = "eclipse_load"
 	FactorSunlitLoad                       = "sunlit_load"
 	FactorSolarDeclination                 = "solar_declination"
@@ -46,12 +47,17 @@ const ArrayPackingFactorPath = "solar_arrays.packing_factor"
 // 默认方案有两翼，两翼的 solar_absorptance 必须相同。changed_inputs 仍列出每一翼的 solar_absorptance。
 const ArraySolarAbsorptancePath = "solar_arrays.solar_absorptance"
 
+// ArraySubstrateSolarAbsorptancePath 是发电表面共同基板太阳吸收率的授权路径。
+// 默认方案有两翼，两翼的 substrate_solar_absorptance 必须相同。changed_inputs 仍列出每一翼。
+const ArraySubstrateSolarAbsorptancePath = "solar_arrays.substrate_solar_absorptance"
+
 // readableKelvin 是温度单因素可以发表前，温度包络某一端的绝对差至少要达到的开尔文数。
 // radiator_area 与 radiator_emissivity 要求低值和高值都达到。radiator_solar_absorptance 要求低值或高值达到。
 const readableKelvin = 1
 
 // readableWatt 是 array_area、array_cell_efficiency 与 array_packing_factor 可以发表前，发电和功率裕度绝对差至少要达到的瓦数。
 // array_solar_absorptance 用同一瓦数，或温度端的 readableKelvin：发电、功率裕度或任一温度端有可读差才发表。
+// array_substrate_solar_absorptance 要求温度包络两端都至少 1 K；瓦特量若同时移动，绝对差也至少 1 W。
 // 这与 radiator_area 的 1 K 规则同一用意：差值得读，才发布这一单因素。
 const readableWatt = 1
 
@@ -222,6 +228,14 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		for i := range derived.SolarArrays {
 			derived.SolarArrays[i].SolarAbsorptance = other.SolarArrays[i].SolarAbsorptance
 		}
+	case FactorArraySubstrateSolarAbsorptance:
+		if err := arraySubstrateSolarAbsorptanceFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
+		for i := range derived.SolarArrays {
+			derived.SolarArrays[i].SubstrateSolarAbsorptance = other.SolarArrays[i].SubstrateSolarAbsorptance
+		}
 	case FactorEclipseLoad:
 		if err := eclipseLoadFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -250,7 +264,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、array_substrate_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -285,6 +299,10 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 		}
 	} else if factor == FactorArraySolarAbsorptance {
 		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arraySolarAbsorptancePaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if factor == FactorArraySubstrateSolarAbsorptance {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arraySubstrateSolarAbsorptancePaths(len(baseScheme.SolarArrays))) {
 			return Comparison{}, fmt.Errorf("派生对照不是单因素")
 		}
 	} else if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
@@ -322,6 +340,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorArraySolarAbsorptance {
 		if err := arraySolarAbsorptanceMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorArraySubstrateSolarAbsorptance {
+		if err := arraySubstrateSolarAbsorptanceMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -421,6 +444,8 @@ func factorPath(factor string) string {
 		return ArrayPackingFactorPath
 	case FactorArraySolarAbsorptance:
 		return ArraySolarAbsorptancePath
+	case FactorArraySubstrateSolarAbsorptance:
+		return ArraySubstrateSolarAbsorptancePath
 	case FactorEclipseLoad:
 		return EclipseLoadPath
 	case FactorSunlitLoad:
@@ -1156,7 +1181,7 @@ func arraySolarAbsorptanceMoved(cmp Comparison) error {
 // arraySolarAbsorptanceFactor 确认 other 只提供发电表面的新共同太阳吸收率。
 // 无量纲，来源类别必须与初态相同。两翼吸收率必须相同，不是两个独立数值。
 // 电池效率、装填因子、红外发射率、宽度、高度、厚度、法向和其余几何保持初态。
-// 这一吸收率已经进入发电表面的太阳吸收和电转换残差，这里不另造热项。
+// 这一吸收率是直射残差里电池区的 α_sc，也仍缩放未拆分的整面反照，这里不另造热项。
 func arraySolarAbsorptanceFactor(base, other core.Scheme) error {
 	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
 		return fmt.Errorf("没有发电表面，不能只改太阳吸收率")
@@ -1189,6 +1214,105 @@ func arraySolarAbsorptanceFactor(base, other core.Scheme) error {
 	}
 	if sawSame {
 		return fmt.Errorf("各翼太阳吸收率必须一起改变，不能只改其中一翼")
+	}
+	return nil
+}
+
+// arraySubstrateSolarAbsorptancePaths 是每一翼 substrate_solar_absorptance 的路径，按对照分类使用的顺序排列。
+func arraySubstrateSolarAbsorptancePaths(n int) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("solar_arrays[%d].substrate_solar_absorptance", i)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// arraySubstrateSolarAbsorptanceMoved 要求温度包络两端都出现至少 1 K 的差，才发表这一单因素。
+// 瓦特量若同时移动，绝对差也至少要 1 W；差值为 0 的发电、功率裕度和地影焦耳列入 unchanged_quantities。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func arraySubstrateSolarAbsorptanceMoved(cmp Comparison) error {
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableKelvin {
+			return fmt.Errorf("基板太阳吸收率没有让温度包络两端都出现至少 1 K 的差值")
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if diff == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if diff != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+		if diff != 0 && math.Abs(diff) < readableWatt {
+			return fmt.Errorf("基板太阳吸收率让 %s 出现了不到 1 W 的差值", name)
+		}
+	}
+	for _, name := range []string{"eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if diff == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if diff != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
+}
+
+// arraySubstrateSolarAbsorptanceFactor 确认 other 只提供发电表面的新共同基板太阳吸收率。
+// 无量纲，来源类别必须与初态相同。两翼必须相同，不是两个独立数值。
+// 电池效率、装填因子、太阳吸收率、红外发射率、宽度、高度、厚度、法向和其余几何保持初态。
+func arraySubstrateSolarAbsorptanceFactor(base, other core.Scheme) error {
+	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
+		return fmt.Errorf("没有发电表面，不能只改基板太阳吸收率")
+	}
+	if len(base.SolarArrays) != len(other.SolarArrays) {
+		return fmt.Errorf("发电表面数量不一致，不能只改共同基板太阳吸收率")
+	}
+	baseAbsorptance := base.SolarArrays[0].SubstrateSolarAbsorptance
+	otherAbsorptance := other.SolarArrays[0].SubstrateSolarAbsorptance
+	sawChange := false
+	sawSame := false
+	for i := range base.SolarArrays {
+		left := base.SolarArrays[i]
+		right := other.SolarArrays[i]
+		if left.SubstrateSolarAbsorptance != baseAbsorptance || right.SubstrateSolarAbsorptance != otherAbsorptance {
+			return fmt.Errorf("两翼基板太阳吸收率不相同，不能改成两个独立数值")
+		}
+		if left.SubstrateSolarAbsorptance == right.SubstrateSolarAbsorptance {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		right.SubstrateSolarAbsorptance = left.SubstrateSolarAbsorptance
+		if left != right {
+			return fmt.Errorf("除发电表面的共同基板太阳吸收率外还有几何或光学差异，不能只改基板太阳吸收率")
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("基板太阳吸收率没有变化")
+	}
+	if sawSame {
+		return fmt.Errorf("各翼基板太阳吸收率必须一起改变，不能只改其中一翼")
 	}
 	return nil
 }
