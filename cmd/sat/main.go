@@ -52,7 +52,7 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
-  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_packing_factor|array_solar_absorptance|eclipse_load|sunlit_load|solar_declination|albedo [--out 对照.txt]
+  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_packing_factor|array_solar_absorptance|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat access --scheme 方案.json --access 访问.json [--out 访问.json]
   sat export-gltf --scheme 方案.json --out 方案.gltf
@@ -107,7 +107,7 @@ func cmdFactor(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	base := fs.String("base", "", "初态方案 JSON")
 	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
-	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load、solar_declination 或 albedo")
+	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if err := fs.Parse(args); err != nil {
 		return 2
