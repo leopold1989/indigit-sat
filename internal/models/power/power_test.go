@@ -46,6 +46,42 @@ func TestEOLScalesGenerationAndRejectsUnequalWings(t *testing.T) {
 	}
 }
 
+func TestDesignMarginScalesAfterLineLoss(t *testing.T) {
+	base := []geometry.Surface{{
+		Name:           "zenith",
+		Role:           geometry.RoleSolarArray,
+		Area:           1,
+		Normal:         umath.Vec3{Z: -1},
+		CellEfficiency: 1,
+		PackingFactor:  1,
+		GeneratesPower: true,
+	}}
+	off := OrbitAverageWatts(base, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	on := []geometry.Surface{base[0]}
+	on[0].DesignMarginFraction = 0.03
+	got := OrbitAverageWatts(on, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	want := off * (1 - 0.03)
+	if got != want {
+		t.Fatalf("设计裕度后的平均 = %g，期望 %g", got, want)
+	}
+	if off == got {
+		t.Fatal("0.03 没有改变发电")
+	}
+	both := []geometry.Surface{base[0]}
+	both[0].LineLossFraction = 0.05
+	both[0].DesignMarginFraction = 0.03
+	gotBoth := OrbitAverageWatts(both, environment.Estimate{}, 1000, core.ArrayPointingBodyFixed)
+	wantBoth := off * (1 - 0.05) * (1 - 0.03)
+	if gotBoth != wantBoth {
+		t.Fatalf("线损后再计裕度 = %g，期望 %g", gotBoth, wantBoth)
+	}
+	unequal := []geometry.Surface{on[0], on[0]}
+	unequal[1].DesignMarginFraction = 0.1
+	if _, err := OrbitAverageWattsN(unequal, environment.Estimate{}, 1000, 4, core.ArrayPointingBodyFixed); err == nil {
+		t.Fatal("两翼设计裕度分数不同却被接受")
+	}
+}
+
 func TestLineLossScalesDeliveredAverage(t *testing.T) {
 	base := []geometry.Surface{{
 		Name:           "zenith",

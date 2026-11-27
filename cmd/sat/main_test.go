@@ -874,6 +874,54 @@ func TestCompareEOLFactor(t *testing.T) {
 	}
 }
 
+func TestCompareDesignMarginFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-design-margin.json",
+		"--factor", "design_margin",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.design_margin_fraction",
+		"changed_inputs: assumptions.design_margin_fraction",
+		"derived_factor: design_margin",
+		"derived_base: scheme-a",
+		"derived_other: scheme-design-margin",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.417083\t-1.311869",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.417083\t-1.311869",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"规划降额",
+		"不抄讲义里的百分数",
+		"design_margin_fraction",
+		"planning contingency",
+		"not written into this residual",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.HasPrefix(line, "unchanged_quantities:") && strings.Contains(line, banned) {
+				t.Fatalf("%s 被写成不变: %s", banned, line)
+			}
+		}
+	}
+}
+
 func TestCompareArrayPackingFactor(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{

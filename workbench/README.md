@@ -38,6 +38,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-iam.json --factor iam > workbench/public/fixtures/compare-iam.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-eol.json --factor eol > workbench/public/fixtures/compare-eol.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-line-loss.json --factor line_loss > workbench/public/fixtures/compare-line-loss.txt
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-design-margin.json --factor design_margin > workbench/public/fixtures/compare-design-margin.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-solar-absorptance.json --factor array_solar_absorptance > workbench/public/fixtures/compare-array-solar-absorptance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-substrate-solar-absorptance.json --factor array_substrate_solar_absorptance > workbench/public/fixtures/compare-array-substrate-solar-absorptance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load > workbench/public/fixtures/compare-eclipse-load.txt
@@ -62,7 +63,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十七份夹具之间切换：
+打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面二十八份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -81,6 +82,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 入射角修正 | `compare-iam.txt` | `--factor iam`，初态方案 A。锚点 `#factor-iam`。分组在「帆板发电」，排在装填因子之后。浏览器不把入射角修正乘进发电，也不重算发电或温度 |
 | 寿命末期退化 | `compare-eol.txt` | `--factor eol`，初态方案 A。锚点 `#factor-eol`。分组在「帆板发电」，排在入射角修正之后。浏览器不把寿命末期退化乘进发电，也不重算发电或温度 |
 | 线损 | `compare-line-loss.txt` | `--factor line_loss`，初态方案 A。锚点 `#factor-line_loss`。分组在「帆板发电」，排在寿命末期退化之后。浏览器不把线损乘进发电 |
+| 设计裕度 | `compare-design-margin.txt` | `--factor design_margin`，初态方案 A。锚点 `#factor-design_margin`。分组在「帆板发电」，排在线损之后。浏览器不把设计裕度乘进发电，也不重算发电或温度 |
 | 帆板太阳吸收率 | `compare-array-solar-absorptance.txt` | `--factor array_solar_absorptance`，初态方案 A。锚点 `#factor-array_solar_absorptance`。分组在「帆板发电」 |
 | 基板太阳吸收率 | `compare-array-substrate-solar-absorptance.txt` | `--factor array_substrate_solar_absorptance`，初态方案 A。锚点 `#factor-array_substrate_solar_absorptance`。分组在「帆板发电」，排在帆板太阳吸收率之后 |
 | 地影负载 | `compare-eclipse-load.txt` | `--factor eclipse_load`，初态方案 B。锚点 `#factor-eclipse_load` |
@@ -94,7 +96,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 本体太阳吸收率 | `compare-body-solar-absorptance.txt` | `--factor body_solar_absorptance`，初态方案 A。锚点 `#factor-body_solar_absorptance`。分组在「热控」 |
 | 本体红外发射率 | `compare-body-ir-emissivity.txt` | `--factor body_ir_emissivity`，初态方案 A。锚点 `#factor-body_ir_emissivity`。分组在「热控」 |
 
-命名工况另有一节，不占上面二十七个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
+命名工况另有一节，不占上面二十八个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -102,7 +104,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 最冷 | `case-coldest.txt` | `apply-case --case coldest`，初态方案 A。不改两段负载 |
 | 整轨断电 | `case-unpowered.txt` | `apply-case --case unpowered`，初态方案 B。只把两段负载设为 0 W，不关发电 |
 
-选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
+选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
 
 ## 成像过境
 

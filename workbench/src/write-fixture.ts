@@ -25,6 +25,7 @@ const arrayPackingFactorText = readFileSync(join(fixtures, "compare-array-packin
 const iamText = readFileSync(join(fixtures, "compare-iam.txt"), "utf8");
 const eolText = readFileSync(join(fixtures, "compare-eol.txt"), "utf8");
 const lineLossText = readFileSync(join(fixtures, "compare-line-loss.txt"), "utf8");
+const designMarginText = readFileSync(join(fixtures, "compare-design-margin.txt"), "utf8");
 const arraySolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-solar-absorptance.txt"), "utf8");
 const arraySubstrateSolarAbsorptanceText = readFileSync(join(fixtures, "compare-array-substrate-solar-absorptance.txt"), "utf8");
 const eclipseLoadText = readFileSync(join(fixtures, "compare-eclipse-load.txt"), "utf8");
@@ -79,6 +80,7 @@ const fixture: DisplayFixture = {
     iam: { cli_text: iamText, compare: parseCompare(iamText) },
     eol: { cli_text: eolText, compare: parseCompare(eolText) },
     line_loss: { cli_text: lineLossText, compare: parseCompare(lineLossText) },
+    design_margin: { cli_text: designMarginText, compare: parseCompare(designMarginText) },
     array_solar_absorptance: { cli_text: arraySolarAbsorptanceText, compare: parseCompare(arraySolarAbsorptanceText) },
     array_substrate_solar_absorptance: { cli_text: arraySubstrateSolarAbsorptanceText, compare: parseCompare(arraySubstrateSolarAbsorptanceText) },
     eclipse_load: { cli_text: eclipseLoadText, compare: parseCompare(eclipseLoadText) },

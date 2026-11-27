@@ -109,11 +109,11 @@ func OrbitAverageCorrectedN(surfaces []geometry.Surface, est environment.Estimat
 	if !umath.Finite(got) {
 		return 0, fmt.Errorf("温度修正后的轨道平均发电不是有限数")
 	}
-	frac, err := SharedLineLossFraction(surfaces)
+	frac, margin, err := deliveryFractions(surfaces)
 	if err != nil {
 		return 0, err
 	}
-	return deliverWatts(got, frac)
+	return deliveredElectrical(got, frac, margin)
 }
 
 func contributionCorrected(surface geometry.Surface, sun umath.Vec3, solarConstant float64, pointing string, inEclipse bool, temp ArrayNodeSample, coeff float64) (float64, error) {

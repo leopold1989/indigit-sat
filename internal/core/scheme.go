@@ -98,6 +98,10 @@ type Assumptions struct {
 	// 0 或 JSON 缺省表示仍用寿初电池效率。非零时有效效率为 cell_efficiency 乘 (1 − 分数)。
 	// omitempty 使 0 不进入冻结身份，与缺省字段相同。
 	EOLDegradation float64 `json:"eol_degradation,omitempty"`
+	// DesignMarginFraction 是可选的设计裕度分数，无量纲，来源 assumed，范围 [0, 1)。
+	// 0 或 JSON 缺省表示不再把已经算出的电功率乘 (1 − 分数)。
+	// 它是规划降额，不是热项。omitempty 使 0 不进入冻结身份，与缺省字段相同。
+	DesignMarginFraction float64 `json:"design_margin_fraction,omitempty"`
 	// RecordedBusLoadW 不是方案输入。方案 JSON 若仍写 bus_load_w，只把它留在这里，
 	// 供运行时核对与合成结果是否一致。json:"-" 使它不进入冻结身份，也不参与单因素分类。
 	RecordedBusLoadW *Quantity `json:"-"`

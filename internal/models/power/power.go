@@ -58,11 +58,11 @@ func OrbitAverageWattsN(surfaces []geometry.Surface, est environment.Estimate, s
 			sum += watts
 		}
 	}
-	frac, err := SharedLineLossFraction(surfaces)
+	frac, margin, err := deliveryFractions(surfaces)
 	if err != nil {
 		return 0, err
 	}
-	return deliverWatts(sum/float64(samples), frac)
+	return deliveredElectrical(sum/float64(samples), frac, margin)
 }
 
 // EclipseGenerationEnergyJ 是几何地影区间上的发电能量，单位 J。
@@ -87,7 +87,7 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 	if _, err := SharedEOLDegradation(surfaces); err != nil {
 		return 0, err
 	}
-	frac, err := SharedLineLossFraction(surfaces)
+	frac, margin, err := deliveryFractions(surfaces)
 	if err != nil {
 		return 0, err
 	}
@@ -119,7 +119,7 @@ func EclipseGenerationEnergyJ(surfaces []geometry.Surface, est environment.Estim
 	if !umath.Finite(energy) {
 		return 0, fmt.Errorf("地影发电能量不是有限数")
 	}
-	return deliverWatts(energy, frac)
+	return deliveredElectrical(energy, frac, margin)
 }
 
 func validatePointing(pointing string) error {
@@ -154,11 +154,11 @@ func InstantWatts(surfaces []geometry.Surface, sun umath.Vec3, solarConstant flo
 	if !umath.Finite(sum) {
 		return 0, fmt.Errorf("样本发电不是有限数")
 	}
-	frac, err := SharedLineLossFraction(surfaces)
+	frac, margin, err := deliveryFractions(surfaces)
 	if err != nil {
 		return 0, err
 	}
-	return deliverWatts(sum, frac)
+	return deliveredElectrical(sum, frac, margin)
 }
 
 // SharedLineLossFraction 读取各发电表面共同的线损分数。
@@ -303,6 +303,69 @@ func directBeam(cos, b0 float64) (float64, error) {
 	got := cos * scale
 	if !umath.Finite(got) {
 		return 0, fmt.Errorf("入射角修正后的直射因子不是有限数")
+	}
+	return got, nil
+}
+
+// deliveryFractions 读取各发电表面共同的线损分数和设计裕度分数。
+func deliveryFractions(surfaces []geometry.Surface) (float64, float64, error) {
+	frac, err := SharedLineLossFraction(surfaces)
+	if err != nil {
+		return 0, 0, err
+	}
+	margin, err := SharedDesignMarginFraction(surfaces)
+	if err != nil {
+		return 0, 0, err
+	}
+	return frac, margin, nil
+}
+
+// deliveredElectrical 先按线损缩放已经算好的电功率，再按设计裕度缩放。
+// 任一分数为 0 时，那一次乘法不发生。设计裕度不写回热残差。
+func deliveredElectrical(watts, lineLoss, margin float64) (float64, error) {
+	afterLoss, err := deliverWatts(watts, lineLoss)
+	if err != nil {
+		return 0, err
+	}
+	return applyDesignMargin(afterLoss, margin)
+}
+
+// SharedDesignMarginFraction 读取各发电表面共同的设计裕度分数。
+// 没有发电表面时返回 0。两翼数值不同则拒绝。0 表示不另计设计裕度。
+func SharedDesignMarginFraction(surfaces []geometry.Surface) (float64, error) {
+	seen := false
+	frac := 0.0
+	for _, surface := range surfaces {
+		if !surface.GeneratesPower {
+			continue
+		}
+		if !seen {
+			frac = surface.DesignMarginFraction
+			seen = true
+			continue
+		}
+		if surface.DesignMarginFraction != frac {
+			return 0, fmt.Errorf("各发电表面的设计裕度分数不相同")
+		}
+	}
+	if !umath.Finite(frac) || frac < 0 || frac >= 1 {
+		return 0, fmt.Errorf("设计裕度分数超出 [0, 1)")
+	}
+	return frac, nil
+}
+
+// applyDesignMargin 把已经算好的电功率乘 (1 − 设计裕度分数)。
+// 分数为 0 时原样返回，不另做一次乘法。这是规划降额，不是热项。
+func applyDesignMargin(watts, frac float64) (float64, error) {
+	if frac == 0 {
+		return watts, nil
+	}
+	if !umath.Finite(frac) || frac < 0 || frac >= 1 {
+		return 0, fmt.Errorf("设计裕度分数超出 [0, 1)")
+	}
+	got := watts * (1 - frac)
+	if !umath.Finite(got) {
+		return 0, fmt.Errorf("设计裕度后的发电不是有限数")
 	}
 	return got, nil
 }

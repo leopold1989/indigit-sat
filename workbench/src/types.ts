@@ -152,6 +152,7 @@ export interface DisplayFixture {
     iam: FactorFixture;
     eol: FactorFixture;
     line_loss: FactorFixture;
+    design_margin: FactorFixture;
     array_solar_absorptance: FactorFixture;
     array_substrate_solar_absorptance: FactorFixture;
     eclipse_load: FactorFixture;

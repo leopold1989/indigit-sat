@@ -12,14 +12,14 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		FactorAltitude: true, FactorLTAN: true, FactorAttitude: true, FactorArrayPointing: true,
 		FactorBatteryCapacity: true, FactorBatteryUsableFraction: true, FactorBatteryChargeDischargeEfficiency: true,
 		FactorRadiatorArea: true, FactorRadiatorEmissivity: true, FactorRadiatorSolarAbsorptance: true,
-		FactorArrayArea: true, FactorArrayCellEfficiency: true, FactorArrayEfficiencyTemperatureCoeff: true, FactorArrayPackingFactor: true, FactorIAM: true, FactorEOL: true, FactorLineLoss: true,
+		FactorArrayArea: true, FactorArrayCellEfficiency: true, FactorArrayEfficiencyTemperatureCoeff: true, FactorArrayPackingFactor: true, FactorIAM: true, FactorEOL: true, FactorLineLoss: true, FactorDesignMargin: true,
 		FactorArraySolarAbsorptance: true, FactorArraySubstrateSolarAbsorptance: true,
 		FactorEclipseLoad: true, FactorSunlitLoad: true, FactorSolarDeclination: true,
 		FactorAlbedo: true, FactorEarthIR: true,
 		FactorArrayIREmissivity: true, FactorBodySolarAbsorptance: true, FactorBodyIREmissivity: true,
 	}
-	if len(allowed) != 27 {
-		t.Fatalf("授权因素应是 27 项，得到 %d", len(allowed))
+	if len(allowed) != 28 {
+		t.Fatalf("授权因素应是 28 项，得到 %d", len(allowed))
 	}
 	cases := AnalysisCases()
 	if len(cases) < 3 {
@@ -84,6 +84,9 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		}
 		if seen[FactorEOL] {
 			t.Fatalf("%s 不应改寿命末期退化分数", item.ID)
+		}
+		if seen[FactorDesignMargin] {
+			t.Fatalf("%s 不应改设计裕度分数", item.ID)
 		}
 	}
 }
