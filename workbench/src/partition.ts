@@ -23,6 +23,9 @@ export const FACTOR_VIEWS = [
   { key: "earth_ir", label: "地球红外", title: "只改假定地球红外通量" },
   { key: "sunlit_load", label: "日照负载", title: "只改日照区间负载" },
   { key: "solar_declination", label: "太阳赤纬", title: "只改假定太阳赤纬" },
+  { key: "array_ir_emissivity", label: "帆板红外发射率", title: "只改帆板共同红外发射率" },
+  { key: "body_solar_absorptance", label: "本体太阳吸收率", title: "只改本体面共同太阳吸收率" },
+  { key: "body_ir_emissivity", label: "本体红外发射率", title: "只改本体面共同红外发射率" },
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
@@ -70,7 +73,7 @@ export const FACTOR_GROUPS = [
   { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
   { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity", "battery_usable_fraction", "battery_charge_discharge_efficiency"] },
   { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor", "array_solar_absorptance", "array_substrate_solar_absorptance"] },
-  { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "albedo", "earth_ir"] },
+  { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance", "array_ir_emissivity", "body_ir_emissivity", "body_solar_absorptance", "albedo", "earth_ir"] },
 ] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];
 
 export function factorView(key: FactorKey): (typeof FACTOR_VIEWS)[number] {

@@ -157,6 +157,9 @@ export interface DisplayFixture {
     earth_ir: FactorFixture;
     sunlit_load: FactorFixture;
     solar_declination: FactorFixture;
+    array_ir_emissivity: FactorFixture;
+    body_solar_absorptance: FactorFixture;
+    body_ir_emissivity: FactorFixture;
   };
   cases: {
     hottest: CaseFixture;

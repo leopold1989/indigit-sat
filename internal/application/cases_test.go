@@ -16,9 +16,10 @@ func TestAnalysisCasesStayInsideAuthorizedFactors(t *testing.T) {
 		FactorArraySolarAbsorptance: true, FactorArraySubstrateSolarAbsorptance: true,
 		FactorEclipseLoad: true, FactorSunlitLoad: true, FactorSolarDeclination: true,
 		FactorAlbedo: true, FactorEarthIR: true,
+		FactorArrayIREmissivity: true, FactorBodySolarAbsorptance: true, FactorBodyIREmissivity: true,
 	}
-	if len(allowed) != 20 {
-		t.Fatalf("授权因素应是 20 项，得到 %d", len(allowed))
+	if len(allowed) != 23 {
+		t.Fatalf("授权因素应是 23 项，得到 %d", len(allowed))
 	}
 	cases := AnalysisCases()
 	if len(cases) < 3 {
@@ -99,8 +100,8 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"solar_arrays[1].substrate_solar_absorptance",
 		"solar_arrays[1].width_m",
 	})
-	assertLocked(t, hot, "temperature_envelope_low_k", 369.854771, 603.562376, 233.707605)
-	assertLocked(t, hot, "temperature_envelope_high_k", 372.749653, 607.166301, 234.416648)
+	assertLocked(t, hot, "temperature_envelope_low_k", 277.816568, 321.897454, 44.080886)
+	assertLocked(t, hot, "temperature_envelope_high_k", 279.991060, 323.819532, 43.828473)
 	assertLocked(t, hot, "array_generation_w", 43.728951, 58.305268, 14.576317)
 	assertLocked(t, hot, "power_margin_w", 13.728951, -1.694732, -15.423683)
 	assertLocked(t, hot, "bus_load_w", 30, 60, 30)
@@ -130,8 +131,8 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"solar_arrays[1].substrate_solar_absorptance",
 		"solar_arrays[1].width_m",
 	})
-	assertLocked(t, cold, "temperature_envelope_low_k", 369.854771, 261.327242, -108.527529)
-	assertLocked(t, cold, "temperature_envelope_high_k", 372.749653, 263.005862, -109.743791)
+	assertLocked(t, cold, "temperature_envelope_low_k", 277.816568, 229.217002, -48.599566)
+	assertLocked(t, cold, "temperature_envelope_high_k", 279.991060, 230.689363, -49.301696)
 	assertLocked(t, cold, "array_generation_w", 43.728951, 22.674271, -21.054680)
 	assertLocked(t, cold, "power_margin_w", 13.728951, -7.325729, -21.054680)
 	assertLocked(t, cold, "bus_load_w", 30, 30, 0)
@@ -145,8 +146,8 @@ func TestNamedCasesMoveEnvelope(t *testing.T) {
 		"assumptions.eclipse_load_w.value",
 		"assumptions.sunlit_load_w.value",
 	})
-	assertLocked(t, off, "temperature_envelope_low_k", 243.124013, 139.780565, -103.343449)
-	assertLocked(t, off, "temperature_envelope_high_k", 350.457298, 330.786550, -19.670748)
+	assertLocked(t, off, "temperature_envelope_low_k", 182.622705, 104.996230, -77.626475)
+	assertLocked(t, off, "temperature_envelope_high_k", 263.246147, 248.470457, -14.775691)
 	assertLocked(t, off, "array_generation_w", 10.774676, 10.774676, 0)
 	assertLocked(t, off, "power_margin_w", -19.225324, 10.774676, 30)
 	assertLocked(t, off, "bus_load_w", 30, 0, -30)

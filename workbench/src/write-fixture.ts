@@ -30,6 +30,9 @@ const albedoText = readFileSync(join(fixtures, "compare-albedo.txt"), "utf8");
 const earthIrText = readFileSync(join(fixtures, "compare-earth-ir.txt"), "utf8");
 const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
 const solarDeclinationText = readFileSync(join(fixtures, "compare-solar-declination.txt"), "utf8");
+const arrayIREmissivityText = readFileSync(join(fixtures, "compare-array-ir-emissivity.txt"), "utf8");
+const bodySolarAbsorptanceText = readFileSync(join(fixtures, "compare-body-solar-absorptance.txt"), "utf8");
+const bodyIREmissivityText = readFileSync(join(fixtures, "compare-body-ir-emissivity.txt"), "utf8");
 const hottestText = readFileSync(join(fixtures, "case-hottest.txt"), "utf8");
 const coldestText = readFileSync(join(fixtures, "case-coldest.txt"), "utf8");
 const unpoweredText = readFileSync(join(fixtures, "case-unpowered.txt"), "utf8");
@@ -77,6 +80,9 @@ const fixture: DisplayFixture = {
     earth_ir: { cli_text: earthIrText, compare: parseCompare(earthIrText) },
     sunlit_load: { cli_text: sunlitLoadText, compare: parseCompare(sunlitLoadText) },
     solar_declination: { cli_text: solarDeclinationText, compare: parseCompare(solarDeclinationText) },
+    array_ir_emissivity: { cli_text: arrayIREmissivityText, compare: parseCompare(arrayIREmissivityText) },
+    body_solar_absorptance: { cli_text: bodySolarAbsorptanceText, compare: parseCompare(bodySolarAbsorptanceText) },
+    body_ir_emissivity: { cli_text: bodyIREmissivityText, compare: parseCompare(bodyIREmissivityText) },
   },
   cases: {
     hottest: { cli_text: hottestText, compare: parseCompare(hottestText) },

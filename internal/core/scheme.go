@@ -149,7 +149,7 @@ type SizeM struct {
 	Source string  `json:"source"`
 }
 
-// BodyFace 记录光学和热属性。ThermalRole 为 occluded 时，估算不把它算进吸收。
+// BodyFace 记录光学和热属性。ThermalRole 为 occluded 时，估算不把它算进吸收，也不把它算进红外发射。
 type BodyFace struct {
 	Name             string  `json:"name"`
 	SolarAbsorptance float64 `json:"solar_absorptance"`
@@ -158,7 +158,7 @@ type BodyFace struct {
 	Source           string  `json:"source"`
 }
 
-// SolarArray 是单面帆板。发电只使用 normal_body 那一面。
+// SolarArray 是单面帆板。发电和红外发射都只使用 normal_body 那一面的平面面积。
 // 宽、高、厚和中心都使用 length_unit，本切片只接受 m。
 type SolarArray struct {
 	Name                      string     `json:"name"`
@@ -176,7 +176,7 @@ type SolarArray struct {
 	Source                    string     `json:"source"`
 }
 
-// Radiator 是散热面。温度包络只使用这些面的发射率面积，不是有限元网格。
+// Radiator 是散热面。它的发射率面积进入单节点包络，本体暴露面和帆板也进入。不是有限元网格。
 type Radiator struct {
 	Name             string     `json:"name"`
 	LengthUnit       string     `json:"length_unit"`

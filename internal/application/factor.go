@@ -24,6 +24,9 @@ const (
 	FactorArrayPackingFactor               = "array_packing_factor"
 	FactorArraySolarAbsorptance            = "array_solar_absorptance"
 	FactorArraySubstrateSolarAbsorptance   = "array_substrate_solar_absorptance"
+	FactorArrayIREmissivity                = "array_ir_emissivity"
+	FactorBodySolarAbsorptance             = "body_solar_absorptance"
+	FactorBodyIREmissivity                 = "body_ir_emissivity"
 	FactorEclipseLoad                      = "eclipse_load"
 	FactorSunlitLoad                       = "sunlit_load"
 	FactorSolarDeclination                 = "solar_declination"
@@ -50,6 +53,18 @@ const ArraySolarAbsorptancePath = "solar_arrays.solar_absorptance"
 // ArraySubstrateSolarAbsorptancePath 是发电表面共同基板太阳吸收率的授权路径。
 // 默认方案有两翼，两翼的 substrate_solar_absorptance 必须相同。changed_inputs 仍列出每一翼。
 const ArraySubstrateSolarAbsorptancePath = "solar_arrays.substrate_solar_absorptance"
+
+// ArrayIREmissivityPath 是发电表面共同红外发射率的授权路径。
+// 默认方案有两翼，两翼的 ir_emissivity 必须相同。changed_inputs 仍列出每一翼的 ir_emissivity。
+const ArrayIREmissivityPath = "solar_arrays.ir_emissivity"
+
+// BodySolarAbsorptancePath 是本体面共同太阳吸收率的授权路径。
+// 六个面必须相同。changed_inputs 仍列出每一个面的 solar_absorptance。
+const BodySolarAbsorptancePath = "body.faces.solar_absorptance"
+
+// BodyIREmissivityPath 是本体面共同红外发射率的授权路径。
+// 六个面必须相同。changed_inputs 仍列出每一个面的 ir_emissivity。
+const BodyIREmissivityPath = "body.faces.ir_emissivity"
 
 // readableKelvin 是温度单因素可以发表前，温度包络某一端的绝对差至少要达到的开尔文数。
 // radiator_area 与 radiator_emissivity 要求低值和高值都达到。radiator_solar_absorptance 要求低值或高值达到。
@@ -236,6 +251,30 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		for i := range derived.SolarArrays {
 			derived.SolarArrays[i].SubstrateSolarAbsorptance = other.SolarArrays[i].SubstrateSolarAbsorptance
 		}
+	case FactorArrayIREmissivity:
+		if err := arrayIREmissivityFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
+		for i := range derived.SolarArrays {
+			derived.SolarArrays[i].IREmissivity = other.SolarArrays[i].IREmissivity
+		}
+	case FactorBodySolarAbsorptance:
+		if err := bodySolarAbsorptanceFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Body.Faces = append([]core.BodyFace(nil), base.Body.Faces...)
+		for i := range derived.Body.Faces {
+			derived.Body.Faces[i].SolarAbsorptance = other.Body.Faces[i].SolarAbsorptance
+		}
+	case FactorBodyIREmissivity:
+		if err := bodyIREmissivityFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Body.Faces = append([]core.BodyFace(nil), base.Body.Faces...)
+		for i := range derived.Body.Faces {
+			derived.Body.Faces[i].IREmissivity = other.Body.Faces[i].IREmissivity
+		}
 	case FactorEclipseLoad:
 		if err := eclipseLoadFactor(base, other); err != nil {
 			return core.Scheme{}, err
@@ -264,7 +303,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.EarthIRWM2.Value = other.Assumptions.EarthIRWM2.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、array_substrate_solar_absorptance、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -303,6 +342,18 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 		}
 	} else if factor == FactorArraySubstrateSolarAbsorptance {
 		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arraySubstrateSolarAbsorptancePaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if factor == FactorArrayIREmissivity {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, arrayIREmissivityPaths(len(baseScheme.SolarArrays))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if factor == FactorBodySolarAbsorptance {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, bodySolarAbsorptancePaths(len(baseScheme.Body.Faces))) {
+			return Comparison{}, fmt.Errorf("派生对照不是单因素")
+		}
+	} else if factor == FactorBodyIREmissivity {
+		if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || !slices.Equal(cmp.Changed, bodyIREmissivityPaths(len(baseScheme.Body.Faces))) {
 			return Comparison{}, fmt.Errorf("派生对照不是单因素")
 		}
 	} else if cmp.Class != ClassSingleFactor || cmp.SingleFactor != want || len(cmp.Changed) != 1 || cmp.Changed[0] != want {
@@ -345,6 +396,21 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 	}
 	if factor == FactorArraySubstrateSolarAbsorptance {
 		if err := arraySubstrateSolarAbsorptanceMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorArrayIREmissivity {
+		if err := arrayIREmissivityMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorBodySolarAbsorptance {
+		if err := bodySolarAbsorptanceMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
+	if factor == FactorBodyIREmissivity {
+		if err := bodyIREmissivityMoved(cmp); err != nil {
 			return Comparison{}, err
 		}
 	}
@@ -446,6 +512,12 @@ func factorPath(factor string) string {
 		return ArraySolarAbsorptancePath
 	case FactorArraySubstrateSolarAbsorptance:
 		return ArraySubstrateSolarAbsorptancePath
+	case FactorArrayIREmissivity:
+		return ArrayIREmissivityPath
+	case FactorBodySolarAbsorptance:
+		return BodySolarAbsorptancePath
+	case FactorBodyIREmissivity:
+		return BodyIREmissivityPath
 	case FactorEclipseLoad:
 		return EclipseLoadPath
 	case FactorSunlitLoad:
@@ -1544,6 +1616,208 @@ func radiatorWidthFactor(base, other core.Scheme) error {
 		if left != right {
 			return fmt.Errorf("除第一块散热面的宽度外还有几何或光学差异，不能只改面积")
 		}
+	}
+	return nil
+}
+
+// arrayIREmissivityPaths 是每一翼 ir_emissivity 的路径，按对照分类使用的顺序排列。
+func arrayIREmissivityPaths(n int) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("solar_arrays[%d].ir_emissivity", i)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// arrayIREmissivityMoved 要求温度包络两端都出现至少 1 K 的差，才发表这一单因素。
+// 发电、功率裕度和地影焦耳差值为 0 时列入 unchanged_quantities。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func arrayIREmissivityMoved(cmp Comparison) error {
+	if err := bothTemperatureEndsMoved(cmp, "帆板红外发射率"); err != nil {
+		return err
+	}
+	return opticalPowerStays(cmp)
+}
+
+// arrayIREmissivityFactor 确认 other 只提供发电表面的新共同红外发射率。
+// 无量纲，范围 [0, 1]，来源类别必须与初态相同。两翼必须相同。
+// 这一发射率已经进入单节点包络的热辐射，这里不另造热项。
+func arrayIREmissivityFactor(base, other core.Scheme) error {
+	if len(base.SolarArrays) == 0 || len(other.SolarArrays) == 0 {
+		return fmt.Errorf("没有发电表面，不能只改红外发射率")
+	}
+	if len(base.SolarArrays) != len(other.SolarArrays) {
+		return fmt.Errorf("发电表面数量不一致，不能只改共同红外发射率")
+	}
+	baseValue := base.SolarArrays[0].IREmissivity
+	otherValue := other.SolarArrays[0].IREmissivity
+	if otherValue < 0 || otherValue > 1 {
+		return fmt.Errorf("帆板红外发射率必须在 [0, 1]")
+	}
+	sawChange := false
+	sawSame := false
+	for i := range base.SolarArrays {
+		left := base.SolarArrays[i]
+		right := other.SolarArrays[i]
+		if left.IREmissivity != baseValue || right.IREmissivity != otherValue {
+			return fmt.Errorf("两翼红外发射率不相同，不能改成两个独立数值")
+		}
+		if left.IREmissivity == right.IREmissivity {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		right.IREmissivity = left.IREmissivity
+		if left != right {
+			return fmt.Errorf("除发电表面的共同红外发射率外还有几何或光学差异，不能只改红外发射率")
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("红外发射率没有变化")
+	}
+	if sawSame {
+		return fmt.Errorf("各翼红外发射率必须一起改变，不能只改其中一翼")
+	}
+	return nil
+}
+
+func bodySolarAbsorptancePaths(n int) []string {
+	return bodyFacePaths(n, "solar_absorptance")
+}
+
+func bodyIREmissivityPaths(n int) []string {
+	return bodyFacePaths(n, "ir_emissivity")
+}
+
+func bodyFacePaths(n int, field string) []string {
+	paths := make([]string, n)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("body.faces[%d].%s", i, field)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+// bodySolarAbsorptanceMoved 要求温度包络的低值或高值出现至少 1 K 的差，才发表这一单因素。
+// 差值为 0 的温度端列入 unchanged_quantities。发电、功率裕度和地影焦耳必须保持不变。
+func bodySolarAbsorptanceMoved(cmp Comparison) error {
+	if err := eitherTemperatureEndMoved(cmp, "本体太阳吸收率"); err != nil {
+		return err
+	}
+	return opticalPowerStays(cmp)
+}
+
+// bodyIREmissivityMoved 要求温度包络两端都出现至少 1 K 的差，才发表这一单因素。
+func bodyIREmissivityMoved(cmp Comparison) error {
+	if err := bothTemperatureEndsMoved(cmp, "本体红外发射率"); err != nil {
+		return err
+	}
+	return opticalPowerStays(cmp)
+}
+
+func bothTemperatureEndsMoved(cmp Comparison, what string) error {
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableKelvin {
+			return fmt.Errorf("%s没有让温度包络两端都出现至少 1 K 的差值", what)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
+}
+
+func eitherTemperatureEndMoved(cmp Comparison, what string) error {
+	readable := false
+	for _, name := range []string{"temperature_envelope_low_k", "temperature_envelope_high_k"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok {
+			return fmt.Errorf("缺少 %s", name)
+		}
+		listed := slices.Contains(cmp.UnchangedQuantities, name)
+		if diff == 0 && !listed {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+		if diff != 0 && listed {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+		if math.Abs(diff) >= readableKelvin {
+			readable = true
+		}
+	}
+	if !readable {
+		return fmt.Errorf("%s没有让温度包络出现可读差值", what)
+	}
+	return nil
+}
+
+// opticalPowerStays 要求发电、功率裕度和地影焦耳差值为 0，并已列入不变的量。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+func opticalPowerStays(cmp Comparison) error {
+	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || diff != 0 {
+			return fmt.Errorf("这一光学值不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
+		}
+	}
+	return nil
+}
+
+func bodySolarAbsorptanceFactor(base, other core.Scheme) error {
+	return bodyFaceOpticalFactor(base, other, func(face core.BodyFace) float64 { return face.SolarAbsorptance }, func(face *core.BodyFace, value float64) { face.SolarAbsorptance = value }, "太阳吸收率")
+}
+
+func bodyIREmissivityFactor(base, other core.Scheme) error {
+	return bodyFaceOpticalFactor(base, other, func(face core.BodyFace) float64 { return face.IREmissivity }, func(face *core.BodyFace, value float64) { face.IREmissivity = value }, "红外发射率")
+}
+
+// bodyFaceOpticalFactor 确认 other 只提供六个本体面的同一个新光学值。
+// 遮挡面的数值也一起改，使共享值保持一个数；热账仍跳过遮挡面。
+func bodyFaceOpticalFactor(base, other core.Scheme, pick func(core.BodyFace) float64, assign func(*core.BodyFace, float64), label string) error {
+	if len(base.Body.Faces) == 0 || len(other.Body.Faces) == 0 {
+		return fmt.Errorf("没有本体面，不能只改%s", label)
+	}
+	if len(base.Body.Faces) != len(other.Body.Faces) {
+		return fmt.Errorf("本体面数量不一致，不能只改共同%s", label)
+	}
+	baseValue := pick(base.Body.Faces[0])
+	otherValue := pick(other.Body.Faces[0])
+	if otherValue < 0 || otherValue > 1 {
+		return fmt.Errorf("本体面%s必须在 [0, 1]", label)
+	}
+	sawChange := false
+	sawSame := false
+	for i := range base.Body.Faces {
+		left := base.Body.Faces[i]
+		right := other.Body.Faces[i]
+		if pick(left) != baseValue || pick(right) != otherValue {
+			return fmt.Errorf("各本体面%s不相同，不能改成多个独立数值", label)
+		}
+		if pick(left) == pick(right) {
+			sawSame = true
+		} else {
+			sawChange = true
+		}
+		assign(&right, pick(left))
+		if left != right {
+			return fmt.Errorf("除本体面的共同%s外还有几何或光学差异，不能只改%s", label, label)
+		}
+	}
+	if !sawChange {
+		return fmt.Errorf("本体面%s没有变化", label)
+	}
+	if sawSame {
+		return fmt.Errorf("各本体面%s必须一起改变，不能只改其中一面", label)
 	}
 	return nil
 }

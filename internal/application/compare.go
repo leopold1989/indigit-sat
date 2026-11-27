@@ -200,6 +200,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && (factor == ArrayIREmissivityPath || factor == BodyIREmissivityPath || factor == BodySolarAbsorptancePath) {
+		unchanged, err = unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == BatteryUsableFractionPath {
 		unchanged, err = unchangedBatteryUsableFractionQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -317,7 +323,60 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 	if sharedArraySubstrateSolarAbsorptanceChange(a, b, changed) {
 		return ClassSingleFactor, ArraySubstrateSolarAbsorptancePath
 	}
+	if sharedArrayIREmissivityChange(a, b, changed) {
+		return ClassSingleFactor, ArrayIREmissivityPath
+	}
+	if sharedBodySolarAbsorptanceChange(a, b, changed) {
+		return ClassSingleFactor, BodySolarAbsorptancePath
+	}
+	if sharedBodyIREmissivityChange(a, b, changed) {
+		return ClassSingleFactor, BodyIREmissivityPath
+	}
 	return ClassScheme, ""
+}
+
+func sharedArrayIREmissivityChange(a, b core.Scheme, changed []string) bool {
+	n := len(a.SolarArrays)
+	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayIREmissivityPaths(n)) {
+		return false
+	}
+	baseValue := a.SolarArrays[0].IREmissivity
+	otherValue := b.SolarArrays[0].IREmissivity
+	if baseValue == otherValue {
+		return false
+	}
+	for i := range a.SolarArrays {
+		if a.SolarArrays[i].IREmissivity != baseValue || b.SolarArrays[i].IREmissivity != otherValue {
+			return false
+		}
+	}
+	return true
+}
+
+func sharedBodySolarAbsorptanceChange(a, b core.Scheme, changed []string) bool {
+	return sharedBodyFaceChange(a, b, changed, func(face core.BodyFace) float64 { return face.SolarAbsorptance }, bodySolarAbsorptancePaths)
+}
+
+func sharedBodyIREmissivityChange(a, b core.Scheme, changed []string) bool {
+	return sharedBodyFaceChange(a, b, changed, func(face core.BodyFace) float64 { return face.IREmissivity }, bodyIREmissivityPaths)
+}
+
+func sharedBodyFaceChange(a, b core.Scheme, changed []string, pick func(core.BodyFace) float64, paths func(int) []string) bool {
+	n := len(a.Body.Faces)
+	if n == 0 || n != len(b.Body.Faces) || !slices.Equal(changed, paths(n)) {
+		return false
+	}
+	baseValue := pick(a.Body.Faces[0])
+	otherValue := pick(b.Body.Faces[0])
+	if baseValue == otherValue {
+		return false
+	}
+	for i := range a.Body.Faces {
+		if pick(a.Body.Faces[i]) != baseValue || pick(b.Body.Faces[i]) != otherValue {
+			return false
+		}
+	}
+	return true
 }
 
 // sharedArraySubstrateSolarAbsorptanceChange 把各翼相同的 substrate_solar_absorptance 当成一个授权参数。
@@ -452,7 +511,7 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == BatteryChargeDischargeEfficiencyPath:
 		notes = append(notes, "仅蓄电池充放电效率发生变化，其余物理输入相同。现有单圈地影账只有可用能量这一处可以乘入效率：地影发电在当前模型里是 0 J，也没有日照充电能量项，所以充电与放电合成一个因素。可用能量等于假定容量乘可用比例再乘这一效率。余量等于可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。发电、功率裕度和温度包络不使用这一效率。差值为 0 的发电、功率裕度、温度包络端、地影负载抽取和地影发电列在 unchanged_quantities，不是变化。可用能量和地影能量余量留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。绝对差至少 1 J 才发表，不用 1 W 或 1 K 当作门槛。这不是电池 I-V 库，也不是多圈荷电状态，也不是峰值负载时段。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "radiators[0].width_m":
-		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一辐射器单节点稳态。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
+		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一个单节点稳态；暴露本体面、帆板和散热面的红外发射都在这一包络里。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorEmissivityPath:
 		notes = append(notes, "仅第一块散热面的红外发射率发生变化，其余物理输入相同。这一发射率同时用于该散热面的热辐射和地球红外吸收。地球红外吸收还乘该面朝向天底的分量；分量为 0 时，这块面自己的地球红外吸收不随发射率改变。温度包络是这两项一起算出的净结果。array_generation_w、generated_power_w、power_margin_w 和地影焦耳若差值为 0，列在 unchanged_quantities，不是变化；若有差值，按对照表读取。这仍是未验证估算。没有视角系数，也不是多节点热网络。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorSolarAbsorptancePath:
@@ -469,6 +528,12 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅发电表面共同的装填因子发生变化，各翼装填因子相同。这一装填因子进入帆板发电，所以轨道平均发电 array_generation_w 与功率裕度 power_margin_w 出现差值。电池效率、太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。四项地影焦耳差值为 0，列在 unchanged_quantities。温度包络若差值为 0，列入不变的量；有差值则留在对照表。这不是遮挡模型，也不是电池曲线库。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArraySolarAbsorptancePath:
 		notes = append(notes, "仅发电表面共同的太阳吸收率发生变化，各翼吸收率相同。这一吸收率是直射残差里电池区的 α_sc，也仍缩放未拆分的整面反照。直射残差按装填因子拆成电池区与基板区，不把吸收低于电转换的部分钳成 0。它不进入帆板发电。电池效率、装填因子、基板太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是多节点热网络，也不是涂覆库。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == ArrayIREmissivityPath:
+		notes = append(notes, "仅发电表面共同的红外发射率发生变化，各翼数值相同。这一发射率进入该翼在单节点包络里的热辐射，也在天底分量不为 0 时进入地球红外吸收。发射使用已有的一面平面面积，不是背面发射率。它不进入帆板发电。电池效率、装填因子、太阳吸收率、基板太阳吸收率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。文献只告知单节点外表面发射写法，不是已接受的科学输入。这不是视角系数，也不是两节点，也不是多层隔热网络。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == BodySolarAbsorptancePath:
+		notes = append(notes, "仅本体面共同的太阳吸收率发生变化，六个面数值相同。这一吸收率只缩放暴露本体面的太阳直射吸收和反照吸收，不进入红外发射，也不进入帆板发电。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。红外发射率和 thermal_role 保持不变。温度包络可以只有低值或高值出现差值。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是两节点，也不是涂覆库。这仍是未验证估算。")
+	case class == ClassSingleFactor && factor == BodyIREmissivityPath:
+		notes = append(notes, "仅本体面共同的红外发射率发生变化，六个面数值相同。暴露面的这一发射率同时用于热辐射和地球红外吸收。遮挡面的数值一起改变，使共享值保持一个数，但仍不进入吸收或发射。太阳吸收率和 thermal_role 保持不变。它不进入帆板发电。温度包络两端都要出现至少 1 K 的差才发表。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是两节点，也不是多层隔热网络。这仍是未验证估算。")
 	case class == ClassSingleFactor && factor == ArraySubstrateSolarAbsorptancePath:
 		notes = append(notes, "仅发电表面共同的基板太阳吸收率发生变化，各翼数值相同。直射残差的基板区是 substrate_solar_absorptance 乘 (1-packing_factor)，电池区仍是 solar_absorptance 乘 (1-cell_efficiency) 乘 packing_factor。反照仍用整面 solar_absorptance，不拆分，也不乘 (1-cell_efficiency)。发电不乘太阳吸收率，所以这一字段不进入帆板发电，残差也不是功率账瓦特的补数。电池效率、装填因子、太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。温度包络两端都要出现至少 1 K 的差才发表；瓦特量若同时移动，绝对差也至少 1 W。差值为 0 的发电、功率裕度和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是视角系数，也不是夹胶因子，也不是温度相关效率，也不是多节点热网络。文献只告知残差写法，不是已接受的科学输入。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == EclipseLoadPath:
