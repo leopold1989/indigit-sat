@@ -14,6 +14,7 @@ const (
 	FactorAttitude                 = "attitude"
 	FactorArrayPointing            = "array_pointing"
 	FactorBatteryCapacity          = "battery_capacity"
+	FactorBatteryUsableFraction    = "battery_usable_fraction"
 	FactorRadiatorArea             = "radiator_area"
 	FactorRadiatorEmissivity       = "radiator_emissivity"
 	FactorRadiatorSolarAbsorptance = "radiator_solar_absorptance"
@@ -68,8 +69,14 @@ const SunlitLoadPath = "assumptions.sunlit_load_w.value"
 const SolarDeclinationPath = "assumptions.solar_declination_rad.value"
 
 // readableJoule 是 eclipse_load 可以发表前，地影负载抽取和地影能量余量的绝对差至少要达到的焦耳数。
+// battery_usable_fraction 用同一焦耳数：可用能量和地影能量余量的绝对差至少 1 J 才发表。
+// 这一比例已经进入可用能量，不进入瓦特账或温度包络，所以不用 1 W 或 1 K 当作它的发表门槛。
 // 这与 radiator_area 的 1 K、array_area 的 1 W 同一用意：差值得读，才发布这一单因素。
 const readableJoule = 1
+
+// BatteryUsableFractionPath 是一次地影可用比例的授权路径。changed_inputs 只列出这一项。
+// 无量纲，来源 assumed，范围 (0, 1]。它已经把容量读成可用能量。
+const BatteryUsableFractionPath = "assumptions.battery.usable_fraction.value"
 
 // DeriveSingleFactor 复制 base，只改一项授权参数。
 // 数值来自 other。单位、来源和其余物理输入保持 base。
@@ -134,6 +141,12 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 			return core.Scheme{}, fmt.Errorf("蓄电池能量容量没有变化")
 		}
 		derived.Assumptions.Battery.EnergyCapacityJ.Value = other.Assumptions.Battery.EnergyCapacityJ.Value
+		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
+	case FactorBatteryUsableFraction:
+		if err := batteryUsableFractionFactor(base, other); err != nil {
+			return core.Scheme{}, err
+		}
+		derived.Assumptions.Battery.UsableFraction.Value = other.Assumptions.Battery.UsableFraction.Value
 		derived.Assumptions.Battery.Note = other.Assumptions.Battery.Note
 	case FactorRadiatorArea:
 		if err := radiatorWidthFactor(base, other); err != nil {
@@ -203,7 +216,7 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 		}
 		derived.Assumptions.SolarDeclinationRad.Value = other.Assumptions.SolarDeclinationRad.Value
 	default:
-		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load 或 solar_declination")
+		return core.Scheme{}, fmt.Errorf("授权参数只能是 altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_packing_factor、array_solar_absorptance、eclipse_load、sunlit_load 或 solar_declination")
 	}
 	// 一致性记录属于源文件，不是派生方案的输入。留着它会把初态的记录拿去核对已经改过的合成结果。
 	derived.Assumptions.RecordedBusLoadW = nil
@@ -278,6 +291,11 @@ func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, de
 			return Comparison{}, err
 		}
 	}
+	if factor == FactorBatteryUsableFraction {
+		if err := batteryUsableFractionMoved(cmp); err != nil {
+			return Comparison{}, err
+		}
+	}
 	if factor == FactorEclipseLoad {
 		if err := eclipseLoadJoulesMoved(cmp); err != nil {
 			return Comparison{}, err
@@ -336,6 +354,8 @@ func factorPath(factor string) string {
 		return "assumptions.array_pointing.mode"
 	case FactorBatteryCapacity:
 		return "assumptions.battery.energy_capacity_j.value"
+	case FactorBatteryUsableFraction:
+		return BatteryUsableFractionPath
 	case FactorRadiatorArea:
 		return "radiators[0].width_m"
 	case FactorRadiatorEmissivity:
@@ -560,6 +580,69 @@ func eclipseLoadJoulesMoved(cmp Comparison) error {
 		}
 		if slices.Contains(cmp.UnchangedQuantities, name) {
 			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	return nil
+}
+
+// batteryUsableFractionFactor 确认 other 只提供新的可用比例。
+// 单位和来源类别必须与初态相同。容量的数值、单位和来源必须相同。
+// 说明文字不参与分类。这一比例已经进入可用能量，这里不另造电池动力学。
+func batteryUsableFractionFactor(base, other core.Scheme) error {
+	leftCap := base.Assumptions.Battery.EnergyCapacityJ
+	rightCap := other.Assumptions.Battery.EnergyCapacityJ
+	if leftCap.Value != rightCap.Value || leftCap.Unit != rightCap.Unit || leftCap.Source != rightCap.Source {
+		return fmt.Errorf("蓄电池容量不一致，不能只改可用比例")
+	}
+	left := base.Assumptions.Battery.UsableFraction
+	right := other.Assumptions.Battery.UsableFraction
+	if left.Unit != right.Unit {
+		return fmt.Errorf("可用比例单位不一致，不能只改数值")
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("可用比例的来源类别不一致，不能只改数值")
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("可用比例没有变化")
+	}
+	return nil
+}
+
+// batteryUsableFractionMoved 要求可用能量和地影能量余量都出现至少 1 J 的绝对差。
+// 这一比例已经把容量读成可用能量，不进入瓦特账或温度包络。
+// 发电、功率裕度、温度包络、地影负载抽取和地影发电必须差值为 0，并已列入 unchanged_quantities。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
+// 瓦特绝对差不到 1 W、温度端绝对差不到 1 K 时，仍以焦耳差发表；差得不够的焦耳对照拒绝发表。
+func batteryUsableFractionMoved(cmp Comparison) error {
+	for _, name := range []string{"battery_usable_energy_j", "eclipse_energy_margin_j"} {
+		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !ok || math.Abs(diff) < readableJoule {
+			return fmt.Errorf("可用比例没有让 %s 出现可读差值", name)
+		}
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		}
+	}
+	for _, name := range []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+	} {
+		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
+		if !present || moved != 0 {
+			return fmt.Errorf("可用比例不应改变 %s", name)
+		}
+		if !slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
+		}
+	}
+	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		if slices.Contains(cmp.UnchangedQuantities, name) {
+			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
 		}
 	}
 	return nil

@@ -85,6 +85,8 @@ func TestApplicabilityKeepsJoulesOutOfTheWattTotal(t *testing.T) {
 		"does not use assumptions.sunlit_load_w",
 		"composed bus_load_w stays 30 W",
 		"only through the composed bus_load_w",
+		"battery_usable_fraction changes only assumptions.battery.usable_fraction.value",
+		"does not enter the watt ledger or the temperature envelope",
 	} {
 		if !strings.Contains(text, phrase) {
 			t.Fatalf("适用域缺少 %q", phrase)

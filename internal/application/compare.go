@@ -186,6 +186,12 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 			return Comparison{}, err
 		}
 	}
+	if class == ClassSingleFactor && factor == BatteryUsableFractionPath {
+		unchanged, err = unchangedBatteryUsableFractionQuantities(rows, aux, book, eclipse)
+		if err != nil {
+			return Comparison{}, err
+		}
+	}
 	if class == ClassSingleFactor && factor == EclipseLoadPath {
 		unchanged, err = unchangedEclipseLoadQuantities(rows, aux, book, eclipse)
 		if err != nil {
@@ -363,7 +369,7 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 }
 
 func tradeInput(path string) bool {
-	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath
+	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath
 }
 
 func compareNotes(class, factor string, changed, aNotes, bNotes []string) []string {
@@ -386,6 +392,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅帆板指向发生变化，其余物理输入相同。发电使用姿态模式写进假定 nadir_body_axes 之后、再按帆板指向选出的法向。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "assumptions.battery.energy_capacity_j.value":
 		notes = append(notes, "仅蓄电池能量容量发生变化，其余物理输入相同。地影焦耳余量使用可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。这仍是未验证估算。")
+	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == BatteryUsableFractionPath:
+		notes = append(notes, "仅蓄电池可用比例发生变化，其余物理输入相同。这一比例已经把假定容量读成可用能量，余量等于可用能量加地影发电再减地影负载抽取。这些焦耳数不进入 power_margin_w。发电、功率裕度和温度包络不使用这一比例。差值为 0 的发电、功率裕度、温度包络端、地影负载抽取和地影发电列在 unchanged_quantities，不是变化。可用能量和地影能量余量留在对照表。日照分数、地影时长、轨道高度和合成的 bus_load_w 即使差值为 0 也不改写成不变。这不是充放电效率，也不是电池 I-V 库，也不是多圈荷电状态。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == "radiators[0].width_m":
 		notes = append(notes, "仅第一块散热面的宽度发生变化，高度不变，面积等于宽度乘高度。温度包络使用同一辐射器单节点稳态。轨道平均发电 array_generation_w、功率裕度 power_margin_w 和地影焦耳项不随这一面积改变，差值为 0，不是变化。这仍是未验证估算。")
 	case class == ClassSingleFactor && len(changed) == 1 && changed[0] == RadiatorEmissivityPath:
@@ -522,6 +530,32 @@ func unchangedRadiatorEmissivityQuantities(rows, aux []Row, book []LedgerRow, ec
 		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
 		if !ok {
 			return nil, fmt.Errorf("缺少发电、功率裕度或地影焦耳 %s", name)
+		}
+		if diff == 0 {
+			unchanged = append(unchanged, name)
+		}
+	}
+	return unchanged, nil
+}
+
+// unchangedBatteryUsableFractionQuantities 只收录差值为 0 的发电、功率裕度、温度包络、
+// 地影负载抽取和地影发电。可用能量和地影能量余量应有差值，不在这张候选名单里。
+// 日照分数、地影时长、轨道高度和合成 bus_load_w 也不在名单里。
+func unchangedBatteryUsableFractionQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	names := []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		"temperature_envelope_low_k",
+		"temperature_envelope_high_k",
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+	}
+	var unchanged []string
+	for _, name := range names {
+		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
+		if !ok {
+			return nil, fmt.Errorf("缺少发电、功率裕度、温度包络或地影焦耳 %s", name)
 		}
 		if diff == 0 {
 			unchanged = append(unchanged, name)
