@@ -67,7 +67,11 @@ go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json
 go run ./cmd/sat apply-case --case unpowered --base configs/schemes/scheme-b.json
 go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
+go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-a.json --reference configs/reference/orekit-eclipse-umbra.json
+go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-b.json --reference configs/reference/orekit-eclipse-umbra.json
 ```
+
+`sat reference-eclipse` 是可选命令。不运行它时，对照、二十八个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 仍然开着。
 
 `sat cases` 列出三份命名工况。`sat apply-case` 把其中一份套到它声明的初态上，并写出每一项假定值。`difference_class` 是 `named_case`，不是单因素结论，也不是方案差值。最热和最冷的初态是方案 A。最热不改装填因子：所选吸收率与效率下，降低装填因子会升温，与默认系数下装填因子下降则降温的已发表对照不同号。方案 A 的地影时长为 0，所以最热也不改地影负载。整轨断电的初态是方案 B，只把日照负载和地影负载设为 0 W；没有授权因素可以关掉帆板发电。这些数字是 simulated，科学状态 unverified。这仍不是阶段 F。
 
