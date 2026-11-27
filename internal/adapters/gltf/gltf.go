@@ -196,17 +196,18 @@ type bodyExtra struct {
 }
 
 type panelExtra struct {
-	Role             string     `json:"role"`
-	Name             string     `json:"name"`
-	AreaM2           float64    `json:"area_m2"`
-	AreaNote         string     `json:"area_note"`
-	NormalBody       [3]float64 `json:"normal_body"`
-	SolarAbsorptance float64    `json:"solar_absorptance"`
-	IREmissivity     float64    `json:"ir_emissivity"`
-	CellEfficiency   *float64   `json:"cell_efficiency,omitempty"`
-	PackingFactor    *float64   `json:"packing_factor,omitempty"`
-	ScientificStatus string     `json:"scientific_status"`
-	OutputMarking    string     `json:"output_marking"`
+	Role                      string     `json:"role"`
+	Name                      string     `json:"name"`
+	AreaM2                    float64    `json:"area_m2"`
+	AreaNote                  string     `json:"area_note"`
+	NormalBody                [3]float64 `json:"normal_body"`
+	SolarAbsorptance          float64    `json:"solar_absorptance"`
+	IREmissivity              float64    `json:"ir_emissivity"`
+	CellEfficiency            *float64   `json:"cell_efficiency,omitempty"`
+	PackingFactor             *float64   `json:"packing_factor,omitempty"`
+	SubstrateSolarAbsorptance *float64   `json:"substrate_solar_absorptance,omitempty"`
+	ScientificStatus          string     `json:"scientific_status"`
+	OutputMarking             string     `json:"output_marking"`
 }
 
 func buildDoc(s core.Scheme, identity string, model geometry.Model) (doc, error) {
@@ -364,8 +365,10 @@ func meshExtras(item geometry.Mesh) any {
 	if item.Role == geometry.RoleSolarArray {
 		eff := item.CellEfficiency
 		pack := item.PackingFactor
+		substrate := item.SubstrateSolarAbsorptance
 		extra.CellEfficiency = &eff
 		extra.PackingFactor = &pack
+		extra.SubstrateSolarAbsorptance = &substrate
 	}
 	return extra
 }

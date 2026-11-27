@@ -22,11 +22,10 @@ const stefanBoltzmann = 5.670374419e-8
 
 // Envelope 是采样热流的最低和最高稳态温度，不是瞬态过程。
 type Envelope struct {
-	LowK             float64
-	HighK            float64
-	LowPresent       bool
-	HighPresent      bool
-	ClampedArrayHeat bool
+	LowK        float64
+	HighK       float64
+	LowPresent  bool
+	HighPresent bool
 }
 
 // SteadyEnvelope 在发表用的固定轨道样本上取吸收热流的最小和最大，再换成辐射器平衡温度。
@@ -62,12 +61,9 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 	maxQ := math.Inf(-1)
 	for i := 0; i < samples; i++ {
 		psi := environment.PsiAt(i, samples)
-		q, clamped, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
+		q, err := heatAt(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing)
 		if err != nil {
 			return Envelope{}, err
-		}
-		if clamped {
-			out.ClampedArrayHeat = true
 		}
 		if q < minQ {
 			minQ = q
@@ -94,18 +90,17 @@ func SteadyEnvelopeN(surfaces []geometry.Surface, est environment.Estimate, sola
 	return out, nil
 }
 
-func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, bool, error) {
+func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, error) {
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
 	q := busLoad
-	clamped := false
 	for _, surface := range surfaces {
 		if surface.Role == geometry.RoleBody && surface.ThermalRole == core.ThermalOccluded {
 			continue
 		}
 		normal, err := arraypoint.IncidenceNormal(pointing, surface.GeneratesPower, surface.Normal, sun)
 		if err != nil {
-			return 0, false, err
+			return 0, err
 		}
 		cos := normal.Dot(sun)
 		if cos < 0 {
@@ -116,21 +111,20 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 			nadir = 0
 		}
 		if !eclipse {
-			absorbed := solar * surface.Area * surface.SolarAbsorptance * cos
 			if surface.GeneratesPower {
-				electric := solar * surface.Area * surface.CellEfficiency * surface.PackingFactor * cos
-				residual := absorbed - electric
-				if residual < 0 {
-					residual = 0
-					clamped = true
-				}
-				q += residual
+				// 直射残差按装填因子拆成电池区与基板区。
+				// 电池区 α_sc*(1-η)*F_p，基板区 α_k*(1-F_p)。
+				// 发电模型仍是 η*F_p*入射，不乘 α_sc，所以这里不是功率账瓦特的补数。
+				// 反照仍用整面 α_sc，不拆分，也不乘 (1-η)。
+				cell := surface.SolarAbsorptance * (1 - surface.CellEfficiency) * surface.PackingFactor
+				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
+				q += solar * surface.Area * (cell + substrate) * cos
 			} else {
-				q += absorbed
+				q += solar * surface.Area * surface.SolarAbsorptance * cos
 			}
 			q += albedo * solar * surface.Area * surface.SolarAbsorptance * nadir
 		}
 		q += earthIR * surface.Area * surface.IREmissivity * nadir
 	}
-	return q, clamped, nil
+	return q, nil
 }

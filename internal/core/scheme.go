@@ -161,18 +161,19 @@ type BodyFace struct {
 // SolarArray 是单面帆板。发电只使用 normal_body 那一面。
 // 宽、高、厚和中心都使用 length_unit，本切片只接受 m。
 type SolarArray struct {
-	Name             string     `json:"name"`
-	LengthUnit       string     `json:"length_unit"`
-	WidthM           float64    `json:"width_m"`
-	HeightM          float64    `json:"height_m"`
-	ThicknessM       float64    `json:"thickness_m"`
-	NormalBody       [3]float64 `json:"normal_body"`
-	CenterBodyM      [3]float64 `json:"center_body_m"`
-	SolarAbsorptance float64    `json:"solar_absorptance"`
-	IREmissivity     float64    `json:"ir_emissivity"`
-	CellEfficiency   float64    `json:"cell_efficiency"`
-	PackingFactor    float64    `json:"packing_factor"`
-	Source           string     `json:"source"`
+	Name                      string     `json:"name"`
+	LengthUnit                string     `json:"length_unit"`
+	WidthM                    float64    `json:"width_m"`
+	HeightM                   float64    `json:"height_m"`
+	ThicknessM                float64    `json:"thickness_m"`
+	NormalBody                [3]float64 `json:"normal_body"`
+	CenterBodyM               [3]float64 `json:"center_body_m"`
+	SolarAbsorptance          float64    `json:"solar_absorptance"`
+	IREmissivity              float64    `json:"ir_emissivity"`
+	CellEfficiency            float64    `json:"cell_efficiency"`
+	PackingFactor             float64    `json:"packing_factor"`
+	SubstrateSolarAbsorptance float64    `json:"substrate_solar_absorptance"`
+	Source                    string     `json:"source"`
 }
 
 // Radiator 是散热面。温度包络只使用这些面的发射率面积，不是有限元网格。

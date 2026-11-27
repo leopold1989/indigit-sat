@@ -78,6 +78,9 @@ func Validate(s Scheme) error {
 		if err := openUnitInterval(path+".packing_factor", array.PackingFactor); err != nil {
 			return err
 		}
+		if err := openUnitInterval(path+".substrate_solar_absorptance", array.SubstrateSolarAbsorptance); err != nil {
+			return err
+		}
 		if err := requireSource(path+".source", array.Source); err != nil {
 			return err
 		}

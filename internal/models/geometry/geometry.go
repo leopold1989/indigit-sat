@@ -20,16 +20,17 @@ const (
 
 // Surface 是估算用的单面。面积来自参数，不来自三角形求和。
 type Surface struct {
-	Name             string
-	Role             string
-	Area             float64
-	Normal           umath.Vec3
-	SolarAbsorptance float64
-	IREmissivity     float64
-	ThermalRole      string
-	CellEfficiency   float64
-	PackingFactor    float64
-	GeneratesPower   bool
+	Name                      string
+	Role                      string
+	Area                      float64
+	Normal                    umath.Vec3
+	SolarAbsorptance          float64
+	IREmissivity              float64
+	ThermalRole               string
+	CellEfficiency            float64
+	PackingFactor             float64
+	SubstrateSolarAbsorptance float64
+	GeneratesPower            bool
 }
 
 // FaceRecord 保留本体每个面的参数，供导出元数据使用。
@@ -44,19 +45,20 @@ type FaceRecord struct {
 
 // Mesh 使用本体坐标，单位 m。显示坐标的轴变换留在 glTF 适配层。
 type Mesh struct {
-	Name             string
-	Role             string
-	Positions        []umath.Vec3
-	Normals          []umath.Vec3
-	Indices          []uint32
-	Area             float64
-	Normal           umath.Vec3
-	SolarAbsorptance float64
-	IREmissivity     float64
-	CellEfficiency   float64
-	PackingFactor    float64
-	ThermalRole      string
-	Faces            []FaceRecord
+	Name                      string
+	Role                      string
+	Positions                 []umath.Vec3
+	Normals                   []umath.Vec3
+	Indices                   []uint32
+	Area                      float64
+	Normal                    umath.Vec3
+	SolarAbsorptance          float64
+	IREmissivity              float64
+	CellEfficiency            float64
+	PackingFactor             float64
+	SubstrateSolarAbsorptance float64
+	ThermalRole               string
+	Faces                     []FaceRecord
 }
 
 // Model 是一份方案的表面和网格。两者都从同一套参数来。
@@ -87,8 +89,10 @@ func Build(s core.Scheme) (Model, error) {
 		}
 		mesh.CellEfficiency = array.CellEfficiency
 		mesh.PackingFactor = array.PackingFactor
+		mesh.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.CellEfficiency = array.CellEfficiency
 		surface.PackingFactor = array.PackingFactor
+		surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
 		surface.GeneratesPower = true
 		model.Meshes = append(model.Meshes, mesh)
 		model.Surfaces = append(model.Surfaces, surface)
