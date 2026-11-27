@@ -55,6 +55,23 @@ button, .side-nav a, .factor-nav a {
 
 button:hover, .side-nav a:hover, .factor-nav a:hover { background: var(--soft); }
 
+.side-nav a[aria-current="true"],
+.factor-nav a[aria-current="true"],
+.side-nav a[aria-current="true"]:hover,
+.factor-nav a[aria-current="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.export-status {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 16rem;
+}
+.export-status:empty { display: none; }
+
 .skip {
   position: absolute;
   left: 16px;

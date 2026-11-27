@@ -4,6 +4,19 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEvidence } from "./evidence.ts";
+import {
+  ACCESS_EXPORT_FILE,
+  CASE_EXPORT_FILES,
+  COMPARE_EXPORT_FILE,
+  currentNavHref,
+  exportControlName,
+  exportControlText,
+  exportFile,
+  exportViewFromHash,
+  FACTOR_EXPORT_FILES,
+  loadedExportFromFixture,
+  REFERENCE_EXPORT_FILE,
+} from "./export-view.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
 import { isRecord } from "./json.ts";
 import {
@@ -1163,12 +1176,90 @@ const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
 expect(FACTOR_VIEWS.length === 30, "地影参考不能变成第三十一个因素");
+checkExportPayload(fixture);
 
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exitCode = 1;
 } else {
   console.log(`fixtures ok: ${String(parsed.rows.length)} value rows, ${String(provenance.length)} provenance items`);
+}
+
+function checkExportPayload(fixture: DisplayFixture): void {
+  const accessText = readFileSync(join(fixtures, ACCESS_EXPORT_FILE), "utf8");
+  const accessBytes = readFileSync(join(fixtures, ACCESS_EXPORT_FILE));
+  const referenceText = readFileSync(join(fixtures, REFERENCE_EXPORT_FILE), "utf8");
+  const loaded = loadedExportFromFixture(fixture, accessText, referenceText);
+  expect(loaded.compareText === fixture.cli_text, "导出主对照没有使用已加载的命令行原文");
+  expect(exportViewFromHash("").kind === "compare" && exportViewFromHash("#compare").kind === "compare", "主对照锚点没有导出主对照");
+  expect(exportViewFromHash("#ledger").kind === "compare" && exportViewFromHash("#temperature").kind === "compare", "主对照分区被当成了另一份夹具");
+  expect(exportViewFromHash("#factors").kind === "compare" && exportViewFromHash("#cases").kind === "compare", "分区标题被当成了单因素或工况");
+  const compareFile = exportFile({ kind: "compare" }, loaded);
+  expect(compareFile?.filename === COMPARE_EXPORT_FILE && compareFile.body === readFileSync(join(fixtures, COMPARE_EXPORT_FILE), "utf8"), "主对照导出与 compare.txt 不一致");
+  expect(compareFile !== undefined && compareFile.body.includes("scientific_status: unverified") && compareFile.body.includes("output_marking: simulated"), "主对照导出丢掉了未验证或 simulated 标记");
+  expect(compareFile?.mediaType === "text/plain", "主对照导出的类型不对");
+  expect(Buffer.from(compareFile?.body ?? "", "utf8").equals(readFileSync(join(fixtures, COMPARE_EXPORT_FILE))), "主对照导出字节与夹具文件不一致");
+
+  expect(Object.keys(FACTOR_EXPORT_FILES).length === FACTOR_VIEWS.length, "单因素导出没有覆盖全部因素");
+  for (const view of FACTOR_VIEWS) {
+    const filename = FACTOR_EXPORT_FILES[view.key];
+    const disk = readFileSync(join(fixtures, filename));
+    const text = disk.toString("utf8");
+    const hashed = exportViewFromHash(`#factor-${view.key}`);
+    expect(hashed.kind === "factor" && hashed.key === view.key, `${view.key} 的锚点没有指向这一单因素`);
+    const file = exportFile({ kind: "factor", key: view.key }, loaded);
+    expect(file?.filename === filename && file.body === text && file.body === fixture.factors[view.key].cli_text, `${view.key} 导出与已发表夹具不一致`);
+    expect(file !== undefined && Buffer.from(file.body, "utf8").equals(disk), `${view.key} 导出字节与夹具文件不一致`);
+    expect(exportControlName({ kind: "factor", key: view.key }).includes(view.label), `${view.key} 的导出控件没有可访问名称`);
+    expect(currentNavHref({ kind: "factor", key: view.key }) === `#factor-${view.key}`, `${view.key} 的当前项链接不对`);
+  }
+  expect(FACTOR_EXPORT_FILES.battery_capacity === "compare-battery.txt", "蓄电池导出改用了新文件名");
+  expect(FACTOR_EXPORT_FILES.radiator_area === "compare-radiator.txt", "散热面积导出改用了新文件名");
+
+  for (const view of CASE_VIEWS) {
+    const filename = CASE_EXPORT_FILES[view.key];
+    const disk = readFileSync(join(fixtures, filename));
+    const text = disk.toString("utf8");
+    const hashed = exportViewFromHash(`#case-${view.key}`);
+    expect(hashed.kind === "case" && hashed.key === view.key, `${view.key} 的锚点没有指向这一工况`);
+    const file = exportFile({ kind: "case", key: view.key }, loaded);
+    expect(file?.filename === filename && file.body === text && file.body === fixture.cases[view.key].cli_text, `${view.key} 导出与已发表夹具不一致`);
+    expect(file !== undefined && Buffer.from(file.body, "utf8").equals(disk), `${view.key} 导出字节与夹具文件不一致`);
+    expect(exportControlText({ kind: "case", key: view.key }).includes(view.label), `${view.key} 的导出按钮没有名称`);
+  }
+
+  const accessView = exportViewFromHash("#access");
+  expect(accessView.kind === "access", "成像过境锚点不对");
+  const accessFile = exportFile({ kind: "access" }, loaded);
+  const reserialized = JSON.stringify(JSON.parse(accessText));
+  expect(accessText !== reserialized, "成像 JSON 夹具应保留原文空白，测试才能发现重新序列化");
+  expect(accessFile?.filename === ACCESS_EXPORT_FILE && accessFile.mediaType === "application/json" && accessFile.body === accessText, "成像过境导出与 imaging-access.json 不一致");
+  expect(accessFile !== undefined && Buffer.from(accessFile.body, "utf8").equals(accessBytes), "成像过境导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "access" }, { ...loaded, accessText: undefined }) === undefined, "成像夹具缺失时仍导出了内容");
+
+  const referenceView = exportViewFromHash("#reference-eclipse");
+  expect(referenceView.kind === "reference-eclipse", "地影参考锚点不对");
+  const referenceFile = exportFile({ kind: "reference-eclipse" }, loaded);
+  expect(referenceFile?.filename === REFERENCE_EXPORT_FILE && referenceFile.body === referenceText, "地影参考导出与 reference-eclipse.txt 不一致");
+  expect(referenceFile !== undefined && Buffer.from(referenceFile.body, "utf8").equals(readFileSync(join(fixtures, REFERENCE_EXPORT_FILE))), "地影参考导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "reference-eclipse" }, { ...loaded, referenceText: undefined }) === undefined, "地影参考缺失时仍导出了内容");
+  expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
+  expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
+
+  const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+  const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+  const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
+  const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
+  const downloadSource = readFileSync(join(workbench, "src/download.ts"), "utf8");
+  const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  expect(renderSource.includes('id: "export-current"') && renderSource.includes("aria-current") && renderSource.includes("未验证"), "工作台没有导出按钮，或撤下了未验证标记");
+  expect(!renderSource.includes("response.json") && !downloadSource.includes("JSON.parse") && downloadSource.includes("new Blob([body]"), "下载路径重写了夹具正文");
+  expect(!downloadSource.includes("sat ") && !renderSource.includes("go run ./cmd/sat"), "导出路径调用了 sat");
+  expect(mainSource.includes("fixtures/imaging-access.json") && mainSource.includes("await response.text()") && !mainSource.includes("response.json("), "成像过境没有保留已加载的 JSON 原文");
+  expect(auditSource.includes('role: "tablist"') && auditSource.includes("aria-selected") && auditSource.includes("ArrowRight") && auditSource.includes("ArrowLeft") && auditSource.includes("ArrowDown") && auditSource.includes("Home") && auditSource.includes("End"), "单因素或工况不能只用键盘切换");
+  expect(auditSource.includes('"aria-label": group.label') && auditSource.includes('"aria-label": "命名工况"'), "单因素组或工况没有可访问名称");
+  expect(accessSource.includes("aria-pressed") && accessSource.includes('"aria-label": "成像过境播放"'), "成像过境播放控件没有按下状态或名称");
+  expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {

@@ -113,3 +113,25 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 ## 成像过境
 
 `public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。页面锚点是 `#access`。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。
+
+## 地影参考
+
+`public/fixtures/reference-eclipse.txt` 是 `sat reference-eclipse` 对方案 A 和方案 B 的原文。页面锚点是 `#reference-eclipse`。标记是未验证、仿真 / simulated、参考 / 非权威。它不是三十个单因素按钮之一，也不是三个命名工况之一。浏览器不重算地影。权威地影时长仍是已发表的圆柱本影。
+
+## 导出当前对照
+
+顶栏按钮按当前锚点下载页面已经加载的夹具。浏览器不调用 `sat`，不重算，不把屏幕上的数字再解析成新的浮点结果。
+
+| 当前锚点 | 下载 |
+|---|---|
+| 无锚点、`#compare`，以及瓦特账本、地影焦耳、温度包络等主对照分区 | `compare.txt` |
+| `#factor-<因素>` | 这一因素在 `public/fixtures/` 里的 `compare-factor` 原文。蓄电池是 `compare-battery.txt`，散热面积是 `compare-radiator.txt` |
+| `#case-hottest`、`#case-coldest`、`#case-unpowered` | `case-hottest.txt`、`case-coldest.txt`、`case-unpowered.txt` |
+| `#access` | `imaging-access.json` 原文 |
+| `#reference-eclipse` | `reference-eclipse.txt` 原文 |
+
+夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留。
+
+## 键盘
+
+可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。五组的顺序不改。

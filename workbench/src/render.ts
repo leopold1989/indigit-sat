@@ -1,5 +1,14 @@
+import { downloadFixtureFile } from "./download.ts";
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
+import {
+  currentNavHref,
+  exportControlName,
+  exportControlText,
+  exportFile,
+  exportViewFromHash,
+  loadedExportFromFixture,
+} from "./export-view.ts";
 import { auditNodes, caseSection, factorSection, quantitySheet } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
 import type { AccessDocument } from "./parse-access.ts";
@@ -32,12 +41,35 @@ export function renderLoadError(root: HTMLElement, message: string): void {
 export function renderWorkbench(
   root: HTMLElement,
   fixture: DisplayFixture,
-  access: { doc: AccessDocument; gltfUrl: string } | { error: string },
+  access: { doc: AccessDocument; text: string; gltfUrl: string } | { error: string },
   reference: { text: string } | { error: string },
 ): { gltf: GltfMount[]; access: AccessMount | null } {
   const compare = fixture.compare;
   const provenance = buildProvenance(fixture);
   const evidence = buildEvidence(fixture);
+
+  const loadedExport = loadedExportFromFixture(
+    fixture,
+    "text" in access ? access.text : undefined,
+    "error" in reference ? undefined : reference.text,
+  );
+  const exportButton = h("button", {
+    text: "导出主对照",
+    attrs: { type: "button", id: "export-current" },
+  });
+  const exportStatus = h("span", {
+    className: "export-status",
+    attrs: { id: "export-status", role: "status" },
+  });
+  exportButton.addEventListener("click", () => {
+    const file = exportFile(exportViewFromHash(location.hash), loadedExport);
+    if (file === undefined || exportButton.getAttribute("aria-disabled") === "true") {
+      exportStatus.textContent = "这一视图的夹具没有载入，没有导出。";
+      return;
+    }
+    downloadFixtureFile(file.filename, file.body, file.mediaType);
+    exportStatus.textContent = `已导出 ${file.filename}。内容是已加载夹具，未验证，simulated。`;
+  });
 
   const theme = h("button", {
     className: "ghost",
@@ -66,7 +98,7 @@ export function renderWorkbench(
       h("strong", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
       h("small", { text: "第一切片 · 能量–轨道–热对照" }),
     ]),
-    h("div", { className: "top-actions" }, [...badges, theme]),
+    h("div", { className: "top-actions" }, [...badges, exportButton, exportStatus, theme]),
   ]);
 
   const schemes = h("aside", { className: "sidebar", attrs: { id: "schemes" } }, [
@@ -118,6 +150,26 @@ export function renderWorkbench(
       modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
     ]),
   ]);
+
+  const syncExport = (hash: string): void => {
+    const view = exportViewFromHash(hash);
+    const file = exportFile(view, loadedExport);
+    exportButton.textContent = exportControlText(view);
+    const name = exportControlName(view);
+    exportButton.setAttribute("aria-label", file === undefined ? `${name}。夹具未载入，不会写出替代内容` : name);
+    if (file === undefined) exportButton.setAttribute("aria-disabled", "true");
+    else exportButton.removeAttribute("aria-disabled");
+    const href = currentNavHref(view);
+    for (const link of schemes.querySelectorAll("a[href]")) {
+      if (link.getAttribute("href") === href) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+  };
+  window.addEventListener("hashchange", () => {
+    exportStatus.textContent = "";
+    syncExport(location.hash);
+  });
+  syncExport(location.hash);
 
   const changed = compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ");
   const compareSection = h("section", { className: "panel", attrs: { id: "compare" } }, [

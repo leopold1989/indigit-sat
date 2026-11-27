@@ -150,7 +150,13 @@ export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
   });
   const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": "命名工况" } }, tabs);
   tablist.addEventListener("keydown", (event) => {
-    moveWithinCases(event, tabs);
+    moveWithinCases(event, tabs, (key, tab) => {
+      // 选中状态写在这一次按键里。随后的 hashchange 再写一次，并更新侧栏当前项。
+      select(key);
+      const next = `#${casePanelId(key)}`;
+      if (location.hash !== next) location.hash = next;
+      tab.focus();
+    });
   });
   const panels = CASE_VIEWS.map((view) => {
     const panel = casePanel(view.title, cases[view.key]);
@@ -244,7 +250,13 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
     groups.push(groupTabs);
     const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": group.label } }, groupTabs);
     tablist.addEventListener("keydown", (event) => {
-      moveWithinGroup(event, groupTabs);
+      moveWithinGroup(event, groupTabs, (key, tab) => {
+        // 选中状态写在这一次按键里。随后的 hashchange 再写一次，并更新侧栏当前项。
+        select(key);
+        const next = `#${factorPanelId(key)}`;
+        if (location.hash !== next) location.hash = next;
+        tab.focus();
+      });
     });
     groupNodes.push(h("div", { className: "factor-group" }, [
       h("p", { className: "factor-group-label", text: group.label }),
@@ -321,12 +333,16 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
   ]);
 }
 
-function moveWithinCases(event: KeyboardEvent, tabs: readonly HTMLButtonElement[]): void {
+function moveWithinCases(
+  event: KeyboardEvent,
+  tabs: readonly HTMLButtonElement[],
+  choose: (key: CaseKey, tab: HTMLButtonElement) => void,
+): void {
   const current = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
   const last = tabs.length - 1;
   let next: number;
-  if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % tabs.length;
-  else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + tabs.length) % tabs.length;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") next = current < 0 ? 0 : (current + 1) % tabs.length;
+  else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = current < 0 ? last : (current - 1 + tabs.length) % tabs.length;
   else if (event.key === "Home") next = 0;
   else if (event.key === "End") next = last;
   else return;
@@ -334,8 +350,7 @@ function moveWithinCases(event: KeyboardEvent, tabs: readonly HTMLButtonElement[
   const tab = tabs[next];
   const key = tab?.dataset.case;
   if (tab === undefined || !isCaseKey(key)) return;
-  location.hash = `#${casePanelId(key)}`;
-  tab.focus();
+  choose(key, tab);
 }
 
 function casePanel(title: string, fixture: CaseFixture): HTMLElement {
@@ -407,12 +422,16 @@ function caseFactorTable(factors: readonly CaseFactorLine[]): HTMLElement {
   ]);
 }
 
-function moveWithinGroup(event: KeyboardEvent, groupTabs: readonly HTMLButtonElement[]): void {
+function moveWithinGroup(
+  event: KeyboardEvent,
+  groupTabs: readonly HTMLButtonElement[],
+  choose: (key: FactorKey, tab: HTMLButtonElement) => void,
+): void {
   const current = groupTabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
   const last = groupTabs.length - 1;
   let next: number;
-  if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % groupTabs.length;
-  else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + groupTabs.length) % groupTabs.length;
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") next = current < 0 ? 0 : (current + 1) % groupTabs.length;
+  else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = current < 0 ? last : (current - 1 + groupTabs.length) % groupTabs.length;
   else if (event.key === "Home") next = 0;
   else if (event.key === "End") next = last;
   else return;
@@ -420,8 +439,7 @@ function moveWithinGroup(event: KeyboardEvent, groupTabs: readonly HTMLButtonEle
   const tab = groupTabs[next];
   const key = tab?.dataset.factor;
   if (tab === undefined || !isFactorKey(key)) return;
-  location.hash = `#${factorPanelId(key)}`;
-  tab.focus();
+  choose(key, tab);
 }
 
 function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
