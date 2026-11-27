@@ -1,8 +1,10 @@
 # 文献与数据登记
 
-本页登记可公开取得、并且许可足以支持科研与教学引用的来源。可再分发的原始文件和 `SHA256SUMS` 在 [docs/references/](references/README.md)。版权不许可再分发全文的出版物只记录官方 URL 和本地算出的 SHA-256，见同目录 `EXTERNAL.tsv`。
+本页登记可公开取得、并且许可足以支持科研与教学引用的来源。可再分发的原始文件和 `SHA256SUMS` 在 [docs/references/](references/README.md)。2026-11-26 那一批里，版权不许可再分发全文、但当时能够稳定下载的出版物，只记录官方 URL 和本地算出的 SHA-256，见同目录 `EXTERNAL.tsv`。
 
-2026-11-26 下载并计算了下列哈希。哈希来自当时取得的字节，不是估计值。正文没有通读，没有改写需求验收门槛，也没有把任何来源标成科学验证、校准集或独立验证集。
+2026-11-26 下载并计算了 REF-001 至 REF-016 的哈希。哈希来自当时取得的字节，不是估计值。正文没有通读，没有改写需求验收门槛，也没有把任何来源标成科学验证、校准集或独立验证集。
+
+2026-11-27 增补 REF-017 至 REF-026，用作早期权衡的公开论文。这一批只把许可明确允许再分发的全文写入 `docs/references/trade/`，并且只为这些入库文件计算 SHA-256。下载被拒绝，或者版权声明不允许再分发的条目，只登记公开出处，不入库，也不记录哈希。没有编造散列。每条的 scientific_status 都是 unverified，都不是已经科学验收的项目输入。正文没有通读，没有改写需求验收门槛，也没有把论文中的温度、功率或材料数字写入求解器、夹具或方案。这次登记是 SAT-REQ-009 的公开来源记录，不开始阶段 F，也不代替 SAT-REQ-007。
 
 第一切片的单位、坐标与时间合同写在 [docs/DATA_CONTRACT.md](DATA_CONTRACT.md)。那份合同记录本切片实际使用的单位词、本体坐标和升交点地方时 LTAN。它不是用下列文献核对后的科学结论。这些登记仍然只是输入。文献里的参考系、时间尺度和换算没有被抄进方案配置，方案里的常数仍是 assumed。
 
@@ -24,10 +26,20 @@
 | REF-014 | GFZ Kp 与 ap | https://doi.org/10.5880/Kp.0001 | CC BY 4.0 | `references/environment/Kp_ap_since_1932.txt` | 地磁环境输入 | 1932-01-01 起的三小时指数；末行为初步值 | 已登记快照，未用作验证 |
 | REF-015 | Markley，航天器姿态表示，1999 | https://ntrs.nasa.gov/citations/19990110711 | NTRS：美国政府作品，允许公共使用 | `references/attitude/19990110711.pdf` | 姿态表示 | 方向余弦、四元数、欧拉角等表示的讲稿 | 已登记，未通读 |
 | REF-016 | NASA 小卫星技术现状 2024，电源、热、GNC 章 | https://ntrs.nasa.gov/citations/20250000142 | NASA 报告；电源章含第三方获准转载图，全文未入库 | `EXTERNAL.tsv` 中三个章节 PDF | 电源、热、GNC 范围说明 | 公开文献与厂商资料综述，不是本构模型 | 已登记并哈希，未用作验证 |
+| REF-017 | Totani 等，2014，对地指向微纳卫星热设计流程 | https://doi.org/10.2322/tastj.12.Pf_11 | JSASS 与 ISTS 版权所有；全文未入库 | 仅引用，无 SHA-256 | 早期热设计权衡，未接入模型 | 期刊论文，10 页 | unverified，不是科学验收输入 |
+| REF-018 | Wallace 等，2018，EIRSAT-1 稳态热分析 | https://doi.org/10.2514/6.2018-5285 | AIAA 版权保留；机构库版本未入库 | 仅引用，无 SHA-256 | 早期热设计权衡，未接入模型 | AIAA 2018-5285 | unverified，不是科学验收输入 |
+| REF-019 | 李朋等，2024，立方星模块化电源与在轨试验 | https://doi.org/10.16791/j.cnki.sjg.2024.09.004 | 期刊声明保留所有权利；全文未入库 | 仅引用，无 SHA-256 | 早期电源权衡，未接入模型 | 实验技术与管理，2024 | unverified，不是科学验收输入 |
+| REF-020 | Sakamoto 等，可展开太阳电池阵，arXiv:2601.12851 | https://arxiv.org/abs/2601.12851 | CC BY 4.0 | `references/trade/arxiv-2601.12851.pdf` | 早期电源与结构权衡，未接入模型 | 预印本 v1，8 页 | unverified，不是科学验收输入 |
+| REF-021 | Sorensen 与 Halliwell，开源立方星太阳电池板，arXiv:2407.19356 | https://arxiv.org/abs/2407.19356 | CC BY 4.0 | `references/trade/arxiv-2407.19356.pdf` | 早期电源权衡，未接入模型 | 预印本 v1，9 页 | unverified，不是科学验收输入 |
+| REF-022 | Vaz 等，COBEM 2009，空间太阳电池板热设计 | https://www.abcm.org.br/anais/cobem/2009/pdf/COB09-2602.pdf | ABCM 版权所有；全文未入库 | 仅引用，无 SHA-256 | 早期太阳电池板热权衡，未接入模型 | 会议论文，8 页 | unverified，不是科学验收输入 |
+| REF-023 | NASA MSFC，立方星电源系统讲稿，2018 | https://ntrs.nasa.gov/citations/20180007969 | NTRS：公共使用允许，公开发行 | `references/trade/ntrs-20180007969.pdf` | 早期电源权衡，未接入模型 | 讲稿，78 页 | unverified，不是科学验收输入 |
+| REF-024 | Gomez-San-Juan 等，小卫星太阳电池板热电模型 | https://doi.org/10.1109/TAES.2020.3048797 | IEEE 版本无开放许可；ICES 稿为 UPM 版权 | 仅引用，无 SHA-256 | 早期太阳电池板热电权衡，未接入模型 | 期刊论文与相关会议稿 | unverified，不是科学验收输入 |
+| REF-025 | Dalibot 与 Tustain，SPEQTRE 初步热设计 | https://ttu-ir.tdl.org/server/api/core/bitstreams/6b3a5d50-0483-427d-afad-63e1433bc0c9/content | UKRI STFC RAL Space 版权；全文未入库 | 仅引用，无 SHA-256 | 早期热设计权衡，未接入模型 | ICES-2020-167 | unverified，不是科学验收输入 |
+| REF-026 | Huang 与 Bu，2025，轻量微卫星热设计 | https://doi.org/10.3390/aerospace12010052 | CC BY 4.0 | `references/trade/mdpi-aerospace-12-00052.pdf` | 早期热设计权衡，未接入模型 | Aerospace，2025 | unverified，不是科学验收输入 |
 
 ## 每条引用
 
-状态对全部条目相同：已登记，许可已记录，正文未通读，未用于校准或独立验证。缺的量记为缺失，不补造。
+状态对全部条目相同：已登记，许可已记录，正文未通读，未用于校准或独立验证。缺的量记为缺失，不补造。REF-017 至 REF-026 的 scientific_status 写明为 unverified，并且不是已经科学验收的项目输入。
 
 ### REF-001
 
@@ -179,6 +191,90 @@
 - 不作为校准集或独立验证集。厂商数字尤其不能当作 `measured` 或独立验证。
 - 关联 SAT-REQ-003。待决：第一阶段物理模型仍须另选可审计的方程和数据；本条目只标记电源、热和 GNC 的公开技术范围。
 
+### REF-017
+
+- 作者：Tsuyoshi Totani、Ryota Inoue、Hiroto Ogawa、Tilok Kumar Das、Masashi Wakita、Harunori Nagata。题名 *New Procedure for Thermal Design of Micro- and Nano-satellites Pointing to Earth*。*Transactions of the Japan Society for Aeronautical and Space Sciences, Aerospace Technology Japan*，Vol. 12, No. ists29, pp. Pf_11–Pf_20，2014。DOI：https://doi.org/10.2322/tastj.12.Pf_11 。文章页：https://www.jstage.jst.go.jp/article/tastj/12/ists29/12_Pf_11/_article 。PDF：https://www.jstage.jst.go.jp/article/tastj/12/ists29/12_Pf_11/_pdf 。10 页。
+- 2026-11-27 文章页写明 “JOURNAL FREE ACCESS”。PDF 首页版权行是 “Copyright© 2014 by the Japan Society for Aeronautical and Space Sciences and ISTS. All rights reserved.” 免费阅读不是再分发许可。全文没有入库。没有计算 SHA-256，也没有编造哈希。
+- 这是对地指向微纳卫星热设计流程的期刊论文，用作早期权衡参考。本登记不摘录公式、光学性质或温度范围，也不把文中的卫星尺寸写成方案输入。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-018
+
+- 作者：Peter Wallace、Aby Kalapura、Sung In Kim。题名 *Thermal Modelling and Analysis of a Cube Satellite, EIRSAT-1: Steady Analysis*。2018 AIAA SPACE and Astronautics Forum and Exposition，AIAA 2018-5285。DOI：https://doi.org/10.2514/6.2018-5285 。Queen's University Belfast 机构库 PDF：https://pureadmin.qub.ac.uk/ws/portalfiles/portal/157779664/AIAA_2018_5285.pdf 。
+- 2026-11-27 该 PDF 可以下载。封面写明 Copyright 2018 AIAA，并写明机构库版本是按出版者政策提供访问，版权仍由作者和/或其他版权人保留。这不是把全文再分发进本仓库的许可。全文没有入库。没有计算 SHA-256，也没有编造哈希。
+- 这是 CubeSat 稳态热分析的会议论文，用作早期权衡参考。本登记不摘录温度或功耗数字。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-019
+
+- 文章页署名：Peng Li、Xiaolin Li、Jiateng Zhang、Ruidong Xu、Jianguo Guo。中文引文格式写李朋、李晓林、张家腾等。中文题名《一种立方星模块化电源系统的设计与在轨试验》，英文题名 *Design and on-orbit testing of a CubeSat modular electric power system*。*实验技术与管理*，2024，41(9): 22–27。出版者：清华大学出版社。DOI：https://doi.org/10.16791/j.cnki.sjg.2024.09.004 。文章页：https://www.sciopen.com/article/10.16791/j.cnki.sjg.2024.09.004 ，写明收稿日期 2024-04-29、发布日期 2024-09-20。PDF：https://www.sciopen.com/local/article_pdf/10.16791/j.cnki.sjg.2024.09.004.pdf ，6 页。
+- 文章页版权行是 “© 2024 Experimental Technology and Management. All rights reserved.” 页面没有知识共享许可，也没有把全文再分发进第三方仓库的授权。全文没有入库。没有计算 SHA-256，也没有编造哈希。
+- 这是立方星模块化电源设计与在轨试验的期刊论文，用作早期权衡参考。本登记不摘录功率、电压或在轨结论，也不把文中的卫星写成验证对象。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-020
+
+- 作者：Yuji Sakamoto、Masaki Aoi、Sho Suzuki、Takumi Haga、Shumpei Hosokawa、Yuma Abe、Yuya Tasaki、Tsuyoshi Totani、Sou Nakamura、Masaharu Uchiumi、Shinya Fujita。题名 *System Analysis and Pre-Flight Evaluation of Deployable Solar Panels for 3U CubeSat HOKUSHIN-1*。arXiv:2601.12851v1，2026-01-19 提交。摘要页注明会议为 ISTS 34th，2023-06-03 至 2023-06-09。8 页。摘要页：https://arxiv.org/abs/2601.12851 。下载：https://arxiv.org/pdf/2601.12851 。
+- 2026-11-27 摘要页的许可图标指向 https://creativecommons.org/licenses/by/4.0/ 。当时记录只有 v1。入库文件是该 PDF URL 的未修改字节。
+- SHA-256：`b125af9432c74e2fc96487626d31d9b05c54268cd67bd592f2851c0d27e2c406`。路径 `references/trade/arxiv-2601.12851.pdf`。格式 PDF。724 800 字节。检索时间 2026-11-27T03:33:16Z。
+- 这是 3U 可展开太阳电池阵的预印本，用作早期权衡参考。本登记不摘录结构、热或振动试验数字。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-021
+
+- 作者：Nicholas J. Sorensen、Erik F. Halliwell。题名 *Open-Source CubeSat Solar Panels: Design, Assembly, Testing, and On-Orbit Demonstration*。arXiv:2407.19356v1，2024-07-28 提交。PDF 首页有 SmallSat 编号 SSC24-WP2-33。摘要页注明 2024 SmallSat Conference，Logan, Utah。9 页。摘要页：https://arxiv.org/abs/2407.19356 。下载：https://arxiv.org/pdf/2407.19356 。
+- 2026-11-27 摘要页的许可图标指向 https://creativecommons.org/licenses/by/4.0/ 。arXiv HTML 页同时写明 “License: CC BY 4.0”。当时记录只有 v1。入库文件是该 PDF URL 的未修改字节。文中提到设计文件以 Apache 2.0 另存；那些设计文件没有在本批下载，也不代替本文的许可。
+- SHA-256：`d65a6892cf7410ada27050461604d353aa88284da5ea4129933a3f63b5bace52`。路径 `references/trade/arxiv-2407.19356.pdf`。格式 PDF。6 449 233 字节。检索时间 2026-11-27T03:33:16Z。
+- 这是开源立方星太阳电池板的预印本，用作早期权衡参考。本登记不摘录电池片数量、功率或在轨数字。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-022
+
+- 作者：Célio Costa Vaz、Bruno Nunes Vaz、Jaqueline Nunes Vaz。题名 *Thermal Design of Photovoltaic Solar Panels for Space Applications*。Proceedings of COBEM 2009，20th International Congress of Mechanical Engineering，2009-11-15 至 2009-11-20，Gramado。8 页。URL：https://www.abcm.org.br/anais/cobem/2009/pdf/COB09-2602.pdf 。没有找到 DOI。
+- 2026-11-27 该 PDF 可以下载。每页页眉为 “Copyright © 2009 by ABCM”。没有开放许可。全文没有入库。没有计算 SHA-256，也没有编造哈希。
+- 这是空间太阳电池板热设计的会议论文，用作早期权衡参考。本登记不摘录吸收率、发射率或温度。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-023
+
+- 作者：Karen Cunningham、John Carr、Brandon Lewis，NASA Marshall Space Flight Center。题名 *MSFC Electrical Power Systems for Cubesats*。讲稿，2018-11-09，CubeSat Workshop with Auburn University，Huntsville。NTRS 20180007969。引用页：https://ntrs.nasa.gov/citations/20180007969 。下载：https://ntrs.nasa.gov/api/citations/20180007969/downloads/20180007969.pdf 。78 页。PDF 元数据题名为 *Spacecraft Electrical Power Systems*，首页标题是 *MSFC Electrical Power Systems for Cubesats*。
+- 2026-11-27 从上述官方下载地址取得未修改 PDF。NTRS API 的字段为：`distribution` = PUBLIC，`copyright.determinationType` = GOV_PUBLIC_USE_PERMITTED，`copyright.containsThirdPartyMaterial` = false，出口管制标记为 NO。这些字段是把该讲稿入库的依据。全文入库。PDF 文本层没有另写 “all rights reserved”。
+- SHA-256：`0d788235ec8fb844e1d477b292b4c3c5943adc777c095802479b09ba81c47079`。路径 `references/trade/ntrs-20180007969.pdf`。格式 PDF。6 872 618 字节。检索时间 2026-11-27T03:33:16Z。
+- 这是立方星电源分系统的讲稿，用作早期权衡参考。本登记不摘录功率、降额或电池数字，也不把讲稿中的定义写成方案合同。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-024
+
+- 期刊论文：Alejandro M. Gomez-San-Juan、Javier Cubas、Santiago Pindado。题名 *On the Thermo-Electrical Modeling of Small Satellite's Solar Panels*。*IEEE Transactions on Aerospace and Electronic Systems*，Vol. 57, No. 3，2021 年 6 月，pp. 1672–1684。DOI：https://doi.org/10.1109/TAES.2020.3048797 。2026-11-27 的 Crossref 记录没有开放许可。期刊排版稿没有下载。
+- 公开副本 URL：https://ttu-ir.tdl.org/server/api/core/bitstreams/f955c3d4-7fb9-482e-a2cb-d38836005165/content 。2026-11-27，`docs/references/fetch-and-verify.sh` 使用的标识得到 CloudFront 403；浏览器标识得到 PDF。文件名是 `ICES-2020-257.pdf`，12 页。首页题名是 *On the thermo-electric modelling of smallsats*，版权行是 “Copyright © 2020 Universidad Politécnica de Madrid”。全文没有知识共享许可。它是相关会议稿，不是 IEEE 期刊排版稿。两份全文都没有入库。没有计算 SHA-256，也没有编造哈希。TTU 接口另有 MD5，没有写入本清单。
+- 这是小卫星太阳电池板热电模型的文献，用作早期权衡参考。本登记不摘录效率、电压或温度差。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-025
+
+- 作者：C. Dalibot、S. Tustain，RAL Space。题名 *The Preliminary Thermal Design for the SPEQTRE CubeSat*。ICES-2020-167。URL：https://ttu-ir.tdl.org/server/api/core/bitstreams/6b3a5d50-0483-427d-afad-63e1433bc0c9/content 。10 页。
+- 2026-11-27，目录登记所用标识得到 CloudFront 403；浏览器标识得到 PDF。版权行是 “Copyright © 2020 UKRI STFC RAL Space”。全文没有开放许可。全文没有入库。没有计算 SHA-256，也没有编造哈希。TTU 接口另有 MD5，没有写入本清单。
+- 这是 SPEQTRE 立方星初步热设计的会议稿，用作早期权衡参考。本登记不摘录温度、功率或轨道地方时。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-026
+
+- 作者：Hongzhou Huang、Changgen Bu。题名 *Thermal Design and Experimental Validation of a Lightweight Microsatellite*。*Aerospace* 2025, 12(1), 52。出版日期 2025-01-14。DOI：https://doi.org/10.3390/aerospace12010052 。Crossref 许可 URL：https://creativecommons.org/licenses/by/4.0/ 。
+- 2026-11-27，https://www.mdpi.com/2226-4310/12/1/52 与 https://www.mdpi.com/2226-4310/12/1/52/pdf 返回 403。入库字节来自出版者附件地址 https://mdpi-res.com/d_attachment/aerospace/aerospace-12-00052/article_deploy/aerospace-12-00052.pdf?version=1736858368 。PDF 首页写明 Copyright © 2025 by the authors，Licensee MDPI, Basel, Switzerland，并按 Creative Commons Attribution (CC BY) 许可发行，链接为 https://creativecommons.org/licenses/by/4.0/ 。14 页。未修改。
+- SHA-256：`79966a66ac8644620f470da94be7be000f19859840c35c8ef4c8a69b6b92403b`。路径 `references/trade/mdpi-aerospace-12-00052.pdf`。格式 PDF。6 377 564 字节。检索时间 2026-11-27T03:33:16Z。
+- 这是轻量微卫星热设计与热平衡试验的开放获取论文，用作早期权衡参考。本登记不摘录温度差、材料或功率，也不把文中试验写成已经复核的验证。
+- scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。正文未通读。
+- 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
 ## 明确没有入库的邻近来源
 
-DE440/DE441 行星历二进制、NAIF 高精度地球 PCK，以及整份 SATCAT 或大批 GP，体积和更新方式都不适合直接提交。需要时按下载页、版本和 SHA-256 另行登记。付费墙论文和未确认许可的全文没有下载。
+DE440/DE441 行星历二进制、NAIF 高精度地球 PCK，以及整份 SATCAT 或大批 GP，体积和更新方式都不适合直接提交。需要时按下载页、版本和 SHA-256 另行登记。付费墙论文和未确认许可的全文没有下载。Caltech SSL 热方法 PDF 在更早一次检索中因服务器返回 500 没有取得。本批不登记该文件，也不为它补造哈希。
