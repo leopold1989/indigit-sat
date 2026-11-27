@@ -95,6 +95,12 @@
 
 加载实现在 [workbench/](../workbench/README.md)。本文仍是信息架构，不是那份实现，也不改写 `prototype/`，也不引入 FreeCAD、Blender 或 Python。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)、[#8](https://github.com/leopold1989/indigit-sat/issues/8) 与 [#9](https://github.com/leopold1989/indigit-sat/issues/9)。
 
+## 命名工况
+
+三份工况来自 Go 的 `sat apply-case`，不是浏览器套出来的。按钮是最热、最冷、整轨断电。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。它们不占二十个单因素按钮。`#factor-*` 与 `#access` 仍按原锚点工作。
+
+对照列写成初态和工况，差值列写成工况差值。`difference_class` 是 `named_case`。因素和假定值读命令行 `case_factors`，来源保持 assumed。浏览器不把这些值写进方案，不重算温度包络、发电或地影焦耳。最热和最冷的初态是方案 A。整轨断电的初态是方案 B，只显示日照负载和地影负载都改为 0 W 之后的夹具；发电仍是命令行给出的原值。科学状态保持未验证。写进这里不等于议题 [#56](https://github.com/leopold1989/indigit-sat/issues/56) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+
 ## 成像过境
 
 工作台有一节播放一次成像访问。数值、姿态、万向架角、视线、足迹和样本功率都来自 Go 的 `sat access` 序列。浏览器加载该方案已经导出的 glTF，把网格放到序列给出的位置和本体轴上。样本之间可以插值，用来把播放看顺；读数仍用已发表样本。插值不是第二套轨道、姿态或成像几何。

@@ -96,6 +96,20 @@ export interface ParsedCompare {
   notes: string[];
   /** 命令行 unchanged_quantities 的原文。空字符串表示这一对照没有该行。 */
   unchangedQuantities: string;
+  /** 命名工况才有。空字符串表示这一对照不是工况。 */
+  analysisCase: string;
+  analysisCaseLabel: string;
+  caseBase: string;
+  caseFactors: CaseFactorLine[];
+}
+
+/** 命令行 case_factor 行。数值保留原文，这里不换算。 */
+export interface CaseFactorLine {
+  factor: string;
+  path: string;
+  value: string;
+  unit: string;
+  source: string;
 }
 
 export interface DisplayFixture {
@@ -144,6 +158,16 @@ export interface DisplayFixture {
     sunlit_load: FactorFixture;
     solar_declination: FactorFixture;
   };
+  cases: {
+    hottest: CaseFixture;
+    coldest: CaseFixture;
+    unpowered: CaseFixture;
+  };
+}
+
+export interface CaseFixture {
+  cli_text: string;
+  compare: ParsedCompare;
 }
 
 export interface FactorFixture {

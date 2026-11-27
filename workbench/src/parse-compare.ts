@@ -1,4 +1,4 @@
-import type { CompareCell, CompareRow, DomainLine, EclipseEnergyRow, LedgerRow, ParsedCompare, RefinementRow } from "./types.ts";
+import type { CaseFactorLine, CompareCell, CompareRow, DomainLine, EclipseEnergyRow, LedgerRow, ParsedCompare, RefinementRow } from "./types.ts";
 
 const REQUIRED_HEADER_KEYS = [
   "model_id",
@@ -26,12 +26,12 @@ const REQUIRED_HEADER_KEYS = [
   "refinement_marking",
 ] as const;
 
-const OPTIONAL_HEADER_KEYS = ["derived_factor", "derived_base", "derived_other", "derived_source", "unchanged_quantities"] as const;
+const OPTIONAL_HEADER_KEYS = ["derived_factor", "derived_base", "derived_other", "derived_source", "unchanged_quantities", "analysis_case", "analysis_case_label", "case_base"] as const;
 
 const HEADER_KEYS = new Set<string>([...REQUIRED_HEADER_KEYS, ...OPTIONAL_HEADER_KEYS]);
 
 /**
- * 把 `sat compare` 或 `sat compare-factor` 的文本拆成行。
+ * 把 `sat compare`、`sat compare-factor` 或 `sat apply-case` 的文本拆成行。
  * 差值列、账本、地影焦耳和细化差原样保留。这里不做减法，不把功率端口加总，也不把焦耳加进瓦特合计。
  */
 export function parseCompare(text: string): ParsedCompare {
@@ -39,15 +39,26 @@ export function parseCompare(text: string): ParsedCompare {
   if (lines.at(-1) === "") lines.pop();
   let index = 0;
   const first = lines[index];
-  if (first !== "indigit-sat compare") {
-    throw new Error("不是 indigit-sat compare 的输出");
+  if (first !== "indigit-sat compare" && first !== "indigit-sat apply-case") {
+    throw new Error("不是 indigit-sat compare 或 apply-case 的输出");
   }
   index += 1;
 
   const header = new Map<string, string>();
+  const caseFactors: CaseFactorLine[] = [];
   while (index < lines.length) {
     const line = lines[index] ?? "";
     if (line.startsWith("column\t")) break;
+    if (line === "case_factors") {
+      if (caseFactors.length > 0) throw new Error("重复 case_factors");
+      index += 1;
+      while (index < lines.length && (lines[index] ?? "").startsWith("case_factor\t")) {
+        caseFactors.push(parseCaseFactor(lines[index] ?? ""));
+        index += 1;
+      }
+      if (caseFactors.length === 0) throw new Error("case_factors 为空");
+      continue;
+    }
     const splitAt = line.indexOf(": ");
     if (splitAt <= 0) throw new Error(`无法读取表头: ${line}`);
     const key = line.slice(0, splitAt);
@@ -130,6 +141,20 @@ export function parseCompare(text: string): ParsedCompare {
   }
 
   const changedRaw = must(header, "changed_inputs");
+  const analysisCase = header.get("analysis_case") ?? "";
+  const analysisCaseLabel = header.get("analysis_case_label") ?? "";
+  const caseBase = header.get("case_base") ?? "";
+  if (analysisCase !== "" || analysisCaseLabel !== "" || caseBase !== "" || caseFactors.length > 0) {
+    if (analysisCase === "" || analysisCaseLabel === "" || caseBase === "" || caseFactors.length === 0) {
+      throw new Error("命名工况缺少编号、名称、初态或因素");
+    }
+    if (must(header, "difference_class") !== "named_case") {
+      throw new Error("命名工况的 difference_class 不是 named_case");
+    }
+    if (must(header, "single_factor") !== "none") {
+      throw new Error("命名工况不应写成单因素");
+    }
+  }
   return {
     modelId: must(header, "model_id"),
     scientificStatus: must(header, "scientific_status"),
@@ -172,7 +197,27 @@ export function parseCompare(text: string): ParsedCompare {
     refinement,
     notes,
     unchangedQuantities: header.get("unchanged_quantities") ?? "",
+    analysisCase,
+    analysisCaseLabel,
+    caseBase,
+    caseFactors,
   };
+}
+
+function parseCaseFactor(line: string): CaseFactorLine {
+  const parts = line.split("\t");
+  if (parts.length !== 6 || parts[0] !== "case_factor") {
+    throw new Error(`无法读取工况因素: ${line}`);
+  }
+  const factor = parts[1] ?? "";
+  const path = parts[2] ?? "";
+  const value = parts[3] ?? "";
+  const unit = parts[4] ?? "";
+  const source = parts[5] ?? "";
+  if (factor.length === 0 || path.length === 0 || value.length === 0 || unit.length === 0 || source !== "assumed") {
+    throw new Error(`工况因素不完整: ${line}`);
+  }
+  return { factor, path, value, unit, source };
 }
 
 function must(header: Map<string, string>, key: string): string {

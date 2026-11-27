@@ -89,6 +89,12 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
   );
   rows.push(
     {
+      item: "命名工况假定值",
+      source: "Go 命令行 case_factors。最热、最冷和整轨断电只组合已经授权的因素，来源是 assumed。不是单因素结论，也不是工作模式库。",
+      mark: "assumed",
+      status,
+    },
+    {
       item: "成像访问的目标、万向架限度和机动时长",
       source: "configs/access/imaging-access-b.json。来源类别是 assumed。不是历元，也不是姿态控制。",
       mark: "assumed",

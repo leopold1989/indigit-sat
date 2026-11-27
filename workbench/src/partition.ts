@@ -27,6 +27,40 @@ export const FACTOR_VIEWS = [
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
 
+/** 命名工况。浏览器不套用因素，只切换命令行已经写出的夹具。 */
+export const CASE_VIEWS = [
+  { key: "hottest", label: "最热", title: "最热" },
+  { key: "coldest", label: "最冷", title: "最冷" },
+  { key: "unpowered", label: "整轨断电", title: "整轨断电" },
+] as const;
+
+export type CaseKey = (typeof CASE_VIEWS)[number]["key"];
+
+export function caseView(key: CaseKey): (typeof CASE_VIEWS)[number] {
+  const view = CASE_VIEWS.find((item) => item.key === key);
+  if (view === undefined) {
+    throw new Error(`未知工况 ${key}`);
+  }
+  return view;
+}
+
+export function casePanelId(key: CaseKey): string {
+  return `case-${key}`;
+}
+
+export function caseTabId(key: CaseKey): string {
+  return `case-tab-${key}`;
+}
+
+export function caseKeyFromHash(hash: string): CaseKey | undefined {
+  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  return CASE_VIEWS.find((view) => casePanelId(view.key) === id)?.key;
+}
+
+export function isCaseKey(value: string | undefined): value is CaseKey {
+  return CASE_VIEWS.some((view) => view.key === value);
+}
+
 /**
  * 已有对照的浏览分组。只整理 hook，不新增因素。
  * #access 不是这一组里的对照。

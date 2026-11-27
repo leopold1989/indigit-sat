@@ -243,6 +243,7 @@ h3 { font-size: 16px; }
   border-color: var(--accent);
 }
 .factor-panel { margin-top: 8px; }
+.factor-panel p { overflow-wrap: anywhere; }
 .factor-marks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .partition { padding-top: 4px; }
 .verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
@@ -267,6 +268,9 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; }
 tbody th { color: var(--text); font-size: 14px; }
 .num { font-size: 16px; display: block; white-space: nowrap; }
 .compact-table { min-width: 0; }
+.case-factor-table { width: 100%; min-width: 0; table-layout: fixed; }
+.case-factor-table th, .case-factor-table td { overflow-wrap: anywhere; }
+.case-factor-table .num { white-space: normal; }
 .ledger-name { min-width: 8rem; }
 .ledger-title, .ledger-meta { display: block; }
 .ledger-meta { color: var(--muted); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }

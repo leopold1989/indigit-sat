@@ -83,6 +83,10 @@ export const FIXTURE_COMMANDS = [
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-earth-ir.json --factor earth_ir",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load",
   "go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-solar-declination.json --factor solar_declination",
+  "go run ./cmd/sat cases",
+  "go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json",
+  "go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json",
+  "go run ./cmd/sat apply-case --case unpowered --base configs/schemes/scheme-b.json",
   "go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf",
   "go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf",
@@ -127,7 +131,13 @@ export function marksBesideNumber(scientificStatus: string, marking: string): st
 export function differenceColumnLabel(differenceClass: string): string {
   if (differenceClass === "scheme") return "方案差值";
   if (differenceClass === "single_factor") return "单因素差值";
+  if (differenceClass === "named_case") return "工况差值";
   return "差值";
+}
+
+export function schemeSideLabel(differenceClass: string, side: "a" | "b"): string {
+  if (differenceClass === "named_case") return side === "a" ? "初态" : "工况";
+  return side === "a" ? "方案 A" : "方案 B";
 }
 
 export function differenceIntro(parsed: ParsedCompare): string {
@@ -136,6 +146,9 @@ export function differenceIntro(parsed: ParsedCompare): string {
   }
   if (parsed.differenceClass === "single_factor") {
     return `单因素对照。命令行给出的授权参数是 ${parsed.singleFactor}。`;
+  }
+  if (parsed.differenceClass === "named_case") {
+    return `命名工况 ${parsed.analysisCaseLabel}（${parsed.analysisCase}）。初态是 ${parsed.caseBase}。因素和假定值来自命令行 case_factors。这不是单因素结论。`;
   }
   if (parsed.differenceClass === "none") {
     return "没有可比较的物理输入差。";

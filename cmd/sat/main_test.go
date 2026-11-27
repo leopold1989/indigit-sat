@@ -1157,6 +1157,79 @@ func TestExportOntoDirectoryLeavesNoTemp(t *testing.T) {
 	}
 }
 
+func TestCasesCLIListsAndApplies(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"cases"}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	list := stdout.String()
+	for _, want := range []string{
+		"indigit-sat cases",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"case_count: 3",
+		"case\thottest\t最热\tscheme-a",
+		"case\tcoldest\t最冷\tscheme-a",
+		"case\tunpowered\t整轨断电\tscheme-b",
+		"case_factor\tsunlit_load\tassumptions.sunlit_load_w.value\t0\tW\tassumed",
+		"case_factor\teclipse_load\tassumptions.eclipse_load_w.value\t0\tW\tassumed",
+	} {
+		if !strings.Contains(list, want) {
+			t.Fatalf("列表缺少 %q\n%s", want, list)
+		}
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "unpowered.txt")
+	stdout.Reset()
+	code = Execute([]string{
+		"apply-case",
+		"--case", "unpowered",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() == "" || !strings.Contains(stdout.String(), "difference_class: named_case") {
+		t.Fatal("apply-case 没有发表命名工况")
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("写出的工况文本与 stdout 不一致")
+	}
+
+	kept := filepath.Join(dir, "kept.txt")
+	if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"apply-case",
+		"--case", "unpowered",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--out", kept,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatal("方案 A 不应发表整轨断电")
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	body, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "kept" {
+		t.Fatal("拒绝后改写了已有输出")
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))
