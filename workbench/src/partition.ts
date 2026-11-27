@@ -1,7 +1,7 @@
 import { displayCliNumber, quantityLabel } from "./labels.ts";
 import type { CompareCell, CompareRow, LedgerRow, ParsedCompare } from "./types.ts";
 
-/** 授权单因素。顺序就是工作台的切换顺序。浏览器不派生新因素。 */
+/** 授权单因素。浏览器不派生新因素。页面按 FACTOR_GROUPS 分组浏览。 */
 export const FACTOR_VIEWS = [
   { key: "altitude", label: "轨道高度", title: "只改轨道高度" },
   { key: "ltan", label: "升交点地方时 LTAN", title: "只改升交点地方时 LTAN" },
@@ -20,6 +20,26 @@ export const FACTOR_VIEWS = [
 ] as const;
 
 export type FactorKey = (typeof FACTOR_VIEWS)[number]["key"];
+
+/**
+ * 已有对照的浏览分组。只整理 hook，不新增因素。
+ * #access 不是这一组里的对照。
+ */
+export const FACTOR_GROUPS = [
+  { label: "轨道与光照", keys: ["altitude", "ltan", "solar_declination"] },
+  { label: "姿态与指向", keys: ["attitude", "array_pointing"] },
+  { label: "负载与蓄电池", keys: ["sunlit_load", "eclipse_load", "battery_capacity"] },
+  { label: "帆板发电", keys: ["array_area", "array_cell_efficiency", "array_packing_factor"] },
+  { label: "热控", keys: ["radiator_area", "radiator_emissivity", "radiator_solar_absorptance"] },
+] as const satisfies readonly { label: string; keys: readonly FactorKey[] }[];
+
+export function factorView(key: FactorKey): (typeof FACTOR_VIEWS)[number] {
+  const view = FACTOR_VIEWS.find((item) => item.key === key);
+  if (view === undefined) {
+    throw new Error(`未知单因素 ${key}`);
+  }
+  return view;
+}
 
 export const TEMPERATURE_QUANTITIES = ["temperature_envelope_low_k", "temperature_envelope_high_k"] as const;
 

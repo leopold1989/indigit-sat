@@ -2,6 +2,8 @@ import { mountAccess } from "./access-view.ts";
 import { mountGltf } from "./gltf-view.ts";
 import { loadDisplayFixture, publicUrl } from "./load-fixture.ts";
 import { parseAccessDocument } from "./parse-access.ts";
+import { factorKeyFromHash } from "./partition.ts";
+import { revealFactorControl } from "./render-audit.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
 import "./styles.css";
 
@@ -21,7 +23,10 @@ try {
     void mountAccess(view.access, access.doc);
   }
   const hash = window.location.hash;
-  if (hash.length > 1) {
+  const factor = factorKeyFromHash(hash);
+  if (factor !== undefined) {
+    revealFactorControl(factor);
+  } else if (hash.length > 1) {
     document.querySelector(hash)?.scrollIntoView();
   }
 } catch (error) {

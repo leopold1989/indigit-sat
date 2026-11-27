@@ -59,7 +59,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/s
 
 ## 工作台
 
-`workbench/` 只呈现上面的对照和 glTF。单因素夹具在页面上用十四个按钮切换：轨道高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池容量、散热面积、帆板面积、电池效率、装填因子、地影负载、散热发射率、太阳吸收率、日照负载、太阳赤纬。左侧「单因素夹具」指向同一组。电池效率的锚点是 `#factor-array_cell_efficiency`。装填因子的锚点是 `#factor-array_packing_factor`。地影负载的锚点是 `#factor-eclipse_load`。散热发射率的锚点是 `#factor-radiator_emissivity`。太阳吸收率的锚点是 `#factor-radiator_solar_absorptance`。日照负载的锚点是 `#factor-sunlit_load`。太阳赤纬的锚点是 `#factor-solar_declination`。每一份对照分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。进入该目录后：
+`workbench/` 只呈现上面的对照和 glTF。单因素夹具在页面上按子系统分成五组：轨道与光照（轨道高度、升交点地方时 LTAN、太阳赤纬）、姿态与指向（姿态模式、帆板指向）、负载与蓄电池（日照负载、地影负载、蓄电池容量）、帆板发电（帆板面积、电池效率、装填因子）、热控（散热面积、散热发射率、太阳吸收率）。左侧「单因素夹具」用同一分组。成像过境仍是独立的 `#access`。电池效率的锚点是 `#factor-array_cell_efficiency`。装填因子的锚点是 `#factor-array_packing_factor`。地影负载的锚点是 `#factor-eclipse_load`。散热发射率的锚点是 `#factor-radiator_emissivity`。太阳吸收率的锚点是 `#factor-radiator_solar_absorptance`。日照负载的锚点是 `#factor-sunlit_load`。太阳赤纬的锚点是 `#factor-solar_declination`。每一份对照分成瓦特账本、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。命令行点名且差值为 0 的量写成不变。进入该目录后：
 
 ```bash
 npm ci

@@ -15,7 +15,7 @@ import {
 } from "./labels.ts";
 import { isRecord } from "./json.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { FACTOR_VIEWS, factorPanelId, otherValueRows } from "./partition.ts";
+import { FACTOR_GROUPS, factorPanelId, factorView, otherValueRows } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import type { CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
 
@@ -87,8 +87,16 @@ export function renderWorkbench(
     h("p", { className: "side-title factor-nav-title", text: "单因素夹具" }),
     h(
       "nav",
-      { className: "side-nav", attrs: { "aria-label": "单因素夹具" } },
-      FACTOR_VIEWS.map((view) => anchor(view.label, `#${factorPanelId(view.key)}`)),
+      { className: "factor-nav", attrs: { "aria-label": "单因素夹具" } },
+      FACTOR_GROUPS.map((group) =>
+        h("div", { className: "factor-nav-group" }, [
+          h("p", { className: "factor-nav-label", text: group.label }),
+          ...group.keys.map((key) => {
+            const view = factorView(key);
+            return anchor(view.label, `#${factorPanelId(view.key)}`);
+          }),
+        ]),
+      ),
     ),
     h("div", { className: "side-group" }, [
       h("p", { className: "side-title", text: "模型层级" }),

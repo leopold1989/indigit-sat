@@ -51,7 +51,7 @@
 
 ## 单因素与四块结果
 
-十四个授权因素已经由 Go 的 `compare-factor` 写成夹具：`altitude`、`ltan`、`attitude`、`array_pointing`、`battery_capacity`、`radiator_area`、`array_area`、`array_cell_efficiency`、`array_packing_factor`、`eclipse_load`、`radiator_emissivity`、`radiator_solar_absorptance`、`sunlit_load`、`solar_declination`。工作台用这一组按钮切换，一次显示一份夹具。左侧「单因素夹具」指向同一组锚点。浏览器不派生方案，也不在浏览器里求解。帆板面积夹具的锚点是 `#factor-array_area`。电池效率夹具的锚点是 `#factor-array_cell_efficiency`。装填因子夹具的锚点是 `#factor-array_packing_factor`。地影负载夹具的锚点是 `#factor-eclipse_load`。散热发射率夹具的锚点是 `#factor-radiator_emissivity`。太阳吸收率夹具的锚点是 `#factor-radiator_solar_absorptance`。日照负载夹具的锚点是 `#factor-sunlit_load`。太阳赤纬夹具的锚点是 `#factor-solar_declination`。
+十四个授权因素已经由 Go 的 `compare-factor` 写成夹具：`altitude`、`ltan`、`attitude`、`array_pointing`、`battery_capacity`、`radiator_area`、`array_area`、`array_cell_efficiency`、`array_packing_factor`、`eclipse_load`、`radiator_emissivity`、`radiator_solar_absorptance`、`sunlit_load`、`solar_declination`。工作台按子系统把按钮分成五组后一次显示一份夹具：轨道与光照是 altitude、ltan、solar_declination；姿态与指向是 attitude、array_pointing；负载与蓄电池是 sunlit_load、eclipse_load、battery_capacity；帆板发电是 array_area、array_cell_efficiency、array_packing_factor；热控是 radiator_area、radiator_emissivity、radiator_solar_absorptance。左侧「单因素夹具」用同一分组指向同一组锚点。成像过境仍是独立的 `#access`。浏览器不派生方案，也不在浏览器里求解。帆板面积夹具的锚点是 `#factor-array_area`。电池效率夹具的锚点是 `#factor-array_cell_efficiency`。装填因子夹具的锚点是 `#factor-array_packing_factor`。地影负载夹具的锚点是 `#factor-eclipse_load`。散热发射率夹具的锚点是 `#factor-radiator_emissivity`。太阳吸收率夹具的锚点是 `#factor-radiator_solar_absorptance`。日照负载夹具的锚点是 `#factor-sunlit_load`。太阳赤纬夹具的锚点是 `#factor-solar_declination`。
 
 每一份对照，包括同时改了高度和 LTAN 的主对照，把结果分成四块，不混在一张表里：
 
