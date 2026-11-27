@@ -69,7 +69,11 @@ func FormatRun(result Result) string {
 // FormatCompare 打印方案 B 减方案 A。
 func FormatCompare(cmp Comparison) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "indigit-sat compare\n")
+	headline := cmp.Headline
+	if headline == "" {
+		headline = "indigit-sat compare"
+	}
+	fmt.Fprintf(&b, "%s\n", headline)
 	fmt.Fprintf(&b, "model_id: %s\n", core.EstimateModelID)
 	fmt.Fprintf(&b, "scientific_status: %s\n", core.ScientificStatusUnverified)
 	fmt.Fprintf(&b, "output_marking: %s\n", core.OutputMarkingSimulated)
@@ -80,6 +84,11 @@ func FormatCompare(cmp Comparison) string {
 		fmt.Fprintf(&b, "single_factor: none\n")
 	} else {
 		fmt.Fprintf(&b, "single_factor: %s\n", cmp.SingleFactor)
+	}
+	if cmp.AnalysisCase != "" {
+		fmt.Fprintf(&b, "analysis_case: %s\n", cmp.AnalysisCase)
+		fmt.Fprintf(&b, "analysis_case_label: %s\n", cmp.AnalysisCaseLabel)
+		fmt.Fprintf(&b, "case_base: %s\n", cmp.CaseBase)
 	}
 	writeSide(&b, "scheme_a", cmp.A)
 	writeSide(&b, "scheme_b", cmp.B)
@@ -98,6 +107,12 @@ func FormatCompare(cmp Comparison) string {
 		fmt.Fprintf(&b, "unchanged_quantities: %s\n", strings.Join(cmp.UnchangedQuantities, " "))
 	}
 	writeSampleHeader(&b, cmp.SamplesPerOrbit, cmp.RefinementSamples, cmp.SampleSpan, cmp.SampleFormula, cmp.SampleTimesSHA256, cmp.SamplePsiFirst, cmp.SamplePsiLast)
+	if len(cmp.CaseFactors) > 0 {
+		fmt.Fprintf(&b, "case_factors\n")
+		for _, factor := range cmp.CaseFactors {
+			fmt.Fprintf(&b, "case_factor\t%s\t%s\t%s\t%s\t%s\n", factor.Factor, factor.Path, formatAssumed(factor.Value), factor.Unit, factor.Source)
+		}
+	}
 	fmt.Fprintf(&b, "column\tquantity\tunit\tmarking\tscheme_a\tscheme_b\tdifference\n")
 	for _, row := range cmp.Rows {
 		fmt.Fprintf(&b, "value\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Name, row.Unit, row.Marking, cell(row.APresent, row.A), cell(row.BPresent, row.B), cell(row.DiffPresent, row.Diff))

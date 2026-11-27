@@ -17,6 +17,7 @@ const (
 	ClassNone         = "none"
 	ClassSingleFactor = "single_factor"
 	ClassScheme       = "scheme"
+	ClassNamedCase    = "named_case"
 )
 
 // Row 是方案 B 减去方案 A。两个值缺一则差值缺失。
@@ -93,6 +94,13 @@ type Comparison struct {
 	DerivedOther        string
 	DerivedSource       string
 	UnchangedQuantities []string
+	// Headline 为空时，对照文本仍以 indigit-sat compare 开头。
+	// 命名工况使用 indigit-sat apply-case，避免被读成单因素或方案差值。
+	Headline          string
+	AnalysisCase      string
+	AnalysisCaseLabel string
+	CaseBase          string
+	CaseFactors       []CaseFactorRecord
 }
 
 // Compare 列出物理输入差，并按 SAT-REQ-005 区分单因素和方案差值。

@@ -30,6 +30,9 @@ const albedoText = readFileSync(join(fixtures, "compare-albedo.txt"), "utf8");
 const earthIrText = readFileSync(join(fixtures, "compare-earth-ir.txt"), "utf8");
 const sunlitLoadText = readFileSync(join(fixtures, "compare-sunlit-load.txt"), "utf8");
 const solarDeclinationText = readFileSync(join(fixtures, "compare-solar-declination.txt"), "utf8");
+const hottestText = readFileSync(join(fixtures, "case-hottest.txt"), "utf8");
+const coldestText = readFileSync(join(fixtures, "case-coldest.txt"), "utf8");
+const unpoweredText = readFileSync(join(fixtures, "case-unpowered.txt"), "utf8");
 const exportA = readFileSync(join(fixtures, "export-a.txt"), "utf8");
 const exportB = readFileSync(join(fixtures, "export-b.txt"), "utf8");
 const schemeAText = readFileSync(join(repo, "configs", "schemes", "scheme-a.json"), "utf8");
@@ -74,6 +77,11 @@ const fixture: DisplayFixture = {
     earth_ir: { cli_text: earthIrText, compare: parseCompare(earthIrText) },
     sunlit_load: { cli_text: sunlitLoadText, compare: parseCompare(sunlitLoadText) },
     solar_declination: { cli_text: solarDeclinationText, compare: parseCompare(solarDeclinationText) },
+  },
+  cases: {
+    hottest: { cli_text: hottestText, compare: parseCompare(hottestText) },
+    coldest: { cli_text: coldestText, compare: parseCompare(coldestText) },
+    unpowered: { cli_text: unpoweredText, compare: parseCompare(unpoweredText) },
   },
 };
 

@@ -384,6 +384,18 @@
 
 写进本节不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+### 命名工况
+
+议题 [#56](https://github.com/leopold1989/indigit-sat/issues/56) 不增加方案字段。三份工况只改已经授权的因素，假定值的来源类别保持 `assumed`。合成量 `bus_load_w` 仍是 simulated。`difference_class` 写成 `named_case`，不写成 `single_factor`，也不写成同时改高度和 LTAN 时的 `scheme`。
+
+| 工况 | 初态 | 改变的因素和假定值 |
+|---|---|---|
+| `hottest`（最热） | scheme-a | `radiators[0].ir_emissivity` 0.5；`radiators[0].width_m` 0.25 m；`radiators[0].solar_absorptance` 0.6；各翼 `width_m` 0.8 m；`cell_efficiency` 0.2；`solar_absorptance` 1；`substrate_solar_absorptance` 0.9；`assumptions.albedo.value` 0.5；`assumptions.earth_ir_w_m2.value` 300 W/m2；`assumptions.sunlit_load_w.value` 60 W |
+| `coldest`（最冷） | scheme-a | `radiators[0].ir_emissivity` 0.95；`radiators[0].width_m` 1 m；`radiators[0].solar_absorptance` 0.05；各翼 `width_m` 0.2 m；`cell_efficiency` 0.4；`packing_factor` 0.7；`solar_absorptance` 0.6；`substrate_solar_absorptance` 0.2；`assumptions.albedo.value` 0.1；`assumptions.earth_ir_w_m2.value` 100 W/m2 |
+| `unpowered`（整轨断电） | scheme-b | `assumptions.sunlit_load_w.value` 0 W；`assumptions.eclipse_load_w.value` 0 W |
+
+最热不改装填因子，也不改地影负载。在它选用的吸收率与效率下，基板太阳吸收率 0.9 高于电池区热系数 0.8，降低装填因子会升温，与默认系数下已发表的降温对照不同号，所以这一因素不进入该工况。方案 A 的地影时长为 0，地影负载不会进入合成负载或地影焦耳。整轨断电不关发电：没有授权因素表达帆板断电。直射残差、反照和发电公式都不因工况而改变。派生方案的编号是初态编号加 `-case-` 再加工况编号。科学状态保持 unverified。写进本节不等于议题关闭，也不开始阶段 F。
+
 ### 本切片不冻结的内容
 
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。

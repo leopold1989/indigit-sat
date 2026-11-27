@@ -43,6 +43,9 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-earth-ir.json --factor earth_ir > workbench/public/fixtures/compare-earth-ir.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-sunlit-load.json --factor sunlit_load > workbench/public/fixtures/compare-sunlit-load.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-solar-declination.json --factor solar_declination > workbench/public/fixtures/compare-solar-declination.txt
+go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json > workbench/public/fixtures/case-hottest.txt
+go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json > workbench/public/fixtures/case-coldest.txt
+go run ./cmd/sat apply-case --case unpowered --base configs/schemes/scheme-b.json > workbench/public/fixtures/case-unpowered.txt
 go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json --out workbench/public/fixtures/imaging-access.json
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf > workbench/public/fixtures/export-a.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
@@ -76,6 +79,14 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 地球红外 | `compare-earth-ir.txt` | `--factor earth_ir`，初态方案 A。锚点 `#factor-earth_ir` |
 | 日照负载 | `compare-sunlit-load.txt` | `--factor sunlit_load`，初态方案 B。锚点 `#factor-sunlit_load` |
 | 太阳赤纬 | `compare-solar-declination.txt` | `--factor solar_declination`，初态方案 A。锚点 `#factor-solar_declination` |
+
+命名工况另有一节，不占上面二十个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
+
+| 按钮 | 夹具 | 命令 |
+|---|---|---|
+| 最热 | `case-hottest.txt` | `apply-case --case hottest`，初态方案 A。不改装填因子，不改地影负载 |
+| 最冷 | `case-coldest.txt` | `apply-case --case coldest`，初态方案 A。不改两段负载 |
+| 整轨断电 | `case-unpowered.txt` | `apply-case --case unpowered`，初态方案 B。只把两段负载设为 0 W，不关发电 |
 
 选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
 

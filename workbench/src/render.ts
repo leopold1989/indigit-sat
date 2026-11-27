@@ -1,6 +1,6 @@
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
-import { auditNodes, factorSection, quantitySheet } from "./render-audit.ts";
+import { auditNodes, caseSection, factorSection, quantitySheet } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
 import type { AccessDocument } from "./parse-access.ts";
 import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
@@ -15,7 +15,7 @@ import {
 } from "./labels.ts";
 import { isRecord } from "./json.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { FACTOR_GROUPS, factorPanelId, factorView, otherValueRows } from "./partition.ts";
+import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, otherValueRows } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import type { CompareRow, DisplayFixture, ProvenanceItem } from "./types.ts";
 
@@ -78,12 +78,19 @@ export function renderWorkbench(
       anchor("地影焦耳", "#eclipse-energy"),
       anchor("温度包络", "#temperature"),
       anchor("不变的量", "#unchanged"),
+      anchor("工况", "#cases"),
       anchor("单因素", "#factors"),
       anchor("成像过境", "#access"),
       anchor("几何", "#geometry"),
       anchor("追溯", "#provenance"),
       anchor("证据", "#evidence"),
     ]),
+    h("p", { className: "side-title factor-nav-title", text: "工况" }),
+    h(
+      "nav",
+      { className: "factor-nav", attrs: { "aria-label": "命名工况" } },
+      CASE_VIEWS.map((view) => anchor(view.label, `#${casePanelId(view.key)}`)),
+    ),
     h("p", { className: "side-title factor-nav-title", text: "单因素夹具" }),
     h(
       "nav",
@@ -236,7 +243,7 @@ export function renderWorkbench(
     header,
     h("div", { className: "layout" }, [
       schemes,
-      h("main", { className: "main" }, [compareSection, factorSection(fixture.factors), accessSection.section, geometry, evidenceSection]),
+      h("main", { className: "main" }, [compareSection, caseSection(fixture.cases), factorSection(fixture.factors), accessSection.section, geometry, evidenceSection]),
       provenanceSection,
     ]),
     footer,

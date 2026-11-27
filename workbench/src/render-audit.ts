@@ -1,12 +1,17 @@
 import { h } from "./dom.ts";
-import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, signLabel, verdictLabel } from "./labels.ts";
+import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, schemeSideLabel, signLabel, verdictLabel } from "./labels.ts";
 import {
+  CASE_VIEWS,
+  caseKeyFromHash,
+  casePanelId,
+  caseTabId,
   differenceText,
   FACTOR_GROUPS,
   factorKeyFromHash,
   factorPanelId,
   factorTabId,
   factorView,
+  isCaseKey,
   isFactorKey,
   isListedUnchanged,
   listedUnchanged,
@@ -15,8 +20,8 @@ import {
   unchangedNames,
   wattLedgerRows,
 } from "./partition.ts";
-import type { FactorKey } from "./partition.ts";
-import type { CompareCell, CompareRow, DisplayFixture, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+import type { CaseKey, FactorKey } from "./partition.ts";
+import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, DisplayFixture, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
 
 const WATT_INTRO = "这张表只收命令行 ledger 里单位为 W 的行。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。光照、地影时长和温度包络不在这张表里。";
 const ECLIPSE_INTRO = "地影焦耳来自命令行 eclipse_energy 段，单位 J。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
@@ -45,6 +50,8 @@ export function presentedDifferenceCell(
 export function quantitySheet(title: string, caption: string, rows: CompareRow[], compare: ParsedCompare, headingTag: "h2" | "h4"): HTMLElement {
   const unchanged = unchangedNames(compare.unchangedQuantities);
   const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  const sideA = schemeSideLabel(compare.differenceClass, "a");
+  const sideB = schemeSideLabel(compare.differenceClass, "b");
   return h("div", { className: "sheet" }, [
     h(headingTag, { text: title }),
     h("div", { className: "sheet-scroll" }, [
@@ -55,8 +62,8 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
             h("th", { text: "量", attrs: { scope: "col" } }),
             h("th", { text: "单位", attrs: { scope: "col" } }),
             h("th", { text: "标记", attrs: { scope: "col" } }),
-            h("th", { text: "方案 A", attrs: { scope: "col" } }),
-            h("th", { text: "方案 B", attrs: { scope: "col" } }),
+            h("th", { text: sideA, attrs: { scope: "col" } }),
+            h("th", { text: sideB, attrs: { scope: "col" } }),
             h("th", { text: differenceLabel, attrs: { scope: "col" } }),
           ]),
         ]),
@@ -68,8 +75,8 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
               h("th", { className: "ledger-name", text: quantityLabel(row.name), attrs: { scope: "row" } }),
               textCell(row.unit, "单位"),
               textCell(row.marking, "标记"),
-              numberCell(row.schemeA, compare.scientificStatus, row.marking, "方案 A"),
-              numberCell(row.schemeB, compare.scientificStatus, row.marking, "方案 B"),
+              numberCell(row.schemeA, compare.scientificStatus, row.marking, sideA),
+              numberCell(row.schemeB, compare.scientificStatus, row.marking, sideB),
               presentedDifferenceCell(row.name, row.difference, compare.scientificStatus, row.marking, unchanged, differenceLabel),
             ]),
           ),
@@ -111,6 +118,106 @@ export function revealFactorControl(key: FactorKey): void {
   const target = group instanceof HTMLElement ? group : tab;
   target.style.scrollMarginTop = `${Math.ceil(headerBottom + 12)}px`;
   target.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
+/** 把工况一节的标题留在粘性顶栏下面，避免只露出按钮。 */
+export function revealCaseControl(key: CaseKey): void {
+  const tab = document.getElementById(caseTabId(key));
+  const section = document.getElementById("cases");
+  if (!(tab instanceof HTMLElement) || !(section instanceof HTMLElement)) return;
+  const header = document.querySelector("header.top");
+  const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+  section.style.scrollMarginTop = `${Math.ceil(headerBottom + 12)}px`;
+  section.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
+export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
+  const tabs = CASE_VIEWS.map((view) => {
+    const tab = h("button", {
+      className: "factor-tab",
+      text: view.label,
+      attrs: {
+        type: "button",
+        role: "tab",
+        id: caseTabId(view.key),
+        "aria-controls": casePanelId(view.key),
+        "aria-selected": "false",
+        tabindex: "-1",
+      },
+    });
+    tab.dataset.case = view.key;
+    return tab;
+  });
+  const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": "命名工况" } }, tabs);
+  tablist.addEventListener("keydown", (event) => {
+    moveWithinCases(event, tabs);
+  });
+  const panels = CASE_VIEWS.map((view) => {
+    const panel = casePanel(view.title, cases[view.key]);
+    panel.id = casePanelId(view.key);
+    panel.dataset.case = view.key;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", caseTabId(view.key));
+    panel.tabIndex = 0;
+    panel.hidden = true;
+    return panel;
+  });
+
+  const select = (key: CaseKey): void => {
+    for (const tab of tabs) {
+      const on = tab.dataset.case === key;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
+    }
+    for (const panel of panels) {
+      panel.hidden = panel.dataset.case !== key;
+    }
+  };
+
+  const showFromHash = (hash: string, scroll: boolean): void => {
+    const key = caseKeyFromHash(hash);
+    if (key === undefined) return;
+    select(key);
+    if (!scroll) return;
+    revealCaseControl(key);
+  };
+
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      const key = tab.dataset.case;
+      if (!isCaseKey(key)) return;
+      const next = `#${casePanelId(key)}`;
+      if (location.hash === next) {
+        select(key);
+        return;
+      }
+      location.hash = next;
+    });
+  }
+
+  window.addEventListener("hashchange", () => {
+    showFromHash(location.hash, true);
+  });
+
+  const initial = caseKeyFromHash(location.hash);
+  select(initial ?? "hottest");
+
+  return h("section", { className: "panel", attrs: { id: "cases" } }, [
+    h("div", { className: "heading" }, [
+      h("div", {}, [
+        h("small", { text: "命名工况" }),
+        h("h2", { text: "最热、最冷、整轨断电" }),
+        h("p", {
+          text: "三份工况只组合已经授权的因素，假定值写在命令行 case_factors 里。用这些按钮切换 apply-case 夹具。方案列里的初态是套用前的方案，工况是套用后的派生方案。这不是单因素结论，也不是同时改高度和 LTAN 的方案差值。浏览器不套用因素，不重算温度包络、发电或地影焦耳。科学状态保持未验证。",
+        }),
+      ]),
+    ]),
+    h("div", { className: "factor-group" }, [
+      h("p", { className: "factor-group-label", text: "工况" }),
+      tablist,
+    ]),
+    ...panels,
+  ]);
 }
 
 export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
@@ -205,12 +312,98 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
         h("p", {
-          text: "二十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项授权因素。用本组按钮，或左侧「单因素夹具」，切换已经生成的 compare-factor 夹具。成像过境仍是独立演示。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影焦耳或温度。",
+          text: "二十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项授权因素。用本组按钮，或左侧「单因素夹具」，切换已经生成的 compare-factor 夹具。命名工况在上面一节，不占这二十个按钮。成像过境仍是独立演示。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影焦耳或温度。",
         }),
       ]),
     ]),
     h("div", { className: "factor-groups" }, groupNodes),
     ...panels,
+  ]);
+}
+
+function moveWithinCases(event: KeyboardEvent, tabs: readonly HTMLButtonElement[]): void {
+  const current = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+  const last = tabs.length - 1;
+  let next: number;
+  if (event.key === "ArrowRight") next = current < 0 ? 0 : (current + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = current < 0 ? last : (current - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = last;
+  else return;
+  event.preventDefault();
+  const tab = tabs[next];
+  const key = tab?.dataset.case;
+  if (tab === undefined || !isCaseKey(key)) return;
+  location.hash = `#${casePanelId(key)}`;
+  tab.focus();
+}
+
+function casePanel(title: string, fixture: CaseFixture): HTMLElement {
+  const compare = fixture.compare;
+  const changed = compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ");
+  return h("article", { className: "factor-panel" }, [
+    h("h3", { text: title }),
+    h("p", {
+      text: `初态 ${compare.caseBase || "缺失"} 是 ${compare.schemeA.id || "缺失"}。套用后是 ${compare.schemeB.id || "缺失"}。假定值来自下面的 case_factors，来源保持 assumed。温度、发电和地影焦耳是命令行原文。`,
+    }),
+    statusLine(compare),
+    h("p", { text: caseNote(compare) }),
+    caseFactorTable(compare.caseFactors),
+    h("dl", { className: "meta" }, [
+      h("dt", { text: "analysis_case" }),
+      h("dd", { text: compare.analysisCase || "缺失" }),
+      h("dt", { text: "difference_class" }),
+      h("dd", { text: compare.differenceClass }),
+      h("dt", { text: "single_factor" }),
+      h("dd", { text: compare.singleFactor }),
+      h("dt", { text: "changed_inputs" }),
+      h("dd", { text: changed }),
+    ]),
+    wattPartition(compare, "h4"),
+    eclipsePartition(compare, "h4"),
+    temperaturePartition(compare, "h4"),
+    unchangedPartition(compare, "h4"),
+    quantitySheet("其他对照量", OTHER_INTRO, otherValueRows(compare.rows), compare, "h4"),
+    quantitySheet("辅助输出", AUXILIARY_INTRO, compare.auxiliary, compare, "h4"),
+    h("details", {}, [
+      h("summary", { text: "这一工况的命令行原文" }),
+      h("pre", { text: fixture.cli_text }),
+    ]),
+  ]);
+}
+
+function caseNote(compare: ParsedCompare): string {
+  const note = compare.notes.find((item) => item.startsWith("命名工况"));
+  return note ?? "工况说明缺失";
+}
+
+function caseFactorTable(factors: readonly CaseFactorLine[]): HTMLElement {
+  return h("div", { className: "sheet-scroll" }, [
+    h("table", { className: "compact-table case-factor-table" }, [
+      h("caption", { text: "命令行 case_factors。浏览器不把这些假定值写进方案。" }),
+      h("thead", {}, [
+        h("tr", {}, [
+          h("th", { text: "因素", attrs: { scope: "col" } }),
+          h("th", { text: "路径", attrs: { scope: "col" } }),
+          h("th", { text: "假定值", attrs: { scope: "col" } }),
+          h("th", { text: "单位", attrs: { scope: "col" } }),
+          h("th", { text: "来源", attrs: { scope: "col" } }),
+        ]),
+      ]),
+      h(
+        "tbody",
+        {},
+        factors.map((factor) =>
+          h("tr", {}, [
+            h("th", { text: factor.factor, attrs: { scope: "row" } }),
+            h("td", { text: factor.path }),
+            h("td", { className: "num", text: factor.value }),
+            h("td", { text: factor.unit }),
+            h("td", { text: factor.source }),
+          ]),
+        ),
+      ),
+    ]),
   ]);
 }
 
@@ -294,8 +487,8 @@ function eclipsePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: 
   return partition(headingTag, "地影焦耳与 eclipse_verdict", id, [
     h("p", { text: ECLIPSE_INTRO }),
     h("div", { className: "verdict-grid" }, [
-      verdictCard("方案 A", compare.eclipseVerdictA, compare),
-      verdictCard("方案 B", compare.eclipseVerdictB, compare),
+      verdictCard(schemeSideLabel(compare.differenceClass, "a"), compare.eclipseVerdictA, compare),
+      verdictCard(schemeSideLabel(compare.differenceClass, "b"), compare.eclipseVerdictB, compare),
     ]),
     eclipseTable(compare),
   ]);
@@ -314,6 +507,8 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
   if (listed.length === 0) {
     return partition(headingTag, "不变的量", id, [h("p", { text: UNCHANGED_EMPTY })]);
   }
+  const sideA = schemeSideLabel(compare.differenceClass, "a");
+  const sideB = schemeSideLabel(compare.differenceClass, "b");
   return partition(headingTag, "不变的量", id, [
     h("p", { text: UNCHANGED_INTRO }),
     h("div", { className: "sheet-scroll" }, [
@@ -324,8 +519,8 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
             h("th", { text: "量", attrs: { scope: "col" } }),
             h("th", { text: "单位", attrs: { scope: "col" } }),
             h("th", { text: "标记", attrs: { scope: "col" } }),
-            h("th", { text: "方案 A", attrs: { scope: "col" } }),
-            h("th", { text: "方案 B", attrs: { scope: "col" } }),
+            h("th", { text: sideA, attrs: { scope: "col" } }),
+            h("th", { text: sideB, attrs: { scope: "col" } }),
             h("th", { text: "对照", attrs: { scope: "col" } }),
           ]),
         ]),
@@ -337,8 +532,8 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
               h("th", { className: "ledger-name", text: item.label, attrs: { scope: "row" } }),
               textCell(item.unit, "单位"),
               textCell(item.marking, "标记"),
-              numberCell(item.schemeA, compare.scientificStatus, item.marking, "方案 A"),
-              numberCell(item.schemeB, compare.scientificStatus, item.marking, "方案 B"),
+              numberCell(item.schemeA, compare.scientificStatus, item.marking, sideA),
+              numberCell(item.schemeB, compare.scientificStatus, item.marking, sideB),
               presentedDifferenceCell(item.name, { raw: item.differenceRaw, present: item.differenceRaw !== "missing" }, compare.scientificStatus, item.marking, [item.name], "对照"),
             ]),
           ),
@@ -394,27 +589,37 @@ function eclipseTable(compare: ParsedCompare): HTMLElement {
 
 function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseEnergyRow>, caption: string): HTMLElement {
   const unchanged = unchangedNames(compare.unchangedQuantities);
+  const sideA = schemeSideLabel(compare.differenceClass, "a");
+  const sideB = schemeSideLabel(compare.differenceClass, "b");
+  const differenceLabel = differenceColumnLabel(compare.differenceClass);
   return h("div", { className: "sheet-scroll" }, [
     h("table", { className: "compact-table" }, [
       h("caption", { text: caption }),
       h("thead", {}, [
         h("tr", {}, [
           h("th", { text: "项", attrs: { scope: "col" } }),
-          h("th", { text: "方案 A", attrs: { scope: "col" } }),
-          h("th", { text: "方案 B", attrs: { scope: "col" } }),
-          h("th", { text: differenceColumnLabel(compare.differenceClass), attrs: { scope: "col" } }),
+          h("th", { text: sideA, attrs: { scope: "col" } }),
+          h("th", { text: sideB, attrs: { scope: "col" } }),
+          h("th", { text: differenceLabel, attrs: { scope: "col" } }),
         ]),
       ]),
       h(
         "tbody",
         {},
-        rows.map((row) => annotatedLine(row, compare.scientificStatus, unchanged, differenceColumnLabel(compare.differenceClass))),
+        rows.map((row) => annotatedLine(row, compare.scientificStatus, unchanged, differenceLabel, sideA, sideB)),
       ),
     ]),
   ]);
 }
 
-function annotatedLine(row: LedgerRow | EclipseEnergyRow, scientificStatus: string, unchanged: readonly string[], differenceLabel: string): HTMLTableRowElement {
+function annotatedLine(
+  row: LedgerRow | EclipseEnergyRow,
+  scientificStatus: string,
+  unchanged: readonly string[],
+  differenceLabel: string,
+  sideA: string,
+  sideB: string,
+): HTMLTableRowElement {
   return h("tr", {}, [
     h("th", { className: "ledger-name", attrs: { scope: "row" } }, [
       h("span", { className: "ledger-title", text: quantityLabel(row.name) }),
@@ -422,8 +627,8 @@ function annotatedLine(row: LedgerRow | EclipseEnergyRow, scientificStatus: stri
       h("span", { className: "ledger-meta", text: `${signLabel(row.sign)} · ${row.sign}` }),
       h("span", { className: "ledger-meta", text: `所有者 ${row.owner}` }),
     ]),
-    numberCell(row.schemeA, scientificStatus, row.marking, "方案 A"),
-    numberCell(row.schemeB, scientificStatus, row.marking, "方案 B"),
+    numberCell(row.schemeA, scientificStatus, row.marking, sideA),
+    numberCell(row.schemeB, scientificStatus, row.marking, sideB),
     presentedDifferenceCell(row.name, row.difference, scientificStatus, row.marking, unchanged, differenceLabel),
   ]);
 }
