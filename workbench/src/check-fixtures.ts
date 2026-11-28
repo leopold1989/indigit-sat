@@ -5,15 +5,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEvidence } from "./evidence.ts";
 import {
-  COAST,
-  colorAt,
   frameToDisplay,
-  LAND_DEEP_BLUE,
-  LAND_SCARLET,
   sphereNormalFromUv,
   sunFacing,
+  terminatorWeight,
   uvFromDisplayNormal,
 } from "./earth-schematic.ts";
+import { treeParent, treeViewFromHash } from "./tree.ts";
 import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
@@ -1218,18 +1216,14 @@ function checkEarthSchematic(): void {
   const dayUv = uvFromDisplayNormal(sun);
   const dayFacing = sunFacing(sphereNormalFromUv(dayUv.u, dayUv.v), sun);
   expect(dayFacing > 0.999, "向阳点的法向没有对齐已发表太阳方向");
-  const day = colorAt(true, false, dayUv.u, dayUv.v, sun);
+  const day = terminatorWeight(dayFacing);
   const nightUv = uvFromDisplayNormal([-sun[0], -sun[1], -sun[2]]);
-  const night = colorAt(true, false, nightUv.u, nightUv.v, sun);
-  expect(rgbDistance(day, LAND_SCARLET) < rgbDistance(day, LAND_DEEP_BLUE), "朝向太阳的陆地没有更偏赤红");
-  expect(rgbDistance(night, LAND_DEEP_BLUE) < rgbDistance(night, LAND_SCARLET), "背阴陆地没有更偏深蓝");
+  const nightFacing = sunFacing(sphereNormalFromUv(nightUv.u, nightUv.v), sun);
+  const night = terminatorWeight(nightFacing);
+  expect(day > 0.9 && night < 0.1 && day > night, "已发表太阳方向没有分出昼侧和夜侧");
   const flipped = frameToDisplay([-sunFrame[0], -sunFrame[1], -sunFrame[2]]);
-  const flippedDay = colorAt(true, false, dayUv.u, dayUv.v, flipped);
-  expect(rgbDistance(flippedDay, LAND_DEEP_BLUE) < rgbDistance(flippedDay, LAND_SCARLET), "反转已发表太阳方向后，原向阳点没有变成深蓝");
-  const ocean = colorAt(false, false, dayUv.u, dayUv.v, sun);
-  expect(ocean[2] > ocean[0] && day[0] > day[2], "向阳的海洋和陆地没有分开");
-  const coast = colorAt(true, true, dayUv.u, dayUv.v, sun);
-  expect(coast[0] === COAST[0] && coast[1] === COAST[1] && coast[2] === COAST[2], "岸线没有盖住陆地色");
+  const flippedDay = terminatorWeight(sunFacing(sphereNormalFromUv(dayUv.u, dayUv.v), flipped));
+  expect(flippedDay < 0.1, "反转已发表太阳方向后，原向阳点没有落到夜侧");
   const equator = sphereNormalFromUv(0.5, 0.5);
   expect(Math.abs(equator[0] - 1) < 1e-9 && Math.abs(equator[1]) < 1e-9 && Math.abs(equator[2]) < 1e-9, "经度 0、赤道没有贴到显示帧 +X");
 
@@ -1249,21 +1243,35 @@ function checkEarthSchematic(): void {
     readFileSync(join(repo, "docs/references/SHA256SUMS"), "utf8").includes(`${sourceHash}  land/ne_110m_land.geojson`),
     "SHA256SUMS 没有登记陆地多边形",
   );
+  const texture = readFileSync(join(workbench, "public/earth/land-ocean-ice-2048.jpg"));
+  expect(texture[0] === 0xff && texture[1] === 0xd8, "自然色地球影像不是 JPEG");
+  const textureHash = createHash("sha256").update(texture).digest("hex");
+  expect(textureHash === "d4dc80a6ef571939d0abe04a9bed3d3d1e6cd63e59514be1c5e43a6b069e6f1e", "自然色地球影像哈希变了");
+  const referenceTexture = readFileSync(join(repo, "docs/references/land/land_ocean_ice_2048.jpg"));
+  expect(createHash("sha256").update(referenceTexture).digest("hex") === textureHash, "参考文献里的蓝大理石影像和工作台贴图不是同一份字节");
+  expect(
+    provenance.includes(`texture_sha256: ${textureHash}`) && provenance.includes("NASA") && provenance.includes("公有领域") && provenance.includes("simulated") && provenance.includes("未验证") && provenance.includes("不是温度") && provenance.includes("不是地固") && provenance.includes("不是谷歌地球"),
+    "自然色地球影像出处没有写明许可、示意和未验证",
+  );
+  expect(!provenance.includes("赤红"), "出处仍把陆地写成赤红");
+  expect(
+    readFileSync(join(repo, "docs/references/SHA256SUMS"), "utf8").includes(`${textureHash}  land/land_ocean_ice_2048.jpg`),
+    "SHA256SUMS 没有登记蓝大理石影像",
+  );
+
   const accessView = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
   const textureSource = readFileSync(join(workbench, "src/earth-texture.ts"), "utf8");
   const renderAccess = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
-  expect(accessView.includes("doc.orbit.earth_radius_m") && accessView.includes("doc.orbit.sun_direction_f") && accessView.includes("LAND_MASK_PATH"), "地球没有沿用已发表半径、太阳方向和海陆掩膜");
+  expect(accessView.includes("doc.orbit.earth_radius_m") && accessView.includes("doc.orbit.sun_direction_f") && accessView.includes("EARTH_TEXTURE_PATH") && accessView.includes("wide_camera_f_m") && accessView.includes("WIDE_VIEW_FOV_DEG = 36"), "地球没有沿用已发表半径、太阳方向、自然色贴图和远景相机点");
   expect(!accessView.includes("cesium") && !accessView.includes("three-globe") && !textureSource.includes("cesium") && !textureSource.includes("three-globe"), "地球视图引入了别的地球引擎");
-  expect(!loadSource.includes("land-ocean-mask"), "海陆掩膜被算进了首屏读取");
+  expect(!loadSource.includes("land-ocean-mask") && !loadSource.includes("land-ocean-ice"), "地球贴图被算进了首屏读取");
+  expect(!textureSource.includes("LAND_SCARLET") && !accessView.includes("赤红") && textureSource.includes("sunDirection"), "地球仍按赤红色带填陆地，或没有用太阳方向");
+  expect(textureSource.includes("LinearMipmapLinearFilter") && textureSource.includes("anisotropy"), "地球贴图没有做远景过滤");
   expect(
-    renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向"),
-    "过境视口没有写明海陆轮廓是示意着色",
+    renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向") && renderAccess.includes("不是谷歌地球") && renderAccess.includes("不使用谷歌影像或商标") && renderAccess.includes("不是地固坐标") && renderAccess.includes("不是 ECEF") && renderAccess.includes("没有历元") && renderAccess.includes("不标地名") && renderAccess.includes("自然色"),
+    "过境视口没有写明自然色地球是示意",
   );
-}
-
-function rgbDistance(a: readonly [number, number, number], b: readonly [number, number, number]): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
 function checkExportPayload(fixture: DisplayFixture): void {
@@ -1361,9 +1369,27 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes("button.ghost") && cssSource.includes("background: var(--bg)") && !cssSource.includes("background: #10171c"), "浅色视口或 ghost 按钮没有修好");
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
   expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
-  const paintStart = renderSource.indexOf('className: "bento"');
-  const paint = paintStart === -1 ? "" : renderSource.slice(paintStart, renderSource.indexOf("footer", paintStart));
-  expect(paint.includes("missionTrades") && paint.indexOf("missionTrades") < paint.indexOf("leadTrades"), "第一行不是区域成像任务卡片");
+  const rootStart = renderSource.indexOf("const rootCards = [");
+  const rootEnd = renderSource.indexOf("const views", rootStart);
+  const rootBlock = rootStart === -1 || rootEnd === -1 ? "" : renderSource.slice(rootStart, rootEnd);
+  const imagingAt = rootBlock.indexOf('"区域成像"');
+  const compareAt = rootBlock.indexOf('"方案对照"');
+  const basisAt = rootBlock.indexOf('"依据"');
+  const geometryAt = rootBlock.indexOf('"方案几何"');
+  expect(imagingAt !== -1 && compareAt > imagingAt && basisAt > compareAt && geometryAt > basisAt, "第一屏不是四张根卡，或区域成像没有排在前面");
+  expect(treeViewFromHash("") === "root" && treeViewFromHash("#compare") === "compare", "#compare 没有把树展到方案对照");
+  expect(treeViewFromHash("#access") === "playback" && treeParent("playback") === "imaging", "#access 没有进到过境的五拍");
+  expect(treeViewFromHash("#access-region") === "imaging" && treeViewFromHash("#access-pass") === "imaging" && treeViewFromHash("#access-bus") === "imaging", "区域、过境或这趟母线没有展到区域成像");
+  expect(treeViewFromHash("#provenance") === "basis" && treeViewFromHash("#evidence") === "basis", "来源或证据没有展到依据");
+  expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
+  expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
+  expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");
+  const design = readFileSync(join(repo, "DESIGN.md"), "utf8");
+  expect(design.includes("#F4F5F7") && design.includes("#1F3D5C") && design.includes("#12141A") && design.includes("#8FA8C4") && design.includes("Noto Sans SC") && design.includes("8 px") && design.includes("36 px"), "DESIGN.md 没有写上新令牌、字体或尺寸");
+  expect(cssSource.includes("Noto Sans SC") && cssSource.includes("IBM Plex Mono") && cssSource.includes("tabular-nums") && cssSource.includes("/fonts/noto-sans-sc-400.woff2") && cssSource.includes("/fonts/ibm-plex-mono-400.woff2"), "正文字体或等宽数字没有自托管");
+  expect(!cssSource.includes("fonts.googleapis.com") && !cssSource.includes("fonts.gstatic.com"), "运行时还在请求外部字体");
+  expect(cssSource.includes("min-height: 36px") && cssSource.includes(".segmented") && cssSource.includes("border-radius: 8px") && cssSource.includes("border-radius: 4px") && cssSource.includes("border-radius: 6px"), "按钮高度、分段控件或圆角不在");
+  expect(cssSource.includes("150ms ease-out") && cssSource.includes("120ms ease-in") && cssSource.includes("translateY(8px)") && cssSource.includes("animation-duration: 0s"), "树的进入、离开或减弱动态效果不在");
   expect(renderSource.includes('text: "区域"') && renderSource.includes('text: "过境"') && renderSource.includes('text: "这趟母线"'), "第一行任务标题不在");
   expect(renderSource.includes('id: "access-region"') && renderSource.includes('id: "access-pass"') && renderSource.includes('id: "access-bus"'), "任务卡片锚点不在");
   expect(renderSource.includes("夹具没有地名") && renderSource.includes("不是实时预报") && renderSource.includes("not_orbit_average_ledger"), "任务卡片没有写明已发表访问和账本边界");

@@ -16,7 +16,7 @@ export interface AccessMount {
 export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { section: HTMLElement; mount: AccessMount } {
   const canvas = h("canvas", {
     attrs: {
-      "aria-label": "成像访问演示。轨道弧、太阳、地影、本体和视线来自 Go 采样。地球海陆轮廓是示意掩膜，陆地颜色按已发表太阳方向从深蓝过渡到赤红，不是温度。simulated，未验证。",
+      "aria-label": "成像访问演示。轨道弧、太阳、地影、本体和视线来自 Go 采样。地球是自然色示意，明暗按已发表太阳方向，不是温度。simulated，未验证。不是谷歌地球。",
     },
   });
   const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取成像访问序列…" });
@@ -27,13 +27,12 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
   const replay = h("button", { className: "ghost", text: "重播", attrs: { type: "button" } });
   const beatButtons = doc.beats.map((beat) =>
     h("button", {
-      className: "ghost",
       text: beatLabelText(beat.id),
       attrs: { type: "button", "aria-pressed": "false" },
     }),
   );
   const summary = doc.summary;
-  const section = h("section", { className: "card card-span-3", attrs: { id: "access" } }, [
+  const section = h("section", { className: "card card-span-6", attrs: { id: "access" } }, [
     h("h2", { text: "成像过境" }),
     h("p", { className: "info", text: `${doc.lighting.label}。足迹分辨率缺失，不是已验证的 GSD。` }),
     h("details", {}, [
@@ -56,13 +55,14 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       metric("样本发电", `${fixed(summary.sample_generation_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_generation_w, 3)} W · 变化 ${fixed(summary.generation_change_w, 3)} W`),
       metric("样本功率裕度", `${fixed(summary.sample_power_margin_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_power_margin_w, 3)} W · 变化 ${fixed(summary.power_margin_change_w, 3)} W`),
     ]),
-    h("div", { className: "access-tabs", attrs: { role: "group", "aria-label": "成像过境播放" } }, [...beatButtons, play, pause, replay]),
+    h("div", { className: "segmented", attrs: { role: "group", "aria-label": "成像过境播放" } }, beatButtons),
+    h("div", { className: "access-tabs", attrs: { role: "group", "aria-label": "播放控制" } }, [play, pause, replay]),
     beatLabel,
     h("div", { className: "viewport access-viewport" }, [canvas]),
     status,
     readout,
-    h("p", { className: "info", text: "蓝弧是日照，琥珀弧是地影。白线是视线，短线是本体 +Z。地面格网是示意，不是测量影像。视口里的太阳方向光只沿已发表的太阳方向摆放。" }),
-    h("p", { className: "info", text: "地球海陆轮廓是示意，simulated，未验证。陆地颜色只按已发表的太阳方向从深蓝过渡到赤红，不是温度，不是地球红外，也不是方案级温度包络。贴图放在轨道几何帧上，不是地固坐标，没有历元，也不标地名。" }),
+    h("p", { className: "info", text: "石青弧是日照，暖色弧是地影。白线是视线，短线是本体 +Z。地面格网是示意，不是测量影像。视口里的太阳方向光只沿已发表的太阳方向摆放。" }),
+    h("p", { className: "info", text: "地球是自然色示意，simulated，未验证。陆地不再另染色。明暗和淡淡的晕光只按已发表的太阳方向，一侧较亮、一侧较暗。这不是温度，不是地球红外，也不是方案级温度包络。这不是谷歌地球，不使用谷歌影像或商标。影像贴在轨道几何帧上，不是地固坐标（不是 ECEF），没有历元，也不标地名。" }),
     h("details", {}, [
       h("summary", { text: "假定输入" }),
       h(
@@ -91,7 +91,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
 }
 
 export function renderAccessError(message: string): HTMLElement {
-  return h("section", { className: "card card-span-3", attrs: { id: "access" } }, [
+  return h("section", { className: "card card-span-6", attrs: { id: "access" } }, [
     h("h2", { text: "成像过境" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
   ]);

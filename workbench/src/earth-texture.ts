@@ -1,57 +1,124 @@
 import * as THREE from "three";
-import { colorAt, frameToDisplay, type Vec3 } from "./earth-schematic.ts";
+import { NIGHT_FILL, TERMINATOR_HI, TERMINATOR_LO } from "./earth-schematic.ts";
 
-export const LAND_MASK_PATH = "earth/land-ocean-mask.png";
+export const EARTH_TEXTURE_PATH = "earth/land-ocean-ice-2048.jpg";
 
-// 掩膜第 0 行是北。CanvasTexture 的 flipY 把这一行放到 UV v=1，也就是球体 +Y。
-// 贴图坐标不是地固经纬度，也没有历元。颜色只由已发表的太阳方向决定。
+// 影像是等经纬度，北在上。TextureLoader 的 flipY 把图像顶行放到 UV v=1，也就是球体 +Y。
+// 这只是贴到轨道几何帧上的示意，不是地固经纬度，也没有历元。
 
-export async function bakeSchematicEarth(maskUrl: string, sunFrame: Vec3): Promise<THREE.MeshBasicMaterial> {
-  const image = await loadImage(maskUrl);
-  const width = image.naturalWidth;
-  const height = image.naturalHeight;
-  if (width < 2 || height < 2) throw new Error("海陆掩膜尺寸不对");
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("无法读取海陆掩膜");
-  context.imageSmoothingEnabled = false;
-  context.drawImage(image, 0, 0);
-  const src = context.getImageData(0, 0, width, height);
-  const out = context.createImageData(width, height);
-  const sun = frameToDisplay(sunFrame);
-  for (let j = 0; j < height; j += 1) {
-    const v = 1 - (j + 0.5) / height;
-    for (let i = 0; i < width; i += 1) {
-      const u = (i + 0.5) / width;
-      const index = (j * width + i) * 4;
-      const land = (src.data[index] ?? 0) >= 128;
-      const coast = (src.data[index + 1] ?? 0) >= 128;
-      const rgb = colorAt(land, coast, u, v, sun);
-      out.data[index] = rgb[0];
-      out.data[index + 1] = rgb[1];
-      out.data[index + 2] = rgb[2];
-      out.data[index + 3] = 255;
-    }
+const earthVertexShader = `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vUv = uv;
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vView = cameraPosition - worldPosition.xyz;
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
   }
-  context.putImageData(out, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.flipY = true;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.needsUpdate = true;
-  return new THREE.MeshBasicMaterial({ map: texture });
+`;
+
+const earthFragmentShader = `
+  uniform sampler2D map;
+  uniform vec3 sunDirection;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vec3 albedo = texture2D(map, vUv).rgb;
+    vec3 normal = normalize(vNormal);
+    vec3 sun = normalize(sunDirection);
+    float facing = dot(normal, sun);
+    float span = ${glsl(TERMINATOR_HI - TERMINATOR_LO)};
+    float t = clamp((facing - ${glsl(TERMINATOR_LO)}) / span, 0.0, 1.0);
+    float day = t * t * (3.0 - 2.0 * t);
+    float water = smoothstep(0.05, 0.18, albedo.b - max(albedo.r, albedo.g));
+    vec3 viewDirection = normalize(vView);
+    vec3 halfDirection = normalize(sun + viewDirection);
+    float spec = pow(max(dot(normal, halfDirection), 0.0), 64.0) * water * 0.12;
+    vec3 color = albedo * mix(${glsl(NIGHT_FILL)}, 1.0, day) + vec3(spec);
+    gl_FragColor = linearToOutputTexel(vec4(color, 1.0));
+  }
+`;
+
+const atmosphereVertexShader = `
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vView = cameraPosition - worldPosition.xyz;
+    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  }
+`;
+
+const atmosphereFragmentShader = `
+  uniform vec3 sunDirection;
+  varying vec3 vNormal;
+  varying vec3 vView;
+  void main() {
+    vec3 normal = normalize(vNormal);
+    vec3 viewDirection = normalize(vView);
+    float fresnel = pow(1.0 - clamp(dot(normal, viewDirection), 0.0, 1.0), 2.8);
+    float facing = dot(normal, normalize(sunDirection));
+    float span = ${glsl(TERMINATOR_HI - TERMINATOR_LO)};
+    float t = clamp((facing - ${glsl(TERMINATOR_LO)}) / span, 0.0, 1.0);
+    float day = t * t * (3.0 - 2.0 * t);
+    float alpha = fresnel * mix(0.06, 0.34, day);
+    vec3 tint = vec3(0.55, 0.68, 0.78);
+    gl_FragColor = linearToOutputTexel(vec4(tint, alpha));
+  }
+`;
+
+export function loadEarthTexture(url: string, anisotropy: number): Promise<THREE.Texture> {
+  return new Promise((resolve, reject) => {
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      url,
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.magFilter = THREE.LinearFilter;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = true;
+        texture.anisotropy = Math.max(1, anisotropy);
+        texture.needsUpdate = true;
+        resolve(texture);
+      },
+      undefined,
+      () => reject(new Error("自然色地球影像没有载入")),
+    );
+  });
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("海陆掩膜没有载入"));
-    image.src = url;
+export function createEarthMaterial(map: THREE.Texture, sunDisplay: THREE.Vector3): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      map: { value: map },
+      sunDirection: { value: sunDisplay.clone().normalize() },
+    },
+    vertexShader: earthVertexShader,
+    fragmentShader: earthFragmentShader,
   });
+}
+
+/** 略大于地表的一层淡晕。昼侧边缘稍亮，夜侧几乎没有。不是辉光后处理。 */
+export function createAtmosphereMaterial(sunDisplay: THREE.Vector3): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      sunDirection: { value: sunDisplay.clone().normalize() },
+    },
+    vertexShader: atmosphereVertexShader,
+    fragmentShader: atmosphereFragmentShader,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+}
+
+function glsl(value: number): string {
+  const text = value.toFixed(4);
+  return text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, ".0") : `${text}.0`;
 }

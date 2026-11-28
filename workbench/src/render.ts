@@ -30,6 +30,7 @@ import { publicUrl } from "./load-fixture.ts";
 import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
+import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import type { CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
@@ -84,6 +85,7 @@ export function renderWorkbench(
     referenceText: undefined,
   };
   const exportButton = h("button", {
+    className: "primary",
     text: "导出主对照",
     attrs: { type: "button", id: "export-current" },
   });
@@ -103,13 +105,13 @@ export function renderWorkbench(
 
   const theme = h("button", {
     className: "ghost",
-    text: "浅色",
+    text: "深色",
     attrs: { type: "button", "aria-pressed": "false" },
   });
   theme.addEventListener("click", () => {
-    const light = document.body.classList.toggle("light");
-    theme.textContent = light ? "深色" : "浅色";
-    theme.setAttribute("aria-pressed", light ? "true" : "false");
+    const dark = document.body.classList.toggle("dark");
+    theme.textContent = dark ? "浅色" : "深色";
+    theme.setAttribute("aria-pressed", dark ? "true" : "false");
   });
 
   const badges = [
@@ -132,7 +134,7 @@ export function renderWorkbench(
     h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
     h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
-    h("p", { text: "打开后第一行是已发表的区域成像过境：区域、过境、这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。方案级功率裕度、地影能量和温度包络在下一行。" }),
+    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -159,7 +161,7 @@ export function renderWorkbench(
     h("div", { className: "top-actions" }, [...badges, disclosure, exportButton, exportStatus, theme]),
   ]);
 
-  const schemes = h("section", { className: "card card-span-3", attrs: { id: "schemes" } }, [
+  const schemes = h("section", { className: "card card-span-6", attrs: { id: "schemes" } }, [
     h("h2", { text: "冻结方案" }),
     schemeCard("方案 A", fixture.scheme_a, compare.schemeA.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeA", compare.scientificStatus, compare.schemeA),
     schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
@@ -237,13 +239,13 @@ export function renderWorkbench(
       else link.removeAttribute("aria-current");
     }
   };
+  let applyTree = (_hash: string, _animate: boolean): void => undefined;
   window.addEventListener("hashchange", () => {
     exportStatus.textContent = "";
+    applyTree(location.hash, true);
     syncExport(location.hash);
     openFold(location.hash);
   });
-  syncExport(location.hash);
-  openFold(location.hash);
 
   const mountA = viewport("方案 A", compare.schemeA.id, publicUrl(fixture.gltf.scheme_a));
   const mountB = viewport("方案 B", compare.schemeB.id, publicUrl(fixture.gltf.scheme_b));
@@ -363,28 +365,149 @@ export function renderWorkbench(
     h("span", { text: "SI · 第一切片 · prototype/ 仍是交互原型" }),
   ]);
 
+  const recordsDoor = treeCard(
+    "records",
+    "账本与记录",
+    "瓦特账本、地影参考、不变的量、适用域和命令行原文。浏览器不重算。",
+  );
+  recordsDoor.classList.remove("card-span-3");
+  recordsDoor.classList.add("card-span-6");
+  const rootCards = [
+    treeCard("imaging", "区域成像", "已发表的一次访问。打开后是区域、过境和这趟母线。过境可以再进五拍播放。"),
+    treeCard("compare", "方案对照", "功率裕度、地影能量和温度包络。只改一项和工况在同一层。轨道高度和升交点地方时 LTAN 仍是方案输入。"),
+    treeCard("basis", "依据", "来源与证据。核对完成前科学状态是未验证。"),
+    treeCard("geometry", "方案几何", "两个方案的 glTF 视口。几何权威仍是带单位的参数化方案。"),
+  ];
+  const views: Record<TreeView, HTMLElement[]> = {
+    root: rootCards,
+    imaging: [missionTrades(access)],
+    playback: [accessNode],
+    compare: [leadTrades(compare), factors.section, cases.section, schemes, recordsDoor],
+    records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
+    basis: [provenanceSection, evidenceSection],
+    geometry: [geometry],
+  };
+  const pool = h("div", { attrs: { id: "tree-pool", hidden: "hidden" } });
+  const stage = h("div", { className: "tree-stage", attrs: { id: "tree-stage" } });
+  const path = h("nav", { className: "tree-path", attrs: { "aria-label": "路径" } });
+  let currentView: TreeView | null = null;
+  let leaveTimer = 0;
+
+  const crumbButtons = (view: TreeView): HTMLElement[] => {
+    const crumbs = treeCrumbs(view);
+    const nodes: HTMLElement[] = [];
+    crumbs.forEach((crumb, index) => {
+      if (index > 0) nodes.push(h("span", { className: "tree-sep", text: "/", attrs: { "aria-hidden": "true" } }));
+      const current = index === crumbs.length - 1;
+      nodes.push(h("button", {
+        className: current ? undefined : "ghost",
+        text: crumb.label,
+        attrs: {
+          type: "button",
+          "data-tree-open": crumb.view,
+          ...(current ? { "aria-current": "true" } : {}),
+        },
+      }));
+    });
+    return nodes;
+  };
+
+  const placeTree = (view: TreeView): void => {
+    for (const node of [...stage.children]) pool.append(node);
+    for (const node of views[view]) stage.append(node);
+    currentView = view;
+    path.replaceChildren(...crumbButtons(view));
+  };
+
+  const showTree = (view: TreeView, animateEnter: boolean): void => {
+    const changed = view !== currentView;
+    placeTree(view);
+    stage.classList.remove("tree-leave");
+    if (!changed || !animateEnter || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      stage.classList.remove("tree-enter");
+      return;
+    }
+    stage.classList.remove("tree-enter");
+    void stage.offsetWidth;
+    stage.classList.add("tree-enter");
+    const current = path.querySelector("[aria-current='true']");
+    if (current instanceof HTMLElement) current.focus();
+  };
+
+  const goTree = (view: TreeView): void => {
+    const commit = (): void => {
+      const hash = treeHash(view);
+      if (hash === "") {
+        if (location.hash !== "" && location.hash !== "#") {
+          history.pushState(null, "", `${location.pathname}${location.search}`);
+        }
+        showTree("root", true);
+        syncExport("");
+        openFold("");
+        return;
+      }
+      if (location.hash === hash) {
+        showTree(view, true);
+        syncExport(hash);
+        openFold(hash);
+        return;
+      }
+      location.hash = hash;
+    };
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || currentView === null || currentView === view) {
+      commit();
+      return;
+    }
+    stage.classList.remove("tree-enter");
+    stage.classList.add("tree-leave");
+    window.clearTimeout(leaveTimer);
+    leaveTimer = window.setTimeout(() => {
+      stage.classList.remove("tree-leave");
+      commit();
+    }, 120);
+  };
+
+  applyTree = (hash: string, animate: boolean): void => {
+    window.clearTimeout(leaveTimer);
+    stage.classList.remove("tree-leave");
+    showTree(treeViewFromHash(hash), animate);
+  };
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+      if (currentView === null || currentView === "root") return;
+      event.preventDefault();
+      goTree(treeParent(currentView));
+      return;
+    }
+    const openKey = event.key === "Enter" || event.key === " ";
+    if (!openKey) return;
+    const opener = event.target instanceof Element ? event.target.closest("[data-tree-open]") : null;
+    if (!(opener instanceof HTMLElement)) return;
+    const next = opener.dataset.treeOpen;
+    if (!isTreeView(next)) return;
+    event.preventDefault();
+    goTree(next);
+  });
+  document.addEventListener("click", (event) => {
+    const opener = event.target instanceof Element ? event.target.closest("[data-tree-open]") : null;
+    if (!(opener instanceof HTMLElement)) return;
+    const next = opener.dataset.treeOpen;
+    if (!isTreeView(next)) return;
+    event.preventDefault();
+    goTree(next);
+  });
+
   root.replaceChildren(
     header,
-    h("main", { className: "bento" }, [
-      missionTrades(access),
-      leadTrades(compare),
-      ledgerCard(compare),
-      factors.section,
-      cases.section,
-      accessNode,
-      referenceNode,
-      provenanceSection,
-      evidenceSection,
-      geometry,
-      schemes,
-      modelCard,
-      workspace,
-      ...supportingCards(compare),
-      ...valueCards,
-      notesCard,
-    ]),
+    h("main", { className: "bento" }, [path, stage, pool]),
     footer,
   );
+  showTree(treeViewFromHash(location.hash), false);
+  syncExport(location.hash);
+  openFold(location.hash);
 
   return {
     gltf: [mountA.mount, mountB.mount],
@@ -403,28 +526,44 @@ export function renderWorkbench(
       const built = renderAccessSection(doc, gltfUrl);
       accessNode.replaceWith(built.section);
       accessNode = built.section;
+      views.playback = [accessNode];
       return built.mount;
     },
     failAccess: (message) => {
       const built = renderAccessError(message);
       accessNode.replaceWith(built);
       accessNode = built;
+      views.playback = [accessNode];
     },
     armReference: () => {
       setShellStatus(referenceNode, "reference-status", "正在读取地影参考原文…");
     },
     fillReference: (text) => {
       const built = referenceLoaded(text);
+      const index = views.records.indexOf(referenceNode);
       referenceNode.replaceWith(built);
       referenceNode = built;
+      if (index >= 0) views.records[index] = built;
     },
     failReference: (message) => {
       const built = referenceFailed(message);
+      const index = views.records.indexOf(referenceNode);
       referenceNode.replaceWith(built);
       referenceNode = built;
+      if (index >= 0) views.records[index] = built;
     },
     accessPlayback,
   };
+}
+
+function treeCard(view: TreeView, title: string, note: string): HTMLButtonElement {
+  return h("button", {
+    className: "card tree-card card-span-3",
+    attrs: { type: "button", "data-tree-open": view },
+  }, [
+    h("span", { className: "tree-title", text: title }),
+    h("span", { className: "tree-note", text: note }),
+  ]);
 }
 
 function deferredShell(id: string, title: string, message: string, statusKey: string): HTMLElement {
@@ -511,7 +650,7 @@ function passCard(doc: AccessDocument): HTMLElement {
       h("p", { className: "mission-kicker", text: "节拍" }),
       ...beats,
     ]),
-    h("a", { text: "五拍播放", attrs: { href: "#access" } }),
+    h("a", { text: "五拍播放", attrs: { href: "#access", "data-tree-open": "playback" } }),
     h("details", { className: "card-fold" }, [
       h("summary", { text: "合同字段" }),
       h("div", { className: "scan-block" }, [

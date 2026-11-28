@@ -41,7 +41,7 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
 
   const scene = new THREE.Scene();
   scene.background = null;
-  const hemi = new THREE.HemisphereLight(0xeaf1f2, 0x10171c, 0.9);
+  const hemi = new THREE.HemisphereLight(0xeef0f3, 0x1a1d24, 0.9);
   const key = new THREE.DirectionalLight(0xffffff, 1.15);
   key.position.set(1.6, 2.2, 1.4);
   scene.add(hemi, key);

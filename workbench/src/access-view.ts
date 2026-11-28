@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { bakeSchematicEarth, LAND_MASK_PATH } from "./earth-texture.ts";
+import { createAtmosphereMaterial, createEarthMaterial, EARTH_TEXTURE_PATH, loadEarthTexture } from "./earth-texture.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout } from "./render-access.ts";
 
+// 远景仍用已发表的 wide_camera_f_m。只把透视张角收到 36°，让地球盘约占画面高度的七成。不是新的相机解算。
+const WIDE_VIEW_FOV_DEG = 36;
+
 // 这里只播放 Go 已经发表的位置、姿态轴、视线和功率。
 // 样本之间的插值只平滑显示，读数仍用不晚于当前时刻的那一个样本。
-// 地球海陆轮廓是示意掩膜。陆地颜色只读已发表的太阳方向，不是温度求解。
+// 地球影像是公开的自然色贴图。明暗只读已发表的太阳方向，陆地不再另染色。
 
 export async function mountAccess(mount: AccessMount, doc: AccessDocument): Promise<void> {
   if (doc.display.axis_map !== FRAME_AXIS_MAP) {
@@ -28,31 +31,34 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
 
   const scene = new THREE.Scene();
   scene.background = null;
-  const hemi = new THREE.HemisphereLight(0xc5d4dc, 0x10171c, 0.55);
-  const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
-  sunLight.position.copy(frameToThree(doc.orbit.sun_direction_f));
+  const hemi = new THREE.HemisphereLight(0xe8eef4, 0x12141a, 0.35);
+  const sunDisplay = frameToThree(doc.orbit.sun_direction_f);
+  const sunLight = new THREE.DirectionalLight(0xfff4e8, 1.15);
+  sunLight.position.copy(sunDisplay);
   scene.add(hemi, sunLight);
 
   const earthGeometry = new THREE.SphereGeometry(doc.orbit.earth_radius_m, 128, 96);
   let earthMaterial: THREE.Material;
+  let atmosphere: THREE.Mesh | null = null;
   let earthNote: string;
   try {
-    const baked = await bakeSchematicEarth(publicUrl(LAND_MASK_PATH), doc.orbit.sun_direction_f);
-    earthMaterial = baked;
-    if (baked.map) {
-      baked.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    }
-    earthNote = "海陆轮廓是示意掩膜，陆地按已发表太阳方向从深蓝过渡到赤红。不是温度，不是地球红外，也不是温度包络。simulated，未验证。";
+    const texture = await loadEarthTexture(publicUrl(EARTH_TEXTURE_PATH), Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    earthMaterial = createEarthMaterial(texture, sunDisplay);
+    const shell = new THREE.SphereGeometry(doc.orbit.earth_radius_m * 1.018, 128, 96);
+    atmosphere = new THREE.Mesh(shell, createAtmosphereMaterial(sunDisplay));
+    atmosphere.renderOrder = 1;
+    earthNote = "自然色影像是示意，simulated，未验证。明暗只按已发表太阳方向。不是温度，不是地球红外，也不是温度包络。不是谷歌地球。";
   } catch (error) {
-    earthMaterial = new THREE.MeshLambertMaterial({ color: 0x1c455c });
-    earthNote = `海陆轮廓没有载入。${messageOf(error)} 地球仍是纯色。simulated，未验证。`;
+    earthMaterial = new THREE.MeshLambertMaterial({ color: 0x1d4e6f });
+    earthNote = `自然色影像没有载入。${messageOf(error)} 地球仍是纯色，明暗仍沿已发表太阳方向。simulated，未验证。`;
   }
   const earth = new THREE.Mesh(earthGeometry, earthMaterial);
   scene.add(earth);
-  for (const line of arcLines(doc, true, 0xf0b96b)) scene.add(line);
-  for (const line of arcLines(doc, false, 0x86b8f4)) scene.add(line);
+  if (atmosphere) scene.add(atmosphere);
+  for (const line of arcLines(doc, true, 0xe0b07a)) scene.add(line);
+  for (const line of arcLines(doc, false, 0x8fa8c4)) scene.add(line);
   scene.add(marker(doc.display.sun_marker_f_m, doc.orbit.earth_radius_m * 0.06, 0xf0d080));
-  scene.add(marker(doc.target.position_f_m, doc.display.target_marker_radius_m, 0xf0b96b));
+  scene.add(marker(doc.target.position_f_m, doc.display.target_marker_radius_m, 0xe0b07a));
 
   const schematic = new THREE.Group();
   for (const line of doc.schematic_map.lines) {
@@ -63,7 +69,7 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
 
   const boresight = segment(0xeaf1f2);
   const bodyAxis = segment(0xd38b8b);
-  const footprint = loop(0x86b8f4);
+  const footprint = loop(0x8fa8c4);
   scene.add(boresight.line, bodyAxis.line, footprint.line);
 
   const satellite = new THREE.Group();
@@ -181,9 +187,14 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   window.addEventListener("pagehide", () => {
     observer?.disconnect();
     earthGeometry.dispose();
-    const map = earthMaterial instanceof THREE.MeshBasicMaterial ? earthMaterial.map : null;
-    map?.dispose();
+    const map = earthMaterial instanceof THREE.ShaderMaterial ? earthMaterial.uniforms.map?.value : null;
+    if (map instanceof THREE.Texture) map.dispose();
     earthMaterial.dispose();
+    if (atmosphere) {
+      atmosphere.geometry.dispose();
+      const shellMaterial = atmosphere.material;
+      if (shellMaterial instanceof THREE.Material) shellMaterial.dispose();
+    }
     renderer.dispose();
   });
 }
@@ -353,16 +364,19 @@ function placeCamera(
   if (beat.viewpoint === "magnify") {
     position = magnifyCamera(doc, beat, elapsed);
     look = frameToThree(doc.magnify.look_at_f_m);
+    camera.fov = 50;
     camera.near = 200;
     camera.far = 2.5e6;
   } else if (beat.viewpoint === "wide") {
     position = frameToThree(doc.display.wide_camera_f_m);
     look = new THREE.Vector3();
+    camera.fov = WIDE_VIEW_FOV_DEG;
     camera.near = 10000;
     camera.far = 8e7;
   } else {
     position = satellite.clone().add(frameToThree(doc.display.slew_camera_offset_f_m));
     look = satellite.clone();
+    camera.fov = 50;
     camera.near = 1000;
     camera.far = 5e7;
   }
