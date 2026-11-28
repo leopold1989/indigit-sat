@@ -8,6 +8,8 @@
 
 `SHA256SUMS` 覆盖本目录中的原始文件，路径相对于本目录。清单不包含本说明、`EXTERNAL.tsv` 和 `fetch-and-verify.sh`。这些原始文件在 `.gitattributes` 中按二进制保存，避免换行符被改写后哈希不再相符。
 
+`land/ne_110m_land.geojson` 是 Natural Earth 1:110m 陆地多边形，公有领域。工作台只用它栅格出示意海陆掩膜。它不是测量，也不是验证参考，也不提供地名。
+
 核对：
 
 ```bash

@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { bakeSchematicEarth, LAND_MASK_PATH } from "./earth-texture.ts";
+import { publicUrl } from "./load-fixture.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout } from "./render-access.ts";
 
 // 这里只播放 Go 已经发表的位置、姿态轴、视线和功率。
 // 样本之间的插值只平滑显示，读数仍用不晚于当前时刻的那一个样本。
+// 地球海陆轮廓是示意掩膜。陆地颜色只读已发表的太阳方向，不是温度求解。
 
 export async function mountAccess(mount: AccessMount, doc: AccessDocument): Promise<void> {
   if (doc.display.axis_map !== FRAME_AXIS_MAP) {
@@ -30,10 +33,21 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   sunLight.position.copy(frameToThree(doc.orbit.sun_direction_f));
   scene.add(hemi, sunLight);
 
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(doc.orbit.earth_radius_m, 64, 40),
-    new THREE.MeshLambertMaterial({ color: 0x1c455c }),
-  );
+  const earthGeometry = new THREE.SphereGeometry(doc.orbit.earth_radius_m, 128, 96);
+  let earthMaterial: THREE.Material;
+  let earthNote: string;
+  try {
+    const baked = await bakeSchematicEarth(publicUrl(LAND_MASK_PATH), doc.orbit.sun_direction_f);
+    earthMaterial = baked;
+    if (baked.map) {
+      baked.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    }
+    earthNote = "海陆轮廓是示意掩膜，陆地按已发表太阳方向从深蓝过渡到赤红。不是温度，不是地球红外，也不是温度包络。simulated，未验证。";
+  } catch (error) {
+    earthMaterial = new THREE.MeshLambertMaterial({ color: 0x1c455c });
+    earthNote = `海陆轮廓没有载入。${messageOf(error)} 地球仍是纯色。simulated，未验证。`;
+  }
+  const earth = new THREE.Mesh(earthGeometry, earthMaterial);
   scene.add(earth);
   for (const line of arcLines(doc, true, 0xf0b96b)) scene.add(line);
   for (const line of arcLines(doc, false, 0x86b8f4)) scene.add(line);
@@ -151,6 +165,7 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     doc.lighting.label,
     "姿态和位置在相邻样本之间插值，只用于显示。读数用不晚于该时刻的 Go 样本。",
     doc.display.note,
+    earthNote,
   ].join("\n");
   draw();
 
@@ -165,6 +180,10 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
 
   window.addEventListener("pagehide", () => {
     observer?.disconnect();
+    earthGeometry.dispose();
+    const map = earthMaterial instanceof THREE.MeshBasicMaterial ? earthMaterial.map : null;
+    map?.dispose();
+    earthMaterial.dispose();
     renderer.dispose();
   });
 }

@@ -16,7 +16,7 @@ export interface AccessMount {
 export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { section: HTMLElement; mount: AccessMount } {
   const canvas = h("canvas", {
     attrs: {
-      "aria-label": "成像访问演示。地球、轨道弧、太阳、地影、本体和视线都来自 Go 采样。simulated，未验证。",
+      "aria-label": "成像访问演示。轨道弧、太阳、地影、本体和视线来自 Go 采样。地球海陆轮廓是示意掩膜，陆地颜色按已发表太阳方向从深蓝过渡到赤红，不是温度。simulated，未验证。",
     },
   });
   const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取成像访问序列…" });
@@ -62,6 +62,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
     status,
     readout,
     h("p", { className: "info", text: "蓝弧是日照，琥珀弧是地影。白线是视线，短线是本体 +Z。地面格网是示意，不是测量影像。视口里的太阳方向光只沿已发表的太阳方向摆放。" }),
+    h("p", { className: "info", text: "地球海陆轮廓是示意，simulated，未验证。陆地颜色只按已发表的太阳方向从深蓝过渡到赤红，不是温度，不是地球红外，也不是方案级温度包络。贴图放在轨道几何帧上，不是地固坐标，没有历元，也不标地名。" }),
     h("details", {}, [
       h("summary", { text: "假定输入" }),
       h(
