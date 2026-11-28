@@ -1,10 +1,11 @@
 import { h } from "./dom.ts";
-import { differenceColumnLabel, displayCliNumber, marksBesideNumber, quantityLabel, roleLabel, schemeSideLabel, signLabel, verdictLabel } from "./labels.ts";
+import { differenceColumnLabel, displayCliNumber, quantityLabel, schemeSideLabel, verdictLabel } from "./labels.ts";
 import {
   CASE_VIEWS,
   caseKeyFromHash,
   casePanelId,
   caseTabId,
+  caseView,
   differenceText,
   FACTOR_GROUPS,
   factorKeyFromHash,
@@ -21,10 +22,10 @@ import {
   wattLedgerRows,
 } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
-import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, DisplayFixture, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
 
 const WATT_INTRO = "这张表只收命令行 ledger 里单位为 W 的行。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。光照、地影时长和温度包络不在这张表里。";
-const ECLIPSE_INTRO = "地影焦耳来自命令行 eclipse_energy 段，单位 J。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
+const ECLIPSE_INTRO = "地影能量来自命令行 eclipse_energy 段，单位是焦耳（J）。契约名是 eclipse_joule。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
 const TEMPERATURE_INTRO = "默认温度是两个稳态节点的包络，单位 K，来自命令行 ledger 的 thermal 行。顺序是本体节点低值、本体节点高值、帆板节点低值、帆板节点高值。所有者分别是 body_node 和 array_node。这两个节点不交换热量。可选本体到散热面导热为正时，同一段再显示散热节点低值和高值，所有者是 radiator_node；导热为 0 的对照没有这两行。符号是 not_in_power_total。缺温度保持缺失，不写成 0 K。浏览器不重算温度。";
 const UNCHANGED_INTRO = "这些名称来自命令行 unchanged_quantities。差值为 0，这里写成不变，不写成变化。方案 A 和方案 B 的格子仍是命令行原文。";
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
@@ -41,9 +42,8 @@ export function presentedDifferenceCell(
 ): HTMLTableCellElement {
   const listed = isListedUnchanged(unchanged, name);
   const title = listed ? `命令行原文 ${cell.raw}。该量列入 unchanged_quantities，不是变化。` : cell.raw;
-  return h("td", { className: listed ? "diff-unchanged" : undefined, attrs: { "data-label": label } }, [
-    h("span", { className: "num", text: differenceText(unchanged, name, cell), attrs: { title } }),
-    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
+  return h("td", { className: listed ? "diff-unchanged" : undefined, attrs: { "data-label": label, "data-status": scientificStatus } }, [
+    h("span", { className: "num", text: differenceText(unchanged, name, cell), attrs: { title: `${title} · ${marking}` } }),
   ]);
 }
 
@@ -88,15 +88,15 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
 
 export function auditNodes(compare: ParsedCompare): HTMLElement[] {
   return [
+    wattPartition(compare, "h2", "ledger"),
+    eclipsePartition(compare, "h2", "eclipse-energy"),
+    temperaturePartition(compare, "h2", "temperature"),
+    unchangedPartition(compare, "h2", "unchanged"),
     h("div", { className: "sheet", attrs: { id: "domains" } }, [
       h("h2", { text: "适用域" }),
       h("p", { text: "每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
       domainTable(compare),
     ]),
-    wattPartition(compare, "h2", "ledger"),
-    eclipsePartition(compare, "h2", "eclipse-energy"),
-    temperaturePartition(compare, "h2", "temperature"),
-    unchangedPartition(compare, "h2", "unchanged"),
     h("div", { className: "sheet", attrs: { id: "refinement" } }, [
       h("h2", { text: "一轨采样与时间细化" }),
       h("p", {
@@ -131,7 +131,11 @@ export function revealCaseControl(key: CaseKey): void {
   section.scrollIntoView({ block: "start", inline: "nearest" });
 }
 
-export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
+export function caseSection(request: (key: CaseKey) => void): {
+  section: HTMLElement;
+  fill: (key: CaseKey, fixture: CaseFixture) => void;
+  fail: (key: CaseKey, message: string) => void;
+} {
   const tabs = CASE_VIEWS.map((view) => {
     const tab = h("button", {
       className: "factor-tab",
@@ -158,16 +162,7 @@ export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
       tab.focus();
     });
   });
-  const panels = CASE_VIEWS.map((view) => {
-    const panel = casePanel(view.title, cases[view.key]);
-    panel.id = casePanelId(view.key);
-    panel.dataset.case = view.key;
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", caseTabId(view.key));
-    panel.tabIndex = 0;
-    panel.hidden = true;
-    return panel;
-  });
+  const panels = CASE_VIEWS.map((view) => emptyPanel(casePanelId(view.key), caseTabId(view.key), "case", view.key));
 
   const select = (key: CaseKey): void => {
     for (const tab of tabs) {
@@ -175,9 +170,20 @@ export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
       tab.setAttribute("aria-selected", on ? "true" : "false");
       tab.tabIndex = on ? 0 : -1;
     }
-    for (const panel of panels) {
-      panel.hidden = panel.dataset.case !== key;
-    }
+    showPanel(panels, "case", key);
+    request(key);
+  };
+
+  const fill = (key: CaseKey, fixture: CaseFixture): void => {
+    const panel = panels.find((item) => item.dataset.case === key);
+    if (panel === undefined) return;
+    const built = casePanel(caseView(key).title, fixture);
+    panel.replaceChildren(...built.childNodes);
+    panel.dataset.loaded = "true";
+  };
+
+  const fail = (key: CaseKey, message: string): void => {
+    failPanel(panels, "case", key, message);
   };
 
   const showFromHash = (hash: string, scroll: boolean): void => {
@@ -206,15 +212,19 @@ export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
   });
 
   const initial = caseKeyFromHash(location.hash);
-  select(initial ?? "hottest");
+  if (initial !== undefined) select(initial);
+  else {
+    const first = tabs[0];
+    if (first) first.tabIndex = 0;
+  }
 
-  return h("section", { className: "panel", attrs: { id: "cases" } }, [
+  const section = h("section", { className: "panel", attrs: { id: "cases" } }, [
     h("div", { className: "heading" }, [
       h("div", {}, [
         h("small", { text: "命名工况" }),
         h("h2", { text: "最热、最冷、整轨断电" }),
         h("p", {
-          text: "三份工况只组合已经授权的因素，假定值写在命令行 case_factors 里。用这些按钮切换 apply-case 夹具。方案列里的初态是套用前的方案，工况是套用后的派生方案。这不是单因素结论，也不是同时改高度和 LTAN 的方案差值。浏览器不套用因素，不重算温度包络、发电或地影焦耳。科学状态保持未验证。",
+          text: "三份工况只组合已经授权的因素，假定值写在命令行 case_factors 里。用这些按钮切换 apply-case 夹具。方案列里的初态是套用前的方案，工况是套用后的派生方案。这不是单因素结论，也不是同时改高度和 LTAN 的方案差值。",
         }),
       ]),
     ]),
@@ -224,9 +234,14 @@ export function caseSection(cases: DisplayFixture["cases"]): HTMLElement {
     ]),
     ...panels,
   ]);
+  return { section, fill, fail };
 }
 
-export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
+export function factorSection(request: (key: FactorKey) => void): {
+  section: HTMLElement;
+  fill: (key: FactorKey, fixture: FactorFixture) => void;
+  fail: (key: FactorKey, message: string) => void;
+} {
   const groups: HTMLButtonElement[][] = [];
   const groupNodes: HTMLElement[] = [];
   for (const group of FACTOR_GROUPS) {
@@ -264,17 +279,7 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
     ]));
   }
   const tabs = groups.flat();
-  const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => {
-    const view = factorView(key);
-    const panel = factorPanel(view.title, factors[view.key]);
-    panel.id = factorPanelId(view.key);
-    panel.dataset.factor = view.key;
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", factorTabId(view.key));
-    panel.tabIndex = 0;
-    panel.hidden = true;
-    return panel;
-  }));
+  const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => emptyPanel(factorPanelId(key), factorTabId(key), "factor", key)));
 
   const select = (key: FactorKey): void => {
     for (const groupTabs of groups) {
@@ -285,9 +290,20 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
         tab.tabIndex = on || (!selectedInGroup && index === 0) ? 0 : -1;
       }
     }
-    for (const panel of panels) {
-      panel.hidden = panel.dataset.factor !== key;
-    }
+    showPanel(panels, "factor", key);
+    request(key);
+  };
+
+  const fill = (key: FactorKey, fixture: FactorFixture): void => {
+    const panel = panels.find((item) => item.dataset.factor === key);
+    if (panel === undefined) return;
+    const built = factorPanel(factorView(key).title, fixture);
+    panel.replaceChildren(...built.childNodes);
+    panel.dataset.loaded = "true";
+  };
+
+  const fail = (key: FactorKey, message: string): void => {
+    failPanel(panels, "factor", key, message);
   };
 
   const showFromHash = (hash: string, scroll: boolean): void => {
@@ -316,21 +332,66 @@ export function factorSection(factors: DisplayFixture["factors"]): HTMLElement {
   });
 
   const initial = factorKeyFromHash(location.hash);
-  select(initial ?? "altitude");
+  if (initial !== undefined) select(initial);
+  else {
+    for (const groupTabs of groups) {
+      const first = groupTabs[0];
+      if (first) first.tabIndex = 0;
+    }
+  }
 
-  return h("section", { className: "panel", attrs: { id: "factors" } }, [
+  const section = h("section", { className: "panel", attrs: { id: "factors" } }, [
     h("div", { className: "heading" }, [
       h("div", {}, [
         h("small", { text: "SAT-REQ-005" }),
         h("h2", { text: "单因素对照" }),
         h("p", {
-          text: "三十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项授权因素。用本组按钮，或左侧「单因素夹具」，切换已经生成的 compare-factor 夹具。命名工况在上面一节，不占这三十个按钮。成像过境仍是独立演示。同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影焦耳或温度。",
+          text: "三十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项。用本组按钮，或左侧「只改一项」，切换已经生成的 compare-factor 夹具。命名工况在上面一节，不占这三十个按钮。成像过境仍是 #access。",
         }),
+        h("details", {}, [
+          h("summary", { text: "不在浏览器里重算" }),
+          h("p", {
+            text: "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。",
+          }),
+        ]),
       ]),
     ]),
     h("div", { className: "factor-groups" }, groupNodes),
     ...panels,
   ]);
+  return { section, fill, fail };
+}
+
+function emptyPanel(id: string, labelledBy: string, datasetKey: "case" | "factor", datasetValue: string): HTMLElement {
+  const panel = h("article", { className: "factor-panel" });
+  panel.id = id;
+  panel.dataset[datasetKey] = datasetValue;
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-labelledby", labelledBy);
+  panel.tabIndex = 0;
+  panel.hidden = true;
+  panel.append(h("p", { className: "info", attrs: { role: "status" }, text: "尚未读取。" }));
+  return panel;
+}
+
+function showPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor", key: string): void {
+  for (const panel of panels) {
+    const on = panel.dataset[datasetKey] === key;
+    panel.hidden = !on;
+    if (on && panel.dataset.loaded !== "true") {
+      panel.replaceChildren(h("p", { attrs: { role: "status" }, text: "正在读取这一份夹具…" }));
+    }
+  }
+}
+
+function failPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor", key: string, message: string): void {
+  const panel = panels.find((item) => item.dataset[datasetKey] === key);
+  if (panel === undefined) return;
+  delete panel.dataset.loaded;
+  panel.replaceChildren(
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+    h("p", { text: "这一份夹具没有载入，没有写出替代内容。" }),
+  );
 }
 
 function moveWithinCases(
@@ -359,21 +420,10 @@ function casePanel(title: string, fixture: CaseFixture): HTMLElement {
   return h("article", { className: "factor-panel" }, [
     h("h3", { text: title }),
     h("p", {
-      text: `初态 ${compare.caseBase || "缺失"} 是 ${compare.schemeA.id || "缺失"}。套用后是 ${compare.schemeB.id || "缺失"}。假定值来自下面的 case_factors，来源保持 assumed。温度、发电和地影焦耳是命令行原文。`,
+      text: `初态 ${compare.caseBase || "缺失"} 是 ${compare.schemeA.id || "缺失"}。套用后是 ${compare.schemeB.id || "缺失"}。假定值来自下面的 case_factors，来源保持 assumed。温度、发电和地影能量是命令行原文。`,
     }),
-    statusLine(compare),
     h("p", { text: caseNote(compare) }),
     caseFactorTable(compare.caseFactors),
-    h("dl", { className: "meta" }, [
-      h("dt", { text: "analysis_case" }),
-      h("dd", { text: compare.analysisCase || "缺失" }),
-      h("dt", { text: "difference_class" }),
-      h("dd", { text: compare.differenceClass }),
-      h("dt", { text: "single_factor" }),
-      h("dd", { text: compare.singleFactor }),
-      h("dt", { text: "changed_inputs" }),
-      h("dd", { text: changed }),
-    ]),
     wattPartition(compare, "h4"),
     eclipsePartition(compare, "h4"),
     temperaturePartition(compare, "h4"),
@@ -382,6 +432,16 @@ function casePanel(title: string, fixture: CaseFixture): HTMLElement {
     quantitySheet("辅助输出", AUXILIARY_INTRO, compare.auxiliary, compare, "h4"),
     h("details", {}, [
       h("summary", { text: "这一工况的命令行原文" }),
+      h("dl", { className: "meta" }, [
+        h("dt", { text: "analysis_case" }),
+        h("dd", { text: compare.analysisCase || "缺失" }),
+        h("dt", { text: "difference_class" }),
+        h("dd", { text: compare.differenceClass }),
+        h("dt", { text: "single_factor" }),
+        h("dd", { text: compare.singleFactor }),
+        h("dt", { text: "changed_inputs" }),
+        h("dd", { text: changed }),
+      ]),
       h("pre", { text: fixture.cli_text }),
     ]),
   ]);
@@ -450,21 +510,6 @@ function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
     h("p", {
       text: `初态是 ${compare.derivedBase || "缺失"}，授权参数 ${compare.derivedFactor || "缺失"} 的取值来自 ${compare.derivedOther || "缺失"}。派生来源 ${compare.derivedSource || "缺失"}。`,
     }),
-    statusLine(compare),
-    h("dl", { className: "meta" }, [
-      h("dt", { text: "scheme_a.id" }),
-      h("dd", { text: compare.schemeA.id }),
-      h("dt", { text: "scheme_b.id" }),
-      h("dd", { text: compare.schemeB.id }),
-      h("dt", { text: "difference_class" }),
-      h("dd", { text: compare.differenceClass }),
-      h("dt", { text: "single_factor" }),
-      h("dd", { text: compare.singleFactor }),
-      h("dt", { text: "changed_inputs" }),
-      h("dd", { text: changed }),
-      h("dt", { text: "shared_sample_times" }),
-      h("dd", { text: compare.sharedSampleTimes }),
-    ]),
     wattPartition(compare, "h4"),
     eclipsePartition(compare, "h4"),
     temperaturePartition(compare, "h4"),
@@ -473,24 +518,23 @@ function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
     quantitySheet("辅助输出", AUXILIARY_INTRO, compare.auxiliary, compare, "h4"),
     h("details", {}, [
       h("summary", { text: "这一对照的命令行原文" }),
+      h("dl", { className: "meta" }, [
+        h("dt", { text: "scheme_a.id" }),
+        h("dd", { text: compare.schemeA.id }),
+        h("dt", { text: "scheme_b.id" }),
+        h("dd", { text: compare.schemeB.id }),
+        h("dt", { text: "difference_class" }),
+        h("dd", { text: compare.differenceClass }),
+        h("dt", { text: "single_factor" }),
+        h("dd", { text: compare.singleFactor }),
+        h("dt", { text: "changed_inputs" }),
+        h("dd", { text: changed }),
+        h("dt", { text: "shared_sample_times" }),
+        h("dd", { text: compare.sharedSampleTimes }),
+      ]),
       h("pre", { text: fixture.cli_text }),
     ]),
   ]);
-}
-
-function statusLine(compare: ParsedCompare): HTMLElement {
-  const marks = [h("span", { className: "badge badge-unverified", text: compare.scientificStatus === "unverified" ? "未验证 unverified" : compare.scientificStatus })];
-  if (compare.outputMarking === "simulated") {
-    marks.push(h("span", { className: "badge badge-sim", text: "仿真 / simulated" }));
-  }
-  if (hasMarking(compare, "assumed")) {
-    marks.push(h("span", { className: "badge", text: "assumed" }));
-  }
-  return h("p", { className: "factor-marks" }, marks);
-}
-
-function hasMarking(compare: ParsedCompare, marking: string): boolean {
-  return [...compare.rows, ...compare.auxiliary, ...compare.ledger, ...compare.eclipseEnergy].some((row) => row.marking === marking);
 }
 
 function wattPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
@@ -502,11 +546,11 @@ function wattPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: str
 }
 
 function eclipsePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
-  return partition(headingTag, "地影焦耳与 eclipse_verdict", id, [
+  return partition(headingTag, "地影能量", id, [
     h("p", { text: ECLIPSE_INTRO }),
     h("div", { className: "verdict-grid" }, [
-      verdictCard(schemeSideLabel(compare.differenceClass, "a"), compare.eclipseVerdictA, compare),
-      verdictCard(schemeSideLabel(compare.differenceClass, "b"), compare.eclipseVerdictB, compare),
+      verdictCard(schemeSideLabel(compare.differenceClass, "a"), compare.eclipseVerdictA),
+      verdictCard(schemeSideLabel(compare.differenceClass, "b"), compare.eclipseVerdictB),
     ]),
     eclipseTable(compare),
   ]);
@@ -565,11 +609,10 @@ function partition(headingTag: "h2" | "h4", title: string, id: string | undefine
   return h("div", { className: "sheet partition", attrs: id === undefined ? {} : { id } }, [h(headingTag, { text: title }), ...body]);
 }
 
-function verdictCard(side: string, verdict: string, compare: ParsedCompare): HTMLElement {
+function verdictCard(side: string, verdict: string): HTMLElement {
   return h("article", { className: "verdict-card" }, [
     h("p", { className: "verdict-side", text: `${side} · eclipse_verdict` }),
     h("p", { className: "num", text: verdictLabel(verdict) }),
-    h("p", { className: "cell-marks", text: marksBesideNumber(compare.scientificStatus, "simulated") }),
   ]);
 }
 
@@ -598,11 +641,11 @@ function domainTable(compare: ParsedCompare): HTMLElement {
 }
 
 function ledgerTable(compare: ParsedCompare, rows: LedgerRow[]): HTMLElement {
-  return annotatedTable(compare, rows, "单位、角色、符号和所有者写在名称下面，都来自命令行。列入 unchanged_quantities 的差值写成不变。数字旁边保持未验证。");
+  return annotatedTable(compare, rows, "单位和所有者来自命令行。角色与符号留在命令行原文里。列入 unchanged_quantities 的差值写成不变。");
 }
 
 function eclipseTable(compare: ParsedCompare): HTMLElement {
-  return annotatedTable(compare, compare.eclipseEnergy, "地影焦耳来自命令行。符号是 not_in_power_total。列入 unchanged_quantities 的差值写成不变。数字旁边保持未验证。");
+  return annotatedTable(compare, compare.eclipseEnergy, "地影能量来自命令行 eclipse_energy，单位 J，契约名 eclipse_joule。符号是 not_in_power_total。列入 unchanged_quantities 的差值写成不变。");
 }
 
 function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseEnergyRow>, caption: string): HTMLElement {
@@ -641,9 +684,7 @@ function annotatedLine(
   return h("tr", {}, [
     h("th", { className: "ledger-name", attrs: { scope: "row" } }, [
       h("span", { className: "ledger-title", text: quantityLabel(row.name) }),
-      h("span", { className: "ledger-meta", text: `${row.unit} · ${roleLabel(row.role)} · ${row.role}` }),
-      h("span", { className: "ledger-meta", text: `${signLabel(row.sign)} · ${row.sign}` }),
-      h("span", { className: "ledger-meta", text: `所有者 ${row.owner}` }),
+      h("span", { className: "ledger-meta", text: `${row.unit} · 所有者 ${row.owner}` }),
     ]),
     numberCell(row.schemeA, scientificStatus, row.marking, sideA),
     numberCell(row.schemeB, scientificStatus, row.marking, sideB),
@@ -692,8 +733,9 @@ function textCell(text: string, label: string): HTMLTableCellElement {
 }
 
 function numberCell(cell: CompareCell, scientificStatus: string, marking: string, label?: string): HTMLTableCellElement {
-  return h("td", { attrs: label === undefined ? {} : { "data-label": label } }, [
-    h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: cell.raw } }),
-    h("span", { className: "cell-marks", text: marksBesideNumber(scientificStatus, marking) }),
+  const attrs: Record<string, string> = { "data-status": scientificStatus };
+  if (label !== undefined) attrs["data-label"] = label;
+  return h("td", { attrs }, [
+    h("span", { className: "num", text: displayCliNumber(cell.raw, cell.present), attrs: { title: `${cell.raw} · ${marking}` } }),
   ]);
 }

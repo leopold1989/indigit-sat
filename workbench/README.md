@@ -61,11 +61,11 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbe
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
 ```
 
-然后在 `workbench/` 运行 `npm run write-fixture`。`compare.json` 只是命令行文本和方案 JSON 的结构化副本。单因素文本也来自上面的命令，浏览器不派生方案。
+然后在 `workbench/` 运行 `npm run write-fixture`。`compare.json` 只是命令行文本和方案 JSON 的结构化副本，留给构建和 `check-fixtures`。浏览器首屏不读取它。单因素文本也来自上面的命令，浏览器不派生方案。`write-fixture` 同时把 `configs/schemes/scheme-a.json` 与 `scheme-b.json` 按原字节抄到 `public/fixtures/`，供首屏读取。
 
 ## 阅读对照
 
-打开工作台后，主对照仍是方案 A 与方案 B，差值标成方案差值。单因素一次看一项。页面上的按钮和左侧「单因素夹具」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
+打开工作台后，浏览器先绘制主对照，不把因素、工况、成像过境和地影参考算进这次读取。主对照仍是方案 A 与方案 B，差值标成方案差值。首屏先是功率裕度、地影能量、温度包络。顶栏常驻「未验证」和「仿真」，说明收在一处。单因素一次看一项，点开才读取那一份原文。页面上的按钮和左侧「只改一项」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -108,7 +108,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 最冷 | `case-coldest.txt` | `apply-case --case coldest`，初态方案 A。不改两段负载 |
 | 整轨断电 | `case-unpowered.txt` | `apply-case --case unpowered`，初态方案 B。只把两段负载设为 0 W，不关发电 |
 
-选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影焦耳与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证、simulated 和 assumed 留在格子上。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
+选中的一份分成四块：瓦特账本（ledger 里单位为 W 的行）、地影能量（命令行 `eclipse_energy` 的焦耳，契约名 `eclipse_joule`）与 `eclipse_verdict`、温度包络，以及 `unchanged_quantities`。被命令行点名的量写成「不变」。没有被点名的差值，包括原文为 0 的格子，仍显示命令行原文。未验证和仿真在顶栏。标记列保留命令行原文。assumed 仍可出现在来源和标记列。浏览器不把功率端口加总，不把焦耳加进功率裕度，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把电池效率乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把日照负载与地影负载合成轨道平均负载，不把太阳吸收率写进热流，不把赤纬写进 β，也不重算温度。
 
 ## 成像过境
 
@@ -124,13 +124,13 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 | 当前锚点 | 下载 |
 |---|---|
-| 无锚点、`#compare`，以及瓦特账本、地影焦耳、温度包络等主对照分区 | `compare.txt` |
+| 无锚点、`#compare`，以及瓦特账本、地影能量、温度包络等主对照分区 | `compare.txt` |
 | `#factor-<因素>` | 这一因素在 `public/fixtures/` 里的 `compare-factor` 原文。蓄电池是 `compare-battery.txt`，散热面积是 `compare-radiator.txt` |
 | `#case-hottest`、`#case-coldest`、`#case-unpowered` | `case-hottest.txt`、`case-coldest.txt`、`case-unpowered.txt` |
 | `#access` | `imaging-access.json` 原文 |
 | `#reference-eclipse` | `reference-eclipse.txt` 原文 |
 
-夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留。
+夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。因素、工况、成像过境和地影参考只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
 
 ## 键盘
 

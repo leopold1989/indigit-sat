@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DISPLAY_FIXTURE_NOTICE, FIXTURE_COMMANDS } from "./labels.ts";
@@ -107,4 +107,6 @@ const fixture: DisplayFixture = {
 
 const out = join(fixtures, "compare.json");
 writeFileSync(out, `${JSON.stringify(fixture, null, 2)}\n`);
+copyFileSync(join(repo, "configs", "schemes", "scheme-a.json"), join(fixtures, "scheme-a.json"));
+copyFileSync(join(repo, "configs", "schemes", "scheme-b.json"), join(fixtures, "scheme-b.json"));
 console.log(out);
