@@ -1,5 +1,5 @@
 import { formatJsonNumber, isRecord } from "./json.ts";
-import type { DisplayFixture, ProvenanceItem, SchemeSide } from "./types.ts";
+import type { ProvenanceItem, SchemeSide, ScreenFixture } from "./types.ts";
 
 const DOMAIN = "第一切片：太阳同步轨道能量–轨道–热权衡。适用域未经领域评审。";
 const NO_REGISTRY = "无公开登记编号。";
@@ -30,7 +30,7 @@ interface Draft {
   origin: string;
 }
 
-export function buildProvenance(fixture: DisplayFixture): ProvenanceItem[] {
+export function buildProvenance(fixture: ScreenFixture): ProvenanceItem[] {
   const schemeA = bundle(fixture.scheme_a, fixture.compare.schemeA);
   const schemeB = bundle(fixture.scheme_b, fixture.compare.schemeB);
   const items: ProvenanceItem[] = [];

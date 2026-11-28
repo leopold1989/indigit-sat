@@ -36,7 +36,7 @@ const ROLE_LABELS: Record<string, string> = {
   power_port: "功率端口",
   system_total: "系统合计",
   thermal: "温度",
-  eclipse_joule: "地影焦耳",
+  eclipse_joule: "地影能量",
 };
 
 const SIGN_LABELS: Record<string, string> = {

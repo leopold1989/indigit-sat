@@ -1,12 +1,12 @@
 import { quantityLabel, SIMULATED_QUANTITIES } from "./labels.ts";
-import type { DisplayFixture, EvidenceRow } from "./types.ts";
+import type { EvidenceRow, ScreenFixture } from "./types.ts";
 
-export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
+export function buildEvidence(fixture: ScreenFixture): EvidenceRow[] {
   const status = fixture.compare.scientificStatus === "unverified" ? "未验证" : fixture.compare.scientificStatus;
   const rows: EvidenceRow[] = [
     {
       item: "轨道高度",
-      source: "方案 orbit.altitude_m。来源类别见追溯。",
+      source: "方案 orbit.altitude_m。来源类别见右侧「来源」。",
       mark: "assumed",
       status,
     },
@@ -75,8 +75,8 @@ export function buildEvidence(fixture: DisplayFixture): EvidenceRow[] {
       status,
     },
     {
-      item: "地影焦耳收支",
-      source: "Go 命令行 eclipse_energy 段。不加入 power_margin_w。",
+      item: "地影能量",
+      source: "Go 命令行 eclipse_energy 段，单位是焦耳（J），契约名 eclipse_joule。不加入 power_margin_w。",
       mark: "simulated",
       status,
     },

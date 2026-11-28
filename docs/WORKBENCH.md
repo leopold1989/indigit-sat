@@ -1,6 +1,6 @@
 # 第一切片工作台信息架构 · 草案
 
-状态：结构草案。本文只描述第一切片操作台要呈现的分区、对照、追溯和状态。它不是界面实现，不给定算法或精度，也不表示模型已经科学核对。模型实际核对之前，界面保持未验证。
+状态：结构草案。本文只描述第一切片操作台要呈现的分区、对照、来源和状态。它不是界面实现，不给定算法或精度，也不表示模型已经科学核对。模型实际核对之前，界面保持未验证。
 
 操作台是浏览器工作台里供人比较两个方案的一层。它不是飞行运行控制台。主数值求解、冻结、回放与复算仍在 Go 核心和命令行。见 SAT-REQ-006 与 SAT-REQ-008。
 
@@ -15,7 +15,7 @@
 起草时只参考公开任务设计或卫星工程软件里常见的信息分层，用来核对「配置」和「结果」是否分开。不复制其界面、截图、菜单文案或文档正文。这些工具也不是本产品要替代的对象。
 
 - GMAT 的公开材料把资源配置、任务序列和结果报告分开。本操作台对应为：冻结方案是配置，对照表是结果。
-- 基于 Orekit 的公开工具通常把时间尺度、参考系和传播结果分开展示。本操作台把坐标与时间合同放在追溯表面，不把节点地方时的定义藏进图里。
+- 基于 Orekit 的公开工具通常把时间尺度、参考系和传播结果分开展示。本操作台把坐标与时间合同放在来源一栏，不把节点地方时的定义藏进图里。
 - Basilisk 的公开材料把仿真模块和可视化分开，可视化不代替内核。本操作台只读 Go 命令行已经给出的输出，不在浏览器里重算。
 
 ## 分区
@@ -25,7 +25,7 @@
 | 顶栏 | 这次对照是哪两个方案；科学状态和数据标记是什么 | 顶栏状态 |
 | 左侧方案栏 | 哪两个冻结方案正在对照；各自的高度和节点地方时是什么 | 左侧流程与模型层级 |
 | 中央对照 | 同一组量上，方案 A、方案 B 和差值各是什么 | 实验工作台 |
-| 右侧追溯 | 每个输入的来源、单位、假设和冻结身份是什么 | 右侧参数草稿 |
+| 右侧来源 | 每个输入的来源、单位、假设和冻结身份是什么 | 右侧参数草稿 |
 | 证据 | 哪些量缺失、哪些是公开登记、哪些是仿真；科学状态是否仍为未验证 | 资料与证据 |
 
 姿态控制、CCSDS 交换和精密星历不放进第一切片的主路径。模型层级里若仍留有这些条目，只显示「后续」，不提供本切片的编辑或求解入口。
@@ -41,36 +41,36 @@
 - 功率裕度
 - 温度包络
 
-这些量的定义和单位以 [DATA_CONTRACT.md](DATA_CONTRACT.md) 的第一切片合同为准。命令行输出未验证估算。单元格若显示数字，必须同时能看见未验证；光照、地影、功率裕度和温度包络再标 simulated，不能写成测量。节点地方时显示为升交 LTAN。数值只来自 Go 命令行。浏览器不另算一遍。
+这些量的定义和单位以 [DATA_CONTRACT.md](DATA_CONTRACT.md) 的第一切片合同为准。命令行输出未验证估算。未验证和仿真是顶栏常驻标记，并写在同一处说明里，不再在每个数字旁重复。光照、地影、功率裕度和温度包络的命令行标记仍是 simulated，不能写成测量；标记列保留该原文。节点地方时显示为升交 LTAN。数值只来自 Go 命令行。浏览器不另算一遍。首屏主体先是功率裕度、地影能量、温度包络。
 
 两个方案同时改变高度和节点地方时时，差值标成「方案差值」，不标成单因素结论。单因素对照另按 SAT-REQ-005 呈现：同一初态与输入，只改一项授权参数，采样时刻共享。工作台里的单因素对照来自 Go 的 `compare-factor` 文本，例如只改高度、只改 LTAN、只改姿态模式、只改帆板指向、只改蓄电池能量容量、只改蓄电池可用比例、只改第一块散热面的宽度、只改各翼共同的帆板宽度、只改各翼共同的电池效率、只改各翼共同的装填因子、只改各翼共同的帆板太阳吸收率、只改各翼共同的基板太阳吸收率、只改地影区间负载、只改第一块散热面的红外发射率、只改第一块散热面的太阳吸收率、只改日照区间负载，以及只改太阳赤纬。姿态模式、帆板指向、蓄电池容量、可用比例、散热面宽度、帆板宽度、电池效率、装填因子、帆板太阳吸收率、地影负载、散热面发射率、散热面太阳吸收率、日照负载和太阳赤纬的取值来自命令行原文和方案 JSON。浏览器不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把装填因子乘进发电，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把日照负载与地影负载合成轨道平均负载，不把赤纬写进 β，也不重算发电、地影焦耳或温度。主对照若同时改了高度和 LTAN，仍标成方案差值。蓄电池容量单因素、可用比例单因素、地影负载单因素和日照负载单因素的初态是方案 B。可用比例先试过方案 A，发电、功率裕度和温度端不到 1 W 或 1 K，所以改用方案 B。地影负载和日照负载用方案 B，因为方案 A 在命令行给出的圆柱本影里地影时长为 0、日照分数为 1。散热面积单因素、帆板面积单因素、电池效率单因素、装填因子单因素、帆板太阳吸收率单因素、基板太阳吸收率单因素、散热发射率单因素、太阳吸收率单因素和太阳赤纬单因素的初态是方案 A。命令行若列出 `unchanged_quantities`，这些量的差值是 0，不是变化。
 
-同一屏还呈现命令行已经写出的能量/功率账本、账本旁的地影焦耳收支、模型适用域，以及一轨采样和时间细化。地影负载抽取、地影发电、可用能量、余量和 `carries` 或 `deficit` 都保留命令行原文，并标 simulated。这些焦耳数不并进功率裕度。浏览器不把功率端口加总，不把焦耳项加进瓦特合计，也不另算 ψ。
+同一屏还呈现命令行已经写出的能量/功率账本、账本旁的地影能量（焦耳）、模型适用域，以及一轨采样和时间细化。地影负载抽取、地影发电、可用能量、余量和 `carries` 或 `deficit` 都保留命令行原文，并标 simulated。这些焦耳数不并进功率裕度。浏览器不把功率端口加总，不把焦耳项加进瓦特合计，也不另算 ψ。
 
 缺值保持缺失，不用别的数填上。
 
 ## 单因素与四块结果
 
-三十个授权因素已经由 Go 的 `compare-factor` 写成夹具：`altitude`、`ltan`、`attitude`、`array_pointing`、`battery_capacity`、`battery_usable_fraction`、`battery_charge_discharge_efficiency`、`radiator_area`、`array_area`、`array_cell_efficiency`、`array_efficiency_temperature_coeff`、`array_packing_factor`、`iam`、`eol`、`line_loss`、`design_margin`、`array_solar_absorptance`、`array_substrate_solar_absorptance`、`eclipse_load`、`radiator_emissivity`、`radiator_solar_absorptance`、`albedo`、`earth_ir`、`sunlit_load`、`solar_declination`、`array_ir_emissivity`、`body_solar_absorptance`、`body_ir_emissivity`、`body_radiator_conductance`、`array_body_conductance`。工作台按子系统把按钮分成五组后一次显示一份夹具：轨道与光照是 altitude、ltan、solar_declination；姿态与指向是 attitude、array_pointing；负载与蓄电池是 sunlit_load、eclipse_load、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency；帆板发电是 array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、array_solar_absorptance、array_substrate_solar_absorptance；热控是 radiator_area、radiator_emissivity、radiator_solar_absorptance、array_ir_emissivity、body_ir_emissivity、body_solar_absorptance、albedo、earth_ir、body_radiator_conductance、array_body_conductance。左侧「单因素夹具」用同一分组指向同一组锚点。成像过境仍是独立的 `#access`。浏览器不派生方案，也不在浏览器里求解。可用比例夹具的锚点是 `#factor-battery_usable_fraction`。充放电效率夹具的锚点是 `#factor-battery_charge_discharge_efficiency`，分组在「负载与蓄电池」，排在可用比例之后。帆板面积夹具的锚点是 `#factor-array_area`。电池效率夹具的锚点是 `#factor-array_cell_efficiency`。装填因子夹具的锚点是 `#factor-array_packing_factor`。入射角修正夹具的锚点是 `#factor-iam`，分组在「帆板发电」，排在装填因子之后。浏览器不把入射角修正乘进发电，也不重算发电或温度。寿命末期退化夹具的锚点是 `#factor-eol`，分组在「帆板发电」，排在入射角修正之后。浏览器不把寿命末期退化乘进发电，也不重算发电或温度。线损夹具的锚点是 `#factor-line_loss`，分组在「帆板发电」，排在寿命末期退化之后。浏览器不把线损乘进发电。设计裕度夹具的锚点是 `#factor-design_margin`，分组在「帆板发电」，排在线损之后。浏览器不把设计裕度乘进发电，也不重算发电或温度。本体到散热面导热夹具的锚点是 `#factor-body_radiator_conductance`，分组在「热控」。浏览器不把这一导热写进温度，也不重算温度。帆板到本体导热夹具的锚点是 `#factor-array_body_conductance`，分组在「热控」末尾。浏览器只解析 Go 命令行原文，不把这一导热写进温度，也不重算温度、发电、光照或地影。帆板太阳吸收率夹具的锚点是 `#factor-array_solar_absorptance`。地影负载夹具的锚点是 `#factor-eclipse_load`。散热发射率夹具的锚点是 `#factor-radiator_emissivity`。太阳吸收率夹具的锚点是 `#factor-radiator_solar_absorptance`。地球反照率夹具的锚点是 `#factor-albedo`。地球红外夹具的锚点是 `#factor-earth_ir`。日照负载夹具的锚点是 `#factor-sunlit_load`。太阳赤纬夹具的锚点是 `#factor-solar_declination`。
+三十个授权因素已经由 Go 的 `compare-factor` 写成夹具：`altitude`、`ltan`、`attitude`、`array_pointing`、`battery_capacity`、`battery_usable_fraction`、`battery_charge_discharge_efficiency`、`radiator_area`、`array_area`、`array_cell_efficiency`、`array_efficiency_temperature_coeff`、`array_packing_factor`、`iam`、`eol`、`line_loss`、`design_margin`、`array_solar_absorptance`、`array_substrate_solar_absorptance`、`eclipse_load`、`radiator_emissivity`、`radiator_solar_absorptance`、`albedo`、`earth_ir`、`sunlit_load`、`solar_declination`、`array_ir_emissivity`、`body_solar_absorptance`、`body_ir_emissivity`、`body_radiator_conductance`、`array_body_conductance`。工作台按子系统把按钮分成五组后一次显示一份夹具：轨道与光照是 altitude、ltan、solar_declination；姿态与指向是 attitude、array_pointing；负载与蓄电池是 sunlit_load、eclipse_load、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency；帆板发电是 array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、array_solar_absorptance、array_substrate_solar_absorptance；热控是 radiator_area、radiator_emissivity、radiator_solar_absorptance、array_ir_emissivity、body_ir_emissivity、body_solar_absorptance、albedo、earth_ir、body_radiator_conductance、array_body_conductance。左侧「只改一项」用同一分组指向同一组锚点。成像过境仍是独立的 `#access`。浏览器不派生方案，也不在浏览器里求解。可用比例夹具的锚点是 `#factor-battery_usable_fraction`。充放电效率夹具的锚点是 `#factor-battery_charge_discharge_efficiency`，分组在「负载与蓄电池」，排在可用比例之后。帆板面积夹具的锚点是 `#factor-array_area`。电池效率夹具的锚点是 `#factor-array_cell_efficiency`。装填因子夹具的锚点是 `#factor-array_packing_factor`。入射角修正夹具的锚点是 `#factor-iam`，分组在「帆板发电」，排在装填因子之后。浏览器不把入射角修正乘进发电，也不重算发电或温度。寿命末期退化夹具的锚点是 `#factor-eol`，分组在「帆板发电」，排在入射角修正之后。浏览器不把寿命末期退化乘进发电，也不重算发电或温度。线损夹具的锚点是 `#factor-line_loss`，分组在「帆板发电」，排在寿命末期退化之后。浏览器不把线损乘进发电。设计裕度夹具的锚点是 `#factor-design_margin`，分组在「帆板发电」，排在线损之后。浏览器不把设计裕度乘进发电，也不重算发电或温度。本体到散热面导热夹具的锚点是 `#factor-body_radiator_conductance`，分组在「热控」。浏览器不把这一导热写进温度，也不重算温度。帆板到本体导热夹具的锚点是 `#factor-array_body_conductance`，分组在「热控」末尾。浏览器只解析 Go 命令行原文，不把这一导热写进温度，也不重算温度、发电、光照或地影。帆板太阳吸收率夹具的锚点是 `#factor-array_solar_absorptance`。地影负载夹具的锚点是 `#factor-eclipse_load`。散热发射率夹具的锚点是 `#factor-radiator_emissivity`。太阳吸收率夹具的锚点是 `#factor-radiator_solar_absorptance`。地球反照率夹具的锚点是 `#factor-albedo`。地球红外夹具的锚点是 `#factor-earth_ir`。日照负载夹具的锚点是 `#factor-sunlit_load`。太阳赤纬夹具的锚点是 `#factor-solar_declination`。
 
 每一份对照，包括同时改了高度和 LTAN 的主对照，把结果分成四块，不混在一张表里：
 
 | 块 | 读什么 |
 |---|---|
 | 瓦特账本 | 命令行 ledger 里单位为 W 的行。光照、地影时长和温度不在这张表里 |
-| 地影焦耳与 eclipse_verdict | eclipse_energy 的焦耳行，以及两侧的 carries 或 deficit。这些焦耳不进入瓦特合计 |
+| 地影能量 | eclipse_energy 的焦耳行，契约名 eclipse_joule，以及两侧的 carries 或 deficit。这些焦耳不进入瓦特合计 |
 | 温度包络 | 默认是 `body_temperature_envelope_low_k`、`body_temperature_envelope_high_k`、`array_temperature_envelope_low_k`、`array_temperature_envelope_high_k`，单位 K。顺序是本体低值、本体高值、帆板低值、帆板高值。所有者是 `body_node` 与 `array_node`。这两个稳态节点不交换热量。可选本体到散热面导热为正的对照再显示 `radiator_temperature_envelope_low_k` 与 `radiator_temperature_envelope_high_k`，所有者 `radiator_node`。导热为 0 的对照没有这两行。浏览器不重算。这不是一般热网络，也不是飞行预测，也不是 Thermal Desktop |
 | unchanged_quantities | 命令行点名的量。差值为 0，界面写成「不变」，不写成变化 |
 
 没有被点名的差值仍显示命令行原文。原文为 0 也不由浏览器改写成不变。科学状态、simulated 和 assumed 留在对应格子上。这不是飞行运行控制台。写进这里不等于议题 [#27](https://github.com/leopold1989/indigit-sat/issues/27) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
-## 假设与追溯
+## 假设与来源
 
 右侧列出本屏用到的输入，而不是只给一个可编辑的示例质量。每一项能读到：来源类别、单位、参考系或作用点、适用域、不确定度（未知则缺失）、登记编号或原始来源、冻结配置身份。字段与 [DATA_CONTRACT.md](DATA_CONTRACT.md) 一致，本文不另造一套身份。
 
 来源类别沿用 official_spec、measured、calibrated、estimated、assumed。计算得到的仿真数据另标 simulated，不并入 measured 或 calibrated。assumed 只表示明确写出的设计假设。
 
-配置未冻结的项在追溯表面标「未冻结」。操作台可以展示 Go 已经跑完并留下身份的结果；它不在浏览器里完成冻结。
+配置未冻结的项在来源一栏标「未冻结」。操作台可以展示 Go 已经跑完并留下身份的结果；它不在浏览器里完成冻结。
 
 ## 证据与状态
 
@@ -87,7 +87,7 @@
 
 科学状态在 SAT-REQ-007 完成前写「未验证」。公开登记、assumed 和 simulated 都可以同时是未验证。simulated 不进入验证参考。未验证不是开发停工；它是本屏必须看得见的诚实标记。见路线图中的工作规则。
 
-顶栏同时容纳两枚标记：常驻「未验证」（核对完成前不撤下），以及当本屏任一数值来自仿真时的「仿真 / simulated」。没有仿真数据时不显示仿真标记。不使用「实测」或「已验证」来称呼仿真或未核对结果。
+顶栏同时容纳两枚标记：常驻「未验证」（核对完成前不撤下），以及当本屏任一数值来自仿真时的「仿真」。没有仿真数据时不显示仿真标记。契约词 unverified 与 simulated、以及重复的字段名，收在顶栏这一处说明里。不使用「实测」或「已验证」来称呼仿真或未核对结果。
 
 ## 显示层
 
@@ -113,13 +113,19 @@
 
 工作台在成像过境之后有一节地影参考，锚点是 `#reference-eclipse`。它显示 `sat reference-eclipse` 对方案 A 和方案 B 的原文。标记是未验证、仿真 / simulated、参考 / 非权威。这一节不是二十八个单因素按钮之一，也不是三个命名工况之一。浏览器不重算光照、地影、发电或温度。权威地影时长仍是已发表的圆柱本影。参考圆锥本影单独标记，不写回能量账。夹具读不到时，这一节显示错误，其余分区仍在。写进这里只表示议题 [#62](https://github.com/leopold1989/indigit-sat/issues/62) 的第一切片已经显示。议题仍然开着。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
+## 首屏读取
+
+打开工作台时，浏览器先读取主对照原文 `compare.txt`、两份方案 JSON 原文和两份 `export-gltf` 原文，然后绘制。因素、工况、`imaging-access.json` 和 `reference-eclipse.txt` 在打开对应锚点时再读。`compare.json` 仍是 `npm run write-fixture` 的构建与测试副本，不是首屏门禁。导出仍只下载已经读入的原始字节，不重新序列化，文件名不变。夹具还没读入时，导出按钮不写出替代内容。
+
+颜色、背景、边框和透明度的状态变化用 150 ms 线性过渡，可被下一次状态打断。`prefers-reduced-motion: reduce` 时去掉过渡。浅色主题的 glTF 视口用底层色，不写死深色井。
+
 ## 导出与键盘
 
 顶栏有导出按钮。它下载当前锚点对应的、页面已经加载的那一份夹具，不调用 `sat`，不重算，也不另写数字。
 
 | 当前锚点 | 下载的已加载内容 |
 |---|---|
-| 无锚点、`#compare`，以及瓦特账本、地影焦耳、温度包络等主对照分区 | 方案 A 与方案 B 的 `compare` 命令行原文 |
+| 无锚点、`#compare`，以及瓦特账本、地影能量、温度包络等主对照分区 | 方案 A 与方案 B 的 `compare` 命令行原文 |
 | `#factor-*` | 这一单因素的 `compare-factor` 原文 |
 | `#case-hottest`、`#case-coldest`、`#case-unpowered` | 这一工况的 `apply-case` 原文 |
 | `#access` | 成像过境的已发表 JSON 原文 |

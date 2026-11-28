@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseAccessDocument } from "./parse-access.ts";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEvidence } from "./evidence.ts";
@@ -1060,7 +1060,13 @@ for (const [id, textKey, side] of [
   expect(fixture[textKey] === text, `${id} 原文没有原样放进夹具`);
   expect(JSON.stringify(JSON.parse(text)) === JSON.stringify(fixture[id === "scheme-a.json" ? "scheme_a" : "scheme_b"]), `${id} 与夹具对象不一致`);
   expect(side.sourceSha256 === `sha256:${createHash("sha256").update(bytes).digest("hex")}`, `${id} 的源文件哈希与命令行不一致`);
+  const published = readFileSync(join(fixtures, id));
+  expect(published.equals(bytes), `public/fixtures/${id} 不是方案原文`);
 }
+const compareJsonBytes = statSync(join(fixtures, "compare.json")).size;
+const firstPaintBytes = ["compare.txt", "scheme-a.json", "scheme-b.json", "export-a.txt", "export-b.txt"].reduce((sum, name) => sum + statSync(join(fixtures, name)).size, 0);
+expect(compareJsonBytes > 1_000_000, "compare.json 应仍是构建与测试用的大夹具");
+expect(firstPaintBytes < 200_000 && firstPaintBytes < compareJsonBytes, "首屏原文没有小于 compare.json");
 
 const provenance = buildProvenance(fixture);
 expect(provenance.some((item) => item.label === "升交点地方时 LTAN" && item.valueText.includes("node_kind ltan") && item.source === "assumed"), "LTAN 追溯不是 ltan / assumed");
@@ -1082,7 +1088,7 @@ const evidence = buildEvidence(fixture);
 expect(evidence.every((row) => row.status === "未验证"), "证据科学状态不是未验证");
 expect(evidence.some((row) => row.item === "光照" && row.mark === "simulated"), "光照证据不是 simulated");
 expect(evidence.some((row) => row.item === "能量/功率账本" && row.mark === "simulated"), "账本证据不是 simulated");
-expect(evidence.some((row) => row.item === "地影焦耳收支" && row.mark === "simulated"), "地影焦耳证据不是 simulated");
+expect(evidence.some((row) => row.item === "地影能量" && row.mark === "simulated" && row.source.includes("焦耳") && row.source.includes("eclipse_joule")), "地影能量证据不是 simulated");
 expect(evidence.some((row) => row.item === "蓄电池能量容量、可用比例与充放电效率" && row.mark === "assumed"), "蓄电池输入证据标记不对");
 expect(evidence.some((row) => row.item === "日照区间负载" && row.mark === "assumed"), "日照负载证据标记不对");
 expect(evidence.some((row) => row.item === "地影区间负载" && row.mark === "assumed"), "地影负载证据标记不对");
@@ -1260,6 +1266,18 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(auditSource.includes('"aria-label": group.label') && auditSource.includes('"aria-label": "命名工况"'), "单因素组或工况没有可访问名称");
   expect(accessSource.includes("aria-pressed") && accessSource.includes('"aria-label": "成像过境播放"'), "成像过境播放控件没有按下状态或名称");
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
+  const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
+  expect(!loadSource.includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
+  expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json"), "首屏没有读取主对照和方案原文");
+  const renderCall = mainSource.indexOf("renderWorkbench(");
+  const accessCall = mainSource.indexOf("loadAccess(");
+  const referenceCall = mainSource.indexOf("loadReferenceEclipse(");
+  expect(renderCall !== -1 && accessCall > renderCall && referenceCall > renderCall, "过境或地影参考在首次绘制之前读取");
+  expect(cssSource.includes("button.ghost") && cssSource.includes("background: var(--bg)") && !cssSource.includes("background: #10171c"), "浅色视口或 ghost 按钮没有修好");
+  expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
+  expect(renderSource.includes("lead-trades") && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "首屏没有先展示三项对照");
+  expect(renderSource.includes('text: "只改一项"') && renderSource.includes('text: "来源"'), "中文名称没有改过来");
+  expect(!renderSource.includes('text: "单因素夹具"') && !renderSource.includes('text: "追溯"') && !renderSource.includes('text: "地影焦耳"'), "旧区块标题还在");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {

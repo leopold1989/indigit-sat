@@ -14,17 +14,17 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   }
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
   } catch (error) {
     mount.status.textContent = `视口没有建立。${messageOf(error)}`;
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x10171c, 1);
+  renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10171c);
+  scene.background = null;
   const hemi = new THREE.HemisphereLight(0xc5d4dc, 0x10171c, 0.55);
   const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
   sunLight.position.copy(frameToThree(doc.orbit.sun_direction_f));
@@ -381,7 +381,7 @@ function readoutLines(sample: AccessSample): string[] {
     `样本发电 ${sample.sample_generation_w.toFixed(3)} W · 巡航同 ψ ${sample.cruise_generation_w.toFixed(3)} W · 变化 ${sample.generation_change_w.toFixed(3)} W`,
     `样本功率裕度 ${sample.sample_power_margin_w.toFixed(3)} W · 巡航同 ψ ${sample.cruise_power_margin_w.toFixed(3)} W · 变化 ${sample.power_margin_change_w.toFixed(3)} W`,
     `区间负载 ${sample.interval_load_name} ${sample.interval_load_w.toFixed(3)} W · assumed`,
-    "未验证 unverified · simulated · 不是轨道平均账本 · 不是已验证 GSD",
+    "不是轨道平均账本，也不是已验证的 GSD。",
   ];
 }
 

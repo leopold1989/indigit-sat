@@ -28,7 +28,7 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
 
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true });
+    renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
   } catch (error) {
     writeMeta(mount, meta, `视口没有建立。${messageOf(error)}`);
     mount.reset.disabled = true;
@@ -36,11 +36,11 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x10171c, 1);
+  renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10171c);
+  scene.background = null;
   const hemi = new THREE.HemisphereLight(0xeaf1f2, 0x10171c, 0.9);
   const key = new THREE.DirectionalLight(0xffffff, 1.15);
   key.position.set(1.6, 2.2, 1.4);

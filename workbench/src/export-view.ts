@@ -58,11 +58,14 @@ export const COMPARE_EXPORT_FILE = "compare.txt";
 export const ACCESS_EXPORT_FILE = "imaging-access.json";
 export const REFERENCE_EXPORT_FILE = "reference-eclipse.txt";
 
-/** 页面已经读入的原文。缺的字符串表示这一视图没有载入，不能用别的内容填上。 */
+/**
+ * 页面已经读入的原文。缺的键表示这一视图没有载入，不能用别的内容填上。
+ * 因素、工况、过境和地影参考可以晚于首屏才出现。
+ */
 export interface LoadedExportText {
   compareText: string;
-  factors: Readonly<Record<FactorKey, string>>;
-  cases: Readonly<Record<CaseKey, string>>;
+  factors: Partial<Record<FactorKey, string>>;
+  cases: Partial<Record<CaseKey, string>>;
   accessText: string | undefined;
   referenceText: string | undefined;
 }

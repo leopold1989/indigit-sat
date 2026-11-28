@@ -112,6 +112,9 @@ export interface CaseFactorLine {
   source: string;
 }
 
+/** 首屏夹具。因素和工况不在这里，打开对应锚点时再读原文。 */
+export type ScreenFixture = Omit<DisplayFixture, "factors" | "cases">;
+
 export interface DisplayFixture {
   fixture: {
     role: "display_fixture";
