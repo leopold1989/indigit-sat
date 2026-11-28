@@ -1,9 +1,7 @@
 import { mountAccess } from "./access-view.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
-import type { AccessMount } from "./render-access.ts";
 import { mountGltf } from "./gltf-view.ts";
 import { fetchFixtureText, loadFirstScreen, publicUrl } from "./load-fixture.ts";
-import { parseAccessDocument } from "./parse-access.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
@@ -22,7 +20,6 @@ const queuedFactors: FactorKey[] = [];
 const queuedCases: CaseKey[] = [];
 const factorJobs = new Map<FactorKey, Promise<string>>();
 const caseJobs = new Map<CaseKey, Promise<string>>();
-let accessJob: Promise<void> | undefined;
 let referenceJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
@@ -34,10 +31,13 @@ const request: DeferredRequest = {
 };
 
 try {
-  const screen = await loadFirstScreen();
-  const view = renderWorkbench(root, screen, request);
+  const first = await loadFirstScreen();
+  const view = renderWorkbench(root, first.screen, request, first.access);
   for (const mount of view.gltf) {
     void mountGltf(mount);
+  }
+  if (view.accessPlayback) {
+    void mountAccess(view.accessPlayback.mount, view.accessPlayback.doc);
   }
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -68,7 +68,6 @@ try {
 
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (id === "access") void loadAccessInto(view);
   if (id === "reference-eclipse") void loadReferenceInto(view);
 }
 
@@ -120,26 +119,6 @@ function loadCaseText(key: CaseKey): Promise<string> {
   return pending;
 }
 
-async function loadAccessInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.accessText !== undefined) return;
-  if (accessJob !== undefined) return accessJob;
-  view.armAccess();
-  accessJob = loadAccess()
-    .then((access) => {
-      view.loaded.accessText = access.text;
-      const mount: AccessMount | null = view.fillAccess(access.doc, access.gltfUrl);
-      if (mount) void mountAccess(mount, access.doc);
-      view.syncExport();
-    })
-    .catch((error: unknown) => {
-      accessJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取成像访问序列";
-      view.failAccess(message);
-      view.syncExport();
-    });
-  return accessJob;
-}
-
 async function loadReferenceInto(view: WorkbenchView): Promise<void> {
   if (view.loaded.referenceText !== undefined) return;
   if (referenceJob !== undefined) return referenceJob;
@@ -164,14 +143,4 @@ async function loadReferenceEclipse(): Promise<{ text: string }> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
   return { text: await response.text() };
-}
-
-async function loadAccess(): Promise<{ doc: ReturnType<typeof parseAccessDocument>; text: string; gltfUrl: string }> {
-  const url = publicUrl("fixtures/imaging-access.json");
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
-  const text = await response.text();
-  const parsed: unknown = JSON.parse(text);
-  const doc = parseAccessDocument(parsed);
-  return { doc, text, gltfUrl: publicUrl(`fixtures/${doc.scheme_id}.gltf`) };
 }

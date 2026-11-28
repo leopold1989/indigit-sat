@@ -65,7 +65,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 阅读对照
 
-打开工作台后，浏览器先绘制主对照，不把因素、工况、成像过境和地影参考算进这次读取。主对照仍是方案 A 与方案 B，差值标成方案差值。首屏先是功率裕度、地影能量、温度包络。顶栏常驻「未验证」和「仿真」，说明收在一处。单因素一次看一项，点开才读取那一份原文。页面上的按钮和工作区里的「只改一项」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
+打开工作台后，浏览器并行读取主对照原文、两份方案、两份 export 原文和 `imaging-access.json`，然后绘制。不把因素、工况和地影参考算进这次读取，也不等待 `compare.json`。第一行是区域、过境、这趟母线，只用已发表的成像访问字段。过境是这一次已发表的访问，不是星历预报。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本。主对照仍是方案 A 与方案 B，差值标成方案差值，在 `#compare`：功率裕度、地影能量、温度包络。顶栏常驻「未验证」和「仿真」，说明收在一处。单因素一次看一项，点开才读取那一份原文。过境夹具读失败时，任务卡片显示错误，不编造数字；主对照已读入时 `#compare` 仍可绘制。页面上的按钮和工作区里的「只改一项」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
@@ -112,7 +112,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 成像过境
 
-`public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。页面锚点是 `#access`。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。
+`public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。首屏第一行用这份原文画区域、过境和这趟母线。页面锚点 `#access` 仍是五拍播放，`#access-region`、`#access-pass`、`#access-bus` 导出同一份 JSON。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。
 
 ## 地影参考
 
@@ -127,10 +127,10 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | 无锚点、`#compare`，以及瓦特账本、地影能量、温度包络等主对照分区 | `compare.txt` |
 | `#factor-<因素>` | 这一因素在 `public/fixtures/` 里的 `compare-factor` 原文。蓄电池是 `compare-battery.txt`，散热面积是 `compare-radiator.txt` |
 | `#case-hottest`、`#case-coldest`、`#case-unpowered` | `case-hottest.txt`、`case-coldest.txt`、`case-unpowered.txt` |
-| `#access` | `imaging-access.json` 原文 |
+| `#access`、`#access-region`、`#access-pass`、`#access-bus` | `imaging-access.json` 原文 |
 | `#reference-eclipse` | `reference-eclipse.txt` 原文 |
 
-夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。因素、工况、成像过境和地影参考只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
+夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。成像过境随首屏读入；读失败时不写出替代 JSON。因素、工况和地影参考只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
 
 ## 键盘
 

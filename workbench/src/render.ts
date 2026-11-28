@@ -11,7 +11,8 @@ import {
 import type { LoadedExportText } from "./export-view.ts";
 import { caseSection, eclipseEnergyTable, factorSection, ledgerCard, quantitySheet, supportingCards, temperatureEnvelopeTable } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
-import type { AccessDocument } from "./parse-access.ts";
+import type { AccessFirstResult } from "./load-fixture.ts";
+import type { AccessBeat, AccessDocument } from "./parse-access.ts";
 import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
 import {
   differenceColumnLabel,
@@ -53,6 +54,7 @@ export interface WorkbenchView {
   armReference: () => void;
   fillReference: (text: string) => void;
   failReference: (message: string) => void;
+  accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
 export function renderLoadError(root: HTMLElement, message: string): void {
@@ -65,7 +67,12 @@ export function renderLoadError(root: HTMLElement, message: string): void {
   );
 }
 
-export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, request: DeferredRequest): WorkbenchView {
+export function renderWorkbench(
+  root: HTMLElement,
+  fixture: ScreenFixture,
+  request: DeferredRequest,
+  access: AccessFirstResult,
+): WorkbenchView {
   const compare = fixture.compare;
   const provenance = buildProvenance(fixture);
   const evidence = buildEvidence(fixture);
@@ -73,7 +80,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     compareText: fixture.cli_text,
     factors: {},
     cases: {},
-    accessText: undefined,
+    accessText: access.ok ? access.text : undefined,
     referenceText: undefined,
   };
   const exportButton = h("button", {
@@ -125,6 +132,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
     h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
+    h("p", { text: "打开后第一行是已发表的区域成像过境：区域、过境、这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。方案级功率裕度、地影能量和温度包络在下一行。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -146,7 +154,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     ]),
     h("div", { className: "project" }, [
       h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
-      h("small", { text: "第一切片 · 能量–轨道–热对照" }),
+      h("small", { text: "第一切片 · 已发表的区域成像过境" }),
     ]),
     h("div", { className: "top-actions" }, [...badges, disclosure, exportButton, exportStatus, theme]),
   ]);
@@ -160,6 +168,9 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
   const workspace = h("section", { className: "card card-span-6 nav-wrap" }, [
     h("h2", { text: "工作区" }),
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
+      anchor("区域", "#access-region"),
+      anchor("过境", "#access-pass"),
+      anchor("这趟母线", "#access-bus"),
       anchor("对照", "#compare"),
       anchor("瓦特账本", "#ledger"),
       anchor("地影能量", "#eclipse-energy"),
@@ -220,7 +231,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     exportButton.setAttribute("aria-label", file === undefined ? `${name}。夹具未载入，不会写出替代内容` : name);
     if (file === undefined) exportButton.setAttribute("aria-disabled", "true");
     else exportButton.removeAttribute("aria-disabled");
-    const href = currentNavHref(view);
+    const href = currentNavHref(view, hash);
     for (const link of workspace.querySelectorAll("a[href]")) {
       if (link.getAttribute("href") === href) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
@@ -290,7 +301,15 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     ]),
   ]);
 
-  let accessNode = deferredShell("access", "成像过境", "打开这一节时读取已发表的成像访问原文。", "access-status");
+  let accessPlayback: { mount: AccessMount; doc: AccessDocument } | null = null;
+  let accessNode: HTMLElement;
+  if (access.ok) {
+    const built = renderAccessSection(access.doc, publicUrl(`fixtures/${access.doc.scheme_id}.gltf`));
+    accessNode = built.section;
+    accessPlayback = { mount: built.mount, doc: access.doc };
+  } else {
+    accessNode = renderAccessError(access.message);
+  }
   let referenceNode = deferredShell("reference-eclipse", "地影参考", "打开这一节时读取已发表的地影参考原文。", "reference-status");
   const factors = factorSection((key) => {
     request.factor(key);
@@ -339,6 +358,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
   root.replaceChildren(
     header,
     h("main", { className: "bento" }, [
+      missionTrades(access),
       leadTrades(compare),
       ledgerCard(compare),
       factors.section,
@@ -395,6 +415,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
       referenceNode.replaceWith(built);
       referenceNode = built;
     },
+    accessPlayback,
   };
 }
 
@@ -423,6 +444,119 @@ function referenceFailed(message: string): HTMLElement {
     h("h2", { text: "地影参考" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
   ]);
+}
+
+function missionTrades(access: AccessFirstResult): HTMLElement {
+  if (!access.ok) {
+    return h("div", { className: "lead-trades" }, [
+      missionErrorCard("区域", "access-region", access.message),
+      missionErrorCard("过境", "access-pass", access.message),
+      missionErrorCard("这趟母线", "access-bus", access.message),
+    ]);
+  }
+  return h("div", { className: "lead-trades" }, [
+    regionCard(access.doc),
+    passCard(access.doc),
+    busCard(access.doc),
+  ]);
+}
+
+function missionErrorCard(title: string, id: string, message: string): HTMLElement {
+  return h("article", { className: "card lead-card", attrs: { id } }, [
+    h("h2", { text: title }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+    h("p", { text: "这里不编造区域、时间或瓦特。" }),
+  ]);
+}
+
+function regionCard(doc: AccessDocument): HTMLElement {
+  return h("article", { className: "card lead-card", attrs: { id: "access-region" } }, [
+    h("h2", { text: "区域" }),
+    missionLine("访问", doc.access_id, false),
+    missionLine("假定目标", `${doc.target.source} · ${doc.target.marking}`, false),
+    h("p", { className: "info", text: "夹具没有地名。" }),
+    missionLine("光照", doc.lighting.label, false),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "适用域" }),
+      h("p", { className: "info", text: doc.applicability }),
+    ]),
+  ]);
+}
+
+function passCard(doc: AccessDocument): HTMLElement {
+  const beats = doc.beats.length === 0
+    ? [h("p", { text: "夹具没有节拍时间窗。" })]
+    : doc.beats.map((beat) => h("p", { className: "lead-line", text: beatWindow(beat) }));
+  return h("article", { className: "card lead-card", attrs: { id: "access-pass" } }, [
+    h("h2", { text: "过境" }),
+    h("p", { className: "info", text: "已发表的一次访问，不是实时预报，也不是根据 TLE 或公开星历目录预测的下次过境。" }),
+    ...beats,
+    missionLine("光照", doc.lighting.label, false),
+    missionLine("verdict", doc.lighting.verdict, false),
+    missionLine("geometry_reachable", doc.lighting.geometry_reachable ? "true" : "false", false),
+    missionLine("lighting_poor", doc.lighting.lighting_poor ? "true" : "false", false),
+    h("a", { text: "五拍播放", attrs: { href: "#access" } }),
+  ]);
+}
+
+function busCard(doc: AccessDocument): HTMLElement {
+  const summary = doc.summary;
+  if (!summary.not_orbit_average_ledger) {
+    return h("article", { className: "card lead-card", attrs: { id: "access-bus" } }, [
+      h("h2", { text: "这趟母线" }),
+      h("p", { className: "notice", text: "样本功率没有标成 not_orbit_average_ledger，这里不显示这些瓦特。", attrs: { role: "alert" } }),
+    ]);
+  }
+  return h("article", { className: "card lead-card", attrs: { id: "access-bus" } }, [
+    h("h2", { text: "这趟母线" }),
+    missionLine("样本功率裕度", publishedWatt(summary.sample_power_margin_w), false),
+    missionLine("巡航姿态功率裕度", publishedWatt(summary.cruise_power_margin_w), false),
+    missionLine("功率裕度变化", publishedWatt(summary.power_margin_change_w), true),
+    missionLine("样本发电", publishedWatt(summary.sample_generation_w), false),
+    missionLine("巡航姿态发电", publishedWatt(summary.cruise_generation_w), false),
+    missionLine("发电变化", publishedWatt(summary.generation_change_w), false),
+    h("p", {
+      className: "info",
+      text: "稳住中点相对巡航姿态。not_orbit_average_ledger：不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。",
+    }),
+  ]);
+}
+
+function missionLine(label: string, value: string, primary: boolean): HTMLElement {
+  return h("p", { className: "lead-line" }, [
+    h("span", { className: "lead-side", text: label }),
+    h("strong", { className: primary ? "lead-figure" : undefined, text: value }),
+  ]);
+}
+
+function beatWindow(beat: AccessBeat): string {
+  return `${beatShort(beat.id)} · ${publishedSeconds(beat.orbit_t0_s)}–${publishedSeconds(beat.orbit_t1_s)}`;
+}
+
+function beatShort(id: string): string {
+  switch (id) {
+    case "wide":
+      return "远景";
+    case "slew":
+      return "机动";
+    case "settle":
+      return "稳住";
+    case "magnify":
+      return "放大";
+    case "pullback":
+      return "拉回";
+    default:
+      return id;
+  }
+}
+
+/** 只排版已发表的 JSON 数字，不把样本瓦特加进轨道平均账本。 */
+function publishedWatt(value: number): string {
+  return `${value.toFixed(6)} W`;
+}
+
+function publishedSeconds(value: number): string {
+  return `${value.toFixed(6)} s`;
 }
 
 function leadTrades(compare: ParsedCompare): HTMLElement {

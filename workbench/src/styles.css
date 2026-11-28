@@ -390,6 +390,9 @@ pre {
   scroll-margin-top: 76px;
 }
 .lead-card { min-width: 0; }
+.lead-card .info,
+.lead-card .notice { overflow-wrap: anywhere; }
+.lead-card a { color: var(--accent); font-weight: 600; }
 .lead-card table,
 .lead-card .compact-table {
   min-width: 0;
