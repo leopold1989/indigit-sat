@@ -40,6 +40,7 @@
 | REF-030 | ECSS-E-ST-31C，热控制 | https://ecss.nl/standard/ecss-e-st-31c-thermal-control/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 集总热节点的流程说明 | 2008-11-15 | unverified，不是科学验收输入 |
 | REF-031 | ECSS-E-HB-31-01 Part 4A，热分析手册 | https://ecss.nl/hbstms/ecss-e-hb-31-01-part-4a-thermal-design-data-analysis-guidelines-and-thermal-analysis-handbook/ | ECSS 版权；全文未入库 | 仅引用，无 SHA-256 | 线性导热写法，视角系数不计算 | 手册部分 | unverified，不是科学验收输入 |
 | REF-032 | Fernández-Soler 等，2023，热解石墨片作为立方星被动热控 | https://doi.org/10.1016/j.asr.2023.03.019 | CC BY-NC-ND 4.0；全文未入库 | 仅引用，无 SHA-256 | 展开帆板铰链与导热索的数量级，不写入求解器 | Advances in Space Research 71 (2023) 4431–4442 | unverified，不是科学验收输入 |
+| REF-033 | Natural Earth 1:110m 陆地，Kelso、Patterson 等 | https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson | 公有领域 | `references/land/ne_110m_land.geojson` | 工作台示意海陆掩膜，不进入轨道或热模型 | 1:110m 岸线。贴到轨道几何帧上不是地固坐标 | 已登记，未用作验证 |
 
 ## 每条引用
 
@@ -301,6 +302,14 @@
 - 只用来确认集总节点是公开标准里的写法。不把标准里的网络规模、材料或试验门槛写入求解器。
 - scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
 - 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-033
+
+- 数据集：Natural Earth 1:110m Land。主要作者 Nathaniel Vaughn Kelso、Tom Patterson 等。项目条款：https://www.naturalearthdata.com/about/terms-of-use/ 。条款写明 Natural Earth 的矢量与栅格地图数据属于公有领域，使用、修改和再分发不需要许可。本仓库保存的是未修改的 GeoJSON。
+- 2026-11-28 从 natural-earth-vector 标签 v5.1.2 下载：https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_land.geojson 。入库文件 `references/land/ne_110m_land.geojson`。SHA-256：`9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9`。138 160 字节。这个散列是本地下载字节算出来的，不是上游发布的校验和。
+- 工作台用 `workbench/tools/rasterize-land-mask.py` 把它栅格成 1024×512 的示意掩膜，放在 `workbench/public/earth/land-ocean-mask.png`。红通道是陆地，绿通道是岸线。出处和派生哈希写在同目录 `PROVENANCE.md`。这个掩膜标 simulated，科学状态 unverified。它不是测量影像，也不是验证参考。
+- 掩膜贴在成像过境的轨道几何帧上，只为了看出大陆和海洋的大致形状。帧 F 不是地固坐标，没有历元。界面不编造夹具里没有的地名。陆地从深蓝到赤红的过渡只用 `imaging-access.json` 已发表的 `sun_direction_f`，不是温度，不是地球红外，也不是方案级温度包络。
+- 不作为校准集或独立验证集。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-032
 

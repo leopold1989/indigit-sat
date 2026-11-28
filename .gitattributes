@@ -2,3 +2,4 @@
 /tests/data/** -text
 /data/raw/** -text
 /docs/references/** -text
+/workbench/public/earth/*.png -text

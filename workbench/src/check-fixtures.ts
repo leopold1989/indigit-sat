@@ -5,6 +5,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEvidence } from "./evidence.ts";
 import {
+  COAST,
+  colorAt,
+  frameToDisplay,
+  LAND_DEEP_BLUE,
+  LAND_SCARLET,
+  sphereNormalFromUv,
+  sunFacing,
+  uvFromDisplayNormal,
+} from "./earth-schematic.ts";
+import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
   CASE_EXPORT_FILES,
@@ -1186,12 +1196,74 @@ expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
 expect(FACTOR_VIEWS.length === 30, "地影参考不能变成第三十一个因素");
 checkExportPayload(fixture);
+checkEarthSchematic();
 
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exitCode = 1;
 } else {
   console.log(`fixtures ok: ${String(parsed.rows.length)} value rows, ${String(provenance.length)} provenance items`);
+}
+
+function checkEarthSchematic(): void {
+  const access = JSON.parse(readFileSync(join(fixtures, "imaging-access.json"), "utf8")) as {
+    orbit: { sun_direction_f: [number, number, number] };
+  };
+  const sunFrame = access.orbit.sun_direction_f;
+  expect(
+    sunFrame[0] === 0.9253335960605653 && sunFrame[1] === 0 && sunFrame[2] === -0.3791539740021493,
+    "地球着色测试读到的太阳方向不是已发表夹具",
+  );
+  const sun = frameToDisplay(sunFrame);
+  const dayUv = uvFromDisplayNormal(sun);
+  const dayFacing = sunFacing(sphereNormalFromUv(dayUv.u, dayUv.v), sun);
+  expect(dayFacing > 0.999, "向阳点的法向没有对齐已发表太阳方向");
+  const day = colorAt(true, false, dayUv.u, dayUv.v, sun);
+  const nightUv = uvFromDisplayNormal([-sun[0], -sun[1], -sun[2]]);
+  const night = colorAt(true, false, nightUv.u, nightUv.v, sun);
+  expect(rgbDistance(day, LAND_SCARLET) < rgbDistance(day, LAND_DEEP_BLUE), "朝向太阳的陆地没有更偏赤红");
+  expect(rgbDistance(night, LAND_DEEP_BLUE) < rgbDistance(night, LAND_SCARLET), "背阴陆地没有更偏深蓝");
+  const flipped = frameToDisplay([-sunFrame[0], -sunFrame[1], -sunFrame[2]]);
+  const flippedDay = colorAt(true, false, dayUv.u, dayUv.v, flipped);
+  expect(rgbDistance(flippedDay, LAND_DEEP_BLUE) < rgbDistance(flippedDay, LAND_SCARLET), "反转已发表太阳方向后，原向阳点没有变成深蓝");
+  const ocean = colorAt(false, false, dayUv.u, dayUv.v, sun);
+  expect(ocean[2] > ocean[0] && day[0] > day[2], "向阳的海洋和陆地没有分开");
+  const coast = colorAt(true, true, dayUv.u, dayUv.v, sun);
+  expect(coast[0] === COAST[0] && coast[1] === COAST[1] && coast[2] === COAST[2], "岸线没有盖住陆地色");
+  const equator = sphereNormalFromUv(0.5, 0.5);
+  expect(Math.abs(equator[0] - 1) < 1e-9 && Math.abs(equator[1]) < 1e-9 && Math.abs(equator[2]) < 1e-9, "经度 0、赤道没有贴到显示帧 +X");
+
+  const mask = readFileSync(join(workbench, "public/earth/land-ocean-mask.png"));
+  expect(mask[0] === 0x89 && mask[1] === 0x50 && mask[2] === 0x4e && mask[3] === 0x47, "海陆掩膜不是 PNG");
+  expect(mask.readUInt32BE(16) === 1024 && mask.readUInt32BE(20) === 512 && mask[24] === 8 && mask[25] === 6, "海陆掩膜不是 1024×512 的 RGBA");
+  const maskHash = createHash("sha256").update(mask).digest("hex");
+  const provenance = readFileSync(join(workbench, "public/earth/PROVENANCE.md"), "utf8");
+  expect(provenance.includes(`mask_sha256: ${maskHash}`), "海陆掩膜哈希与出处记录不一致");
+  expect(
+    provenance.includes("公有领域") && provenance.includes("Natural Earth") && provenance.includes("simulated") && provenance.includes("未验证") && provenance.includes("不是温度") && provenance.includes("不是地固"),
+    "海陆掩膜出处没有写明许可、示意和未验证",
+  );
+  const sourceHash = createHash("sha256").update(readFileSync(join(repo, "docs/references/land/ne_110m_land.geojson"))).digest("hex");
+  expect(sourceHash === "9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9", "陆地多边形哈希变了");
+  expect(
+    readFileSync(join(repo, "docs/references/SHA256SUMS"), "utf8").includes(`${sourceHash}  land/ne_110m_land.geojson`),
+    "SHA256SUMS 没有登记陆地多边形",
+  );
+  const accessView = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
+  const textureSource = readFileSync(join(workbench, "src/earth-texture.ts"), "utf8");
+  const renderAccess = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
+  const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
+  expect(accessView.includes("doc.orbit.earth_radius_m") && accessView.includes("doc.orbit.sun_direction_f") && accessView.includes("LAND_MASK_PATH"), "地球没有沿用已发表半径、太阳方向和海陆掩膜");
+  expect(!accessView.includes("cesium") && !accessView.includes("three-globe") && !textureSource.includes("cesium") && !textureSource.includes("three-globe"), "地球视图引入了别的地球引擎");
+  expect(!loadSource.includes("land-ocean-mask"), "海陆掩膜被算进了首屏读取");
+  expect(
+    renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向"),
+    "过境视口没有写明海陆轮廓是示意着色",
+  );
+}
+
+function rgbDistance(a: readonly [number, number, number], b: readonly [number, number, number]): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
 function checkExportPayload(fixture: DisplayFixture): void {

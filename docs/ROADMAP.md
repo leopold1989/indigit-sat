@@ -91,6 +91,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#89](https://github.com/leopold1989/indigit-sat/issues/89) 的第一刀是工作台交互，不是物理模型，也不是视觉改版。顶栏可以导出当前锚点已经加载的夹具：主对照、三十个单因素和三份命名工况导出 Go 命令行原文，`#access` 导出成像访问 JSON 原文，`#reference-eclipse` 导出地影参考原文。下载字节与页面已经加载的发表夹具一致。浏览器不调用 `sat`，不重算，不另造数字。键盘可以到达并切换主对照、五组单因素、三份命名工况、成像过境、地影参考和导出。焦点可见，控件有可访问名称，选中或按下状态可被辅助技术读到。五组顺序不改。顶栏「未验证」保留。输出仍标记 simulated，科学状态仍是 unverified。写进这里不等于议题关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不写 Fixes #63、#64 或 #74。
 
+议题 [#98](https://github.com/leopold1989/indigit-sat/issues/98) 只改成像过境三维里的地球外观。球体半径仍是已发表的 `earth_radius_m`。海陆轮廓来自公有领域的 Natural Earth 1:110m 陆地多边形，栅格成示意掩膜，标记 simulated，未验证。贴图放在轨道几何帧上，不是地固坐标，没有历元，不标地名。陆地颜色只按 `imaging-access.json` 已发表的 `sun_direction_f` 从深蓝过渡到赤红。这不是温度，不是地球红外，也不是方案级温度包络。浏览器不另解轨道、光照、热或温度。不改对照数字、首屏读取清单或导出合同。写进这里不等于议题关闭，也不开始原型 3–5、阶段 F / SAT-REQ-007、#74 或未划清范围的 #63。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -160,5 +162,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续切片：多节点热网络的第一刀，可选散热节点 | [#63](https://github.com/leopold1989/indigit-sat/issues/63) | SAT-REQ-005、008 | 只做 `assumptions.body_radiator_conductance_w_per_k`，默认 0，范围 [0, 20] W/K。0 时散热面仍留在本体节点。示例 1 W/K 是假定圆整值。方案 A 上本体节点变为 270.487378 / 273.683286 K，差值 14.758128 K 与 13.506685 K。散热节点在导热一侧是 239.022987 / 245.363470 K。帆板温度、发电和地影焦耳不变。表 6 的 1.5 W/K 不写入求解器。议题仍然开着。不是飞行预测，不开阶段 F |
 | 后续切片：多节点热网络的第二刀，可选帆板到本体导热 | [#63](https://github.com/leopold1989/indigit-sat/issues/63) | SAT-REQ-005、008 | 只做 `assumptions.array_body_conductance_w_per_k`，默认 0，范围 [0, 20] W/K。0 时帆板仍不交换热量。示例 0.04 W/K 是偏陡的假定 what-if。三铰链 0.0063 W/K 在方案 A 上不到 1 K。0.2 W/K 导热索估计已经超过 5 K，不写入求解器。方案 A 上本体节点变为 257.204205 / 261.454796 K，帆板节点变为 303.762947 / 303.890047 K。发电不变。方案 B 不发表。议题仍然开着。不是飞行预测，不开阶段 F |
 | 后续：工作台对照导出与键盘操作（阶段 E 第一刀） | [#89](https://github.com/leopold1989/indigit-sat/issues/89) | 阶段 E，SAT-REQ-006 | 导出当前已加载夹具，字节与发表原文一致。键盘可切换主对照、五组单因素、三份工况、成像过境、地影参考和导出。不调用 sat，不重算。未验证标记保留。不开阶段 F。写进文档不等于议题关闭 |
+| 后续：成像过境地球的示意海陆轮廓与日照着色 | [#98](https://github.com/leopold1989/indigit-sat/issues/98) | 阶段 E，SAT-REQ-006 | 只改过境三维里的地球外观。公有领域岸线做示意掩膜。陆地颜色只按已发表太阳方向从深蓝到赤红。不是温度，不是地球红外，也不是温度包络。不开阶段 F。写进文档不等于议题关闭 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。
