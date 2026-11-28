@@ -386,7 +386,7 @@ pre {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  align-items: stretch;
+  align-items: start;
   scroll-margin-top: 76px;
 }
 .lead-card { min-width: 0; }
@@ -409,7 +409,6 @@ pre {
 }
 #evidence th,
 #evidence td { overflow-wrap: anywhere; }
-.lead-line { margin-top: 8px; }
 .lead-side {
   display: block;
   color: var(--muted);
@@ -419,6 +418,62 @@ pre {
 .lead-figure {
   font-family: "IBM Plex Mono", Consolas, monospace;
   font-size: 22px;
+  font-weight: 600;
+}
+.scan-block { display: flex; flex-direction: column; gap: 4px; }
+.scan-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+}
+.scan-line .lead-side { display: inline; flex: 0 0 auto; }
+.scan-line strong {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  min-width: 0;
+}
+.scan-line .lead-figure { font-size: 22px; white-space: nowrap; }
+.scan-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.scan-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+}
+.scan-fact-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.scan-fact strong {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.scan-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.mission-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
 }
 .status-note { max-width: 28rem; font-size: 12px; }

@@ -112,7 +112,7 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 ## 成像过境
 
-`public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。首屏第一行用这份原文画区域、过境和这趟母线。页面锚点 `#access` 仍是五拍播放，`#access-region`、`#access-pass`、`#access-bus` 导出同一份 JSON。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。
+`public/fixtures/imaging-access.json` 是 `sat access` 的原文，方案 B 加 `configs/access/imaging-access-b.json`。首屏第一行用这份原文画区域、过境和这趟母线。过境的可见主标签是判定、几何可达、光照差，合同键名在「合同字段」里。页面锚点 `#access` 仍是五拍播放，`#access-region`、`#access-pass`、`#access-bus` 导出同一份 JSON。五拍按钮是远景、机动、稳住、放大、拉回，也可以从头播放。网格用已有的 `scheme-b.gltf`。样本之间的姿态和位置插值只用于显示。读数、离底角、光照结论、样本发电和样本功率裕度都取已发表样本。这些瓦特不是轨道平均账本。地面格网标 simulated，足迹分辨率保持缺失。浏览器不另解轨道、姿态或成像几何。
 
 ## 地影参考
 
