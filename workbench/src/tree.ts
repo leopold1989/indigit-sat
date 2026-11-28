@@ -1,0 +1,93 @@
+import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
+
+/** 树最多三层：根、子卡、再进一层。 */
+export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry";
+
+const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry"];
+
+export function isTreeView(value: string | undefined): value is TreeView {
+  return value !== undefined && (TREE_VIEWS as readonly string[]).includes(value);
+}
+
+export interface TreeCrumb {
+  view: TreeView;
+  label: string;
+}
+
+/** 空哈希停在四张根卡。深链接把树展到对应节点。 */
+export function treeViewFromHash(hash: string): TreeView {
+  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  if (id === "access") return "playback";
+  if (id === "access-region" || id === "access-pass" || id === "access-bus") return "imaging";
+  if (id === "provenance" || id === "evidence") return "basis";
+  if (id === "geometry") return "geometry";
+  if (id === "ledger" || id === "reference-eclipse" || id === "unchanged" || id === "domains" || id === "refinement") return "records";
+  if (
+    id === "compare" ||
+    id === "eclipse-energy" ||
+    id === "temperature" ||
+    id === "schemes" ||
+    id === "factors" ||
+    id === "cases"
+  ) {
+    return "compare";
+  }
+  if (factorKeyFromHash(hash) !== undefined || caseKeyFromHash(hash) !== undefined) return "compare";
+  return "root";
+}
+
+export function treeParent(view: TreeView): TreeView {
+  switch (view) {
+    case "playback":
+      return "imaging";
+    case "records":
+      return "compare";
+    case "imaging":
+    case "compare":
+    case "basis":
+    case "geometry":
+      return "root";
+    case "root":
+      return "root";
+  }
+}
+
+/** 点开一枝时写进地址栏的哈希。根层不带哈希，导出仍是主对照。 */
+export function treeHash(view: TreeView): string {
+  switch (view) {
+    case "root":
+      return "";
+    case "imaging":
+      return "#access-region";
+    case "playback":
+      return "#access";
+    case "compare":
+      return "#compare";
+    case "records":
+      return "#ledger";
+    case "basis":
+      return "#provenance";
+    case "geometry":
+      return "#geometry";
+  }
+}
+
+export function treeCrumbs(view: TreeView): TreeCrumb[] {
+  const root: TreeCrumb = { view: "root", label: "工作台" };
+  switch (view) {
+    case "root":
+      return [root];
+    case "imaging":
+      return [root, { view: "imaging", label: "区域成像" }];
+    case "playback":
+      return [root, { view: "imaging", label: "区域成像" }, { view: "playback", label: "过境" }];
+    case "compare":
+      return [root, { view: "compare", label: "方案对照" }];
+    case "records":
+      return [root, { view: "compare", label: "方案对照" }, { view: "records", label: "账本与记录" }];
+    case "basis":
+      return [root, { view: "basis", label: "依据" }];
+    case "geometry":
+      return [root, { view: "geometry", label: "方案几何" }];
+  }
+}

@@ -3,3 +3,6 @@
 /data/raw/** -text
 /docs/references/** -text
 /workbench/public/earth/*.png -text
+/workbench/public/earth/*.jpg -text
+/workbench/public/fonts/*.woff2 -text
+/docs/references/land/*.jpg -text
