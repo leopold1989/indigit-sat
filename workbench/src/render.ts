@@ -9,7 +9,7 @@ import {
   exportViewFromHash,
 } from "./export-view.ts";
 import type { LoadedExportText } from "./export-view.ts";
-import { auditNodes, caseSection, factorSection, quantitySheet } from "./render-audit.ts";
+import { caseSection, eclipseEnergyTable, factorSection, ledgerCard, quantitySheet, supportingCards, temperatureEnvelopeTable } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-view.ts";
 import type { AccessDocument } from "./parse-access.ts";
 import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
@@ -30,6 +30,9 @@ import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, find
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import type { CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
+
+const BROWSER_DOES_NOT_SOLVE =
+  "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
 
 export interface DeferredRequest {
   factor: (key: FactorKey) => void;
@@ -54,7 +57,7 @@ export interface WorkbenchView {
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
-    h("section", { className: "panel notice-wrap" }, [
+    h("section", { className: "card notice-wrap" }, [
       h("h1", { text: "对照没有载入" }),
       h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
       h("p", { text: "工作台不另算光照、地影、功率或温度。" }),
@@ -113,8 +116,17 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     h("summary", { text: "说明" }),
     h("p", { text: fixture.fixture.notice }),
     h("p", { text: "顶栏「未验证」在核对完成前不撤下。「仿真」表示本屏数值来自仿真，契约标记是 simulated。这两枚标记不再写在每个数字旁边。" }),
+    h("p", { text: differenceIntro(compare) }),
     h("p", { text: "地影能量是命令行 eclipse_energy 段，单位是焦耳（J）。契约名是 eclipse_joule。这些焦耳不加入 power_margin_w。" }),
-    h("p", { text: "「只改一项」切换已经发表的单因素原文，五组顺序不变。「来源」列出输入类别。冻结身份写在方案的哈希行上。" }),
+    h("p", { text: "「只改一项」切换已经发表的单因素原文，五组顺序不变。「来源」列出输入类别。冻结身份写在方案的哈希行上。不确定度在方案里没有字段，记为缺失。工作台不在这里冻结配置。" }),
+    h("p", { text: "三十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项。用「只改一项」卡片里的按钮，或工作区里的同名链接，切换已经生成的 compare-factor 夹具。工况不占这三十个按钮。成像过境仍是 #access。" }),
+    h("p", { text: BROWSER_DOES_NOT_SOLVE }),
+    h("p", { text: "三份工况只组合已经授权的因素，假定值写在命令行 case_factors 里。用工况按钮切换 apply-case 夹具。方案列里的初态是套用前的方案，工况是套用后的派生方案。这不是单因素结论，也不是同时改高度和 LTAN 的方案差值。" }),
+    h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
+    h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
+    h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
+    h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
+    h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
       ["model_id", compare.modelId],
       ["scientific_status", compare.scientificStatus],
@@ -133,16 +145,20 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
       h("div", {}, [h("strong", { text: "数字卫星" }), h("small", { text: "SATELLITE LAB" })]),
     ]),
     h("div", { className: "project" }, [
-      h("strong", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
+      h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
       h("small", { text: "第一切片 · 能量–轨道–热对照" }),
     ]),
     h("div", { className: "top-actions" }, [...badges, disclosure, exportButton, exportStatus, theme]),
   ]);
 
-  const schemes = h("aside", { className: "sidebar", attrs: { id: "schemes" } }, [
-    h("p", { className: "side-title", text: "冻结方案" }),
+  const schemes = h("section", { className: "card card-span-3", attrs: { id: "schemes" } }, [
+    h("h2", { text: "冻结方案" }),
     schemeCard("方案 A", fixture.scheme_a, compare.schemeA.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeA", compare.scientificStatus, compare.schemeA),
     schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
+  ]);
+
+  const workspace = h("section", { className: "card card-span-6 nav-wrap" }, [
+    h("h2", { text: "工作区" }),
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
       anchor("对照", "#compare"),
       anchor("瓦特账本", "#ledger"),
@@ -150,20 +166,20 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
       anchor("温度包络", "#temperature"),
       anchor("不变的量", "#unchanged"),
       anchor("工况", "#cases"),
-      anchor("单因素", "#factors"),
+      anchor("只改一项", "#factors"),
       anchor("成像过境", "#access"),
       anchor("地影参考", "#reference-eclipse"),
-      anchor("几何", "#geometry"),
+      anchor("方案几何", "#geometry"),
       anchor("来源", "#provenance"),
       anchor("证据", "#evidence"),
     ]),
-    h("p", { className: "side-title factor-nav-title", text: "工况" }),
+    h("p", { className: "side-title", text: "工况" }),
     h(
       "nav",
       { className: "factor-nav", attrs: { "aria-label": "命名工况" } },
       CASE_VIEWS.map((view) => anchor(view.label, `#${casePanelId(view.key)}`)),
     ),
-    h("p", { className: "side-title factor-nav-title", text: "只改一项" }),
+    h("p", { className: "side-title", text: "只改一项" }),
     h(
       "nav",
       { className: "factor-nav", attrs: { "aria-label": "只改一项" } },
@@ -177,18 +193,25 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
         ]),
       ),
     ),
-    h("div", { className: "side-group" }, [
-      h("p", { className: "side-title", text: "模型层级" }),
-      modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
-      modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、瓦特账本和地影能量来自 Go 命令行。"),
-      modelRow("地影参考", "只读", "可选的 Orekit 圆锥本影记录。不是权威光照，浏览器不重算。"),
-      modelRow("刚体与姿态", "演示", "成像过境只播放 Go 的本体姿态和万向架采样。不是姿态控制，也不是六自由度。"),
-      modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
-      modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
-      modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
-    ]),
   ]);
 
+  const modelCard = h("section", { className: "card card-span-3" }, [
+    h("h2", { text: "模型层级" }),
+    modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
+    modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、瓦特账本和地影能量来自 Go 命令行。"),
+    modelRow("地影参考", "只读", "可选的 Orekit 圆锥本影记录。不是权威光照，浏览器不重算。"),
+    modelRow("刚体与姿态", "演示", "成像过境只播放 Go 的本体姿态和万向架采样。不是姿态控制，也不是六自由度。"),
+    modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
+    modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
+    modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
+  ]);
+
+  const openFold = (hash: string): void => {
+    const id = hash.startsWith("#") ? hash.slice(1) : "";
+    if (id !== "temperature" && id !== "eclipse-energy") return;
+    const fold = document.querySelector(`details[data-fold="${id}"]`);
+    if (fold instanceof HTMLDetailsElement) fold.open = true;
+  };
   const syncExport = (hash: string): void => {
     const view = exportViewFromHash(hash);
     const file = exportFile(view, loaded);
@@ -198,7 +221,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     if (file === undefined) exportButton.setAttribute("aria-disabled", "true");
     else exportButton.removeAttribute("aria-disabled");
     const href = currentNavHref(view);
-    for (const link of schemes.querySelectorAll("a[href]")) {
+    for (const link of workspace.querySelectorAll("a[href]")) {
       if (link.getAttribute("href") === href) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
@@ -206,72 +229,26 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
   window.addEventListener("hashchange", () => {
     exportStatus.textContent = "";
     syncExport(location.hash);
+    openFold(location.hash);
   });
   syncExport(location.hash);
-
-  const compareSection = h("section", { className: "panel", attrs: { id: "compare" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "实验工作台 / 第一切片" }),
-        h("h1", { text: "两个方案的对照" }),
-        h("p", { text: differenceIntro(compare) }),
-      ]),
-    ]),
-    leadTrades(compare),
-    ...auditNodes(compare),
-    quantitySheet(
-      "对照量",
-      "命令行 value 段里除温度包络以外的行。温度在上面的分区。列入 unchanged_quantities 的差值写成不变。标记列是命令行原文。",
-      otherValueRows(compare.rows),
-      compare,
-      "h2",
-    ),
-    quantitySheet(
-      "辅助输出",
-      "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。",
-      compare.auxiliary,
-      compare,
-      "h2",
-    ),
-    h("h2", { text: "命令行注释" }),
-    h(
-      "ul",
-      { className: "notes" },
-      compare.notes.map((note) => h("li", { text: note })),
-    ),
-    h("details", {}, [
-      h("summary", { text: "命令行原文" }),
-      h("pre", { text: fixture.cli_text }),
-    ]),
-  ]);
+  openFold(location.hash);
 
   const mountA = viewport("方案 A", compare.schemeA.id, publicUrl(fixture.gltf.scheme_a));
   const mountB = viewport("方案 B", compare.schemeB.id, publicUrl(fixture.gltf.scheme_b));
-  const geometry = h("section", { className: "panel", attrs: { id: "geometry" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "显示副本" }),
-        h("h2", { text: "glTF" }),
-        h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
-        h("p", { text: geometryRelation(fixture.scheme_a, fixture.scheme_b) }),
-      ]),
-    ]),
+  const geometry = h("section", { className: "card card-span-6", attrs: { id: "geometry" } }, [
+    h("h2", { text: "方案几何" }),
+    h("p", { text: geometryRelation(fixture.scheme_a, fixture.scheme_b) }),
     h("div", { className: "viewports" }, [mountA.article, mountB.article]),
-    h("details", {}, [
+    h("details", { className: "card-fold" }, [
       h("summary", { text: "export-gltf 原文" }),
       h("pre", { text: fixture.export_gltf.scheme_a }),
       h("pre", { text: fixture.export_gltf.scheme_b }),
     ]),
   ]);
 
-  const evidenceSection = h("section", { className: "panel", attrs: { id: "evidence" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "资料与证据" }),
-        h("h2", { text: "证据" }),
-        h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
-      ]),
-    ]),
+  const evidenceSection = h("section", { className: "card card-span-3", attrs: { id: "evidence" } }, [
+    h("h2", { text: "证据" }),
     h("div", { className: "sheet-scroll" }, [
       h("table", {}, [
         h("caption", { text: "数据项、来源、标记和科学状态。" }),
@@ -299,15 +276,14 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
     ]),
   ]);
 
-  const provenanceSection = h("aside", { className: "inspector", attrs: { id: "provenance" } }, [
+  const provenanceSection = h("section", { className: "card card-span-3", attrs: { id: "provenance" } }, [
     h("div", { className: "panel-title" }, [h("h2", { text: "来源" }), h("span", { className: "tag", text: "只读" })]),
-    h("p", { className: "info", text: "来源类别、单位、参考系或作用点、适用域、不确定度、原始来源。冻结身份写在左侧方案的哈希行上。不确定度在方案里没有字段，记为缺失。工作台不在这里冻结配置。" }),
     h(
       "div",
       { className: "prov-list" },
       provenance.map((item) => provenanceCard(item)),
     ),
-    h("details", {}, [
+    h("details", { className: "card-fold" }, [
       h("summary", { text: "方案 JSON 原文" }),
       h("pre", { text: fixture.scheme_a_text }),
       h("pre", { text: fixture.scheme_b_text }),
@@ -322,6 +298,38 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
   const cases = caseSection((key) => {
     request.case(key);
   });
+  const valueCards = [
+    h("section", { className: "card card-span-3" }, [
+      quantitySheet(
+        "对照量",
+        "命令行 value 段里除温度包络以外的行。温度在温度包络卡片。列入 unchanged_quantities 的差值写成不变。标记列是命令行原文。",
+        otherValueRows(compare.rows),
+        compare,
+        "h2",
+      ),
+    ]),
+    h("section", { className: "card card-span-3" }, [
+      quantitySheet(
+        "辅助输出",
+        "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。",
+        compare.auxiliary,
+        compare,
+        "h2",
+      ),
+    ]),
+  ];
+  const notesCard = h("section", { className: "card card-span-6" }, [
+    h("h2", { text: "命令行注释" }),
+    h(
+      "ul",
+      { className: "notes" },
+      compare.notes.map((note) => h("li", { text: note })),
+    ),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "命令行原文" }),
+      h("pre", { text: fixture.cli_text }),
+    ]),
+  ]);
 
   const footer = h("footer", { className: "footer" }, [
     h("span", { text: "数值来自 Go 命令行夹具。浏览器不求解。" }),
@@ -330,10 +338,22 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
 
   root.replaceChildren(
     header,
-    h("div", { className: "layout" }, [
-      schemes,
-      h("main", { className: "main" }, [compareSection, cases.section, factors.section, accessNode, referenceNode, geometry, evidenceSection]),
+    h("main", { className: "bento" }, [
+      leadTrades(compare),
+      ledgerCard(compare),
+      factors.section,
+      cases.section,
+      accessNode,
+      referenceNode,
       provenanceSection,
+      evidenceSection,
+      geometry,
+      schemes,
+      modelCard,
+      workspace,
+      ...supportingCards(compare),
+      ...valueCards,
+      notesCard,
     ]),
     footer,
   );
@@ -379,7 +399,7 @@ export function renderWorkbench(root: HTMLElement, fixture: ScreenFixture, reque
 }
 
 function deferredShell(id: string, title: string, message: string, statusKey: string): HTMLElement {
-  return h("section", { className: "panel", attrs: { id } }, [
+  return h("section", { className: "card card-span-3", attrs: { id } }, [
     h("h2", { text: title }),
     h("p", { className: "info", attrs: { role: "status", "data-shell": statusKey }, text: message }),
   ]);
@@ -391,24 +411,17 @@ function setShellStatus(section: HTMLElement, statusKey: string, message: string
 }
 
 function referenceLoaded(text: string): HTMLElement {
-  return h("section", { className: "panel", attrs: { id: "reference-eclipse" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "可选参考 / 非权威" }),
-        h("h2", { text: "地影参考" }),
-        h("p", { text: "这是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
-      ]),
-    ]),
+  return h("section", { className: "card card-span-3", attrs: { id: "reference-eclipse" } }, [
+    h("h2", { text: "地影参考" }),
     h("p", { className: "marks" }, [h("span", { className: "badge", text: "参考 / 非权威" })]),
     h("pre", { text }),
   ]);
 }
 
 function referenceFailed(message: string): HTMLElement {
-  return h("section", { className: "panel", attrs: { id: "reference-eclipse" } }, [
+  return h("section", { className: "card card-span-3", attrs: { id: "reference-eclipse" } }, [
     h("h2", { text: "地影参考" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-    h("p", { text: "浏览器不重算地影。权威地影时长仍是已发表的圆柱本影。" }),
   ]);
 }
 
@@ -422,16 +435,20 @@ function leadTrades(compare: ParsedCompare): HTMLElement {
 
 function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
   const row = findQuantity(compare, name);
-  return h("article", { className: "lead-card" }, [h("h2", { text: title }), ...leadLines(compare, row)]);
+  return h("article", { className: "card lead-card" }, [h("h2", { text: title }), ...leadLines(compare, row)]);
 }
 
 function leadEclipseCard(compare: ParsedCompare): HTMLElement {
   const row = findQuantity(compare, "eclipse_energy_margin_j");
-  return h("article", { className: "lead-card" }, [
+  return h("article", { className: "card lead-card", attrs: { id: "eclipse-energy" } }, [
     h("h2", { text: "地影能量" }),
     ...leadLines(compare, row),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "a")} ${verdictLabel(compare.eclipseVerdictA)}` }),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "b")} ${verdictLabel(compare.eclipseVerdictB)}` }),
+    h("details", { className: "card-fold", attrs: { "data-fold": "eclipse-energy" } }, [
+      h("summary", { text: "对照表" }),
+      eclipseEnergyTable(compare),
+    ]),
   ]);
 }
 
@@ -447,7 +464,16 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
         }),
       ]),
     );
-  return h("article", { className: "lead-card" }, [h("h2", { text: "温度包络" }), ...body]);
+  const children: Node[] = [h("h2", { text: "温度包络" }), ...body];
+  if (rows.length > 0) {
+    children.push(
+      h("details", { className: "card-fold", attrs: { "data-fold": "temperature" } }, [
+        h("summary", { text: "对照表" }),
+        temperatureEnvelopeTable(compare),
+      ]),
+    );
+  }
+  return h("article", { className: "card lead-card", attrs: { id: "temperature" } }, children);
 }
 
 function leadLines(compare: ParsedCompare, row: ReturnType<typeof findQuantity>): HTMLElement[] {
@@ -480,7 +506,7 @@ function schemeCard(
   const name = schemeName(scheme);
   const note = schemeNote(scheme);
   return h("article", { className: "scheme-card" }, [
-    h("h2", { text: title }),
+    h("h3", { text: title }),
     h("p", { className: "scheme-name", text: `${name} · ${id}` }),
     quantityLine("轨道高度", altitude, side, scientificStatus),
     quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
