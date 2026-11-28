@@ -260,40 +260,48 @@ export function renderWorkbench(
 
   const evidenceSection = h("section", { className: "card card-span-3", attrs: { id: "evidence" } }, [
     h("h2", { text: "证据" }),
-    h("div", { className: "sheet-scroll" }, [
-      h("table", {}, [
-        h("caption", { text: "数据项、来源、标记和科学状态。" }),
-        h("thead", {}, [
-          h("tr", {}, [
-            h("th", { text: "数据项", attrs: { scope: "col" } }),
-            h("th", { text: "来源", attrs: { scope: "col" } }),
-            h("th", { text: "标记", attrs: { scope: "col" } }),
-            h("th", { text: "科学状态", attrs: { scope: "col" } }),
-          ]),
-        ]),
-        h(
-          "tbody",
-          {},
-          evidence.map((row) =>
+    h("p", { className: "info", text: "全部已登记行在表里。科学状态在核对完成前是未验证。" }),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "证据表" }),
+      h("div", { className: "sheet-scroll" }, [
+        h("table", {}, [
+          h("caption", { text: "数据项、来源、标记和科学状态。" }),
+          h("thead", {}, [
             h("tr", {}, [
-              h("th", { text: row.item, attrs: { scope: "row" } }),
-              h("td", { text: row.source }),
-              h("td", { text: row.mark }),
-              h("td", { text: row.status }),
+              h("th", { text: "数据项", attrs: { scope: "col" } }),
+              h("th", { text: "来源", attrs: { scope: "col" } }),
+              h("th", { text: "标记", attrs: { scope: "col" } }),
+              h("th", { text: "科学状态", attrs: { scope: "col" } }),
             ]),
+          ]),
+          h(
+            "tbody",
+            {},
+            evidence.map((row) =>
+              h("tr", {}, [
+                h("th", { text: row.item, attrs: { scope: "row" } }),
+                h("td", { text: row.source }),
+                h("td", { text: row.mark }),
+                h("td", { text: row.status }),
+              ]),
+            ),
           ),
-        ),
+        ]),
       ]),
     ]),
   ]);
 
   const provenanceSection = h("section", { className: "card card-span-3", attrs: { id: "provenance" } }, [
     h("div", { className: "panel-title" }, [h("h2", { text: "来源" }), h("span", { className: "tag", text: "只读" })]),
-    h(
-      "div",
-      { className: "prov-list" },
-      provenance.map((item) => provenanceCard(item)),
-    ),
+    h("p", { className: "info", text: "全部已登记输入在列表里。不确定度没有字段，记为缺失。" }),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "已登记来源" }),
+      h(
+        "div",
+        { className: "prov-list" },
+        provenance.map((item) => provenanceCard(item)),
+      ),
+    ]),
     h("details", { className: "card-fold" }, [
       h("summary", { text: "方案 JSON 原文" }),
       h("pre", { text: fixture.scheme_a_text }),
@@ -472,10 +480,13 @@ function missionErrorCard(title: string, id: string, message: string): HTMLEleme
 function regionCard(doc: AccessDocument): HTMLElement {
   return h("article", { className: "card lead-card", attrs: { id: "access-region" } }, [
     h("h2", { text: "区域" }),
-    missionLine("访问", doc.access_id, false),
-    missionLine("假定目标", `${doc.target.source} · ${doc.target.marking}`, false),
+    h("div", { className: "scan-block" }, [
+      scanLine("访问", doc.access_id),
+      scanLine("假定目标", `${doc.target.source} · ${doc.target.marking}`),
+    ]),
     h("p", { className: "info", text: "夹具没有地名。" }),
-    missionLine("光照", doc.lighting.label, false),
+    h("p", { className: "mission-kicker", text: "光照" }),
+    h("p", { text: doc.lighting.label }),
     h("details", { className: "card-fold" }, [
       h("summary", { text: "适用域" }),
       h("p", { className: "info", text: doc.applicability }),
@@ -486,16 +497,29 @@ function regionCard(doc: AccessDocument): HTMLElement {
 function passCard(doc: AccessDocument): HTMLElement {
   const beats = doc.beats.length === 0
     ? [h("p", { text: "夹具没有节拍时间窗。" })]
-    : doc.beats.map((beat) => h("p", { className: "lead-line", text: beatWindow(beat) }));
+    : doc.beats.map((beat) => beatScan(beat));
   return h("article", { className: "card lead-card", attrs: { id: "access-pass" } }, [
     h("h2", { text: "过境" }),
+    h("div", { className: "scan-facts" }, [
+      scanFact("判定", doc.lighting.verdict, true),
+      scanFact("几何可达", publishedBool(doc.lighting.geometry_reachable), false),
+      scanFact("光照差", publishedBool(doc.lighting.lighting_poor), false),
+    ]),
+    h("p", { text: doc.lighting.label }),
     h("p", { className: "info", text: "已发表的一次访问，不是实时预报，也不是根据 TLE 或公开星历目录预测的下次过境。" }),
-    ...beats,
-    missionLine("光照", doc.lighting.label, false),
-    missionLine("verdict", doc.lighting.verdict, false),
-    missionLine("geometry_reachable", doc.lighting.geometry_reachable ? "true" : "false", false),
-    missionLine("lighting_poor", doc.lighting.lighting_poor ? "true" : "false", false),
+    h("div", { className: "scan-block" }, [
+      h("p", { className: "mission-kicker", text: "节拍" }),
+      ...beats,
+    ]),
     h("a", { text: "五拍播放", attrs: { href: "#access" } }),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan-block" }, [
+        scanLine("verdict", doc.lighting.verdict),
+        scanLine("geometry_reachable", publishedBool(doc.lighting.geometry_reachable)),
+        scanLine("lighting_poor", publishedBool(doc.lighting.lighting_poor)),
+      ]),
+    ]),
   ]);
 }
 
@@ -509,12 +533,17 @@ function busCard(doc: AccessDocument): HTMLElement {
   }
   return h("article", { className: "card lead-card", attrs: { id: "access-bus" } }, [
     h("h2", { text: "这趟母线" }),
-    missionLine("样本功率裕度", publishedWatt(summary.sample_power_margin_w), false),
-    missionLine("巡航姿态功率裕度", publishedWatt(summary.cruise_power_margin_w), false),
-    missionLine("功率裕度变化", publishedWatt(summary.power_margin_change_w), true),
-    missionLine("样本发电", publishedWatt(summary.sample_generation_w), false),
-    missionLine("巡航姿态发电", publishedWatt(summary.cruise_generation_w), false),
-    missionLine("发电变化", publishedWatt(summary.generation_change_w), false),
+    h("p", { className: "scan-headline" }, [
+      h("span", { className: "lead-side", text: "功率裕度变化" }),
+      h("strong", { className: "lead-figure", text: publishedWatt(summary.power_margin_change_w) }),
+    ]),
+    h("div", { className: "scan-block" }, [
+      scanLine("样本功率裕度", publishedWatt(summary.sample_power_margin_w)),
+      scanLine("巡航姿态功率裕度", publishedWatt(summary.cruise_power_margin_w)),
+      scanLine("样本发电", publishedWatt(summary.sample_generation_w)),
+      scanLine("巡航姿态发电", publishedWatt(summary.cruise_generation_w)),
+      scanLine("发电变化", publishedWatt(summary.generation_change_w)),
+    ]),
     h("p", {
       className: "info",
       text: "稳住中点相对巡航姿态。not_orbit_average_ledger：不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。",
@@ -522,15 +551,22 @@ function busCard(doc: AccessDocument): HTMLElement {
   ]);
 }
 
-function missionLine(label: string, value: string, primary: boolean): HTMLElement {
-  return h("p", { className: "lead-line" }, [
+function scanFact(label: string, value: string, wide: boolean): HTMLElement {
+  return h("p", { className: wide ? "scan-fact scan-fact-wide" : "scan-fact" }, [
     h("span", { className: "lead-side", text: label }),
-    h("strong", { className: primary ? "lead-figure" : undefined, text: value }),
+    h("strong", { text: value }),
   ]);
 }
 
-function beatWindow(beat: AccessBeat): string {
-  return `${beatShort(beat.id)} · ${publishedSeconds(beat.orbit_t0_s)}–${publishedSeconds(beat.orbit_t1_s)}`;
+function scanLine(label: string, value: string): HTMLElement {
+  return h("p", { className: "scan-line" }, [
+    h("span", { className: "lead-side", text: label }),
+    h("strong", { text: value }),
+  ]);
+}
+
+function beatScan(beat: AccessBeat): HTMLElement {
+  return scanLine(beatShort(beat.id), `${publishedSeconds(beat.orbit_t0_s)}–${publishedSeconds(beat.orbit_t1_s)}`);
 }
 
 function beatShort(id: string): string {
@@ -559,6 +595,10 @@ function publishedSeconds(value: number): string {
   return `${value.toFixed(6)} s`;
 }
 
+function publishedBool(value: boolean): string {
+  return value ? "true" : "false";
+}
+
 function leadTrades(compare: ParsedCompare): HTMLElement {
   return h("div", { className: "lead-trades", attrs: { id: "compare" } }, [
     leadQuantityCard("功率裕度", compare, "power_margin_w"),
@@ -569,14 +609,17 @@ function leadTrades(compare: ParsedCompare): HTMLElement {
 
 function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
   const row = findQuantity(compare, name);
-  return h("article", { className: "card lead-card" }, [h("h2", { text: title }), ...leadLines(compare, row)]);
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: title }),
+    h("div", { className: "scan-block" }, leadLines(compare, row)),
+  ]);
 }
 
 function leadEclipseCard(compare: ParsedCompare): HTMLElement {
   const row = findQuantity(compare, "eclipse_energy_margin_j");
   return h("article", { className: "card lead-card", attrs: { id: "eclipse-energy" } }, [
     h("h2", { text: "地影能量" }),
-    ...leadLines(compare, row),
+    h("div", { className: "scan-block" }, leadLines(compare, row)),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "a")} ${verdictLabel(compare.eclipseVerdictA)}` }),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "b")} ${verdictLabel(compare.eclipseVerdictB)}` }),
     h("details", { className: "card-fold", attrs: { "data-fold": "eclipse-energy" } }, [
@@ -591,14 +634,12 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
   const body = rows.length === 0
     ? [h("p", { text: "命令行没有温度包络。" })]
     : rows.map((row) =>
-      h("p", { className: "lead-line" }, [
-        h("span", { className: "lead-side", text: quantityLabel(row.name) }),
-        h("strong", {
-          text: `${displayCliNumber(row.schemeA.raw, row.schemeA.present)} / ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit}`,
-        }),
-      ]),
+      scanLine(
+        quantityLabel(row.name),
+        `${displayCliNumber(row.schemeA.raw, row.schemeA.present)} / ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit}`,
+      ),
     );
-  const children: Node[] = [h("h2", { text: "温度包络" }), ...body];
+  const children: Node[] = [h("h2", { text: "温度包络" }), h("div", { className: "scan-block" }, body)];
   if (rows.length > 0) {
     children.push(
       h("details", { className: "card-fold", attrs: { "data-fold": "temperature" } }, [
@@ -621,7 +662,7 @@ function leadLines(compare: ParsedCompare, row: ReturnType<typeof findQuantity>)
 }
 
 function leadLine(label: string, value: string, unit: string, primary: boolean): HTMLElement {
-  return h("p", { className: "lead-line" }, [
+  return h("p", { className: "scan-line" }, [
     h("span", { className: "lead-side", text: label }),
     h("strong", { className: primary ? "lead-figure" : undefined, text: `${value} ${unit}` }),
   ]);
