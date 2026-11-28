@@ -426,7 +426,7 @@ function referenceFailed(message: string): HTMLElement {
 }
 
 function leadTrades(compare: ParsedCompare): HTMLElement {
-  return h("div", { className: "lead-trades" }, [
+  return h("div", { className: "lead-trades", attrs: { id: "compare" } }, [
     leadQuantityCard("功率裕度", compare, "power_margin_w"),
     leadEclipseCard(compare),
     leadTemperatureCard(compare),
