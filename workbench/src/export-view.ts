@@ -58,6 +58,9 @@ export const COMPARE_EXPORT_FILE = "compare.txt";
 export const ACCESS_EXPORT_FILE = "imaging-access.json";
 export const REFERENCE_EXPORT_FILE = "reference-eclipse.txt";
 
+/** 第一行任务卡片和五拍播放都导出同一份已加载的成像 JSON。 */
+export const ACCESS_EXPORT_IDS = ["access", "access-region", "access-pass", "access-bus"] as const;
+
 /**
  * 页面已经读入的原文。缺的键表示这一视图没有载入，不能用别的内容填上。
  * 因素、工况、过境和地影参考可以晚于首屏才出现。
@@ -103,14 +106,14 @@ export function exportViewFromHash(hash: string): ExportView {
   if (factor !== undefined) return { kind: "factor", key: factor };
   const analysisCase = caseKeyFromHash(hash);
   if (analysisCase !== undefined) return { kind: "case", key: analysisCase };
-  const id = hash.startsWith("#") ? hash.slice(1) : hash;
-  if (id === "access") return { kind: "access" };
+  const id = hashId(hash);
+  if (isAccessExportId(id)) return { kind: "access" };
   if (id === "reference-eclipse") return { kind: "reference-eclipse" };
   return { kind: "compare" };
 }
 
-/** 侧栏里对应当前导出视图的链接。主对照用 #compare。 */
-export function currentNavHref(view: ExportView): string {
+/** 工作区里对应当前导出视图的链接。主对照用 #compare。任务卡片用各自的子锚点。 */
+export function currentNavHref(view: ExportView, hash = ""): string {
   switch (view.kind) {
     case "compare":
       return "#compare";
@@ -118,11 +121,22 @@ export function currentNavHref(view: ExportView): string {
       return `#${factorPanelId(view.key)}`;
     case "case":
       return `#${casePanelId(view.key)}`;
-    case "access":
+    case "access": {
+      const id = hashId(hash);
+      if (isAccessExportId(id)) return `#${id}`;
       return "#access";
+    }
     case "reference-eclipse":
       return "#reference-eclipse";
   }
+}
+
+function hashId(hash: string): string {
+  return hash.startsWith("#") ? hash.slice(1) : hash;
+}
+
+function isAccessExportId(id: string): boolean {
+  return (ACCESS_EXPORT_IDS as readonly string[]).includes(id);
 }
 
 export function exportControlText(view: ExportView): string {

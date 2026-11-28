@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildEvidence } from "./evidence.ts";
 import {
   ACCESS_EXPORT_FILE,
+  ACCESS_EXPORT_IDS,
   CASE_EXPORT_FILES,
   COMPARE_EXPORT_FILE,
   currentNavHref,
@@ -1064,9 +1065,11 @@ for (const [id, textKey, side] of [
   expect(published.equals(bytes), `public/fixtures/${id} 不是方案原文`);
 }
 const compareJsonBytes = statSync(join(fixtures, "compare.json")).size;
-const firstPaintBytes = ["compare.txt", "scheme-a.json", "scheme-b.json", "export-a.txt", "export-b.txt"].reduce((sum, name) => sum + statSync(join(fixtures, name)).size, 0);
+const firstPaintFiles = ["compare.txt", "scheme-a.json", "scheme-b.json", "export-a.txt", "export-b.txt", "imaging-access.json"];
+const firstPaintBytes = firstPaintFiles.reduce((sum, name) => sum + statSync(join(fixtures, name)).size, 0);
 expect(compareJsonBytes > 1_000_000, "compare.json 应仍是构建与测试用的大夹具");
-expect(firstPaintBytes < 200_000 && firstPaintBytes < compareJsonBytes, "首屏原文没有小于 compare.json");
+expect(firstPaintFiles.includes("imaging-access.json") && !firstPaintFiles.includes("compare.json") && !firstPaintFiles.includes("reference-eclipse.txt"), "首屏读取清单不对");
+expect(firstPaintBytes < 500_000 && firstPaintBytes < compareJsonBytes, "首屏原文没有小于 compare.json");
 
 const provenance = buildProvenance(fixture);
 expect(provenance.some((item) => item.label === "升交点地方时 LTAN" && item.valueText.includes("node_kind ltan") && item.source === "assumed"), "LTAN 追溯不是 ltan / assumed");
@@ -1236,6 +1239,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
 
   const accessView = exportViewFromHash("#access");
   expect(accessView.kind === "access", "成像过境锚点不对");
+  for (const id of ACCESS_EXPORT_IDS) {
+    expect(exportViewFromHash(`#${id}`).kind === "access", `${id} 没有导出成像过境原文`);
+    expect(currentNavHref({ kind: "access" }, `#${id}`) === `#${id}`, `${id} 的当前项没有跟着哈希`);
+  }
   const accessFile = exportFile({ kind: "access" }, loaded);
   const reserialized = JSON.stringify(JSON.parse(accessText));
   expect(accessText !== reserialized, "成像 JSON 夹具应保留原文空白，测试才能发现重新序列化");
@@ -1258,24 +1265,37 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
   const downloadSource = readFileSync(join(workbench, "src/download.ts"), "utf8");
   const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
   expect(renderSource.includes('id: "export-current"') && renderSource.includes("aria-current") && renderSource.includes("未验证"), "工作台没有导出按钮，或撤下了未验证标记");
   expect(!renderSource.includes("response.json") && !downloadSource.includes("JSON.parse") && downloadSource.includes("new Blob([body]"), "下载路径重写了夹具正文");
   expect(!downloadSource.includes("sat ") && !renderSource.includes("go run ./cmd/sat"), "导出路径调用了 sat");
-  expect(mainSource.includes("fixtures/imaging-access.json") && mainSource.includes("await response.text()") && !mainSource.includes("response.json("), "成像过境没有保留已加载的 JSON 原文");
+  expect(loadSource.includes("fixtures/imaging-access.json") && loadSource.includes("response.text()") && !loadSource.includes("response.json("), "成像过境没有保留已加载的 JSON 原文");
+  expect(loadSource.includes("ok: false"), "过境读失败时没有单独记下错误");
   expect(auditSource.includes('role: "tablist"') && auditSource.includes("aria-selected") && auditSource.includes("ArrowRight") && auditSource.includes("ArrowLeft") && auditSource.includes("ArrowDown") && auditSource.includes("Home") && auditSource.includes("End"), "单因素或工况不能只用键盘切换");
   expect(auditSource.includes('"aria-label": group.label') && auditSource.includes('"aria-label": "命名工况"'), "单因素组或工况没有可访问名称");
   expect(accessSource.includes("aria-pressed") && accessSource.includes('"aria-label": "成像过境播放"'), "成像过境播放控件没有按下状态或名称");
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
-  const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
   expect(!loadSource.includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
-  expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json"), "首屏没有读取主对照和方案原文");
+  expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json") && loadSource.includes("fixtures/imaging-access.json"), "首屏没有读取主对照、方案和成像过境原文");
   const renderCall = mainSource.indexOf("renderWorkbench(");
-  const accessCall = mainSource.indexOf("loadAccess(");
+  const loadCall = mainSource.indexOf("loadFirstScreen(");
+  const gltfCall = mainSource.indexOf("mountGltf(");
+  const accessMount = mainSource.indexOf("mountAccess(");
   const referenceCall = mainSource.indexOf("loadReferenceEclipse(");
-  expect(renderCall !== -1 && accessCall > renderCall && referenceCall > renderCall, "过境或地影参考在首次绘制之前读取");
+  expect(loadCall !== -1 && renderCall > loadCall, "绘制没有等首屏读取");
+  expect(gltfCall > renderCall && accessMount > renderCall, "三维在文字卡片绘制之前启动");
+  expect(referenceCall > renderCall, "地影参考在首次绘制之前读取");
+  expect(!mainSource.includes("loadAccess("), "成像 JSON 仍留到打开锚点才读");
   expect(cssSource.includes("button.ghost") && cssSource.includes("background: var(--bg)") && !cssSource.includes("background: #10171c"), "浅色视口或 ghost 按钮没有修好");
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
-  expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "首屏没有先展示三项对照");
+  expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
+  const paintStart = renderSource.indexOf('className: "bento"');
+  const paint = paintStart === -1 ? "" : renderSource.slice(paintStart, renderSource.indexOf("footer", paintStart));
+  expect(paint.includes("missionTrades") && paint.indexOf("missionTrades") < paint.indexOf("leadTrades"), "第一行不是区域成像任务卡片");
+  expect(renderSource.includes('text: "区域"') && renderSource.includes('text: "过境"') && renderSource.includes('text: "这趟母线"'), "第一行任务标题不在");
+  expect(renderSource.includes('id: "access-region"') && renderSource.includes('id: "access-pass"') && renderSource.includes('id: "access-bus"'), "任务卡片锚点不在");
+  expect(renderSource.includes("夹具没有地名") && renderSource.includes("不是实时预报") && renderSource.includes("not_orbit_average_ledger"), "任务卡片没有写明已发表访问和账本边界");
+  expect(accessSource.includes('id: "access"') && renderSource.includes('id: "compare"'), "#access 或 #compare 不在");
   expect(renderSource.includes('text: "只改一项"') && renderSource.includes('text: "来源"'), "中文名称没有改过来");
   expect(!renderSource.includes('text: "单因素夹具"') && !renderSource.includes('text: "追溯"') && !renderSource.includes('text: "地影焦耳"'), "旧区块标题还在");
 }
