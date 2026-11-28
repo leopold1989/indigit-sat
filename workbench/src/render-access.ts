@@ -33,14 +33,8 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
     }),
   );
   const summary = doc.summary;
-  const section = h("section", { className: "panel", attrs: { id: "access" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "工作台演示 / 一次成像访问" }),
-        h("h2", { text: "成像过境" }),
-        h("p", { text: "一次近地轨道成像访问。持续绕地只是过境前后的背景。本体姿态和相机万向架分开。浏览器只播放 Go 的采样，不另解轨道、姿态或成像几何。" }),
-      ]),
-    ]),
+  const section = h("section", { className: "card card-span-3", attrs: { id: "access" } }, [
+    h("h2", { text: "成像过境" }),
     h("p", { className: "info", text: `${doc.lighting.label}。足迹分辨率缺失，不是已验证的 GSD。` }),
     h("details", {}, [
       h("summary", { text: "字段" }),
@@ -54,7 +48,6 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       ]),
     ]),
     h("h3", { text: "稳住中点 · Go 摘要" }),
-    h("p", { className: "info", text: "这些是采样序列里稳住中点的已发表数字，不是轨道平均账本。播放时下面的读数改用当时的样本，仍不在浏览器里重算。" }),
     h("div", { className: "access-summary" }, [
       metric("离底角", `${fixed(summary.off_nadir_rad, 3)} rad`, "已发表"),
       metric("万向架沿迹 / 跨轨", `${fixed(summary.gimbal_along_rad, 3)} / ${fixed(summary.gimbal_cross_rad, 3)} rad`, "assumed 限度内"),
@@ -97,10 +90,9 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
 }
 
 export function renderAccessError(message: string): HTMLElement {
-  return h("section", { className: "panel", attrs: { id: "access" } }, [
+  return h("section", { className: "card card-span-3", attrs: { id: "access" } }, [
     h("h2", { text: "成像过境" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-    h("p", { text: "工作台不另解这次访问。" }),
   ]);
 }
 

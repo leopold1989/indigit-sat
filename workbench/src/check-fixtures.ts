@@ -1275,7 +1275,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderCall !== -1 && accessCall > renderCall && referenceCall > renderCall, "过境或地影参考在首次绘制之前读取");
   expect(cssSource.includes("button.ghost") && cssSource.includes("background: var(--bg)") && !cssSource.includes("background: #10171c"), "浅色视口或 ghost 按钮没有修好");
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
-  expect(renderSource.includes("lead-trades") && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "首屏没有先展示三项对照");
+  expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "首屏没有先展示三项对照");
   expect(renderSource.includes('text: "只改一项"') && renderSource.includes('text: "来源"'), "中文名称没有改过来");
   expect(!renderSource.includes('text: "单因素夹具"') && !renderSource.includes('text: "追溯"') && !renderSource.includes('text: "地影焦耳"'), "旧区块标题还在");
 }

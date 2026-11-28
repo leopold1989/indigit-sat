@@ -24,10 +24,6 @@ import {
 import type { CaseKey, FactorKey } from "./partition.ts";
 import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
 
-const WATT_INTRO = "这张表只收命令行 ledger 里单位为 W 的行。系统合计是命令行已经写出的格子。浏览器不把功率端口加总。光照、地影时长和温度包络不在这张表里。";
-const ECLIPSE_INTRO = "地影能量来自命令行 eclipse_energy 段，单位是焦耳（J）。契约名是 eclipse_joule。eclipse_verdict 是命令行已经写出的 carries 或 deficit。浏览器不把这些焦耳加进 power_margin_w，也不根据余量重判。";
-const TEMPERATURE_INTRO = "默认温度是两个稳态节点的包络，单位 K，来自命令行 ledger 的 thermal 行。顺序是本体节点低值、本体节点高值、帆板节点低值、帆板节点高值。所有者分别是 body_node 和 array_node。这两个节点不交换热量。可选本体到散热面导热为正时，同一段再显示散热节点低值和高值，所有者是 radiator_node；导热为 0 的对照没有这两行。符号是 not_in_power_total。缺温度保持缺失，不写成 0 K。浏览器不重算温度。";
-const UNCHANGED_INTRO = "这些名称来自命令行 unchanged_quantities。差值为 0，这里写成不变，不写成变化。方案 A 和方案 B 的格子仍是命令行原文。";
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
 const OTHER_INTRO = "命令行 value 段里除温度包络以外的行。温度在上面的分区。列入 unchanged_quantities 的差值写成不变。";
 const AUXILIARY_INTRO = "命令行 auxiliary 段。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。";
@@ -86,18 +82,18 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
   ]);
 }
 
-export function auditNodes(compare: ParsedCompare): HTMLElement[] {
+export function ledgerCard(compare: ParsedCompare): HTMLElement {
+  return wattPartition(compare, "h2", "ledger");
+}
+
+export function supportingCards(compare: ParsedCompare): HTMLElement[] {
   return [
-    wattPartition(compare, "h2", "ledger"),
-    eclipsePartition(compare, "h2", "eclipse-energy"),
-    temperaturePartition(compare, "h2", "temperature"),
     unchangedPartition(compare, "h2", "unchanged"),
-    h("div", { className: "sheet", attrs: { id: "domains" } }, [
+    h("section", { className: "card card-span-6", attrs: { id: "domains" } }, [
       h("h2", { text: "适用域" }),
-      h("p", { text: "每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
       domainTable(compare),
     ]),
-    h("div", { className: "sheet", attrs: { id: "refinement" } }, [
+    h("section", { className: "card card-span-6", attrs: { id: "refinement" } }, [
       h("h2", { text: "一轨采样与时间细化" }),
       h("p", {
         text: `共享采样时刻是 ${compare.sharedSampleTimes}。样本公式 ${compare.samplePsiFormula}。发表样本 ${compare.samplesPerOrbit}，细化样本 ${compare.refinementSamples}，标记 ${compare.refinementMarking}。`,
@@ -106,6 +102,16 @@ export function auditNodes(compare: ParsedCompare): HTMLElement[] {
       refinementTable(compare),
     ]),
   ];
+}
+
+export function eclipseEnergyTable(compare: ParsedCompare): HTMLElement {
+  return eclipseTable(compare);
+}
+
+export function temperatureEnvelopeTable(compare: ParsedCompare): HTMLElement {
+  const rows = temperatureLedgerRows(compare.ledger);
+  if (rows.length === 0) return h("p", { text: "命令行 ledger 没有温度包络。" });
+  return ledgerTable(compare, rows);
 }
 
 /** 把选中按钮所在分组留在粘性顶栏下面。不滚动面板本身，避免按钮被顶出视口。 */
@@ -218,20 +224,9 @@ export function caseSection(request: (key: CaseKey) => void): {
     if (first) first.tabIndex = 0;
   }
 
-  const section = h("section", { className: "panel", attrs: { id: "cases" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "命名工况" }),
-        h("h2", { text: "最热、最冷、整轨断电" }),
-        h("p", {
-          text: "三份工况只组合已经授权的因素，假定值写在命令行 case_factors 里。用这些按钮切换 apply-case 夹具。方案列里的初态是套用前的方案，工况是套用后的派生方案。这不是单因素结论，也不是同时改高度和 LTAN 的方案差值。",
-        }),
-      ]),
-    ]),
-    h("div", { className: "factor-group" }, [
-      h("p", { className: "factor-group-label", text: "工况" }),
-      tablist,
-    ]),
+  const section = h("section", { className: "card card-span-2", attrs: { id: "cases" } }, [
+    h("h2", { text: "工况" }),
+    tablist,
     ...panels,
   ]);
   return { section, fill, fail };
@@ -340,22 +335,8 @@ export function factorSection(request: (key: FactorKey) => void): {
     }
   }
 
-  const section = h("section", { className: "panel", attrs: { id: "factors" } }, [
-    h("div", { className: "heading" }, [
-      h("div", {}, [
-        h("small", { text: "SAT-REQ-005" }),
-        h("h2", { text: "单因素对照" }),
-        h("p", {
-          text: "三十份对照按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。一次显示一项。用本组按钮，或左侧「只改一项」，切换已经生成的 compare-factor 夹具。命名工况在上面一节，不占这三十个按钮。成像过境仍是 #access。",
-        }),
-        h("details", {}, [
-          h("summary", { text: "不在浏览器里重算" }),
-          h("p", {
-            text: "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。",
-          }),
-        ]),
-      ]),
-    ]),
+  const section = h("section", { className: "card card-span-4", attrs: { id: "factors" } }, [
+    h("h2", { text: "只改一项" }),
     h("div", { className: "factor-groups" }, groupNodes),
     ...panels,
   ]);
@@ -539,7 +520,7 @@ function factorPanel(title: string, fixture: FactorFixture): HTMLElement {
 
 function wattPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
   const rows = wattLedgerRows(compare.ledger);
-  const body: Node[] = [h("p", { text: WATT_INTRO })];
+  const body: Node[] = [];
   if (rows.length === 0) body.push(h("p", { text: "命令行 ledger 没有单位为 W 的行。" }));
   else body.push(ledgerTable(compare, rows));
   return partition(headingTag, "瓦特账本", id, body);
@@ -547,7 +528,6 @@ function wattPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: str
 
 function eclipsePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
   return partition(headingTag, "地影能量", id, [
-    h("p", { text: ECLIPSE_INTRO }),
     h("div", { className: "verdict-grid" }, [
       verdictCard(schemeSideLabel(compare.differenceClass, "a"), compare.eclipseVerdictA),
       verdictCard(schemeSideLabel(compare.differenceClass, "b"), compare.eclipseVerdictB),
@@ -558,7 +538,7 @@ function eclipsePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: 
 
 function temperaturePartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?: string): HTMLElement {
   const rows = temperatureLedgerRows(compare.ledger);
-  const body: Node[] = [h("p", { text: TEMPERATURE_INTRO })];
+  const body: Node[] = [];
   if (rows.length === 0) body.push(h("p", { text: "命令行 ledger 没有温度包络。" }));
   else body.push(ledgerTable(compare, rows));
   return partition(headingTag, "温度包络", id, body);
@@ -572,7 +552,6 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
   const sideA = schemeSideLabel(compare.differenceClass, "a");
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   return partition(headingTag, "不变的量", id, [
-    h("p", { text: UNCHANGED_INTRO }),
     h("div", { className: "sheet-scroll" }, [
       h("table", { className: "compact-table" }, [
         h("caption", { text: "unchanged_quantities。对照列写成不变。" }),
@@ -606,7 +585,9 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
 }
 
 function partition(headingTag: "h2" | "h4", title: string, id: string | undefined, body: Node[]): HTMLElement {
-  return h("div", { className: "sheet partition", attrs: id === undefined ? {} : { id } }, [h(headingTag, { text: title }), ...body]);
+  const heading = h(headingTag, { text: title });
+  if (id === undefined) return h("div", { className: "sheet partition" }, [heading, ...body]);
+  return h("section", { className: "card card-span-6", attrs: { id } }, [heading, ...body]);
 }
 
 function verdictCard(side: string, verdict: string): HTMLElement {
