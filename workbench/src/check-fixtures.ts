@@ -25,6 +25,7 @@ import {
   exportFile,
   exportViewFromHash,
   FACTOR_EXPORT_FILES,
+  CONDUCTANCE_NETWORK_EXPORT_FILE,
   LAUNCH_EXPORT_FILE,
   COVERAGE_EXPORT_FILE,
   loadedExportFromFixture,
@@ -1298,6 +1299,33 @@ expect(renderSource.includes("浏览器不求解覆盖") && renderSource.include
 expect(!loadFixtureSource.includes("coverage.txt"), "首屏读取了覆盖与重访");
 expect(mainSource.indexOf("fixtures/coverage.txt") > openDeferredAt, "覆盖与重访没有留到打开锚点再读");
 expect(FACTOR_VIEWS.length === 30, "覆盖与重访不能变成第三十一个因素");
+
+const networkText = readFileSync(join(fixtures, CONDUCTANCE_NETWORK_EXPORT_FILE), "utf8");
+expect(!firstPaintFiles.includes(CONDUCTANCE_NETWORK_EXPORT_FILE), "导热网络被算进了首屏");
+expect(networkText.startsWith("indigit-sat compare\n"), "导热网络原文不是 compare");
+for (const phrase of [
+  "difference_class: scheme",
+  "single_factor: none",
+  "assumptions.conductance_network.couplings[0].conductance_w_per_k",
+  "body_temperature_envelope_low_k\tK\tsimulated\t271.703093\t273.031096\t1.328003",
+  "array_temperature_envelope_high_k\tK\tsimulated\t304.286505\t302.679933\t-1.606571",
+  "radiator_temperature_envelope_low_k\tK\tsimulated\t239.817996\t242.243634\t2.425638",
+  "array_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
+  "eclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+  "不是第三十一个授权因素",
+  "simulated",
+  "unverified",
+]) {
+  expect(networkText.includes(phrase), `导热网络原文缺少 ${phrase}`);
+}
+expect(!networkText.includes("unchanged_quantities:"), "导热网络把差值为 0 的量改写成不变");
+expect(!loadFixtureSource.includes(CONDUCTANCE_NETWORK_EXPORT_FILE), "首屏读取了导热网络");
+expect(openDeferredAt !== -1 && mainSource.indexOf(`fixtures/${CONDUCTANCE_NETWORK_EXPORT_FILE}`) > openDeferredAt, "导热网络没有留到打开锚点再读");
+const networkCardStart = renderSource.indexOf("function networkLoaded");
+const networkCardEnd = renderSource.indexOf("function networkFailed");
+const networkCardBody = networkCardStart === -1 || networkCardEnd === -1 ? "" : renderSource.slice(networkCardStart, networkCardEnd);
+expect(networkCardBody.includes("differenceText(") && networkCardBody.includes("displayCliNumber(") && !networkCardBody.includes("parseFloat"), "导热网络卡片重算了对照");
+expect(FACTOR_VIEWS.length === 30, "导热网络不能变成第三十一个因素");
 checkExportPayload(fixture);
 checkEarthSchematic();
 
@@ -1461,6 +1489,15 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(exportFile({ kind: "coverage" }, { ...loaded, coverageText: undefined }) === undefined, "覆盖夹具缺失时仍导出了内容");
   expect(exportControlText({ kind: "coverage" }) === "导出覆盖与重访" && exportControlName({ kind: "coverage" }).includes("coverage"), "覆盖导出控件没有写明原文");
   expect(currentNavHref({ kind: "coverage" }) === "#coverage", "覆盖的当前项链接不对");
+  const networkDisk = readFileSync(join(fixtures, CONDUCTANCE_NETWORK_EXPORT_FILE));
+  const networkBody = networkDisk.toString("utf8");
+  expect(exportViewFromHash("#conductance-network").kind === "conductance-network", "导热网络锚点被当成了主对照");
+  const networkFile = exportFile({ kind: "conductance-network" }, { ...loaded, networkText: networkBody });
+  expect(networkFile?.filename === CONDUCTANCE_NETWORK_EXPORT_FILE && networkFile.body === networkBody, "导热网络导出与 compare-conductance-network.txt 不一致");
+  expect(networkFile !== undefined && Buffer.from(networkFile.body, "utf8").equals(networkDisk), "导热网络导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "conductance-network" }, { ...loaded, networkText: undefined }) === undefined, "导热网络缺失时仍导出了内容");
+  expect(exportControlText({ kind: "conductance-network" }) === "导出导热网络" && exportControlName({ kind: "conductance-network" }).includes("compare-conductance-network"), "导热网络导出控件没有写明原文");
+  expect(currentNavHref({ kind: "conductance-network" }) === "#conductance-network", "导热网络的当前项链接不对");
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
@@ -1515,7 +1552,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   );
   expect(treeViewFromHash("#launch") === "launch" && treeParent("launch") === "compare" && treeHash("launch") === "#launch", "#launch 没有进到方案对照下的发射约束");
   expect(treeViewFromHash("#coverage") === "coverage" && treeParent("coverage") === "imaging" && treeHash("coverage") === "#coverage", "#coverage 没有进到区域成像下的覆盖与重访");
-  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访"), "发射约束或覆盖被放进了四张根卡");
+  expect(treeViewFromHash("#conductance-network") === "conductance-network" && treeParent("conductance-network") === "compare" && treeHash("conductance-network") === "#conductance-network", "#conductance-network 没有进到方案对照下的导热网络");
+  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访") && !rootBlock.includes("导热网络"), "发射约束、覆盖或导热网络被放进了四张根卡");
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");

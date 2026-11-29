@@ -14,7 +14,8 @@ export type ExportView =
   | { kind: "access" }
   | { kind: "reference-eclipse" }
   | { kind: "launch" }
-  | { kind: "coverage" };
+  | { kind: "coverage" }
+  | { kind: "conductance-network" };
 
 /** 已发表夹具文件名。蓄电池和散热面积沿用现有文件名，不另起一份。 */
 export const FACTOR_EXPORT_FILES = {
@@ -61,6 +62,7 @@ export const ACCESS_EXPORT_FILE = "imaging-access.json";
 export const REFERENCE_EXPORT_FILE = "reference-eclipse.txt";
 export const LAUNCH_EXPORT_FILE = "launch-constraint.txt";
 export const COVERAGE_EXPORT_FILE = "coverage.txt";
+export const CONDUCTANCE_NETWORK_EXPORT_FILE = "compare-conductance-network.txt";
 
 /** 第一行任务卡片和五拍播放都导出同一份已加载的成像 JSON。 */
 export const ACCESS_EXPORT_IDS = ["access", "access-region", "access-pass", "access-bus"] as const;
@@ -77,6 +79,7 @@ export interface LoadedExportText {
   referenceText: string | undefined;
   launchText: string | undefined;
   coverageText: string | undefined;
+  networkText: string | undefined;
 }
 
 export interface ExportFile {
@@ -91,6 +94,7 @@ export function loadedExportFromFixture(
   referenceText: string | undefined,
   launchText: string | undefined = undefined,
   coverageText: string | undefined = undefined,
+  networkText: string | undefined = undefined,
 ): LoadedExportText {
   const factors = {} as Record<FactorKey, string>;
   for (const view of FACTOR_VIEWS) {
@@ -108,6 +112,7 @@ export function loadedExportFromFixture(
     referenceText,
     launchText,
     coverageText,
+    networkText,
   };
 }
 
@@ -121,6 +126,7 @@ export function exportViewFromHash(hash: string): ExportView {
   if (id === "reference-eclipse") return { kind: "reference-eclipse" };
   if (id === "launch") return { kind: "launch" };
   if (id === "coverage") return { kind: "coverage" };
+  if (id === "conductance-network") return { kind: "conductance-network" };
   return { kind: "compare" };
 }
 
@@ -144,6 +150,8 @@ export function currentNavHref(view: ExportView, hash = ""): string {
       return "#launch";
     case "coverage":
       return "#coverage";
+    case "conductance-network":
+      return "#conductance-network";
   }
 }
 
@@ -171,6 +179,8 @@ export function exportControlText(view: ExportView): string {
       return "导出发射约束";
     case "coverage":
       return "导出覆盖与重访";
+    case "conductance-network":
+      return "导出导热网络";
   }
 }
 
@@ -191,6 +201,8 @@ export function exportControlName(view: ExportView): string {
       return "导出发射约束，已发表的 launch-constraint 原文";
     case "coverage":
       return "导出覆盖与重访，已发表的 coverage 原文";
+    case "conductance-network":
+      return "导出导热网络，已发表的 compare-conductance-network 原文";
   }
 }
 
@@ -215,6 +227,8 @@ export function exportFile(view: ExportView, loaded: LoadedExportText): ExportFi
       return textFile(LAUNCH_EXPORT_FILE, loaded.launchText);
     case "coverage":
       return textFile(COVERAGE_EXPORT_FILE, loaded.coverageText);
+    case "conductance-network":
+      return textFile(CONDUCTANCE_NETWORK_EXPORT_FILE, loaded.networkText);
   }
 }
 

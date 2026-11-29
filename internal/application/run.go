@@ -124,8 +124,10 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	conductance := s.Assumptions.BodyRadiatorConductanceWPerK
-	arrayBody := s.Assumptions.ArrayBodyConductanceWPerK
+	arrayBody, conductance, arrayRadiator, err := core.EffectiveConductances(s.Assumptions)
+	if err != nil {
+		return Result{}, err
+	}
 	baseHeat := thermal.Request{
 		Surfaces:          surfaces,
 		Estimate:          est,
@@ -151,6 +153,25 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
+	} else if arrayRadiator > 0 {
+		// 一次电修正：所读温度是该样本上网络求解后的帆板节点。
+		// 修正后的效率仍不写回直射残差，也不再解一次温度。
+		baseTemps, err := thermal.NetworkArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance, arrayRadiator)
+		if err != nil {
+			return Result{}, err
+		}
+		generated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, baseGrid.Count, pointing, arrayNodeSamples(baseTemps))
+		if err != nil {
+			return Result{}, err
+		}
+		fineTemps, err := thermal.NetworkArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance, arrayRadiator)
+		if err != nil {
+			return Result{}, err
+		}
+		fineGenerated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, fineN, pointing, arrayNodeSamples(fineTemps))
+		if err != nil {
+			return Result{}, err
+		}
 	} else {
 		// 一次电修正：温度来自常效率残差，不把修正后的效率写回热账，也不再解温度。
 		// 帆板到本体导热为 0 时，所读温度仍是孤立帆板节点。
@@ -172,13 +193,26 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 			return Result{}, err
 		}
 	}
-	nodes, err := heat.Steady(baseHeat)
-	if err != nil {
-		return Result{}, err
-	}
-	fineNodes, err := heat.Steady(fineHeat)
-	if err != nil {
-		return Result{}, err
+	var nodes thermal.Nodes
+	var fineNodes thermal.Nodes
+	if arrayRadiator > 0 {
+		nodes, err = thermal.SteadyNetwork(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance, arrayRadiator)
+		if err != nil {
+			return Result{}, err
+		}
+		fineNodes, err = thermal.SteadyNetwork(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance, arrayRadiator)
+		if err != nil {
+			return Result{}, err
+		}
+	} else {
+		nodes, err = heat.Steady(baseHeat)
+		if err != nil {
+			return Result{}, err
+		}
+		fineNodes, err = heat.Steady(fineHeat)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	baseEclipse, err := environment.SampledEclipseFraction(est.EclipseHalfAngleRad, baseGrid.Count)
 	if err != nil {
@@ -288,7 +322,9 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if !nodes.Body.LowPresent || !nodes.Body.HighPresent || !nodes.Array.LowPresent || !nodes.Array.HighPresent || (nodes.RadiatorNode && (!nodes.Radiator.LowPresent || !nodes.Radiator.HighPresent)) {
 		notes = append(notes, "温度包络有缺失。没有把缺值写成 0 K。")
 	}
-	if arrayBody > 0 && nodes.RadiatorNode {
+	if arrayRadiator > 0 {
+		notes = append(notes, "已发表线性导热网络。节点只是帆板、本体和散热面。每条导体是 Q = G (T_i - T_j)，单位 W，G 的单位是 W/K。没有视角系数，也没有辐射导体。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
+	} else if arrayBody > 0 && nodes.RadiatorNode {
 		notes = append(notes, "三个稳态节点：帆板、本体、散热面。帆板到本体是 Q = G (T_array - T_body)，本体到散热面是 Q = G (T_body - T_radiator)。没有视角系数，也没有辐射导体。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")
 	} else if arrayBody > 0 {
 		notes = append(notes, "帆板节点与本体节点按 Q = G (T_array - T_body) 耦合。散热面仍留在本体节点。没有视角系数，也没有辐射导体。输出标记 simulated，科学状态 unverified。缺温度不写成 0 K。")

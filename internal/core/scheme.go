@@ -39,6 +39,12 @@ const (
 	// ArrayBodyConductanceMaxWPerK 是可选帆板到本体导热的假定上界，单位 W/K。
 	// 0 表示帆板节点仍不与本体交换热量。20 只用来挡住更大的误输入，不是铰链测量，也不是已接受的科学输入。
 	ArrayBodyConductanceMaxWPerK = 20
+	// ConductanceNetworkMaxWPerK 是已发表线性导热网络里一条导体的假定上界，单位 W/K。
+	// 与两条单项导热共用 20 这一挡住误输入的圆整上界，不是材料极限，也不是已接受的科学输入。
+	ConductanceNetworkMaxWPerK = 20
+	NodeArray                  = "array"
+	NodeBody                   = "body"
+	NodeRadiator               = "radiator"
 )
 
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
@@ -149,10 +155,29 @@ type Assumptions struct {
 	// 0 或 JSON 缺省表示帆板节点仍不与本体交换热量，不进入冻结身份。
 	// 正数按 Q = G (T_array - T_body) 耦合。这不是测量，也不是视角系数，也不是辐射导体。
 	ArrayBodyConductanceWPerK float64 `json:"array_body_conductance_w_per_k,omitempty"`
+	// ConductanceNetwork 是已发表的线性导热网络。nil 或全部导体为 0 时不进入冻结身份。
+	// 节点只允许本体、帆板，以及方案里已经有散热面时的散热面。它不是第三十一个授权因素。
+	ConductanceNetwork *ConductanceNetwork `json:"conductance_network,omitempty"`
 	// RecordedBusLoadW 不是方案输入。方案 JSON 若仍写 bus_load_w，只把它留在这里，
 	// 供运行时核对与合成结果是否一致。json:"-" 使它不进入冻结身份，也不参与单因素分类。
 	RecordedBusLoadW *Quantity `json:"-"`
 	Battery          Battery   `json:"battery"`
+}
+
+// ConductanceNetwork 是本体、帆板和散热面之间已经发表的线性导体。
+// 缺省、空列表或每条导体都是 0 时，与没有这一对象相同。
+// 这不是任意 N 节点网络，也不是视角系数，也不是辐射导体。
+type ConductanceNetwork struct {
+	Note      string                `json:"note"`
+	Couplings []ConductanceCoupling `json:"couplings,omitempty"`
+}
+
+// ConductanceCoupling 是两个已授权节点之间的一条线性导热。
+// 单位 W/K，来源 assumed。方向不区分 from 与 to。
+type ConductanceCoupling struct {
+	From             string  `json:"from"`
+	To               string  `json:"to"`
+	ConductanceWPerK float64 `json:"conductance_w_per_k"`
 }
 
 // SunlitLoad 是日照区间负载。单位 W。

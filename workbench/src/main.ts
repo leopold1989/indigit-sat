@@ -22,6 +22,7 @@ const factorJobs = new Map<FactorKey, Promise<string>>();
 const caseJobs = new Map<CaseKey, Promise<string>>();
 let referenceJob: Promise<void> | undefined;
 let launchJob: Promise<void> | undefined;
+let networkJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -72,6 +73,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "reference-eclipse") void loadReferenceInto(view);
   if (id === "launch") void loadLaunchInto(view);
   if (id === "coverage") void loadCoverageInto(view);
+  if (id === "conductance-network") void loadNetworkInto(view);
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
@@ -179,6 +181,25 @@ async function loadCoverageInto(view: WorkbenchView): Promise<void> {
       view.syncExport();
     });
   return coverageJob;
+}
+
+async function loadNetworkInto(view: WorkbenchView): Promise<void> {
+  if (view.loaded.networkText !== undefined) return;
+  if (networkJob !== undefined) return networkJob;
+  view.armNetwork();
+  networkJob = fetchFixtureText("fixtures/compare-conductance-network.txt")
+    .then((text) => {
+      view.loaded.networkText = text;
+      view.fillNetwork(text);
+      view.syncExport();
+    })
+    .catch((error: unknown) => {
+      networkJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取导热网络对照";
+      view.failNetwork(message);
+      view.syncExport();
+    });
+  return networkJob;
 }
 
 async function loadReferenceEclipse(): Promise<{ text: string }> {

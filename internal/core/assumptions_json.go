@@ -7,6 +7,21 @@ import (
 	"io"
 )
 
+// MarshalJSON 让全零导热网络与缺省字段使用同一份冻结身份。
+// 编码不转义 HTML，与 Canonical 的编码器一致。
+func (a Assumptions) MarshalJSON() ([]byte, error) {
+	clone := a
+	clone.ConductanceNetwork = compactConductanceNetwork(clone.ConductanceNetwork)
+	type assumptions Assumptions
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(assumptions(clone)); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
 // UnmarshalJSON 接受可选的 assumptions.bus_load_w。
 // 该字段不是冻结输入。有它时只作为合成结果的一致性记录，运行时再核对数值。
 // 其余未知字段仍然拒绝。
@@ -33,6 +48,7 @@ func (a *Assumptions) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("assumptions 含有多余内容")
 	}
 	*a = Assumptions(decoded)
+	a.ConductanceNetwork = compactConductanceNetwork(a.ConductanceNetwork)
 	if !present {
 		return nil
 	}
