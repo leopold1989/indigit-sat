@@ -1714,6 +1714,68 @@ func TestLaunchConstraintCLI(t *testing.T) {
 	}
 }
 
+func TestCoverageCLI(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"coverage",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--access", "../../configs/access/imaging-access-a.json",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"indigit-sat coverage\n",
+		"same_target: true",
+		"revisit_interval_s: missing",
+		"energy_ledger: not_entered",
+		"authorized_factors: not_added",
+		"scheme_id: scheme-a",
+		"scheme_id: scheme-b",
+		"lighting_verdict: target_eclipse",
+		"coverage: covered",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("覆盖报告缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "power_margin") {
+		t.Fatal("覆盖报告进入了功率账")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"coverage",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("只有一份访问应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	out := filepath.Join(t.TempDir(), "should-not-exist.txt")
+	code = Execute([]string{
+		"coverage",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--access", "../../configs/access/imaging-access-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("方案与访问不一致时应拒绝，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后留下了输出文件")
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))

@@ -37,7 +37,7 @@ flowchart TD
 | 内核身份 | internal/kernel/ | 光照、热包络和功率账本的标识与角色。Go interface 写在 environment、thermal、ledger。不放置求解，不加载进程外模块 |
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较。发表光照、热包络和功率账本时只调用三份第一方端口 |
 | 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
-| CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心。`access` 发表一次成像访问的采样序列，不改轨道平均账本。`reference-eclipse` 只读取已记录的一份 Orekit 圆锥本影夹具，并排打印已发表圆柱本影时长。它不改环境模型，也不是插件宿主，也不实现光照端口。`launch-constraint` 只打印方案里已经写下的质量、包络和入轨假定，以及相对方案轨道的一致性结论。它不改高度或 LTAN，不进入能量账，也不是授权因素 |
+| CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心。`access` 发表一次成像访问的采样序列，不改轨道平均账本。`reference-eclipse` 只读取已记录的一份 Orekit 圆锥本影夹具，并排打印已发表圆柱本影时长。它不改环境模型，也不是插件宿主，也不实现光照端口。`launch-constraint` 只打印方案里已经写下的质量、包络和入轨假定，以及相对方案轨道的一致性结论。它不改高度或 LTAN，不进入能量账，也不是授权因素。`coverage` 只抄同一假定区域上已经发表的成像访问，写出几何覆盖。重访间隔没有发表时保持缺失。它不改高度或 LTAN，不进入能量账，也不是授权因素 |
 | 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片呈现 Go 命令行的方案对照、glTF，以及一次成像访问的采样播放。播放中的插值只用于显示。地影参考区只显示该命令的原文，不重算地影。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
 | 测试 | 各 Go 包内 `*_test.go`；跨包复算夹具可放 tests/ | 解析基准、模型契约、步长细化、失败原子性、数据来源、独立对照 |
 | 资料 | data/, docs/references/, docs/evidence/ | 按许可、来源和 SHA 归档；大型文件外置 |
