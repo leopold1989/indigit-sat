@@ -1381,6 +1381,13 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(treeViewFromHash("#access") === "playback" && treeParent("playback") === "imaging", "#access 没有进到过境的五拍");
   expect(treeViewFromHash("#access-region") === "imaging" && treeViewFromHash("#access-pass") === "imaging" && treeViewFromHash("#access-bus") === "imaging", "区域、过境或这趟母线没有展到区域成像");
   expect(treeViewFromHash("#provenance") === "basis" && treeViewFromHash("#evidence") === "basis", "来源或证据没有展到依据");
+  expect(
+    renderSource.includes('"data-fold": "evidence"') &&
+      renderSource.includes('"data-fold": "provenance"') &&
+      renderSource.includes('id !== "evidence"') &&
+      renderSource.includes('id !== "provenance"'),
+    "#evidence 或 #provenance 没有自动展开对应折页",
+  );
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");
@@ -1412,6 +1419,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const leadRule = leadRuleStart === -1 || leadRuleEnd === -1 ? "" : cssSource.slice(leadRuleStart, leadRuleEnd);
   expect(leadRule.includes("align-items: start") && !leadRule.includes("stretch"), "方案对照仍被拉成等高空档");
   expect(accessSource.includes('id: "access"') && renderSource.includes('id: "compare"'), "#access 或 #compare 不在");
+  expect(
+    accessSource.includes("仅在「放大」拍显示示意地面格网") &&
+      accessSource.includes("simulated") &&
+      accessSource.includes("不是谷歌地球") &&
+      accessSource.includes("不是地固坐标") &&
+      accessSource.includes("没有历元") &&
+      accessSource.includes("不标地名") &&
+      accessSource.includes("不是温度"),
+    "过境说明没有与视口一致，或丢掉了诚实说明",
+  );
   expect(renderSource.includes('text: "只改一项"') && renderSource.includes('text: "来源"'), "中文名称没有改过来");
   expect(!renderSource.includes('text: "单因素夹具"') && !renderSource.includes('text: "追溯"') && !renderSource.includes('text: "地影焦耳"'), "旧区块标题还在");
 }
