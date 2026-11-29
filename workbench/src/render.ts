@@ -221,7 +221,7 @@ export function renderWorkbench(
 
   const openFold = (hash: string): void => {
     const id = hash.startsWith("#") ? hash.slice(1) : "";
-    if (id !== "temperature" && id !== "eclipse-energy") return;
+    if (id !== "temperature" && id !== "eclipse-energy" && id !== "evidence" && id !== "provenance") return;
     const fold = document.querySelector(`details[data-fold="${id}"]`);
     if (fold instanceof HTMLDetailsElement) fold.open = true;
   };
@@ -263,7 +263,7 @@ export function renderWorkbench(
   const evidenceSection = h("section", { className: "card card-span-3", attrs: { id: "evidence" } }, [
     h("h2", { text: "证据" }),
     h("p", { className: "info", text: "全部已登记行在表里。科学状态在核对完成前是未验证。" }),
-    h("details", { className: "card-fold" }, [
+    h("details", { className: "card-fold", attrs: { "data-fold": "evidence" } }, [
       h("summary", { text: "证据表" }),
       h("div", { className: "sheet-scroll" }, [
         h("table", {}, [
@@ -296,7 +296,7 @@ export function renderWorkbench(
   const provenanceSection = h("section", { className: "card card-span-3", attrs: { id: "provenance" } }, [
     h("div", { className: "panel-title" }, [h("h2", { text: "来源" }), h("span", { className: "tag", text: "只读" })]),
     h("p", { className: "info", text: "全部已登记输入在列表里。不确定度没有字段，记为缺失。" }),
-    h("details", { className: "card-fold" }, [
+    h("details", { className: "card-fold", attrs: { "data-fold": "provenance" } }, [
       h("summary", { text: "已登记来源" }),
       h(
         "div",
