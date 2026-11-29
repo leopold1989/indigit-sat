@@ -149,6 +149,24 @@ export function buildEvidence(fixture: ScreenFixture): EvidenceRow[] {
       status,
     },
     {
+      item: "同一假定区域的成像访问",
+      source: "configs/access 里已经写下的访问。沿轨角和跨轨角相同。不是地名，也没有历元。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "同一假定区域的几何覆盖结论",
+      source: "sat coverage 写出的原文。工作台不重算覆盖，也不重算重访。",
+      mark: "simulated",
+      status,
+    },
+    {
+      item: "重访间隔",
+      source: "已发表的成像访问没有重访间隔。不从轨道周期或星历目录推导。",
+      mark: "缺失",
+      status,
+    },
+    {
       item: "电源台架与热物性实测",
       source: "数据合同当前没有这些输入。",
       mark: "缺失",

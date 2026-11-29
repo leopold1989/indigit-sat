@@ -13,6 +13,7 @@ import {
 } from "./earth-schematic.ts";
 import { treeHash, treeParent, treeViewFromHash } from "./tree.ts";
 import { consistencyLabel, parseLaunchReports } from "./parse-launch.ts";
+import { coverageLabel, parseCoverageReport } from "./parse-coverage.ts";
 import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
@@ -25,6 +26,7 @@ import {
   exportViewFromHash,
   FACTOR_EXPORT_FILES,
   LAUNCH_EXPORT_FILE,
+  COVERAGE_EXPORT_FILE,
   loadedExportFromFixture,
   REFERENCE_EXPORT_FILE,
 } from "./export-view.ts";
@@ -1147,6 +1149,9 @@ expect(evidence.every((row) => row.mark === "公开登记" || row.mark === "assu
 expect(evidence.some((row) => row.item.startsWith("质量") && row.mark === "缺失"), "质量、质心、惯量不再标成缺失");
 expect(evidence.some((row) => row.item === "发射约束的质量、包络与入轨假定" && row.mark === "assumed"), "发射约束没有标成 assumed");
 expect(evidence.some((row) => row.item === "发射约束与方案轨道的一致性结论" && row.mark === "simulated"), "一致性结论没有标成 simulated");
+expect(evidence.some((row) => row.item === "同一假定区域的成像访问" && row.mark === "assumed"), "覆盖用的访问没有标成 assumed");
+expect(evidence.some((row) => row.item === "同一假定区域的几何覆盖结论" && row.mark === "simulated"), "覆盖结论没有标成 simulated");
+expect(evidence.some((row) => row.item === "重访间隔" && row.mark === "缺失"), "重访间隔没有保持缺失");
 
 for (const [file, side] of [
   ["scheme-a.gltf", fixture.compare.schemeA],
@@ -1243,6 +1248,56 @@ expect(!loadFixtureSource.includes("launch-constraint.txt"), "首屏读取了发
 const openDeferredAt = mainSource.indexOf("function openDeferred");
 expect(openDeferredAt !== -1 && mainSource.indexOf("fixtures/launch-constraint.txt") > openDeferredAt, "发射约束没有留到打开锚点再读");
 expect(FACTOR_VIEWS.length === 30, "发射约束不能变成第三十一个因素");
+const coverageText = readFileSync(join(fixtures, "coverage.txt"), "utf8");
+expect(!firstPaintFiles.includes("coverage.txt"), "覆盖与重访被算进了首屏");
+expect(coverageText.split("indigit-sat coverage-scheme").length === 3, "覆盖报告应有两份方案");
+for (const phrase of [
+  "role: regional_coverage",
+  "scientific_status: unverified",
+  "output_marking: simulated",
+  "target_region: assumed",
+  "place_name: missing",
+  "epoch: missing",
+  "same_target: true",
+  "published_access_count: 2",
+  "coverage_count: 2",
+  "revisit_interval_s: missing",
+  "revisit_interval_source: missing",
+  "energy_ledger: not_entered",
+  "authorized_factors: not_added",
+  "orbit_inputs: not_rewritten",
+  "scheme_id: scheme-a",
+  "altitude_m: 500000.000000",
+  "ltan_h: 6.000000",
+  "scheme_id: scheme-b",
+  "altitude_m: 600000.000000",
+  "ltan_h: 10.500000",
+  "lighting_verdict: target_eclipse",
+  "sun_elevation_rad: -0.279079",
+  "sun_elevation_rad: -0.090086",
+  "coverage: covered",
+  "access_source: assumed",
+]) {
+  expect(coverageText.includes(phrase), `覆盖报告原文缺少 ${phrase}`);
+}
+expect(!coverageText.includes("power_margin") && !coverageText.includes("period_s"), "覆盖报告写进了功率或轨道周期");
+const coverageReport = parseCoverageReport(coverageText);
+expect(coverageReport.coverageCount === "2" && coverageReport.revisitIntervalS === "missing" && coverageReport.schemes.length === 2, "覆盖报告没有按原文读出");
+expect(coverageReport.schemes[0]?.schemeId === "scheme-a" && coverageReport.schemes[0].coverage === "covered" && coverageReport.schemes[0].lightingVerdict === "target_eclipse", "方案 A 的覆盖结论没有按原文读出");
+expect(coverageReport.schemes[1]?.schemeId === "scheme-b" && coverageReport.schemes[1].sunElevationRad === "-0.279079", "方案 B 的太阳高度没有按原文读出");
+const swappedCoverage = coverageText.replace("coverage_count: 2", "coverage_count: 1");
+expect(parseCoverageReport(swappedCoverage).coverageCount === "1", "解析器改写了已发表的覆盖份数");
+expect(coverageLabel("not_covered") === "几何未覆盖 · not_covered" && coverageLabel("") === "缺失", "覆盖标题没有跟着已发表的词");
+const coverageParser = readFileSync(join(workbench, "src/parse-coverage.ts"), "utf8");
+expect(!coverageParser.includes("Number(") && !coverageParser.includes("parseFloat"), "浏览器把覆盖报告再解析成了浮点数");
+const summaryStart = renderSource.indexOf("function coverageSummary");
+const summaryEnd = renderSource.indexOf("function coverageSchemeCard");
+const summaryBody = summaryStart === -1 || summaryEnd === -1 ? "" : renderSource.slice(summaryStart, summaryEnd);
+expect(summaryBody.includes("report.coverageCount") && summaryBody.includes("publishedInterval(report.revisitIntervalS") && !summaryBody.includes("schemes.length"), "覆盖卡片用方案份数重算了覆盖或重访");
+expect(renderSource.includes("浏览器不求解覆盖") && renderSource.includes("不重算重访"), "工作台没有写明浏览器不求解覆盖");
+expect(!loadFixtureSource.includes("coverage.txt"), "首屏读取了覆盖与重访");
+expect(mainSource.indexOf("fixtures/coverage.txt") > openDeferredAt, "覆盖与重访没有留到打开锚点再读");
+expect(FACTOR_VIEWS.length === 30, "覆盖与重访不能变成第三十一个因素");
 checkExportPayload(fixture);
 checkEarthSchematic();
 
@@ -1396,6 +1451,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(exportFile({ kind: "launch" }, { ...loaded, launchText: undefined }) === undefined, "发射约束缺失时仍导出了内容");
   expect(exportControlText({ kind: "launch" }) === "导出发射约束" && exportControlName({ kind: "launch" }).includes("launch-constraint"), "发射约束导出控件没有写明原文");
   expect(currentNavHref({ kind: "launch" }) === "#launch", "发射约束的当前项链接不对");
+  const coverageDisk = readFileSync(join(fixtures, COVERAGE_EXPORT_FILE));
+  const coverageBody = coverageDisk.toString("utf8");
+  expect(exportViewFromHash("#coverage").kind === "coverage", "覆盖锚点被当成了主对照或成像过境");
+  expect(exportViewFromHash("#access").kind === "access" && exportViewFromHash("#access-region").kind === "access" && exportViewFromHash("#compare").kind === "compare", "已有导出锚点被改成了覆盖");
+  const coverageFile = exportFile({ kind: "coverage" }, { ...loaded, coverageText: coverageBody });
+  expect(coverageFile?.filename === COVERAGE_EXPORT_FILE && coverageFile.body === coverageBody, "覆盖导出与 coverage.txt 不一致");
+  expect(coverageFile !== undefined && Buffer.from(coverageFile.body, "utf8").equals(coverageDisk), "覆盖导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "coverage" }, { ...loaded, coverageText: undefined }) === undefined, "覆盖夹具缺失时仍导出了内容");
+  expect(exportControlText({ kind: "coverage" }) === "导出覆盖与重访" && exportControlName({ kind: "coverage" }).includes("coverage"), "覆盖导出控件没有写明原文");
+  expect(currentNavHref({ kind: "coverage" }) === "#coverage", "覆盖的当前项链接不对");
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
@@ -1449,7 +1514,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
     "#evidence 或 #provenance 没有自动展开对应折页",
   );
   expect(treeViewFromHash("#launch") === "launch" && treeParent("launch") === "compare" && treeHash("launch") === "#launch", "#launch 没有进到方案对照下的发射约束");
-  expect(!rootBlock.includes("发射约束"), "发射约束被放进了四张根卡");
+  expect(treeViewFromHash("#coverage") === "coverage" && treeParent("coverage") === "imaging" && treeHash("coverage") === "#coverage", "#coverage 没有进到区域成像下的覆盖与重访");
+  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访"), "发射约束或覆盖被放进了四张根卡");
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");

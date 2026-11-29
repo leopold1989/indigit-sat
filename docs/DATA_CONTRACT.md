@@ -532,6 +532,10 @@
 
 本切片没有登记到可引用的运载包络，示例保持 `assumed`：质量 8 kg，包络 0.3 m、0.2 m、0.4 m。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。质量、质心和惯量仍不在这里冻结。
 
+### 同一假定区域的覆盖与重访
+
+议题 [#107](https://github.com/leopold1989/indigit-sat/issues/107)。`sat coverage` 读取至少两份已经写下的成像访问。第 n 个方案配第 n 份访问。沿轨角 `target_orbit_angle_rad` 与跨轨角 `target_cross_track_rad` 必须相同，单位 rad，来源 assumed。这是同一个假定区域，在各自的轨道几何帧里。不是地名，也没有历元。报告只抄已经发表序列里的 `geometry_reachable`、光照判定和目标太阳高度。太阳高度单位 rad，标记 simulated。`coverage` 在几何可达时是 `covered`，否则是 `not_covered`。`coverage_count` 是 `covered` 的份数。访问夹具没有重访间隔，所以 `revisit_interval_s` 是 missing，单位 s，来源 missing。不从 `orbit.period_s`、TLE 或公开星历目录推导。方案轨道的高度和升交点地方时 LTAN 只按方案输入打出，单位仍是 m 和 h，`node_kind` 仍是 `ltan`。报告写明 `orbit_inputs: not_rewritten`、`energy_ledger: not_entered`、`authorized_factors: not_added`、`place_name: missing`、`epoch: missing`。这些字段不进入能量/功率账本，也不是 SAT-REQ-005 的授权因素。示例两份都是 `covered`，判定都是 `target_eclipse`。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
+
 ### 本切片不冻结的内容
 
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。
@@ -541,3 +545,4 @@
 - 把已登记 SPICE 文本里的 km 或 km³/s² 换进方案。那些文件仍不进入冻结数值。
 - 假设常数的具体数字。它们继续按方案里的 `source` 记录；示例保持 `assumed`。
 - 火箭飞行动画、运载选型、飞行程序和发射场流程。已发表的发射约束只是质量、矩形包络、入轨假定，以及相对方案轨道的一致性结论。它们不进入能量账，也不是 SAT-REQ-005 的授权因素。质量、质心和惯量仍不冻结。
+- 星座运行、实时星历预报、TLE 或公开星历目录轨迹，以及星间链路。同一假定区域的覆盖结论只抄已经发表的成像访问。访问夹具没有重访间隔时保持缺失，不从轨道周期推导。它不进入能量账，也不是 SAT-REQ-005 的授权因素。

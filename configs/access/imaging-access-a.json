@@ -1,0 +1,61 @@
+{
+  "schema": "indigit-sat.imaging-access/v0",
+  "id": "imaging-access-a",
+  "scheme_id": "scheme-a",
+  "scientific_status": "unverified",
+  "note": "一次假定的成像访问，配方案 A。沿轨角和跨轨角与 imaging-access-b 相同，所以是同一个假定区域，在各自的轨道几何帧里。不是地名，也没有历元。目标位置、万向架限度和机动时限都是 assumed。不是精密星历，不是姿态控制。",
+  "target_orbit_angle_rad": {
+    "value": 1.85,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "目标在轨道几何帧里的沿轨角，从轨道正午量起。与 imaging-access-b 相同。不是地固经度，也没有历元。"
+  },
+  "target_cross_track_rad": {
+    "value": 0.055,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "目标离开轨道面的角度。与 imaging-access-b 相同。用来让离底角超出万向架限度，剩下的角由本体补足。"
+  },
+  "gimbal_limit_along_rad": {
+    "value": 0.1,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "相机沿迹万向架限度。正值把视线偏向本体 +X。不是测量。"
+  },
+  "gimbal_limit_cross_rad": {
+    "value": 0.1,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "相机跨轨万向架限度。正值把视线偏向本体 −Y。不是测量。"
+  },
+  "field_of_regard_rad": {
+    "value": 0.85,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "可成像范围的离底角上限。假定值，小于这一轨道的地平角。"
+  },
+  "slew_duration_s": {
+    "value": 12,
+    "unit": "s",
+    "source": "assumed",
+    "note": "本体姿态与万向架角的插值时长。不是控制力矩，也不是六自由度积分。"
+  },
+  "settle_duration_s": {
+    "value": 8,
+    "unit": "s",
+    "source": "assumed",
+    "note": "到位后的稳住时长。期间几何指向目标，并读出离底角和光照。"
+  },
+  "fov_half_angle_rad": {
+    "value": 0.04,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "只用于画出视场足迹。不是已验证的地面采样距离。"
+  },
+  "sun_elevation_poor_rad": {
+    "value": 0.175,
+    "unit": "rad",
+    "source": "assumed",
+    "note": "目标处太阳高度低于这个值，或目标在地影里时，几何仍可标为可达，光照记为差。"
+  }
+}

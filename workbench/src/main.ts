@@ -71,6 +71,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
   if (id === "reference-eclipse") void loadReferenceInto(view);
   if (id === "launch") void loadLaunchInto(view);
+  if (id === "coverage") void loadCoverageInto(view);
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
@@ -157,6 +158,27 @@ async function loadLaunchInto(view: WorkbenchView): Promise<void> {
       view.syncExport();
     });
   return launchJob;
+}
+
+let coverageJob: Promise<void> | undefined;
+
+async function loadCoverageInto(view: WorkbenchView): Promise<void> {
+  if (view.loaded.coverageText !== undefined) return;
+  if (coverageJob !== undefined) return coverageJob;
+  view.armCoverage();
+  coverageJob = fetchFixtureText("fixtures/coverage.txt")
+    .then((text) => {
+      view.loaded.coverageText = text;
+      view.fillCoverage(text);
+      view.syncExport();
+    })
+    .catch((error: unknown) => {
+      coverageJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取覆盖与重访";
+      view.failCoverage(message);
+      view.syncExport();
+    });
+  return coverageJob;
 }
 
 async function loadReferenceEclipse(): Promise<{ text: string }> {

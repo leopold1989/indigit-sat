@@ -13,7 +13,8 @@ export type ExportView =
   | { kind: "case"; key: CaseKey }
   | { kind: "access" }
   | { kind: "reference-eclipse" }
-  | { kind: "launch" };
+  | { kind: "launch" }
+  | { kind: "coverage" };
 
 /** 已发表夹具文件名。蓄电池和散热面积沿用现有文件名，不另起一份。 */
 export const FACTOR_EXPORT_FILES = {
@@ -59,6 +60,7 @@ export const COMPARE_EXPORT_FILE = "compare.txt";
 export const ACCESS_EXPORT_FILE = "imaging-access.json";
 export const REFERENCE_EXPORT_FILE = "reference-eclipse.txt";
 export const LAUNCH_EXPORT_FILE = "launch-constraint.txt";
+export const COVERAGE_EXPORT_FILE = "coverage.txt";
 
 /** 第一行任务卡片和五拍播放都导出同一份已加载的成像 JSON。 */
 export const ACCESS_EXPORT_IDS = ["access", "access-region", "access-pass", "access-bus"] as const;
@@ -74,6 +76,7 @@ export interface LoadedExportText {
   accessText: string | undefined;
   referenceText: string | undefined;
   launchText: string | undefined;
+  coverageText: string | undefined;
 }
 
 export interface ExportFile {
@@ -87,6 +90,7 @@ export function loadedExportFromFixture(
   accessText: string | undefined,
   referenceText: string | undefined,
   launchText: string | undefined = undefined,
+  coverageText: string | undefined = undefined,
 ): LoadedExportText {
   const factors = {} as Record<FactorKey, string>;
   for (const view of FACTOR_VIEWS) {
@@ -103,6 +107,7 @@ export function loadedExportFromFixture(
     accessText,
     referenceText,
     launchText,
+    coverageText,
   };
 }
 
@@ -115,6 +120,7 @@ export function exportViewFromHash(hash: string): ExportView {
   if (isAccessExportId(id)) return { kind: "access" };
   if (id === "reference-eclipse") return { kind: "reference-eclipse" };
   if (id === "launch") return { kind: "launch" };
+  if (id === "coverage") return { kind: "coverage" };
   return { kind: "compare" };
 }
 
@@ -136,6 +142,8 @@ export function currentNavHref(view: ExportView, hash = ""): string {
       return "#reference-eclipse";
     case "launch":
       return "#launch";
+    case "coverage":
+      return "#coverage";
   }
 }
 
@@ -161,6 +169,8 @@ export function exportControlText(view: ExportView): string {
       return "导出地影参考";
     case "launch":
       return "导出发射约束";
+    case "coverage":
+      return "导出覆盖与重访";
   }
 }
 
@@ -179,6 +189,8 @@ export function exportControlName(view: ExportView): string {
       return "导出地影参考，已发表的地影参考原文";
     case "launch":
       return "导出发射约束，已发表的 launch-constraint 原文";
+    case "coverage":
+      return "导出覆盖与重访，已发表的 coverage 原文";
   }
 }
 
@@ -201,6 +213,8 @@ export function exportFile(view: ExportView, loaded: LoadedExportText): ExportFi
       return textFile(REFERENCE_EXPORT_FILE, loaded.referenceText);
     case "launch":
       return textFile(LAUNCH_EXPORT_FILE, loaded.launchText);
+    case "coverage":
+      return textFile(COVERAGE_EXPORT_FILE, loaded.coverageText);
   }
 }
 

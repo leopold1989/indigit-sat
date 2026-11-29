@@ -1,9 +1,9 @@
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 
 /** 树最多三层：根、子卡、再进一层。 */
-export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch";
+export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch" | "coverage";
 
-const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry", "launch"];
+const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry", "launch", "coverage"];
 
 export function isTreeView(value: string | undefined): value is TreeView {
   return value !== undefined && (TREE_VIEWS as readonly string[]).includes(value);
@@ -19,6 +19,7 @@ export function treeViewFromHash(hash: string): TreeView {
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
   if (id === "access") return "playback";
   if (id === "access-region" || id === "access-pass" || id === "access-bus") return "imaging";
+  if (id === "coverage") return "coverage";
   if (id === "provenance" || id === "evidence") return "basis";
   if (id === "geometry") return "geometry";
   if (id === "launch") return "launch";
@@ -40,6 +41,7 @@ export function treeViewFromHash(hash: string): TreeView {
 export function treeParent(view: TreeView): TreeView {
   switch (view) {
     case "playback":
+    case "coverage":
       return "imaging";
     case "records":
     case "launch":
@@ -63,6 +65,8 @@ export function treeHash(view: TreeView): string {
       return "#access-region";
     case "playback":
       return "#access";
+    case "coverage":
+      return "#coverage";
     case "compare":
       return "#compare";
     case "records":
@@ -85,6 +89,8 @@ export function treeCrumbs(view: TreeView): TreeCrumb[] {
       return [root, { view: "imaging", label: "区域成像" }];
     case "playback":
       return [root, { view: "imaging", label: "区域成像" }, { view: "playback", label: "过境" }];
+    case "coverage":
+      return [root, { view: "imaging", label: "区域成像" }, { view: "coverage", label: "覆盖与重访" }];
     case "compare":
       return [root, { view: "compare", label: "方案对照" }];
     case "records":

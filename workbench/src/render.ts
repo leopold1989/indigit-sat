@@ -34,6 +34,8 @@ import {
   publishedMark,
 } from "./parse-launch.ts";
 import type { LaunchReport } from "./parse-launch.ts";
+import { coverageLabel, parseCoverageReport, publishedBoolWord, publishedInterval } from "./parse-coverage.ts";
+import type { CoverageReport, CoverageScheme } from "./parse-coverage.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
@@ -66,6 +68,9 @@ export interface WorkbenchView {
   armLaunch: () => void;
   fillLaunch: (text: string) => void;
   failLaunch: (message: string) => void;
+  armCoverage: () => void;
+  fillCoverage: (text: string) => void;
+  failCoverage: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -95,6 +100,7 @@ export function renderWorkbench(
     accessText: access.ok ? access.text : undefined,
     referenceText: undefined,
     launchText: undefined,
+    coverageText: undefined,
   };
   const exportButton = h("button", {
     className: "primary",
@@ -147,7 +153,7 @@ export function renderWorkbench(
     h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
     h("p", { text: "发射约束在方案对照的下一层，锚点是 #launch。页面只显示已经发表的质量、包络、入轨假定和一致性结论。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或 LTAN。" }),
-    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
+    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -186,6 +192,7 @@ export function renderWorkbench(
       anchor("区域", "#access-region"),
       anchor("过境", "#access-pass"),
       anchor("这趟母线", "#access-bus"),
+      anchor("覆盖与重访", "#coverage"),
       anchor("对照", "#compare"),
       anchor("瓦特账本", "#ledger"),
       anchor("地影能量", "#eclipse-energy"),
@@ -382,6 +389,9 @@ export function renderWorkbench(
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
+  let coverageNode = deferredShell("coverage", "覆盖与重访", "打开这一节时读取已发表的覆盖与重访原文。", "coverage-status");
+  coverageNode.classList.remove("card-span-3");
+  coverageNode.classList.add("card-span-6");
   const launchDoor = treeCard(
     "launch",
     "发射约束",
@@ -389,6 +399,13 @@ export function renderWorkbench(
   );
   launchDoor.classList.remove("card-span-3");
   launchDoor.classList.add("card-span-6");
+  const coverageDoor = treeCard(
+    "coverage",
+    "覆盖与重访",
+    "同一假定区域上已经发表的几何覆盖。重访间隔没有发表时保持缺失。浏览器不求解覆盖，不重算重访。",
+  );
+  coverageDoor.classList.remove("card-span-3");
+  coverageDoor.classList.add("card-span-6");
   const recordsDoor = treeCard(
     "records",
     "账本与记录",
@@ -404,10 +421,11 @@ export function renderWorkbench(
   ];
   const views: Record<TreeView, HTMLElement[]> = {
     root: rootCards,
-    imaging: [missionTrades(access)],
+    imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
     compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, recordsDoor],
     launch: [launchNode],
+    coverage: [coverageNode],
     records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
     basis: [provenanceSection, evidenceSection],
     geometry: [geometry],
@@ -594,6 +612,23 @@ export function renderWorkbench(
       launchNode = built;
       if (index >= 0) views.launch[index] = built;
     },
+    armCoverage: () => {
+      setShellStatus(coverageNode, "coverage-status", "正在读取覆盖与重访原文…");
+    },
+    fillCoverage: (text) => {
+      const built = coverageLoaded(text);
+      const index = views.coverage.indexOf(coverageNode);
+      coverageNode.replaceWith(built);
+      coverageNode = built;
+      if (index >= 0) views.coverage[index] = built;
+    },
+    failCoverage: (message) => {
+      const built = coverageFailed(message);
+      const index = views.coverage.indexOf(coverageNode);
+      coverageNode.replaceWith(built);
+      coverageNode = built;
+      if (index >= 0) views.coverage[index] = built;
+    },
     accessPlayback,
   };
 }
@@ -657,6 +692,93 @@ function launchFailed(message: string): HTMLElement {
   return h("section", { className: "card card-span-6", attrs: { id: "launch" } }, [
     h("h2", { text: "发射约束" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function coverageLoaded(text: string): HTMLElement {
+  let report: CoverageReport;
+  try {
+    report = parseCoverageReport(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "覆盖与重访原文读不出来";
+    return coverageFailed(message);
+  }
+  return h("section", { className: "card card-span-6", attrs: { id: "coverage" } }, [
+    h("h2", { text: "覆盖与重访" }),
+    h("p", {
+      className: "card-note",
+      text: "同一假定区域上已经发表的几何覆盖。浏览器不求解覆盖，不重算重访，也不根据星历目录预测下一次过境。高度和升交点地方时 LTAN 仍是方案输入。",
+    }),
+    h("div", { className: "lead-trades" }, [coverageSummary(report), ...report.schemes.map((scheme) => coverageSchemeCard(scheme))]),
+  ]);
+}
+
+function coverageFailed(message: string): HTMLElement {
+  return h("section", { className: "card card-span-6", attrs: { id: "coverage" } }, [
+    h("h2", { text: "覆盖与重访" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function coverageSummary(report: CoverageReport): HTMLElement {
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: "同一假定区域" }),
+    h("p", { className: "card-note", text: publishedBoolWord(report.sameTarget) }),
+    h("div", { className: "scan" }, [
+      scanLine("沿轨角", publishedQuantity(report.targetOrbitAngleRad, report.targetOrbitAngleUnit)),
+      scanLine("跨轨角", publishedQuantity(report.targetCrossTrackRad, report.targetCrossTrackUnit)),
+      scanLine("已发表访问", blankAsMissing(report.publishedAccessCount)),
+      scanLine("几何覆盖", blankAsMissing(report.coverageCount)),
+      scanLine("重访间隔", publishedInterval(report.revisitIntervalS, report.revisitIntervalUnit)),
+      scanLine("地名", publishedMark(report.placeName)),
+      scanLine("历元", publishedMark(report.epoch)),
+      scanLine("目标来源", publishedMark(report.targetOrbitAngleSource)),
+      scanLine("重访来源", publishedMark(report.revisitIntervalSource)),
+      scanLine("能量账", publishedMark(report.energyLedger)),
+      scanLine("授权因素", publishedMark(report.authorizedFactors)),
+      scanLine("方案轨道", publishedMark(report.orbitInputs)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("same_target", blankAsMissing(report.sameTarget)),
+        scanLine("coverage_count", blankAsMissing(report.coverageCount)),
+        scanLine("revisit_interval_s", blankAsMissing(report.revisitIntervalS)),
+        scanLine("place_name", blankAsMissing(report.placeName)),
+        scanLine("epoch", blankAsMissing(report.epoch)),
+        scanLine("scientific_status", blankAsMissing(report.scientificStatus)),
+        scanLine("output_marking", blankAsMissing(report.outputMarking)),
+      ]),
+    ]),
+  ]);
+}
+
+function coverageSchemeCard(scheme: CoverageScheme): HTMLElement {
+  const title = scheme.schemeId === "" ? "缺失" : scheme.schemeId;
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: title }),
+    h("p", { className: "card-note", text: scheme.lightingLabel === "" ? "缺失" : scheme.lightingLabel }),
+    h("div", { className: "scan" }, [
+      scanLine("访问", blankAsMissing(scheme.accessId)),
+      scanLine("几何覆盖", coverageLabel(scheme.coverage)),
+      scanLine("几何可达", publishedBoolWord(scheme.geometryReachable)),
+      scanLine("光照差", publishedBoolWord(scheme.lightingPoor)),
+      scanLine("目标太阳高度", publishedQuantity(scheme.sunElevationRad, scheme.sunElevationUnit)),
+      scanLine("太阳高度标记", publishedMark(scheme.sunElevationMarking)),
+      scanLine("轨道高度", publishedQuantity(scheme.altitudeM, scheme.altitudeUnit)),
+      scanLine("升交点地方时", publishedLocalTime(scheme.ltanH, scheme.ltanUnit, scheme.nodeKind)),
+      scanLine("高度来源", publishedMark(scheme.altitudeSource)),
+      scanLine("访问来源", publishedMark(scheme.accessSource)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("coverage", blankAsMissing(scheme.coverage)),
+        scanLine("geometry_reachable", blankAsMissing(scheme.geometryReachable)),
+        scanLine("lighting_verdict", blankAsMissing(scheme.lightingVerdict)),
+        scanLine("lighting_poor", blankAsMissing(scheme.lightingPoor)),
+      ]),
+    ]),
   ]);
 }
 
