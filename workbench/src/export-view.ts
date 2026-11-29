@@ -12,7 +12,8 @@ export type ExportView =
   | { kind: "factor"; key: FactorKey }
   | { kind: "case"; key: CaseKey }
   | { kind: "access" }
-  | { kind: "reference-eclipse" };
+  | { kind: "reference-eclipse" }
+  | { kind: "launch" };
 
 /** 已发表夹具文件名。蓄电池和散热面积沿用现有文件名，不另起一份。 */
 export const FACTOR_EXPORT_FILES = {
@@ -57,6 +58,7 @@ export const CASE_EXPORT_FILES = {
 export const COMPARE_EXPORT_FILE = "compare.txt";
 export const ACCESS_EXPORT_FILE = "imaging-access.json";
 export const REFERENCE_EXPORT_FILE = "reference-eclipse.txt";
+export const LAUNCH_EXPORT_FILE = "launch-constraint.txt";
 
 /** 第一行任务卡片和五拍播放都导出同一份已加载的成像 JSON。 */
 export const ACCESS_EXPORT_IDS = ["access", "access-region", "access-pass", "access-bus"] as const;
@@ -71,6 +73,7 @@ export interface LoadedExportText {
   cases: Partial<Record<CaseKey, string>>;
   accessText: string | undefined;
   referenceText: string | undefined;
+  launchText: string | undefined;
 }
 
 export interface ExportFile {
@@ -83,6 +86,7 @@ export function loadedExportFromFixture(
   fixture: DisplayFixture,
   accessText: string | undefined,
   referenceText: string | undefined,
+  launchText: string | undefined = undefined,
 ): LoadedExportText {
   const factors = {} as Record<FactorKey, string>;
   for (const view of FACTOR_VIEWS) {
@@ -98,6 +102,7 @@ export function loadedExportFromFixture(
     cases,
     accessText,
     referenceText,
+    launchText,
   };
 }
 
@@ -109,6 +114,7 @@ export function exportViewFromHash(hash: string): ExportView {
   const id = hashId(hash);
   if (isAccessExportId(id)) return { kind: "access" };
   if (id === "reference-eclipse") return { kind: "reference-eclipse" };
+  if (id === "launch") return { kind: "launch" };
   return { kind: "compare" };
 }
 
@@ -128,6 +134,8 @@ export function currentNavHref(view: ExportView, hash = ""): string {
     }
     case "reference-eclipse":
       return "#reference-eclipse";
+    case "launch":
+      return "#launch";
   }
 }
 
@@ -151,6 +159,8 @@ export function exportControlText(view: ExportView): string {
       return "导出成像过境";
     case "reference-eclipse":
       return "导出地影参考";
+    case "launch":
+      return "导出发射约束";
   }
 }
 
@@ -167,6 +177,8 @@ export function exportControlName(view: ExportView): string {
       return "导出成像过境，已发表的成像访问 JSON";
     case "reference-eclipse":
       return "导出地影参考，已发表的地影参考原文";
+    case "launch":
+      return "导出发射约束，已发表的 launch-constraint 原文";
   }
 }
 
@@ -187,6 +199,8 @@ export function exportFile(view: ExportView, loaded: LoadedExportText): ExportFi
       return jsonFile(ACCESS_EXPORT_FILE, loaded.accessText);
     case "reference-eclipse":
       return textFile(REFERENCE_EXPORT_FILE, loaded.referenceText);
+    case "launch":
+      return textFile(LAUNCH_EXPORT_FILE, loaded.launchText);
   }
 }
 

@@ -26,6 +26,14 @@ import {
   VIEWPORT_LIGHT_NOTE,
 } from "./labels.ts";
 import { isRecord } from "./json.ts";
+import {
+  agreementLabel,
+  consistencyLabel,
+  disagreementLabel,
+  parseLaunchReports,
+  publishedMark,
+} from "./parse-launch.ts";
+import type { LaunchReport } from "./parse-launch.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
@@ -55,6 +63,9 @@ export interface WorkbenchView {
   armReference: () => void;
   fillReference: (text: string) => void;
   failReference: (message: string) => void;
+  armLaunch: () => void;
+  fillLaunch: (text: string) => void;
+  failLaunch: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -83,6 +94,7 @@ export function renderWorkbench(
     cases: {},
     accessText: access.ok ? access.text : undefined,
     referenceText: undefined,
+    launchText: undefined,
   };
   const exportButton = h("button", {
     className: "primary",
@@ -134,6 +146,7 @@ export function renderWorkbench(
     h("p", { text: `${GEOMETRY_AUTHORITY_NOTE} ${VIEWPORT_LIGHT_NOTE}` }),
     h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
+    h("p", { text: "发射约束在方案对照的下一层，锚点是 #launch。页面只显示已经发表的质量、包络、入轨假定和一致性结论。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或 LTAN。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -182,6 +195,7 @@ export function renderWorkbench(
       anchor("只改一项", "#factors"),
       anchor("成像过境", "#access"),
       anchor("地影参考", "#reference-eclipse"),
+      anchor("发射约束", "#launch"),
       anchor("方案几何", "#geometry"),
       anchor("来源", "#provenance"),
       anchor("证据", "#evidence"),
@@ -365,6 +379,16 @@ export function renderWorkbench(
     h("span", { text: "SI · 第一切片 · prototype/ 仍是交互原型" }),
   ]);
 
+  let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
+  launchNode.classList.remove("card-span-3");
+  launchNode.classList.add("card-span-6");
+  const launchDoor = treeCard(
+    "launch",
+    "发射约束",
+    "已发表的质量、包络和入轨假定，以及 Go 写出的一致性结论。浏览器不求解运载。",
+  );
+  launchDoor.classList.remove("card-span-3");
+  launchDoor.classList.add("card-span-6");
   const recordsDoor = treeCard(
     "records",
     "账本与记录",
@@ -382,7 +406,8 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access)],
     playback: [accessNode],
-    compare: [leadTrades(compare), factors.section, cases.section, schemes, recordsDoor],
+    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, recordsDoor],
+    launch: [launchNode],
     records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
     basis: [provenanceSection, evidenceSection],
     geometry: [geometry],
@@ -552,6 +577,23 @@ export function renderWorkbench(
       referenceNode = built;
       if (index >= 0) views.records[index] = built;
     },
+    armLaunch: () => {
+      setShellStatus(launchNode, "launch-status", "正在读取发射约束原文…");
+    },
+    fillLaunch: (text) => {
+      const built = launchLoaded(text);
+      const index = views.launch.indexOf(launchNode);
+      launchNode.replaceWith(built);
+      launchNode = built;
+      if (index >= 0) views.launch[index] = built;
+    },
+    failLaunch: (message) => {
+      const built = launchFailed(message);
+      const index = views.launch.indexOf(launchNode);
+      launchNode.replaceWith(built);
+      launchNode = built;
+      if (index >= 0) views.launch[index] = built;
+    },
     accessPlayback,
   };
 }
@@ -591,6 +633,87 @@ function referenceFailed(message: string): HTMLElement {
     h("h2", { text: "地影参考" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
   ]);
+}
+
+function launchLoaded(text: string): HTMLElement {
+  let reports: LaunchReport[];
+  try {
+    reports = parseLaunchReports(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "发射约束原文读不出来";
+    return launchFailed(message);
+  }
+  return h("section", { className: "card card-span-6", attrs: { id: "launch" } }, [
+    h("h2", { text: "发射约束" }),
+    h("p", {
+      className: "card-note",
+      text: "已发表的质量、包络和入轨假定。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。这不是火箭飞行，也不是运载选型。",
+    }),
+    h("div", { className: "lead-trades" }, reports.map((report) => launchCard(report))),
+  ]);
+}
+
+function launchFailed(message: string): HTMLElement {
+  return h("section", { className: "card card-span-6", attrs: { id: "launch" } }, [
+    h("h2", { text: "发射约束" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function launchCard(report: LaunchReport): HTMLElement {
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: consistencyLabel(report.consistency) }),
+    h("p", { className: "card-note", text: report.schemeId === "" ? "缺失" : report.schemeId }),
+    h("div", { className: "scan" }, [
+      scanLine("质量", publishedQuantity(report.massKg, report.massUnit)),
+      scanLine("包络", publishedEnvelope(report)),
+      scanLine("入轨高度", publishedQuantity(report.injectionAltitudeM, report.injectionAltitudeUnit)),
+      scanLine("入轨升交点地方时", publishedLocalTime(report.injectionLtanH, report.injectionLtanUnit, report.injectionNodeKind)),
+      scanLine("方案轨道高度", publishedQuantity(report.schemeAltitudeM, report.schemeAltitudeUnit)),
+      scanLine("方案升交点地方时", publishedLocalTime(report.schemeLtanH, report.schemeLtanUnit, report.schemeNodeKind)),
+      scanLine("高度对照", agreementLabel(report.altitudeAgreement)),
+      scanLine("LTAN 对照", agreementLabel(report.ltanAgreement)),
+      scanLine("不一致项", disagreementLabel(report.disagreement)),
+      scanLine("来源", `质量 ${publishedMark(report.massSource)} · 包络 ${publishedMark(report.envelopeSource)} · 入轨 ${publishedMark(report.injectionAltitudeSource)}`),
+      scanLine("质量、质心、惯量", publishedMark(report.massProperties)),
+      scanLine("能量账", publishedMark(report.energyLedger)),
+      scanLine("方案轨道", publishedMark(report.orbitInputs)),
+      scanLine("授权因素", publishedMark(report.authorizedFactors)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("injection_consistency", blankAsMissing(report.consistency)),
+        scanLine("altitude_agreement", blankAsMissing(report.altitudeAgreement)),
+        scanLine("ltan_agreement", blankAsMissing(report.ltanAgreement)),
+        scanLine("disagreement", blankAsMissing(report.disagreement)),
+        scanLine("mass_source", blankAsMissing(report.massSource)),
+        scanLine("scientific_status", blankAsMissing(report.scientificStatus)),
+        scanLine("output_marking", blankAsMissing(report.outputMarking)),
+      ]),
+    ]),
+  ]);
+}
+
+function blankAsMissing(word: string): string {
+  return word === "" ? "缺失" : word;
+}
+
+function publishedQuantity(value: string, unit: string): string {
+  if (value === "" || unit === "") return "缺失";
+  return `${displayCliNumber(value, true)} ${unit}`;
+}
+
+/** 三条已发表边长并列显示，不计算体积。 */
+function publishedEnvelope(report: LaunchReport): string {
+  if (report.envelopeXM === "" || report.envelopeYM === "" || report.envelopeZM === "" || report.envelopeUnit === "") return "缺失";
+  return `${displayCliNumber(report.envelopeXM, true)} × ${displayCliNumber(report.envelopeYM, true)} × ${displayCliNumber(report.envelopeZM, true)} ${report.envelopeUnit}`;
+}
+
+function publishedLocalTime(value: string, unit: string, nodeKind: string): string {
+  const quantity = publishedQuantity(value, unit);
+  if (quantity === "缺失" && nodeKind === "") return "缺失";
+  return `${quantity} · ${publishedMark(nodeKind)}`;
 }
 
 function missionTrades(access: AccessFirstResult): HTMLElement {

@@ -11,7 +11,8 @@ import {
   terminatorWeight,
   uvFromDisplayNormal,
 } from "./earth-schematic.ts";
-import { treeParent, treeViewFromHash } from "./tree.ts";
+import { treeHash, treeParent, treeViewFromHash } from "./tree.ts";
+import { consistencyLabel, parseLaunchReports } from "./parse-launch.ts";
 import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
@@ -23,6 +24,7 @@ import {
   exportFile,
   exportViewFromHash,
   FACTOR_EXPORT_FILES,
+  LAUNCH_EXPORT_FILE,
   loadedExportFromFixture,
   REFERENCE_EXPORT_FILE,
 } from "./export-view.ts";
@@ -1142,6 +1144,9 @@ for (const sample of access.samples) {
   expect(sample.not_orbit_average_ledger && sample.power_marking === "simulated", "样本功率标记不对");
 }
 expect(evidence.every((row) => row.mark === "公开登记" || row.mark === "assumed" || row.mark === "simulated" || row.mark === "缺失"), "证据标记超出允许的词");
+expect(evidence.some((row) => row.item.startsWith("质量") && row.mark === "缺失"), "质量、质心、惯量不再标成缺失");
+expect(evidence.some((row) => row.item === "发射约束的质量、包络与入轨假定" && row.mark === "assumed"), "发射约束没有标成 assumed");
+expect(evidence.some((row) => row.item === "发射约束与方案轨道的一致性结论" && row.mark === "simulated"), "一致性结论没有标成 simulated");
 
 for (const [file, side] of [
   ["scheme-a.gltf", fixture.compare.schemeA],
@@ -1193,6 +1198,51 @@ const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
 expect(FACTOR_VIEWS.length === 30, "地影参考不能变成第三十一个因素");
+
+const launchText = readFileSync(join(fixtures, "launch-constraint.txt"), "utf8");
+expect(!firstPaintFiles.includes("launch-constraint.txt"), "发射约束被算进了首屏");
+expect(launchText.split("indigit-sat launch-constraint").length === 3, "发射约束原文应有两份命令输出");
+for (const phrase of [
+  "role: design_constraint",
+  "scientific_status: unverified",
+  "output_marking: simulated",
+  "mass_kg: 8.000000",
+  "mass_source: assumed",
+  "mass_properties: missing",
+  "energy_ledger: not_entered",
+  "authorized_factors: not_added",
+  "orbit_inputs: not_rewritten",
+  "scheme_altitude_m: 500000.000000",
+  "scheme_ltan_h: 6.000000",
+  "injection_consistency: consistent",
+  "injection_consistency: inconsistent",
+  "disagreement: none",
+  "disagreement: altitude_m,ltan",
+  "injection_altitude_m: 600000.000000",
+  "injection_ltan_h: 10.500000",
+]) {
+  expect(launchText.includes(phrase), `发射约束原文缺少 ${phrase}`);
+}
+const launchReports = parseLaunchReports(launchText);
+expect(launchReports.length === 2, "发射约束原文没有拆成两份");
+expect(launchReports[0]?.consistency === "consistent" && launchReports[0].disagreement === "none", "一致的结论没有按原文读出");
+expect(launchReports[1]?.consistency === "inconsistent" && launchReports[1].disagreement === "altitude_m,ltan", "不一致的结论没有按原文读出");
+expect(launchReports[0]?.schemeAltitudeM === "500000.000000" && launchReports[1]?.schemeAltitudeM === "500000.000000", "方案轨道高度被改写了");
+const swapped = launchText.replace("injection_consistency: consistent", "injection_consistency: inconsistent");
+expect(parseLaunchReports(swapped)[0]?.consistency === "inconsistent", "解析器改写了已发表的一致性词");
+expect(consistencyLabel("inconsistent") === "不一致 · inconsistent" && consistencyLabel("") === "缺失", "一致性标题没有跟着已发表的词");
+const parserSource = readFileSync(join(workbench, "src/parse-launch.ts"), "utf8");
+expect(!parserSource.includes("Number(") && !parserSource.includes("parseFloat"), "浏览器把发射约束再解析成了浮点数");
+const launchCardStart = renderSource.indexOf("function launchCard");
+const launchCardEnd = renderSource.indexOf("function blankAsMissing");
+const launchCardBody = launchCardStart === -1 || launchCardEnd === -1 ? "" : renderSource.slice(launchCardStart, launchCardEnd);
+expect(launchCardBody.includes("consistencyLabel(report.consistency)") && !launchCardBody.includes("if (report.altitudeAgreement"), "发射卡片用高度对照重算了一致性");
+expect(renderSource.includes("浏览器不求解运载"), "工作台没有写明浏览器不求解运载");
+const loadFixtureSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
+expect(!loadFixtureSource.includes("launch-constraint.txt"), "首屏读取了发射约束");
+const openDeferredAt = mainSource.indexOf("function openDeferred");
+expect(openDeferredAt !== -1 && mainSource.indexOf("fixtures/launch-constraint.txt") > openDeferredAt, "发射约束没有留到打开锚点再读");
+expect(FACTOR_VIEWS.length === 30, "发射约束不能变成第三十一个因素");
 checkExportPayload(fixture);
 checkEarthSchematic();
 
@@ -1336,6 +1386,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(referenceFile?.filename === REFERENCE_EXPORT_FILE && referenceFile.body === referenceText, "地影参考导出与 reference-eclipse.txt 不一致");
   expect(referenceFile !== undefined && Buffer.from(referenceFile.body, "utf8").equals(readFileSync(join(fixtures, REFERENCE_EXPORT_FILE))), "地影参考导出字节与夹具文件不一致");
   expect(exportFile({ kind: "reference-eclipse" }, { ...loaded, referenceText: undefined }) === undefined, "地影参考缺失时仍导出了内容");
+  const launchDisk = readFileSync(join(fixtures, LAUNCH_EXPORT_FILE));
+  const launchBody = launchDisk.toString("utf8");
+  expect(exportViewFromHash("#launch").kind === "launch", "发射约束锚点被当成了主对照");
+  expect(exportViewFromHash("#compare").kind === "compare" && exportViewFromHash("#ledger").kind === "compare", "主对照锚点被改成了发射约束");
+  const launchFile = exportFile({ kind: "launch" }, { ...loaded, launchText: launchBody });
+  expect(launchFile?.filename === LAUNCH_EXPORT_FILE && launchFile.body === launchBody, "发射约束导出与 launch-constraint.txt 不一致");
+  expect(launchFile !== undefined && Buffer.from(launchFile.body, "utf8").equals(launchDisk), "发射约束导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "launch" }, { ...loaded, launchText: undefined }) === undefined, "发射约束缺失时仍导出了内容");
+  expect(exportControlText({ kind: "launch" }) === "导出发射约束" && exportControlName({ kind: "launch" }).includes("launch-constraint"), "发射约束导出控件没有写明原文");
+  expect(currentNavHref({ kind: "launch" }) === "#launch", "发射约束的当前项链接不对");
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
@@ -1388,6 +1448,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
       renderSource.includes('id !== "provenance"'),
     "#evidence 或 #provenance 没有自动展开对应折页",
   );
+  expect(treeViewFromHash("#launch") === "launch" && treeParent("launch") === "compare" && treeHash("launch") === "#launch", "#launch 没有进到方案对照下的发射约束");
+  expect(!rootBlock.includes("发射约束"), "发射约束被放进了四张根卡");
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");
