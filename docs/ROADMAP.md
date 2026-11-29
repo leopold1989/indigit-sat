@@ -97,6 +97,8 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 议题 [#104](https://github.com/leopold1989/indigit-sat/issues/104) 把发射写成设计约束。方案可以携带已发表的质量、矩形包络和入轨假定。高度和升交点地方时 LTAN 仍是方案输入。`sat launch-constraint` 在入轨假定与方案轨道不一致时写出一致性结论。示例质量 8 kg、包络 0.3 m × 0.2 m × 0.4 m，来源 assumed。一致的一份结论是 consistent。不一致的一份方案轨道仍是 500000 m 和 6 h，入轨假定是 600000 m 和 10.5 h，结论是 inconsistent。这些字段不进入能量账，也不是第三十一个授权因素。缺省时方案 A 的冻结身份不变。工作台在方案对照的下一层显示，锚点是 `#launch`，只呈现已经发表的夹具。浏览器不求解运载。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型，也不替换区域成像。写进这里表示这一增量已经写入。不开始原型 4 或 5，不开阶段 F，也不表示 SAT-REQ-007 已经满足。不开始暂缓的议题 #74，也不做未划清范围的 #63。
 
+议题 [#74](https://github.com/leopold1989/indigit-sat/issues/74) 的第一切片把光照、热包络和功率账本写成 Go `interface`。第一方实现分别是圆柱本影 `environment.cylindrical_umbra`、现有稳态节点热包络 `thermal.steady_nodes` 和功率账本 `ledger.power`。发表路径只接受这三份，角色是 authoritative。参考或替换实现的角色是 reference，不得写回已发表结果。Orekit 地影夹具仍是单独标记的参考记录，不实现光照端口。不新增授权因素，不改对照数字。0 或 JSON 缺省时方案 A 冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`。工作台不求解。进程外发现和加载、DET，以及尚未划清的一般热网络留到以后。输出标记 simulated，科学状态 unverified。写进这里只表示第一切片已经写入。议题 #74 仍然开着。不写 Fixes #74。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。不实现议题 #107，也不扩展议题 #63。
+
 ## 几何与显示
 
 权威几何是 Go 核心里带单位、可冻结的参数化方案，不是 `.blend`，也不是 Three.js 场景图。以后若需要交换实体，可以再加 STEP。Go 描述本体、帆板和散热面的尺寸、法向、面积、光学与热属性，并导出 glTF。TypeScript 工作台只用 Three.js 显示该网格和方案对照，不在浏览器里重算。FreeCAD 与 Blender 不是依赖，也不进入运行时；若使用，只作为后期的作者工具或演示，其 Python 脚本不进入 Go / TypeScript 主栈。见议题 [#11](https://github.com/leopold1989/indigit-sat/issues/11)。
@@ -170,5 +172,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续：成像过境地球的示意海陆轮廓 | [#98](https://github.com/leopold1989/indigit-sat/issues/98)，拉取请求 [#100](https://github.com/leopold1989/indigit-sat/pull/100) | 阶段 E，SAT-REQ-006 | 当时用公有领域岸线做示意掩膜，陆地颜色从深蓝到赤红。后来被 Blue Marble 换掉。不是温度，不是地球红外，也不是温度包络。已经在主线上 |
 | 后续：石板与海军蓝、四张根卡、Blue Marble | [#101](https://github.com/leopold1989/indigit-sat/issues/101)，拉取请求 [#102](https://github.com/leopold1989/indigit-sat/pull/102) | 阶段 E，SAT-REQ-006 | 令牌换成石板与海军蓝，字体是 Noto Sans SC 与 IBM Plex Mono。四张根卡不变成第五张。地球改用 NASA Blue Marble 自然色，明暗只按已发表太阳方向。已经在主线上。不开阶段 F |
 | 原型 3 第一刀：发射写成质量、包络和入轨约束 | [#104](https://github.com/leopold1989/indigit-sat/issues/104) | SAT-REQ-011 | 已发表的质量、矩形包络和入轨假定。高度和 LTAN 仍是方案输入。Go 写出一致性结论，工作台只显示。不进入能量账，不新增授权因素。不是火箭飞行，不开阶段 F |
+| 后续：计算内核的 Go 端口，不做通用插件平台 | [#74](https://github.com/leopold1989/indigit-sat/issues/74) | SAT-REQ-003、008 | 光照、热包络、功率账本有 Go interface。第一方圆柱本影、稳态节点和功率账本是唯一权威输出。参考实现单独标记。不加载进程外模块。不开阶段 F。议题仍然开着 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

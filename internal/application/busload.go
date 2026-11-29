@@ -79,13 +79,9 @@ func matchBusLoadRecord(rec *core.Quantity, load float64) error {
 }
 
 func estimateOf(s core.Scheme) (environment.Estimate, error) {
-	return environment.Evaluate(environment.Inputs{
-		AltitudeM:           s.Orbit.AltitudeM.Value,
-		NodalLocalTimeH:     s.Orbit.NodalLocalTimeH.Value,
-		EarthRadiusM:        s.Assumptions.EarthRadiusM.Value,
-		Mu:                  s.Assumptions.MuM3S2.Value,
-		J2:                  s.Assumptions.J2.Value,
-		SunSyncPeriodS:      s.Assumptions.SunSyncPeriodS.Value,
-		SolarDeclinationRad: s.Assumptions.SolarDeclinationRad.Value,
-	})
+	light, _, _, err := authoritativeKernels()
+	if err != nil {
+		return environment.Estimate{}, err
+	}
+	return light.Evaluate(illuminationInputs(s))
 }

@@ -76,6 +76,7 @@ type refCase struct {
 
 // FormatEclipseReference 把已发表的圆柱本影地影时长和一份记录下来的参考时长并排打印。
 // 它不改方案，不改 Run 的光照、地影或能量账，也不把参考值写回这些量。
+// 这份夹具是单独标记的参考记录，authority 为 false。它不实现光照端口。
 func FormatEclipseReference(s core.Scheme, sourceSHA256 string, fixture []byte) (string, error) {
 	sum := sha256.Sum256(fixture)
 	got := hex.EncodeToString(sum[:])
