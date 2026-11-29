@@ -547,6 +547,18 @@ func sharedArrayWidthChange(a, b core.Scheme, changed []string) bool {
 	return true
 }
 
+func conductanceNetworkOnly(changed []string) bool {
+	if len(changed) == 0 {
+		return false
+	}
+	for _, path := range changed {
+		if !strings.HasPrefix(path, "assumptions.conductance_network.") {
+			return false
+		}
+	}
+	return true
+}
+
 func tradeInput(path string) bool {
 	return path == "orbit.altitude_m.value" || path == "orbit.nodal_local_time_h.value" || path == "assumptions.attitude_mode.mode" || path == "assumptions.array_pointing.mode" || path == "assumptions.battery.energy_capacity_j.value" || path == BatteryUsableFractionPath || path == BatteryChargeDischargeEfficiencyPath || path == "radiators[0].width_m" || path == RadiatorEmissivityPath || path == RadiatorSolarAbsorptancePath || path == EclipseLoadPath || path == SunlitLoadPath || path == SolarDeclinationPath || path == AlbedoPath || path == EarthIRPath || path == IamB0Path || path == EOLDegradationPath || path == LineLossFractionPath || path == DesignMarginFractionPath || path == BodyRadiatorConductancePath || path == ArrayBodyConductancePath
 }
@@ -623,6 +635,8 @@ func compareNotes(class, factor string, changed, aNotes, bNotes []string) []stri
 		notes = append(notes, "仅太阳赤纬发生变化，其余物理输入相同。这一赤纬是 assumed，单位 rad，进入已有的 LTAN β 公式。它不是精密星历，不是带日期的季节模型，也不引入历元。日照分数、地影时长、轨道平均发电、功率裕度、合成后的 bus_load_w、地影焦耳和温度包络按实际差值读取。地影焦耳若因几何地影时长改变而改变，留在对照表。差值为 0 的发电、功率裕度、温度包络端和地影焦耳列在 unchanged_quantities，不是变化。日照分数、地影时长和轨道高度即使差值为 0 也不改写成不变。合成母线负载的公式不改。这仍是未验证估算。")
 	case class == ClassSingleFactor:
 		notes = append(notes, "仅有一项授权对照量发生变化，其余物理输入相同。这仍是未验证估算。")
+	case conductanceNetworkOnly(changed):
+		notes = append(notes, "已发表的线性导热网络发生变化，其余物理输入相同。这不是单因素，也不是第三十一个授权因素。节点只允许本体、帆板，以及方案里已经有散热面时的散热面。每条导体是 Q = G (T_i - T_j)，单位 W，G 的单位是 W/K，来源 assumed，范围 [0, 20]。没有视角系数，也没有辐射导体。缺省或全部为 0 时，两个稳态节点仍不交换热量，已有的两条单项导热仍按原先求解。正的帆板到散热面导热才进入这一网络求解。发电、功率裕度和地影焦耳若差值为 0，仍留在对照表，不改写成单因素的不变项。样本瓦特不写入轨道账。输出标记 simulated，科学状态 unverified。这不是任意 N 节点热网络，也不是 Thermal Desktop，也不是飞行预测。")
 	case alt && node && len(changed) == 2:
 		notes = append(notes, "高度与升交点地方时 LTAN 同时变化。差值是方案差值，不是单因素结论。")
 	case alt && node:

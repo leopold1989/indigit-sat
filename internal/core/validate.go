@@ -51,7 +51,7 @@ func Validate(s Scheme) error {
 	if err := validateLaunch(s.Launch); err != nil {
 		return err
 	}
-	if err := validateAssumptions(s.Assumptions); err != nil {
+	if err := validateAssumptions(s.Assumptions, len(s.Radiators)); err != nil {
 		return err
 	}
 	if err := validateBody(s.Body); err != nil {
@@ -199,7 +199,7 @@ func validateLaunch(launch *LaunchConstraint) error {
 	return nil
 }
 
-func validateAssumptions(a Assumptions) error {
+func validateAssumptions(a Assumptions, radiatorCount int) error {
 	if strings.TrimSpace(a.Note) == "" {
 		return reject("assumptions.note", "不能为空")
 	}
@@ -267,7 +267,37 @@ func validateAssumptions(a Assumptions) error {
 	if err := arrayBodyConductance(a.ArrayBodyConductanceWPerK); err != nil {
 		return err
 	}
+	if err := validateConductanceNetwork(a, radiatorCount); err != nil {
+		return err
+	}
 	return validateBattery(a.Battery)
+}
+
+func validateConductanceNetwork(a Assumptions, radiatorCount int) error {
+	if a.ConductanceNetwork == nil {
+		return nil
+	}
+	if strings.TrimSpace(a.ConductanceNetwork.Note) == "" {
+		return reject("assumptions.conductance_network.note", "不能为空")
+	}
+	if len(a.ConductanceNetwork.Couplings) == 0 {
+		return reject("assumptions.conductance_network.couplings", "没有正的导热时不要写这一对象")
+	}
+	_, _, arrayRadiator, err := EffectiveConductances(a)
+	if err != nil {
+		return err
+	}
+	touchesRadiator := arrayRadiator > 0
+	for _, c := range a.ConductanceNetwork.Couplings {
+		from, to, ok := canonicalEndpoints(c.From, c.To)
+		if ok && (from == NodeRadiator || to == NodeRadiator) && c.ConductanceWPerK > 0 {
+			touchesRadiator = true
+		}
+	}
+	if touchesRadiator && radiatorCount == 0 {
+		return reject("assumptions.conductance_network", "没有散热面，不能发表到散热面的导热")
+	}
+	return nil
 }
 
 func validateIntervalLoad(path string, value float64, unit, source, note string) error {

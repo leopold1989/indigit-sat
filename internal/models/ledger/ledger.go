@@ -107,7 +107,7 @@ type Inputs struct {
 
 // SignConvention 是打印和文档共用的符号说明。
 func SignConvention() string {
-	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s、本体节点温度包络和帆板节点温度包络的符号是 not_in_power_total，不进入瓦特合计。本体节点的所有者是 body_node，帆板节点的所有者是 array_node。默认路径上两个节点不交换热量，散热面留在本体节点，账本不另列散热节点。可选本体到散热面导热为正时，散热节点的所有者是 radiator_node，温度同样是 not_in_power_total，不进入瓦特合计；这一节点只与本体节点做假定线性导热，不与帆板节点直接交换热量。可选帆板到本体导热为正时，帆板节点与本体节点按 Q = G (T_array - T_body) 耦合，没有视角系数；0 或 JSON 缺省时帆板节点仍不交换热量。缺温度不写成 0 K。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
+	return "能量/功率账本以送入母线为正。array_generation_w 是正的功率端口。bus_load_w 是日照负载与地影负载按 illumination_sunlit_fraction 合成的轨道平均，标记 simulated，在账本里记为这一合成负载的相反数，表示从母线取走。它不是方案里的第三个假定输入。power_margin_w 的符号是 sum_of_power_ports：它只等于各 power_port 之和，自己不再加一次。illumination_sunlit_fraction、eclipse_duration_s、本体节点温度包络和帆板节点温度包络的符号是 not_in_power_total，不进入瓦特合计。本体节点的所有者是 body_node，帆板节点的所有者是 array_node。默认路径上两个节点不交换热量，散热面留在本体节点，账本不另列散热节点。可选本体到散热面导热为正时，散热节点的所有者是 radiator_node，温度同样是 not_in_power_total，不进入瓦特合计；单项路径上这一节点只与本体节点做假定线性导热。已发表网络里帆板到散热面的导体为正时，才多这一条线性导热，温度仍不进入瓦特合计。可选帆板到本体导热为正时，帆板节点与本体节点按 Q = G (T_array - T_body) 耦合，没有视角系数；0 或 JSON 缺省时帆板节点仍不交换热量。缺温度不写成 0 K。轨道平均功率已经覆盖一个交点周期，账本不再另列同一功率的焦耳数。地影区间的负载抽取使用 assumptions.eclipse_load_w，不使用日照负载，也不使用账本里的合成 bus_load_w。地影发电、可用能量和余量与它一起写在账本旁边，单位 J，符号 not_in_power_total，不加入 power_margin_w。辅助输出和对照表里的同名功率是这一账的视图，不另外加入合计。"
 }
 
 // Compose 组装账本。审计不通过时返回空账，不带回半份合计。

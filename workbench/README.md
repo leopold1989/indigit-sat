@@ -41,6 +41,7 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-design-margin.json --factor design_margin > workbench/public/fixtures/compare-design-margin.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-radiator-conductance.json --factor body_radiator_conductance > workbench/public/fixtures/compare-body-radiator-conductance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-body-conductance.json --factor array_body_conductance > workbench/public/fixtures/compare-array-body-conductance.txt
+go run ./cmd/sat compare --a configs/schemes/scheme-conductance-paths.json --b configs/schemes/scheme-conductance-network.json > workbench/public/fixtures/compare-conductance-network.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-solar-absorptance.json --factor array_solar_absorptance > workbench/public/fixtures/compare-array-solar-absorptance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-substrate-solar-absorptance.json --factor array_substrate_solar_absorptance > workbench/public/fixtures/compare-array-substrate-solar-absorptance.txt
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-b.json --other configs/schemes/scheme-eclipse-load.json --factor eclipse_load > workbench/public/fixtures/compare-eclipse-load.txt
@@ -118,6 +119,10 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 `public/fixtures/reference-eclipse.txt` 是 `sat reference-eclipse` 对方案 A 和方案 B 的原文。页面锚点是 `#reference-eclipse`。标记是未验证、仿真 / simulated、参考 / 非权威。它不是三十个单因素按钮之一，也不是三个命名工况之一。浏览器不重算地影。权威地影时长仍是已发表的圆柱本影。
 
+## 导热网络
+
+`public/fixtures/compare-conductance-network.txt` 是 `sat compare` 对两条单项导热和已发表线性导热网络的原文。页面锚点是 `#conductance-network`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取。浏览器只显示已经发表的温度、发电和地影焦耳，不解这个网络，也不把差值为 0 的量改写成不变。输出标记 simulated，科学状态 unverified。这不是议题 #63 的完成。
+
 ## 发射约束
 
 `public/fixtures/launch-constraint.txt` 是 `sat launch-constraint` 对两份示例方案的原文。页面锚点是 `#launch`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。质量、包络和入轨假定来源是 assumed，输出标记 simulated，科学状态 unverified。
@@ -139,9 +144,10 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | `#reference-eclipse` | `reference-eclipse.txt` 原文 |
 | `#launch` | `launch-constraint.txt` 原文。只下载已经载入的字节 |
 | `#coverage` | `coverage.txt` 原文。只下载已经载入的字节 |
+| `#conductance-network` | `compare-conductance-network.txt` 原文。只下载已经载入的字节 |
 
-夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。成像过境随首屏读入；读失败时不写出替代 JSON。因素、工况、地影参考、发射约束和覆盖与重访只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
+夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。成像过境随首屏读入；读失败时不写出替代 JSON。因素、工况、地影参考、发射约束、覆盖与重访和导热网络只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
 
 ## 键盘
 
-可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。五组的顺序不改。
+可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」、「覆盖与重访」、「导热网络」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。五组的顺序不改。

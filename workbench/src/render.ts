@@ -37,14 +37,15 @@ import type { LaunchReport } from "./parse-launch.ts";
 import { coverageLabel, parseCoverageReport, publishedBoolWord, publishedInterval } from "./parse-coverage.ts";
 import type { CoverageReport, CoverageScheme } from "./parse-coverage.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows } from "./partition.ts";
+import { parseCompare } from "./parse-compare.ts";
+import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows, unchangedNames } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import type { CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
-  "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
+  "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不解已发表的线性导热网络，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
 
 export interface DeferredRequest {
   factor: (key: FactorKey) => void;
@@ -71,6 +72,9 @@ export interface WorkbenchView {
   armCoverage: () => void;
   fillCoverage: (text: string) => void;
   failCoverage: (message: string) => void;
+  armNetwork: () => void;
+  fillNetwork: (text: string) => void;
+  failNetwork: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -101,6 +105,7 @@ export function renderWorkbench(
     referenceText: undefined,
     launchText: undefined,
     coverageText: undefined,
+    networkText: undefined,
   };
   const exportButton = h("button", {
     className: "primary",
@@ -153,6 +158,7 @@ export function renderWorkbench(
     h("p", { text: "公开登记、assumed 和 simulated 在这一屏都保持未验证。simulated 不进入验证参考。" }),
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
     h("p", { text: "发射约束在方案对照的下一层，锚点是 #launch。页面只显示已经发表的质量、包络、入轨假定和一致性结论。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或 LTAN。" }),
+    h("p", { text: "已发表线性导热网络在方案对照的下一层，锚点是 #conductance-network。页面只显示 Go 已经写出的方案对照。它不是第三十一个授权因素。浏览器不解这个网络，也不把样本瓦特写入轨道账。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -203,6 +209,7 @@ export function renderWorkbench(
       anchor("成像过境", "#access"),
       anchor("地影参考", "#reference-eclipse"),
       anchor("发射约束", "#launch"),
+      anchor("导热网络", "#conductance-network"),
       anchor("方案几何", "#geometry"),
       anchor("来源", "#provenance"),
       anchor("证据", "#evidence"),
@@ -406,6 +413,16 @@ export function renderWorkbench(
   );
   coverageDoor.classList.remove("card-span-3");
   coverageDoor.classList.add("card-span-6");
+  let networkNode = deferredShell("conductance-network", "导热网络", "打开这一节时读取已发表的导热网络对照。", "network-status");
+  networkNode.classList.remove("card-span-3");
+  networkNode.classList.add("card-span-6");
+  const networkDoor = treeCard(
+    "conductance-network",
+    "导热网络",
+    "已发表的线性导热。节点只是帆板、本体和散热面。浏览器不解这个网络。",
+  );
+  networkDoor.classList.remove("card-span-3");
+  networkDoor.classList.add("card-span-6");
   const recordsDoor = treeCard(
     "records",
     "账本与记录",
@@ -423,9 +440,10 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, recordsDoor],
+    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
+    "conductance-network": [networkNode],
     records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
     basis: [provenanceSection, evidenceSection],
     geometry: [geometry],
@@ -629,6 +647,23 @@ export function renderWorkbench(
       coverageNode = built;
       if (index >= 0) views.coverage[index] = built;
     },
+    armNetwork: () => {
+      setShellStatus(networkNode, "network-status", "正在读取导热网络对照…");
+    },
+    fillNetwork: (text) => {
+      const built = networkLoaded(text);
+      const index = views["conductance-network"].indexOf(networkNode);
+      networkNode.replaceWith(built);
+      networkNode = built;
+      if (index >= 0) views["conductance-network"][index] = built;
+    },
+    failNetwork: (message) => {
+      const built = networkFailed(message);
+      const index = views["conductance-network"].indexOf(networkNode);
+      networkNode.replaceWith(built);
+      networkNode = built;
+      if (index >= 0) views["conductance-network"][index] = built;
+    },
     accessPlayback,
   };
 }
@@ -685,6 +720,50 @@ function launchLoaded(text: string): HTMLElement {
       text: "已发表的质量、包络和入轨假定。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。这不是火箭飞行，也不是运载选型。",
     }),
     h("div", { className: "lead-trades" }, reports.map((report) => launchCard(report))),
+  ]);
+}
+
+function networkLoaded(text: string): HTMLElement {
+  let compare: ReturnType<typeof parseCompare>;
+  try {
+    compare = parseCompare(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "导热网络对照读不出来";
+    return networkFailed(message);
+  }
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const lines = [
+    ...temperatureLedgerRows(compare.ledger),
+    ...compare.ledger.filter((row) => row.name === "array_generation_w" || row.name === "power_margin_w"),
+    ...compare.eclipseEnergy,
+  ];
+  return h("section", { className: "card card-span-6", attrs: { id: "conductance-network" } }, [
+    h("h2", { text: "导热网络" }),
+    h("p", {
+      className: "card-note",
+      text: "已发表的线性导热。节点只是帆板、本体和散热面。浏览器只显示命令行原文，不解这个网络，也不把差值为 0 的发电或地影焦耳改写成不变。",
+    }),
+    h("div", { className: "scan" }, [
+      scanLine("difference_class", compare.differenceClass),
+      scanLine("single_factor", compare.singleFactor === "" ? "缺失" : compare.singleFactor),
+      scanLine("changed_inputs", compare.changedInputs.length === 0 ? "none" : compare.changedInputs.join(" ")),
+      ...lines.map((row) => scanLine(
+        quantityLabel(row.name),
+        `${compare.schemeA.id} ${displayCliNumber(row.schemeA.raw, row.schemeA.present)} ${row.unit} · ${compare.schemeB.id} ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit} · 对照 ${differenceText(unchanged, row.name, row.difference)}`,
+      )),
+    ]),
+    h("ul", { className: "notes" }, compare.notes.filter((note) => note.includes("线性导热网络")).map((note) => h("li", { text: note }))),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "命令行原文" }),
+      h("pre", { text }),
+    ]),
+  ]);
+}
+
+function networkFailed(message: string): HTMLElement {
+  return h("section", { className: "card card-span-6", attrs: { id: "conductance-network" } }, [
+    h("h2", { text: "导热网络" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
   ]);
 }
 
