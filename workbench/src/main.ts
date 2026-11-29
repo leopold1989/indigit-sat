@@ -21,6 +21,7 @@ const queuedCases: CaseKey[] = [];
 const factorJobs = new Map<FactorKey, Promise<string>>();
 const caseJobs = new Map<CaseKey, Promise<string>>();
 let referenceJob: Promise<void> | undefined;
+let launchJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -69,6 +70,7 @@ try {
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
   if (id === "reference-eclipse") void loadReferenceInto(view);
+  if (id === "launch") void loadLaunchInto(view);
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
@@ -136,6 +138,25 @@ async function loadReferenceInto(view: WorkbenchView): Promise<void> {
       view.syncExport();
     });
   return referenceJob;
+}
+
+async function loadLaunchInto(view: WorkbenchView): Promise<void> {
+  if (view.loaded.launchText !== undefined) return;
+  if (launchJob !== undefined) return launchJob;
+  view.armLaunch();
+  launchJob = fetchFixtureText("fixtures/launch-constraint.txt")
+    .then((text) => {
+      view.loaded.launchText = text;
+      view.fillLaunch(text);
+      view.syncExport();
+    })
+    .catch((error: unknown) => {
+      launchJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取发射约束";
+      view.failLaunch(message);
+      view.syncExport();
+    });
+  return launchJob;
 }
 
 async function loadReferenceEclipse(): Promise<{ text: string }> {

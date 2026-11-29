@@ -9,6 +9,10 @@ const (
 	OutputMarkingSimulated           = "simulated"
 	NodeKindLTAN                     = "ltan"
 	AttitudeNadirBodyAxes            = "nadir_body_axes"
+	LaunchVerdictConsistent          = "consistent"
+	LaunchVerdictInconsistent        = "inconsistent"
+	LaunchAgreementMatch             = "match"
+	LaunchAgreementDiffer            = "differ"
 	AttitudeModeNadirPointing        = "nadir_pointing"
 	AttitudeModeVelocityRollToZenith = "velocity_roll_to_zenith"
 	ArrayPointingBodyFixed           = "body_fixed"
@@ -40,17 +44,20 @@ const (
 // Scheme 是一份可冻结的参数化方案。几何以这里的尺寸、法向和属性为准。
 // 导出的网格只是它的显示副本。
 type Scheme struct {
-	Schema           string       `json:"schema"`
-	ID               string       `json:"id"`
-	Name             string       `json:"name"`
-	Note             string       `json:"note"`
-	ScientificStatus string       `json:"scientific_status"`
-	OutputMarking    string       `json:"output_marking"`
-	Orbit            Orbit        `json:"orbit"`
-	Assumptions      Assumptions  `json:"assumptions"`
-	Body             Body         `json:"body"`
-	SolarArrays      []SolarArray `json:"solar_arrays"`
-	Radiators        []Radiator   `json:"radiators"`
+	Schema           string `json:"schema"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Note             string `json:"note"`
+	ScientificStatus string `json:"scientific_status"`
+	OutputMarking    string `json:"output_marking"`
+	Orbit            Orbit  `json:"orbit"`
+	// Launch 是可选的已发表发射约束。nil 或 JSON 缺省表示这份方案不携带它。
+	// omitempty 使缺省不进入冻结身份。它不进入能量账，也不改写 Orbit 里的高度和 LTAN。
+	Launch      *LaunchConstraint `json:"launch,omitempty"`
+	Assumptions Assumptions       `json:"assumptions"`
+	Body        Body              `json:"body"`
+	SolarArrays []SolarArray      `json:"solar_arrays"`
+	Radiators   []Radiator        `json:"radiators"`
 }
 
 // Quantity 是带单位和来源的标量。缺字段由校验拒绝，不用零值顶上。
@@ -62,6 +69,32 @@ type Quantity struct {
 
 // Orbit 只含本切片要对照的两项轨道输入。
 type Orbit struct {
+	AltitudeM       Quantity       `json:"altitude_m"`
+	NodalLocalTimeH NodalLocalTime `json:"nodal_local_time_h"`
+}
+
+// LaunchConstraint 是已发表的发射设计约束：质量、矩形包络，以及入轨高度和升交点地方时。
+// 它不是火箭飞行程序，也不是质量、质心、惯量。入轨假定不替换 Orbit。
+type LaunchConstraint struct {
+	Note      string          `json:"note"`
+	MassKg    Quantity        `json:"mass_kg"`
+	EnvelopeM LaunchEnvelope  `json:"envelope_m"`
+	Injection LaunchInjection `json:"injection"`
+}
+
+// LaunchEnvelope 是假定的矩形包络。三个边长单位 m。它不是由展开帆板算出的收纳外形。
+type LaunchEnvelope struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Z      float64 `json:"z"`
+	Unit   string  `json:"unit"`
+	Source string  `json:"source"`
+	Note   string  `json:"note"`
+}
+
+// LaunchInjection 是已发表的入轨假定。高度和 LTAN 与方案轨道对照，不写回 Orbit。
+type LaunchInjection struct {
+	Note            string         `json:"note"`
 	AltitudeM       Quantity       `json:"altitude_m"`
 	NodalLocalTimeH NodalLocalTime `json:"nodal_local_time_h"`
 }

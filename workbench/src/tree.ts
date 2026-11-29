@@ -1,9 +1,9 @@
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 
 /** 树最多三层：根、子卡、再进一层。 */
-export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry";
+export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch";
 
-const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry"];
+const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry", "launch"];
 
 export function isTreeView(value: string | undefined): value is TreeView {
   return value !== undefined && (TREE_VIEWS as readonly string[]).includes(value);
@@ -21,6 +21,7 @@ export function treeViewFromHash(hash: string): TreeView {
   if (id === "access-region" || id === "access-pass" || id === "access-bus") return "imaging";
   if (id === "provenance" || id === "evidence") return "basis";
   if (id === "geometry") return "geometry";
+  if (id === "launch") return "launch";
   if (id === "ledger" || id === "reference-eclipse" || id === "unchanged" || id === "domains" || id === "refinement") return "records";
   if (
     id === "compare" ||
@@ -41,6 +42,7 @@ export function treeParent(view: TreeView): TreeView {
     case "playback":
       return "imaging";
     case "records":
+    case "launch":
       return "compare";
     case "imaging":
     case "compare":
@@ -69,6 +71,8 @@ export function treeHash(view: TreeView): string {
       return "#provenance";
     case "geometry":
       return "#geometry";
+    case "launch":
+      return "#launch";
   }
 }
 
@@ -85,6 +89,8 @@ export function treeCrumbs(view: TreeView): TreeCrumb[] {
       return [root, { view: "compare", label: "方案对照" }];
     case "records":
       return [root, { view: "compare", label: "方案对照" }, { view: "records", label: "账本与记录" }];
+    case "launch":
+      return [root, { view: "compare", label: "方案对照" }, { view: "launch", label: "发射约束" }];
     case "basis":
       return [root, { view: "basis", label: "依据" }];
     case "geometry":

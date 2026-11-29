@@ -137,6 +137,18 @@ export function buildEvidence(fixture: ScreenFixture): EvidenceRow[] {
       status,
     },
     {
+      item: "发射约束的质量、包络与入轨假定",
+      source: "方案里已发表的假定。docs/REFERENCES.md 没有本方案的运载包络。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "发射约束与方案轨道的一致性结论",
+      source: "sat launch-constraint 写出的原文。工作台不重判。",
+      mark: "simulated",
+      status,
+    },
+    {
       item: "电源台架与热物性实测",
       source: "数据合同当前没有这些输入。",
       mark: "缺失",

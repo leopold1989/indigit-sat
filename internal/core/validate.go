@@ -48,6 +48,9 @@ func Validate(s Scheme) error {
 	if err := validateOrbit(s.Orbit); err != nil {
 		return err
 	}
+	if err := validateLaunch(s.Launch); err != nil {
+		return err
+	}
 	if err := validateAssumptions(s.Assumptions); err != nil {
 		return err
 	}
@@ -137,6 +140,61 @@ func validateOrbit(o Orbit) error {
 	}
 	if !umath.Finite(n.Value) || n.Value < 0 || n.Value >= 24 {
 		return reject("orbit.nodal_local_time_h.value", "必须在 [0, 24) 小时")
+	}
+	return nil
+}
+
+func validateLaunch(launch *LaunchConstraint) error {
+	if launch == nil {
+		return nil
+	}
+	if strings.TrimSpace(launch.Note) == "" {
+		return reject("launch.note", "不能为空")
+	}
+	if err := quantity("launch.mass_kg", launch.MassKg, "kg"); err != nil {
+		return err
+	}
+	if launch.MassKg.Value <= 0 {
+		return reject("launch.mass_kg.value", "必须大于 0")
+	}
+	env := launch.EnvelopeM
+	if env.Unit != "m" {
+		return reject("launch.envelope_m.unit", "必须是 m")
+	}
+	if err := requireSource("launch.envelope_m.source", env.Source); err != nil {
+		return err
+	}
+	if strings.TrimSpace(env.Note) == "" {
+		return reject("launch.envelope_m.note", "不能为空")
+	}
+	if !umath.Finite(env.X) || !umath.Finite(env.Y) || !umath.Finite(env.Z) || env.X <= 0 || env.Y <= 0 || env.Z <= 0 {
+		return reject("launch.envelope_m", "三条边必须是大于 0 的有限长度")
+	}
+	inj := launch.Injection
+	if strings.TrimSpace(inj.Note) == "" {
+		return reject("launch.injection.note", "不能为空")
+	}
+	if err := quantity("launch.injection.altitude_m", inj.AltitudeM, "m"); err != nil {
+		return err
+	}
+	if inj.AltitudeM.Value <= 0 {
+		return reject("launch.injection.altitude_m.value", "必须大于 0")
+	}
+	n := inj.NodalLocalTimeH
+	if n.Unit != "h" {
+		return reject("launch.injection.nodal_local_time_h.unit", "必须是 h")
+	}
+	if err := requireSource("launch.injection.nodal_local_time_h.source", n.Source); err != nil {
+		return err
+	}
+	if n.NodeKind != NodeKindLTAN {
+		return reject("launch.injection.nodal_local_time_h.node_kind", "第一切片只能是 ltan（升交点地方时 LTAN）。LTDN 不是入轨约束输入")
+	}
+	if strings.TrimSpace(n.Note) == "" {
+		return reject("launch.injection.nodal_local_time_h.note", "不能为空")
+	}
+	if !umath.Finite(n.Value) || n.Value < 0 || n.Value >= 24 {
+		return reject("launch.injection.nodal_local_time_h.value", "必须在 [0, 24) 小时")
 	}
 	return nil
 }

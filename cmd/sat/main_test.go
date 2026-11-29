@@ -1673,6 +1673,47 @@ func TestReferenceEclipseCLI(t *testing.T) {
 	}
 }
 
+func TestLaunchConstraintCLI(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-match.json"}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "injection_consistency: consistent") || !strings.Contains(stdout.String(), "mass_source: assumed") {
+		t.Fatalf("一致报告不对\n%s", stdout.String())
+	}
+	stdout.Reset()
+	code = Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-mismatch.json"}, &stdout, &stderr)
+	if code != 0 || !strings.Contains(stdout.String(), "injection_consistency: inconsistent") || !strings.Contains(stdout.String(), "scheme_altitude_m: 500000.000000") {
+		t.Fatalf("不一致报告不对 exit %d\n%s", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-a.json"}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("没有发射约束的方案应被拒绝，stdout=%q stderr=%s", stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	out := filepath.Join(t.TempDir(), "should-not-exist.txt")
+	code = Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-a.json", "--out", out}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("拒绝后仍写出了结果 code=%d", code)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后留下了输出文件")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"launch-constraint"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺方案路径应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))

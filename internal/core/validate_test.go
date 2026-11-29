@@ -207,6 +207,60 @@ func TestRejectsEclipseLoad(t *testing.T) {
 	}
 }
 
+func TestLaunchConstraintOptionalAndRejectedWhenInvalid(t *testing.T) {
+	s := exampleScheme(t)
+	if s.Launch != nil {
+		t.Fatal("方案 A 不应携带发射约束")
+	}
+	id, canonical, err := Identity(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("冻结身份变化: %s", id)
+	}
+	if strings.Contains(string(canonical), "launch") {
+		t.Fatal("缺省字段进入了规范 JSON")
+	}
+	if err := Validate(s); err != nil {
+		t.Fatal(err)
+	}
+
+	carried, err := decodeForTest(t, readExample(t, "../../configs/schemes/scheme-launch-match.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(carried); err != nil {
+		t.Fatal(err)
+	}
+	carried.Launch.MassKg.Unit = "g"
+	if err := Validate(carried); err == nil {
+		t.Fatal("克不应被接受")
+	}
+	carried, err = decodeForTest(t, readExample(t, "../../configs/schemes/scheme-launch-match.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	carried.Launch.MassKg.Value = 0
+	if err := Validate(carried); err == nil {
+		t.Fatal("质量 0 不应被接受")
+	}
+	carried.Launch.MassKg.Value = 8
+	carried.Launch.MassKg.Source = "measured"
+	if err := Validate(carried); err != nil {
+		t.Fatal(err)
+	}
+	carried.Launch.Injection.NodalLocalTimeH.NodeKind = "ltdn"
+	if err := Validate(carried); err == nil {
+		t.Fatal("LTDN 不应作为入轨约束")
+	}
+	carried.Launch.Injection.NodalLocalTimeH.NodeKind = NodeKindLTAN
+	carried.Launch.EnvelopeM.X = 0
+	if err := Validate(carried); err == nil {
+		t.Fatal("包络边长 0 不应被接受")
+	}
+}
+
 func TestRejectsNonUnitNormal(t *testing.T) {
 	s := exampleScheme(t)
 	s.SolarArrays[0].NormalBody = [3]float64{0, 2, 0}
