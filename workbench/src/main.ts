@@ -74,6 +74,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "launch") void loadLaunchInto(view);
   if (id === "coverage") void loadCoverageInto(view);
   if (id === "conductance-network") void loadNetworkInto(view);
+  if (id === "isl") void loadISLInto(view);
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
@@ -163,6 +164,7 @@ async function loadLaunchInto(view: WorkbenchView): Promise<void> {
 }
 
 let coverageJob: Promise<void> | undefined;
+let islJob: Promise<void> | undefined;
 
 async function loadCoverageInto(view: WorkbenchView): Promise<void> {
   if (view.loaded.coverageText !== undefined) return;
@@ -181,6 +183,25 @@ async function loadCoverageInto(view: WorkbenchView): Promise<void> {
       view.syncExport();
     });
   return coverageJob;
+}
+
+async function loadISLInto(view: WorkbenchView): Promise<void> {
+  if (view.loaded.islText !== undefined) return;
+  if (islJob !== undefined) return islJob;
+  view.armISL();
+  islJob = fetchFixtureText("fixtures/isl.txt")
+    .then((text) => {
+      view.loaded.islText = text;
+      view.fillISL(text);
+      view.syncExport();
+    })
+    .catch((error: unknown) => {
+      islJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取星间视线";
+      view.failISL(message);
+      view.syncExport();
+    });
+  return islJob;
 }
 
 async function loadNetworkInto(view: WorkbenchView): Promise<void> {

@@ -540,6 +540,16 @@
 
 议题 [#107](https://github.com/leopold1989/indigit-sat/issues/107)。`sat coverage` 读取至少两份已经写下的成像访问。第 n 个方案配第 n 份访问。沿轨角 `target_orbit_angle_rad` 与跨轨角 `target_cross_track_rad` 必须相同，单位 rad，来源 assumed。这是同一个假定区域，在各自的轨道几何帧里。不是地名，也没有历元。报告只抄已经发表序列里的 `geometry_reachable`、光照判定和目标太阳高度。太阳高度单位 rad，标记 simulated。`coverage` 在几何可达时是 `covered`，否则是 `not_covered`。`coverage_count` 是 `covered` 的份数。访问夹具没有重访间隔，所以 `revisit_interval_s` 是 missing，单位 s，来源 missing。不从 `orbit.period_s`、TLE 或公开星历目录推导。方案轨道的高度和升交点地方时 LTAN 只按方案输入打出，单位仍是 m 和 h，`node_kind` 仍是 `ltan`。报告写明 `orbit_inputs: not_rewritten`、`energy_ledger: not_entered`、`authorized_factors: not_added`、`place_name: missing`、`epoch: missing`。这些字段不进入能量/功率账本，也不是 SAT-REQ-005 的授权因素。示例两份都是 `covered`，判定都是 `target_eclipse`。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 
+### 设计轨道上的几何星间视线
+
+SAT-REQ-013。`sat isl` 读取两份或三份已经写下的方案。输入是各方案已有的 `orbit.altitude_m`、`orbit.nodal_local_time_h`，以及必须彼此相同的 `assumptions.earth_radius_m` 和 `assumptions.solar_declination_rad`。高度单位 m，升交点地方时单位 h，`node_kind` 仍是 `ltan`。地球半径单位 m。太阳赤纬单位 rad。这些来源按方案里已经写下的词打出。示例两侧地球半径都是 6378137.000000 m，太阳赤纬都是 0.000000 rad，来源 assumed。
+
+报告把这些圆轨道放在同一个球地球中心，帧名 `shared_spherical_earth`。太阳赤经取 0，只为使用合同里已经写下的升交点地方时角度。这不是历元，也不是 GCRF、ITRF 或 TEME。半长轴是地球半径加轨道高度，单位 m，标记 simulated。倾角用已经发表的太阳同步式，单位 rad，标记 simulated。轨道正午是太阳在该轨道面上的投影。方案没有沿轨相位，所以样本是 `orbit_noon`，`psi_rad` 是 0，单位 rad，来源 assumed。`place_name` 与 `epoch` 是 missing。
+
+`range_m` 是这两个位置之差的长度，单位 m，标记 simulated。`earth_occulted` 用成像访问里已经有的球地球射线。挡住时 `geometric_los` 是 `occulted`，否则是 `clear`，标记 simulated。示例是方案 A 与方案 B：半长轴 6878137.000000 m 与 6978137.000000 m，倾角 1.699982 rad 与 1.706716 rad，距离 8903637.954640 m，`earth_occulted` 是 true，`geometric_los` 是 occulted。`spacecraft_count` 是 2，`link_count` 是 1。这一问最多三份方案。
+
+报告写明 `catalog: not_ingested`、`next_pass: not_predicted`、`orbit_inputs: not_rewritten`、`energy_ledger: not_entered`、`authorized_factors: not_added`。这些字段不进入能量/功率账本，也不是 SAT-REQ-005 的授权因素。方案 A 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度，也不读取 TLE 或公开星历目录。
+
 ### 本切片不冻结的内容
 
 - 精度门，以及用已登记文献做的核对（SAT-REQ-007）。
@@ -549,4 +559,4 @@
 - 把已登记 SPICE 文本里的 km 或 km³/s² 换进方案。那些文件仍不进入冻结数值。
 - 假设常数的具体数字。它们继续按方案里的 `source` 记录；示例保持 `assumed`。
 - 火箭飞行动画、运载选型、飞行程序和发射场流程。已发表的发射约束只是质量、矩形包络、入轨假定，以及相对方案轨道的一致性结论。它们不进入能量账，也不是 SAT-REQ-005 的授权因素。质量、质心和惯量仍不冻结。
-- 星座运行、实时星历预报、TLE 或公开星历目录轨迹，以及星间链路。同一假定区域的覆盖结论只抄已经发表的成像访问。访问夹具没有重访间隔时保持缺失，不从轨道周期推导。它不进入能量账，也不是 SAT-REQ-005 的授权因素。
+- 星座运行、实时星历预报、TLE 或公开星历目录轨迹，以及星间链路的路由或调度。同一假定区域的覆盖结论只抄已经发表的成像访问。访问夹具没有重访间隔时保持缺失，不从轨道周期推导。它不进入能量账，也不是 SAT-REQ-005 的授权因素。SAT-REQ-013 只发表两份或三份设计轨道在假定轨道正午的几何距离和球地球遮挡。历元和地名保持缺失。它不读取星历目录，不预报下一次建链，不进入能量账，也不是授权因素。

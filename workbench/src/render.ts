@@ -36,6 +36,8 @@ import {
 import type { LaunchReport } from "./parse-launch.ts";
 import { coverageLabel, parseCoverageReport, publishedBoolWord, publishedInterval } from "./parse-coverage.ts";
 import type { CoverageReport, CoverageScheme } from "./parse-coverage.ts";
+import { islLimitLabel, islSampleLabel, losLabel, parseISLReport } from "./parse-isl.ts";
+import type { ISLCraft, ISLLink, ISLReport } from "./parse-isl.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows, unchangedNames } from "./partition.ts";
@@ -75,6 +77,9 @@ export interface WorkbenchView {
   armNetwork: () => void;
   fillNetwork: (text: string) => void;
   failNetwork: (message: string) => void;
+  armISL: () => void;
+  fillISL: (text: string) => void;
+  failISL: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -106,6 +111,7 @@ export function renderWorkbench(
     launchText: undefined,
     coverageText: undefined,
     networkText: undefined,
+    islText: undefined,
   };
   const exportButton = h("button", {
     className: "primary",
@@ -159,7 +165,8 @@ export function renderWorkbench(
     h("p", { text: "地影参考是 sat reference-eclipse 的原文。它不是三十个授权因素之一，也不是三个命名工况之一。权威地影时长仍是圆柱本影。参考圆锥本影单独标记，不写回光照、地影或能量账。浏览器不重算。" }),
     h("p", { text: "发射约束在方案对照的下一层，锚点是 #launch。页面只显示已经发表的质量、包络、入轨假定和一致性结论。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或 LTAN。" }),
     h("p", { text: "已发表线性导热网络在方案对照的下一层，锚点是 #conductance-network。页面只显示 Go 已经写出的方案对照。它不是第三十一个授权因素。浏览器不解这个网络，也不把样本瓦特写入轨道账。" }),
-    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
+    h("p", { text: "星间视线在方案对照的下一层，锚点是 #isl。页面只显示已经发表的轨道正午距离和地球遮挡。浏览器不求解视线、距离或遮挡，也不根据星历目录预测下一次建链。" }),
+    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。星间视线在方案对照的下一层，锚点是 #isl，打开后才读取已经发表的距离和地球遮挡。浏览器不求解视线。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -210,6 +217,7 @@ export function renderWorkbench(
       anchor("地影参考", "#reference-eclipse"),
       anchor("发射约束", "#launch"),
       anchor("导热网络", "#conductance-network"),
+      anchor("星间视线", "#isl"),
       anchor("方案几何", "#geometry"),
       anchor("来源", "#provenance"),
       anchor("证据", "#evidence"),
@@ -423,6 +431,16 @@ export function renderWorkbench(
   );
   networkDoor.classList.remove("card-span-3");
   networkDoor.classList.add("card-span-6");
+  let islNode = deferredShell("isl", "星间视线", "打开这一节时读取已发表的星间视线原文。", "isl-status");
+  islNode.classList.remove("card-span-3");
+  islNode.classList.add("card-span-6");
+  const islDoor = treeCard(
+    "isl",
+    "星间视线",
+    "两份设计轨道在假定轨道正午的距离和地球遮挡。浏览器不求解视线。",
+  );
+  islDoor.classList.remove("card-span-3");
+  islDoor.classList.add("card-span-6");
   const recordsDoor = treeCard(
     "records",
     "账本与记录",
@@ -440,10 +458,11 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, networkDoor, recordsDoor],
+    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
+    isl: [islNode],
     records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
     basis: [provenanceSection, evidenceSection],
     geometry: [geometry],
@@ -664,6 +683,23 @@ export function renderWorkbench(
       networkNode = built;
       if (index >= 0) views["conductance-network"][index] = built;
     },
+    armISL: () => {
+      setShellStatus(islNode, "isl-status", "正在读取星间视线原文…");
+    },
+    fillISL: (text) => {
+      const built = islLoaded(text);
+      const index = views.isl.indexOf(islNode);
+      islNode.replaceWith(built);
+      islNode = built;
+      if (index >= 0) views.isl[index] = built;
+    },
+    failISL: (message) => {
+      const built = islFailed(message);
+      const index = views.isl.indexOf(islNode);
+      islNode.replaceWith(built);
+      islNode = built;
+      if (index >= 0) views.isl[index] = built;
+    },
     accessPlayback,
   };
 }
@@ -764,6 +800,124 @@ function networkFailed(message: string): HTMLElement {
   return h("section", { className: "card card-span-6", attrs: { id: "conductance-network" } }, [
     h("h2", { text: "导热网络" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function islLoaded(text: string): HTMLElement {
+  let report: ISLReport;
+  try {
+    report = parseISLReport(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "星间视线原文读不出来";
+    return islFailed(message);
+  }
+  return h("section", { className: "card card-span-6", attrs: { id: "isl" } }, [
+    h("h2", { text: "星间视线" }),
+    h("p", {
+      className: "card-note",
+      text: "两份设计轨道在假定轨道正午的几何视线。浏览器不求解距离或地球遮挡，也不根据星历目录预测下一次建链。高度和升交点地方时 LTAN 仍是方案输入。",
+    }),
+    h("div", { className: "lead-trades" }, [
+      islSummary(report),
+      ...report.craft.map((craft) => islCraftCard(craft)),
+      ...report.links.map((link) => islLinkCard(link)),
+    ]),
+  ]);
+}
+
+function islFailed(message: string): HTMLElement {
+  return h("section", { className: "card card-span-6", attrs: { id: "isl" } }, [
+    h("h2", { text: "星间视线" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function islSummary(report: ISLReport): HTMLElement {
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: islSampleLabel(report.sample) }),
+    h("p", { className: "card-note", text: publishedMark(report.psiSource) }),
+    h("div", { className: "scan" }, [
+      scanLine("ψ", publishedQuantity(report.psiRad, report.psiUnit)),
+      scanLine("地名", publishedMark(report.placeName)),
+      scanLine("历元", publishedMark(report.epoch)),
+      scanLine("航天器", blankAsMissing(report.spacecraftCount)),
+      scanLine("视线", blankAsMissing(report.linkCount)),
+      scanLine("地球半径", publishedQuantity(report.earthRadiusM, report.earthRadiusUnit)),
+      scanLine("太阳赤纬", publishedQuantity(report.solarDeclinationRad, report.solarDeclinationUnit)),
+      scanLine("星历目录", islLimitLabel(report.catalog)),
+      scanLine("下一次建链", islLimitLabel(report.nextPass)),
+      scanLine("能量账", publishedMark(report.energyLedger)),
+      scanLine("授权因素", publishedMark(report.authorizedFactors)),
+      scanLine("方案轨道", publishedMark(report.orbitInputs)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("sample", blankAsMissing(report.sample)),
+        scanLine("psi_rad", blankAsMissing(report.psiRad)),
+        scanLine("psi_source", blankAsMissing(report.psiSource)),
+        scanLine("spacecraft_count", blankAsMissing(report.spacecraftCount)),
+        scanLine("link_count", blankAsMissing(report.linkCount)),
+        scanLine("place_name", blankAsMissing(report.placeName)),
+        scanLine("epoch", blankAsMissing(report.epoch)),
+        scanLine("catalog", blankAsMissing(report.catalog)),
+        scanLine("next_pass", blankAsMissing(report.nextPass)),
+        scanLine("scientific_status", blankAsMissing(report.scientificStatus)),
+        scanLine("output_marking", blankAsMissing(report.outputMarking)),
+      ]),
+    ]),
+  ]);
+}
+
+function islCraftCard(craft: ISLCraft): HTMLElement {
+  const title = craft.schemeId === "" ? "缺失" : craft.schemeId;
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: title }),
+    h("p", { className: "card-note", text: publishedMark(craft.altitudeSource) }),
+    h("div", { className: "scan" }, [
+      scanLine("轨道高度", publishedQuantity(craft.altitudeM, craft.altitudeUnit)),
+      scanLine("升交点地方时", publishedLocalTime(craft.ltanH, craft.ltanUnit, craft.nodeKind)),
+      scanLine("半长轴", publishedQuantity(craft.semiMajorAxisM, craft.semiMajorAxisUnit)),
+      scanLine("倾角", publishedQuantity(craft.inclinationRad, craft.inclinationUnit)),
+      scanLine("半长轴标记", publishedMark(craft.semiMajorAxisMarking)),
+      scanLine("倾角标记", publishedMark(craft.inclinationMarking)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("frozen_identity", blankAsMissing(craft.frozenIdentity)),
+        scanLine("altitude_m", blankAsMissing(craft.altitudeM)),
+        scanLine("ltan_h", blankAsMissing(craft.ltanH)),
+        scanLine("node_kind", blankAsMissing(craft.nodeKind)),
+        scanLine("semi_major_axis_m", blankAsMissing(craft.semiMajorAxisM)),
+        scanLine("inclination_rad", blankAsMissing(craft.inclinationRad)),
+      ]),
+    ]),
+  ]);
+}
+
+function islLinkCard(link: ISLLink): HTMLElement {
+  const from = link.fromSchemeId === "" ? "缺失" : link.fromSchemeId;
+  const to = link.toSchemeId === "" ? "缺失" : link.toSchemeId;
+  return h("article", { className: "card lead-card" }, [
+    h("h2", { text: losLabel(link.geometricLos) }),
+    h("p", { className: "card-note", text: `${from} → ${to}` }),
+    h("div", { className: "scan" }, [
+      scanLine("距离", publishedQuantity(link.rangeM, link.rangeUnit)),
+      scanLine("距离标记", publishedMark(link.rangeMarking)),
+      scanLine("地球遮挡", publishedBoolWord(link.earthOcculted)),
+      scanLine("视线标记", publishedMark(link.geometricLosMarking)),
+    ]),
+    h("details", { className: "card-fold" }, [
+      h("summary", { text: "合同字段" }),
+      h("div", { className: "scan" }, [
+        scanLine("from_scheme_id", blankAsMissing(link.fromSchemeId)),
+        scanLine("to_scheme_id", blankAsMissing(link.toSchemeId)),
+        scanLine("range_m", blankAsMissing(link.rangeM)),
+        scanLine("earth_occulted", blankAsMissing(link.earthOcculted)),
+        scanLine("geometric_los", blankAsMissing(link.geometricLos)),
+      ]),
+    ]),
   ]);
 }
 
