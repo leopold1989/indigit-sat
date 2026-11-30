@@ -11,9 +11,10 @@ import {
   terminatorWeight,
   uvFromDisplayNormal,
 } from "./earth-schematic.ts";
-import { treeHash, treeParent, treeViewFromHash } from "./tree.ts";
+import { treeCrumbs, treeHash, treeParent, treeViewFromHash } from "./tree.ts";
 import { consistencyLabel, parseLaunchReports } from "./parse-launch.ts";
 import { coverageLabel, parseCoverageReport } from "./parse-coverage.ts";
+import { islLimitLabel, islSampleLabel, losLabel, parseISLReport } from "./parse-isl.ts";
 import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
@@ -28,6 +29,7 @@ import {
   CONDUCTANCE_NETWORK_EXPORT_FILE,
   LAUNCH_EXPORT_FILE,
   COVERAGE_EXPORT_FILE,
+  ISL_EXPORT_FILE,
   loadedExportFromFixture,
   REFERENCE_EXPORT_FILE,
 } from "./export-view.ts";
@@ -1153,6 +1155,8 @@ expect(evidence.some((row) => row.item === "发射约束与方案轨道的一致
 expect(evidence.some((row) => row.item === "同一假定区域的成像访问" && row.mark === "assumed"), "覆盖用的访问没有标成 assumed");
 expect(evidence.some((row) => row.item === "同一假定区域的几何覆盖结论" && row.mark === "simulated"), "覆盖结论没有标成 simulated");
 expect(evidence.some((row) => row.item === "重访间隔" && row.mark === "缺失"), "重访间隔没有保持缺失");
+expect(evidence.some((row) => row.item === "星间视线的沿轨相位" && row.mark === "assumed"), "星间视线的相位没有标成 assumed");
+expect(evidence.some((row) => row.item === "星间视线的距离与地球遮挡" && row.mark === "simulated"), "星间视线没有标成 simulated");
 
 for (const [file, side] of [
   ["scheme-a.gltf", fixture.compare.schemeA],
@@ -1299,6 +1303,68 @@ expect(renderSource.includes("浏览器不求解覆盖") && renderSource.include
 expect(!loadFixtureSource.includes("coverage.txt"), "首屏读取了覆盖与重访");
 expect(mainSource.indexOf("fixtures/coverage.txt") > openDeferredAt, "覆盖与重访没有留到打开锚点再读");
 expect(FACTOR_VIEWS.length === 30, "覆盖与重访不能变成第三十一个因素");
+
+const islText = readFileSync(join(fixtures, ISL_EXPORT_FILE), "utf8");
+expect(!firstPaintFiles.includes(ISL_EXPORT_FILE), "星间视线被算进了首屏");
+expect(islText.startsWith("indigit-sat isl\n"), "星间视线原文不是 sat isl");
+expect(islText.split("indigit-sat isl-spacecraft").length === 3, "星间视线应有两份方案");
+expect(islText.split("indigit-sat isl-link").length === 2, "星间视线应有一条链路");
+for (const phrase of [
+  "role: geometric_isl",
+  "scientific_status: unverified",
+  "output_marking: simulated",
+  "place_name: missing",
+  "epoch: missing",
+  "sample: orbit_noon",
+  "psi_rad: 0.000000",
+  "psi_source: assumed",
+  "spacecraft_count: 2",
+  "link_count: 1",
+  "earth_radius_m: 6378137.000000",
+  "catalog: not_ingested",
+  "next_pass: not_predicted",
+  "energy_ledger: not_entered",
+  "authorized_factors: not_added",
+  "orbit_inputs: not_rewritten",
+  "scheme_id: scheme-a",
+  "frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+  "altitude_m: 500000.000000",
+  "ltan_h: 6.000000",
+  "semi_major_axis_m: 6878137.000000",
+  "inclination_rad: 1.699982",
+  "scheme_id: scheme-b",
+  "altitude_m: 600000.000000",
+  "ltan_h: 10.500000",
+  "semi_major_axis_m: 6978137.000000",
+  "inclination_rad: 1.706716",
+  "from_scheme_id: scheme-a",
+  "to_scheme_id: scheme-b",
+  "range_m: 8903637.954640",
+  "range_marking: simulated",
+  "earth_occulted: true",
+  "geometric_los: occulted",
+]) {
+  expect(islText.includes(phrase), `星间视线原文缺少 ${phrase}`);
+}
+expect(!islText.includes("power_margin") && !islText.includes("period_s") && !islText.includes("tle"), "星间视线写进了功率、轨道周期或星历目录");
+const islReport = parseISLReport(islText);
+expect(islReport.linkCount === "1" && islReport.epoch === "missing" && islReport.craft.length === 2 && islReport.links.length === 1, "星间视线没有按原文读出");
+expect(islReport.craft[0]?.schemeId === "scheme-a" && islReport.craft[0].altitudeM === "500000.000000" && islReport.craft[0].frozenIdentity.includes("ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "方案 A 的轨道没有按原文读出");
+expect(islReport.links[0]?.geometricLos === "occulted" && islReport.links[0].rangeM === "8903637.954640" && islReport.links[0].earthOcculted === "true", "视线结论没有按原文读出");
+const swappedISL = islText.replace("geometric_los: occulted", "geometric_los: clear");
+expect(parseISLReport(swappedISL).links[0]?.geometricLos === "clear", "解析器改写了已发表的视线词");
+expect(losLabel("occulted") === "地球遮挡 · occulted" && losLabel("clear") === "几何视线通 · clear" && losLabel("") === "缺失", "视线标题没有跟着已发表的词");
+expect(islSampleLabel("orbit_noon") === "轨道正午 · orbit_noon" && islLimitLabel("not_predicted") === "不预报下一次建链 · not_predicted", "样本或预报标题没有跟着已发表的词");
+const islParser = readFileSync(join(workbench, "src/parse-isl.ts"), "utf8");
+expect(!islParser.includes("Number(") && !islParser.includes("parseFloat") && !islParser.includes("Math."), "浏览器把星间视线再解析成了浮点数");
+const islCardStart = renderSource.indexOf("function islSummary");
+const islCardEnd = renderSource.indexOf("function islCraftCard");
+const islCardBody = islCardStart === -1 || islCardEnd === -1 ? "" : renderSource.slice(islCardStart, islCardEnd);
+expect(islCardBody.includes("report.linkCount") && islCardBody.includes("report.spacecraftCount") && !islCardBody.includes("report.craft.length") && !islCardBody.includes("report.links.length"), "星间视线卡片用方案份数重算了视线");
+expect(renderSource.includes("浏览器不求解距离或地球遮挡") && renderSource.includes("不根据星历目录预测下一次建链"), "工作台没有写明浏览器不求解星间视线");
+expect(!loadFixtureSource.includes(ISL_EXPORT_FILE), "首屏读取了星间视线");
+expect(mainSource.indexOf(`fixtures/${ISL_EXPORT_FILE}`) > openDeferredAt, "星间视线没有留到打开锚点再读");
+expect(FACTOR_VIEWS.length === 30, "星间视线不能变成第三十一个因素");
 
 const networkText = readFileSync(join(fixtures, CONDUCTANCE_NETWORK_EXPORT_FILE), "utf8");
 expect(!firstPaintFiles.includes(CONDUCTANCE_NETWORK_EXPORT_FILE), "导热网络被算进了首屏");
@@ -1498,6 +1564,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(exportFile({ kind: "conductance-network" }, { ...loaded, networkText: undefined }) === undefined, "导热网络缺失时仍导出了内容");
   expect(exportControlText({ kind: "conductance-network" }) === "导出导热网络" && exportControlName({ kind: "conductance-network" }).includes("compare-conductance-network"), "导热网络导出控件没有写明原文");
   expect(currentNavHref({ kind: "conductance-network" }) === "#conductance-network", "导热网络的当前项链接不对");
+  const islDisk = readFileSync(join(fixtures, ISL_EXPORT_FILE));
+  const islBody = islDisk.toString("utf8");
+  expect(exportViewFromHash("#isl").kind === "isl", "星间视线锚点被当成了主对照");
+  expect(exportViewFromHash("#compare").kind === "compare" && exportViewFromHash("#launch").kind === "launch", "已有导出锚点被改成了星间视线");
+  const islFile = exportFile({ kind: "isl" }, { ...loaded, islText: islBody });
+  expect(islFile?.filename === ISL_EXPORT_FILE && islFile.body === islBody, "星间视线导出与 isl.txt 不一致");
+  expect(islFile !== undefined && Buffer.from(islFile.body, "utf8").equals(islDisk), "星间视线导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "isl" }, { ...loaded, islText: undefined }) === undefined, "星间视线缺失时仍导出了内容");
+  expect(exportControlText({ kind: "isl" }) === "导出星间视线" && exportControlName({ kind: "isl" }).includes("isl"), "星间视线导出控件没有写明原文");
+  expect(currentNavHref({ kind: "isl" }) === "#isl", "星间视线的当前项链接不对");
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
@@ -1553,7 +1629,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(treeViewFromHash("#launch") === "launch" && treeParent("launch") === "compare" && treeHash("launch") === "#launch", "#launch 没有进到方案对照下的发射约束");
   expect(treeViewFromHash("#coverage") === "coverage" && treeParent("coverage") === "imaging" && treeHash("coverage") === "#coverage", "#coverage 没有进到区域成像下的覆盖与重访");
   expect(treeViewFromHash("#conductance-network") === "conductance-network" && treeParent("conductance-network") === "compare" && treeHash("conductance-network") === "#conductance-network", "#conductance-network 没有进到方案对照下的导热网络");
-  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访") && !rootBlock.includes("导热网络"), "发射约束、覆盖或导热网络被放进了四张根卡");
+  expect(treeViewFromHash("#isl") === "isl" && treeParent("isl") === "compare" && treeHash("isl") === "#isl", "#isl 没有进到方案对照下的星间视线");
+  expect(treeCrumbs("isl").map((crumb) => crumb.label).join(" / ") === "工作台 / 方案对照 / 星间视线", "星间视线的路径不是方案对照下的星间视线");
+  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访") && !rootBlock.includes("导热网络") && !rootBlock.includes("星间视线"), "发射约束、覆盖、导热网络或星间视线被放进了四张根卡");
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");

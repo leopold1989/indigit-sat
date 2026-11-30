@@ -1776,6 +1776,72 @@ func TestCoverageCLI(t *testing.T) {
 	}
 }
 
+func TestISLCLI(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"isl",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"indigit-sat isl\n",
+		"role: geometric_isl",
+		"epoch: missing",
+		"psi_source: assumed",
+		"catalog: not_ingested",
+		"next_pass: not_predicted",
+		"energy_ledger: not_entered",
+		"authorized_factors: not_added",
+		"frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"scheme_id: scheme-a",
+		"scheme_id: scheme-b",
+		"range_m: 8903637.954640",
+		"earth_occulted: true",
+		"geometric_los: occulted",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("星间视线缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "power_margin") {
+		t.Fatal("星间视线进入了功率账")
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/isl.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(published) != text {
+		t.Fatal("isl.txt 与 sat isl 原文不一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"isl", "--scheme", "../../configs/schemes/scheme-a.json"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("只有一份方案应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	out := filepath.Join(t.TempDir(), "should-not-exist.txt")
+	code = Execute([]string{
+		"isl",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--scheme", "../../configs/schemes/missing-scheme.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺文件时应拒绝，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后留下了输出文件")
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))

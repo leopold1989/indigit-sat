@@ -16,6 +16,8 @@
 
 `coverage.txt` 是 `go run ./cmd/sat coverage` 对方案 A 与方案 B 的原文。目标角来源是 assumed。几何覆盖和太阳高度标记 simulated，科学状态 unverified。重访间隔是 missing。不是测量，不是验证参考，也不是三十一个授权因素。浏览器不求解覆盖，不重算重访。首屏不读取它。
 
+`isl.txt` 是 `go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json` 的原文。ψ 来源是 assumed。历元和地名是 missing。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted，标记 simulated，科学状态 unverified。不是测量，不是验证参考，也不是三十一个授权因素。浏览器不求解视线。首屏不读取它。
+
 `compare-conductance-network.txt` 是 `go run ./cmd/sat compare --a configs/schemes/scheme-conductance-paths.json --b configs/schemes/scheme-conductance-network.json` 的原文。它只比较已授权节点上的一条新导热。标记 simulated，科学状态 unverified。不是测量，不是验证参考，也不是第三十一个授权因素。浏览器不解这个网络。首屏不读取它。
 
 `case-hottest.txt`、`case-coldest.txt` 与 `case-unpowered.txt` 是 `go run ./cmd/sat apply-case` 的原文。工作台在 `#case-hottest`、`#case-coldest`、`#case-unpowered` 之间切换。浏览器不套用因素，不重算温度包络。`difference_class` 是 `named_case`。

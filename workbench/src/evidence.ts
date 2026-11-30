@@ -167,6 +167,18 @@ export function buildEvidence(fixture: ScreenFixture): EvidenceRow[] {
       status,
     },
     {
+      item: "星间视线的沿轨相位",
+      source: "方案没有沿轨相位，也没有历元。sat isl 把 ψ 写成 0，也就是已有定义里的轨道正午。",
+      mark: "assumed",
+      status,
+    },
+    {
+      item: "星间视线的距离与地球遮挡",
+      source: "sat isl 写出的原文。工作台不求解距离或遮挡，也不预报下一次建链。",
+      mark: "simulated",
+      status,
+    },
+    {
       item: "电源台架与热物性实测",
       source: "数据合同当前没有这些输入。",
       mark: "缺失",
