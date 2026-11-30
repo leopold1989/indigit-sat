@@ -1723,6 +1723,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!cssSource.includes("fonts.googleapis.com") && !cssSource.includes("fonts.gstatic.com"), "运行时还在请求外部字体");
   expect(cssSource.includes("min-height: 36px") && cssSource.includes(".segmented") && cssSource.includes("border-radius: 8px") && cssSource.includes("border-radius: 4px") && cssSource.includes("border-radius: 6px"), "按钮高度、分段控件或圆角不在");
   expect(cssSource.includes("150ms ease-out") && cssSource.includes("120ms ease-in") && cssSource.includes("translateY(8px)") && cssSource.includes("animation-duration: 0s"), "树的进入、离开或减弱动态效果不在");
+  expect(cssSource.includes("button:active") && cssSource.includes('aria-disabled="true"') && cssSource.includes(".mark-gap") && cssSource.includes(".state-shell") && cssSource.includes(".reading-honesty"), "按下、不可用、缺失或加载状态没有写成同一套");
+  expect(renderSource.includes('className: "tree-kicker"') && renderSource.includes('text: "打开"') && renderSource.includes("reading-row") && renderSource.includes("function validationReadingRow") && !renderSource.includes("inventory-table"), "树的打开提示不在，或验证清单仍是十列宽表");
+  expect(renderSource.includes('"正在读取"') && renderSource.includes('"读取失败"') && renderSource.includes('"待读取"') && renderSource.includes("夹具还没载入，导出不会写出替代内容。"), "加载、失败或未载入导出没有写明状态");
   expect(renderSource.includes('text: "区域"') && renderSource.includes('text: "过境"') && renderSource.includes('text: "这趟母线"'), "第一行任务标题不在");
   expect(renderSource.includes('id: "access-region"') && renderSource.includes('id: "access-pass"') && renderSource.includes('id: "access-bus"'), "任务卡片锚点不在");
   expect(renderSource.includes("夹具没有地名") && renderSource.includes("不是实时预报") && renderSource.includes("not_orbit_average_ledger"), "任务卡片没有写明已发表访问和账本边界");

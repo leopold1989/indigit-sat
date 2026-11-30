@@ -96,10 +96,10 @@ export interface WorkbenchView {
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
-    h("section", { className: "card notice-wrap" }, [
+    h("section", { className: "card state-shell", attrs: { "data-state": "error" } }, [
       h("h1", { text: "对照没有载入" }),
-      h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-      h("p", { text: "工作台不另算光照、地影、功率或温度。" }),
+      stateLine("读取失败", message, "alert"),
+      h("p", { className: "card-note", text: "工作台不另算光照、地影、功率或温度，也不编造数字。" }),
     ]),
   );
 }
@@ -132,15 +132,17 @@ export function renderWorkbench(
   });
   const exportStatus = h("span", {
     className: "export-status",
-    attrs: { id: "export-status", role: "status" },
+    attrs: { id: "export-status", role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   exportButton.addEventListener("click", () => {
     const file = exportFile(exportViewFromHash(location.hash), loaded);
     if (file === undefined || exportButton.getAttribute("aria-disabled") === "true") {
+      exportStatus.dataset.state = "blocked";
       exportStatus.textContent = "这一视图的夹具没有载入，没有导出。";
       return;
     }
     downloadFixtureFile(file.filename, file.body, file.mediaType);
+    exportStatus.dataset.state = "done";
     exportStatus.textContent = `已导出 ${file.filename}。内容是已加载夹具，未验证，simulated。`;
   });
 
@@ -281,8 +283,17 @@ export function renderWorkbench(
     exportButton.textContent = exportControlText(view);
     const name = exportControlName(view);
     exportButton.setAttribute("aria-label", file === undefined ? `${name}。夹具未载入，不会写出替代内容` : name);
-    if (file === undefined) exportButton.setAttribute("aria-disabled", "true");
-    else exportButton.removeAttribute("aria-disabled");
+    if (file === undefined) {
+      exportButton.setAttribute("aria-disabled", "true");
+      exportStatus.dataset.state = "blocked";
+      exportStatus.textContent = "夹具还没载入，导出不会写出替代内容。";
+    } else {
+      exportButton.removeAttribute("aria-disabled");
+      if (exportStatus.dataset.state === "blocked") {
+        delete exportStatus.dataset.state;
+        exportStatus.textContent = "";
+      }
+    }
     const href = currentNavHref(view, hash);
     for (const link of workspace.querySelectorAll("a[href]")) {
       if (link.getAttribute("href") === href) link.setAttribute("aria-current", "true");
@@ -498,8 +509,9 @@ export function renderWorkbench(
     geometry: [geometry],
   };
   const pool = h("div", { attrs: { id: "tree-pool", hidden: "hidden" } });
-  const stage = h("div", { className: "tree-stage", attrs: { id: "tree-stage" } });
+  const stage = h("div", { className: "tree-stage", attrs: { id: "tree-stage", tabindex: "-1" } });
   const path = h("nav", { className: "tree-path", attrs: { "aria-label": "路径" } });
+  const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。" });
   let currentView: TreeView | null = null;
   let leaveTimer = 0;
 
@@ -612,7 +624,7 @@ export function renderWorkbench(
 
   root.replaceChildren(
     header,
-    h("main", { className: "bento" }, [path, stage, pool]),
+    h("main", { className: "bento" }, [path, hint, stage, pool]),
     footer,
   );
   showTree(treeViewFromHash(location.hash), false);
@@ -756,36 +768,69 @@ function treeCard(view: TreeView, title: string, note: string): HTMLButtonElemen
     className: "card tree-card card-span-3",
     attrs: { type: "button", "data-tree-open": view },
   }, [
+    h("span", { className: "tree-kicker", text: "打开" }),
     h("span", { className: "tree-title", text: title }),
     h("span", { className: "tree-note", text: note }),
   ]);
 }
 
+function stateLine(mark: string, message: string, role: "status" | "alert", statusKey?: string): HTMLElement {
+  return h("p", {
+    className: role === "alert" ? "notice state-line" : "state-line",
+    attrs: {
+      role,
+      ...(statusKey === undefined ? {} : { "data-shell": statusKey }),
+    },
+  }, [
+    h("span", { className: "state-mark", text: mark }),
+    h("span", { className: "state-detail", text: message }),
+  ]);
+}
+
 function deferredShell(id: string, title: string, message: string, statusKey: string): HTMLElement {
-  return h("section", { className: "card card-span-3", attrs: { id } }, [
+  const loading = message.startsWith("正在读取");
+  return h("section", {
+    className: "card card-span-3 state-shell",
+    attrs: { id, "aria-busy": loading ? "true" : "false", "data-state": loading ? "loading" : "idle" },
+  }, [
     h("h2", { text: title }),
-    h("p", { className: "info", attrs: { role: "status", "data-shell": statusKey }, text: message }),
+    stateLine(loading ? "正在读取" : "待读取", message, "status", statusKey),
   ]);
 }
 
 function setShellStatus(section: HTMLElement, statusKey: string, message: string): void {
+  section.setAttribute("aria-busy", "true");
+  section.dataset.state = "loading";
   const status = section.querySelector(`[data-shell="${statusKey}"]`);
-  if (status) status.textContent = message;
+  if (!(status instanceof HTMLElement)) return;
+  const mark = status.querySelector(".state-mark");
+  const detail = status.querySelector(".state-detail");
+  if (mark instanceof HTMLElement) mark.textContent = "正在读取";
+  if (detail instanceof HTMLElement) detail.textContent = message;
+  else status.textContent = message;
+}
+
+function failedShell(id: string, title: string, message: string, span: string): HTMLElement {
+  return h("section", {
+    className: `card ${span} state-shell`,
+    attrs: { id, "data-state": "error" },
+  }, [
+    h("h2", { text: title }),
+    stateLine("读取失败", message, "alert"),
+    h("p", { className: "card-note", text: "这里不编造数字，也不写出替代内容。" }),
+  ]);
 }
 
 function referenceLoaded(text: string): HTMLElement {
-  return h("section", { className: "card card-span-3", attrs: { id: "reference-eclipse" } }, [
+  return h("section", { className: "card card-span-3 reading", attrs: { id: "reference-eclipse" } }, [
     h("h2", { text: "地影参考" }),
-    h("p", { className: "marks" }, [h("span", { className: "badge", text: "参考 / 非权威" })]),
+    h("div", { className: "reading-marks" }, [h("span", { className: "badge", text: "参考 / 非权威" })]),
     h("pre", { text }),
   ]);
 }
 
 function referenceFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-3", attrs: { id: "reference-eclipse" } }, [
-    h("h2", { text: "地影参考" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("reference-eclipse", "地影参考", message, "card-span-3");
 }
 
 function launchLoaded(text: string): HTMLElement {
@@ -796,12 +841,14 @@ function launchLoaded(text: string): HTMLElement {
     const message = error instanceof Error ? error.message : "发射约束原文读不出来";
     return launchFailed(message);
   }
-  return h("section", { className: "card card-span-6", attrs: { id: "launch" } }, [
+  const first = reports[0];
+  return h("section", { className: "card card-span-6 reading", attrs: { id: "launch" } }, [
     h("h2", { text: "发射约束" }),
     h("p", {
       className: "card-note",
       text: "已发表的质量、包络和入轨假定。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。这不是火箭飞行，也不是运载选型。",
     }),
+    readingMarks(first?.scientificStatus ?? "", first?.outputMarking ?? ""),
     h("div", { className: "lead-trades" }, reports.map((report) => launchCard(report))),
   ]);
 }
@@ -820,12 +867,13 @@ function networkLoaded(text: string): HTMLElement {
     ...compare.ledger.filter((row) => row.name === "array_generation_w" || row.name === "power_margin_w"),
     ...compare.eclipseEnergy,
   ];
-  return h("section", { className: "card card-span-6", attrs: { id: "conductance-network" } }, [
+  return h("section", { className: "card card-span-6 reading", attrs: { id: "conductance-network" } }, [
     h("h2", { text: "导热网络" }),
     h("p", {
       className: "card-note",
       text: "已发表的线性导热。节点只是帆板、本体和散热面。浏览器只显示命令行原文，不解这个网络，也不把差值为 0 的发电或地影焦耳改写成不变。",
     }),
+    readingMarks(compare.scientificStatus, compare.outputMarking),
     h("div", { className: "scan" }, [
       scanLine("difference_class", compare.differenceClass),
       scanLine("single_factor", compare.singleFactor === "" ? "缺失" : compare.singleFactor),
@@ -844,10 +892,7 @@ function networkLoaded(text: string): HTMLElement {
 }
 
 function networkFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-6", attrs: { id: "conductance-network" } }, [
-    h("h2", { text: "导热网络" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("conductance-network", "导热网络", message, "card-span-6");
 }
 
 function islLoaded(text: string): HTMLElement {
@@ -858,12 +903,18 @@ function islLoaded(text: string): HTMLElement {
     const message = error instanceof Error ? error.message : "星间视线原文读不出来";
     return islFailed(message);
   }
-  return h("section", { className: "card card-span-6", attrs: { id: "isl" } }, [
+  return h("section", { className: "card card-span-6 reading", attrs: { id: "isl" } }, [
     h("h2", { text: "星间视线" }),
     h("p", {
       className: "card-note",
       text: "两份设计轨道在假定轨道正午的几何视线。浏览器不求解距离或地球遮挡，也不根据星历目录预测下一次建链。高度和升交点地方时 LTAN 仍是方案输入。",
     }),
+    h("div", { className: "reading-marks" }, [
+      honestyChip(publishedMark(report.scientificStatus)),
+      honestyChip(publishedMark(report.outputMarking)),
+      honestyChip(`地名 ${publishedMark(report.placeName)}`),
+      honestyChip(`历元 ${publishedMark(report.epoch)}`),
+    ]),
     h("div", { className: "lead-trades" }, [
       islSummary(report),
       ...report.craft.map((craft) => islCraftCard(craft)),
@@ -873,10 +924,7 @@ function islLoaded(text: string): HTMLElement {
 }
 
 function islFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-6", attrs: { id: "isl" } }, [
-    h("h2", { text: "星间视线" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("isl", "星间视线", message, "card-span-6");
 }
 
 function validationLoaded(text: string): HTMLElement {
@@ -887,13 +935,20 @@ function validationLoaded(text: string): HTMLElement {
     const message = error instanceof Error ? error.message : "验证清单原文读不出来";
     return validationFailed(message);
   }
-  return h("section", { className: "card card-span-6", attrs: { id: "validation" } }, [
+  return h("section", { className: "card card-span-6 reading", attrs: { id: "validation" } }, [
     h("h2", { text: "验证清单" }),
     h("p", {
       className: "card-note",
       text: "已发表方案量的台账。浏览器不计算误差、残差或验证。参考测量、误差和不确定度保持缺失。SAT-REQ-007 未满足，阶段 F 未退出。",
     }),
-    h("div", { className: "inventory-stack" }, [
+    h("div", { className: "reading-marks" }, [
+      honestyChip(publishedMark(record.scientificStatus)),
+      honestyChip(publishedMark(record.outputMarking)),
+      honestyChip(`参考测量 ${inventoryGapLabel(record.referenceMeasurement)}`),
+      honestyChip(`误差 ${inventoryGapLabel(record.error)}`),
+      honestyChip(`不确定度 ${inventoryGapLabel(record.uncertainty)}`),
+    ]),
+    h("div", { className: "reading-stack" }, [
       validationSummary(record),
       ...record.schemes.map((scheme) => validationSchemeCard(scheme)),
     ]),
@@ -901,16 +956,13 @@ function validationLoaded(text: string): HTMLElement {
 }
 
 function validationFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-6", attrs: { id: "validation" } }, [
-    h("h2", { text: "验证清单" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("validation", "验证清单", message, "card-span-6");
 }
 
 function validationSummary(record: ValidationRecord): HTMLElement {
   return h("article", { className: "card inventory-card" }, [
     h("h2", { text: "台账" }),
-    h("p", { className: "card-note", text: publishedMark(record.outputMarking) }),
+    h("div", { className: "reading-marks" }, [honestyChip(publishedMark(record.outputMarking))]),
     h("div", { className: "scan-facts" }, [
       scanFact("科学状态", publishedMark(record.scientificStatus), false),
       scanFact("SAT-REQ-007", validationStateLabel(record.satReq007), false),
@@ -943,49 +995,65 @@ function validationSummary(record: ValidationRecord): HTMLElement {
 function validationSchemeCard(scheme: ValidationScheme): HTMLElement {
   const title = scheme.schemeId === "" ? "缺失" : scheme.schemeId;
   return h("article", { className: "card inventory-card" }, [
-    h("h2", { text: title }),
-    h("p", { className: "card-note", text: publishedMark(scheme.scientificStatus) }),
+    h("h2", { className: title === "缺失" ? "mark-gap" : undefined, text: title }),
+    h("div", { className: "reading-marks" }, [honestyChip(publishedMark(scheme.scientificStatus))]),
     h("p", { className: "hash", text: `冻结身份 ${blankAsMissing(scheme.frozenIdentity)}` }),
     h("div", { className: "scan-facts" }, [
       scanFact("标记", publishedMark(scheme.outputMarking), false),
       scanFact("节点地方时", publishedMark(scheme.nodeKind), false),
     ]),
-    h("div", { className: "sheet-scroll" }, [
-      h("table", { className: "inventory-table" }, [
-        h("caption", { text: "已发表方案量。参考测量、误差和不确定度保持缺失。浏览器不计算误差。" }),
-        h("thead", {}, [
-          h("tr", {}, [
-            h("th", { text: "分组", attrs: { scope: "col" } }),
-            h("th", { text: "量", attrs: { scope: "col" } }),
-            h("th", { text: "模型输出", attrs: { scope: "col" } }),
-            h("th", { text: "标记", attrs: { scope: "col" } }),
-            h("th", { text: "科学状态", attrs: { scope: "col" } }),
-            h("th", { text: "参考测量", attrs: { scope: "col" } }),
-            h("th", { text: "误差", attrs: { scope: "col" } }),
-            h("th", { text: "不确定度", attrs: { scope: "col" } }),
-            h("th", { text: "校准来源", attrs: { scope: "col" } }),
-            h("th", { text: "验证来源", attrs: { scope: "col" } }),
-          ]),
-        ]),
-        h("tbody", {}, scheme.rows.map((row) => validationRow(row))),
-      ]),
-    ]),
+    ...rowsByGroup(scheme.rows).map((rows) => validationGroup(rows)),
   ]);
 }
 
-function validationRow(row: ValidationRow): HTMLElement {
-  return h("tr", {}, [
-    h("td", { text: inventoryGroupLabel(row.group) }),
-    h("th", { text: inventoryQuantityLabel(row.quantity), attrs: { scope: "row" } }),
-    h("td", { className: "num", text: inventoryModelOutput(row) }),
-    h("td", { text: publishedMark(row.outputMarking) }),
-    h("td", { text: publishedMark(row.scientificStatus) }),
-    h("td", { text: inventoryGapLabel(row.referenceMeasurement) }),
-    h("td", { text: inventoryGapLabel(row.error) }),
-    h("td", { text: inventoryGapLabel(row.uncertainty) }),
-    h("td", { text: inventoryGapLabel(row.calibrationSource) }),
-    h("td", { text: inventoryGapLabel(row.validationSource) }),
+function rowsByGroup(rows: readonly ValidationRow[]): ValidationRow[][] {
+  const order: string[] = [];
+  const buckets = new Map<string, ValidationRow[]>();
+  for (const row of rows) {
+    const bucket = buckets.get(row.group);
+    if (bucket === undefined) {
+      order.push(row.group);
+      buckets.set(row.group, [row]);
+    } else {
+      bucket.push(row);
+    }
+  }
+  const grouped: ValidationRow[][] = [];
+  for (const group of order) {
+    const bucket = buckets.get(group);
+    if (bucket !== undefined) grouped.push(bucket);
+  }
+  return grouped;
+}
+
+function validationGroup(rows: readonly ValidationRow[]): HTMLElement {
+  return h("div", { className: "reading-group" }, [
+    h("h3", { text: inventoryGroupLabel(rows[0]?.group ?? "") }),
+    ...rows.map((row) => validationReadingRow(row)),
   ]);
+}
+
+function validationReadingRow(row: ValidationRow): HTMLElement {
+  const figure = inventoryModelOutput(row);
+  return h("div", { className: "reading-row" }, [
+    h("p", { className: "scan-line" }, [
+      h("span", { className: "lead-side", text: inventoryQuantityLabel(row.quantity) }),
+      h("strong", { className: figure.includes("缺失") ? "lead-figure mark-gap" : "lead-figure", text: figure }),
+    ]),
+    h("p", { className: "reading-honesty", text: validationHonesty(row) }),
+  ]);
+}
+
+function validationHonesty(row: ValidationRow): string {
+  return [
+    publishedMark(row.outputMarking),
+    publishedMark(row.scientificStatus),
+    `参考测量 ${inventoryGapLabel(row.referenceMeasurement)}`,
+    `误差 ${inventoryGapLabel(row.error)}`,
+    `不确定度 ${inventoryGapLabel(row.uncertainty)}`,
+    `校准来源 ${inventoryGapLabel(row.calibrationSource)}`,
+    `验证来源 ${inventoryGapLabel(row.validationSource)}`,
+  ].join(" · ");
 }
 
 function inventoryModelOutput(row: ValidationRow): string {
@@ -998,7 +1066,7 @@ function inventoryModelOutput(row: ValidationRow): string {
 function islSummary(report: ISLReport): HTMLElement {
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: islSampleLabel(report.sample) }),
-    h("p", { className: "card-note", text: publishedMark(report.psiSource) }),
+    noteLine(publishedMark(report.psiSource)),
     h("div", { className: "scan" }, [
       scanLine("ψ", publishedQuantity(report.psiRad, report.psiUnit)),
       scanLine("地名", publishedMark(report.placeName)),
@@ -1036,7 +1104,7 @@ function islCraftCard(craft: ISLCraft): HTMLElement {
   const title = craft.schemeId === "" ? "缺失" : craft.schemeId;
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: title }),
-    h("p", { className: "card-note", text: publishedMark(craft.altitudeSource) }),
+    noteLine(publishedMark(craft.altitudeSource)),
     h("div", { className: "scan" }, [
       scanLine("轨道高度", publishedQuantity(craft.altitudeM, craft.altitudeUnit)),
       scanLine("升交点地方时", publishedLocalTime(craft.ltanH, craft.ltanUnit, craft.nodeKind)),
@@ -1064,7 +1132,7 @@ function islLinkCard(link: ISLLink): HTMLElement {
   const to = link.toSchemeId === "" ? "缺失" : link.toSchemeId;
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: losLabel(link.geometricLos) }),
-    h("p", { className: "card-note", text: `${from} → ${to}` }),
+    noteLine(`${from} → ${to}`),
     h("div", { className: "scan" }, [
       scanLine("距离", publishedQuantity(link.rangeM, link.rangeUnit)),
       scanLine("距离标记", publishedMark(link.rangeMarking)),
@@ -1085,10 +1153,7 @@ function islLinkCard(link: ISLLink): HTMLElement {
 }
 
 function launchFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-6", attrs: { id: "launch" } }, [
-    h("h2", { text: "发射约束" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("launch", "发射约束", message, "card-span-6");
 }
 
 function coverageLoaded(text: string): HTMLElement {
@@ -1099,27 +1164,29 @@ function coverageLoaded(text: string): HTMLElement {
     const message = error instanceof Error ? error.message : "覆盖与重访原文读不出来";
     return coverageFailed(message);
   }
-  return h("section", { className: "card card-span-6", attrs: { id: "coverage" } }, [
+  return h("section", { className: "card card-span-6 reading", attrs: { id: "coverage" } }, [
     h("h2", { text: "覆盖与重访" }),
     h("p", {
       className: "card-note",
       text: "同一假定区域上已经发表的几何覆盖。浏览器不求解覆盖，不重算重访，也不根据星历目录预测下一次过境。高度和升交点地方时 LTAN 仍是方案输入。",
     }),
+    h("div", { className: "reading-marks" }, [
+      honestyChip(publishedMark(report.scientificStatus)),
+      honestyChip(publishedMark(report.outputMarking)),
+      honestyChip(`重访间隔 ${publishedInterval(report.revisitIntervalS, report.revisitIntervalUnit)}`),
+    ]),
     h("div", { className: "lead-trades" }, [coverageSummary(report), ...report.schemes.map((scheme) => coverageSchemeCard(scheme))]),
   ]);
 }
 
 function coverageFailed(message: string): HTMLElement {
-  return h("section", { className: "card card-span-6", attrs: { id: "coverage" } }, [
-    h("h2", { text: "覆盖与重访" }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-  ]);
+  return failedShell("coverage", "覆盖与重访", message, "card-span-6");
 }
 
 function coverageSummary(report: CoverageReport): HTMLElement {
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: "同一假定区域" }),
-    h("p", { className: "card-note", text: publishedBoolWord(report.sameTarget) }),
+    noteLine(publishedBoolWord(report.sameTarget)),
     h("div", { className: "scan" }, [
       scanLine("沿轨角", publishedQuantity(report.targetOrbitAngleRad, report.targetOrbitAngleUnit)),
       scanLine("跨轨角", publishedQuantity(report.targetCrossTrackRad, report.targetCrossTrackUnit)),
@@ -1153,7 +1220,7 @@ function coverageSchemeCard(scheme: CoverageScheme): HTMLElement {
   const title = scheme.schemeId === "" ? "缺失" : scheme.schemeId;
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: title }),
-    h("p", { className: "card-note", text: scheme.lightingLabel === "" ? "缺失" : scheme.lightingLabel }),
+    noteLine(scheme.lightingLabel === "" ? "缺失" : scheme.lightingLabel),
     h("div", { className: "scan" }, [
       scanLine("访问", blankAsMissing(scheme.accessId)),
       scanLine("几何覆盖", coverageLabel(scheme.coverage)),
@@ -1181,7 +1248,7 @@ function coverageSchemeCard(scheme: CoverageScheme): HTMLElement {
 function launchCard(report: LaunchReport): HTMLElement {
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: consistencyLabel(report.consistency) }),
-    h("p", { className: "card-note", text: report.schemeId === "" ? "缺失" : report.schemeId }),
+    noteLine(report.schemeId === "" ? "缺失" : report.schemeId),
     h("div", { className: "scan" }, [
       scanLine("质量", publishedQuantity(report.massKg, report.massUnit)),
       scanLine("包络", publishedEnvelope(report)),
@@ -1250,10 +1317,10 @@ function missionTrades(access: AccessFirstResult): HTMLElement {
 }
 
 function missionErrorCard(title: string, id: string, message: string): HTMLElement {
-  return h("article", { className: "card lead-card", attrs: { id } }, [
+  return h("article", { className: "card lead-card state-shell", attrs: { id, "data-state": "error" } }, [
     h("h2", { text: title }),
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-    h("p", { text: "这里不编造区域、时间或瓦特。" }),
+    stateLine("读取失败", message, "alert"),
+    h("p", { className: "card-note", text: "这里不编造区域、时间或瓦特。" }),
   ]);
 }
 
@@ -1331,17 +1398,36 @@ function busCard(doc: AccessDocument): HTMLElement {
   ]);
 }
 
+function noteLine(text: string): HTMLElement {
+  const honest = text.includes("缺失") || text.includes("仿真") || text.includes("未验证") || text.includes("假定");
+  return h("p", { className: honest ? "reading-honesty" : "card-note", text });
+}
+
+function honestyChip(text: string): HTMLElement {
+  const names = ["badge"];
+  if (text.includes("仿真")) names.push("badge-sim");
+  if (text.includes("缺失")) names.push("mark-gap");
+  return h("span", { className: names.join(" "), text });
+}
+
+function readingMarks(scientificStatus: string, outputMarking: string): HTMLElement {
+  return h("div", { className: "reading-marks" }, [
+    honestyChip(publishedMark(scientificStatus)),
+    honestyChip(publishedMark(outputMarking)),
+  ]);
+}
+
 function scanFact(label: string, value: string, wide: boolean): HTMLElement {
   return h("p", { className: wide ? "scan-fact scan-fact-wide" : "scan-fact" }, [
     h("span", { className: "lead-side", text: label }),
-    h("strong", { text: value }),
+    h("strong", { className: value.includes("缺失") ? "mark-gap" : undefined, text: value }),
   ]);
 }
 
 function scanLine(label: string, value: string): HTMLElement {
   return h("p", { className: "scan-line" }, [
     h("span", { className: "lead-side", text: label }),
-    h("strong", { text: value }),
+    h("strong", { className: value.includes("缺失") ? "mark-gap" : undefined, text: value }),
   ]);
 }
 
@@ -1432,7 +1518,7 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
 }
 
 function leadLines(compare: ParsedCompare, row: ReturnType<typeof findQuantity>): HTMLElement[] {
-  if (row === undefined) return [h("p", { text: "缺失" })];
+  if (row === undefined) return [h("p", { className: "mark-gap", text: "缺失" })];
   const unit = row.unit;
   return [
     leadLine(schemeSideLabel(compare.differenceClass, "a"), displayCliNumber(row.schemeA.raw, row.schemeA.present), unit, false),
@@ -1442,9 +1528,12 @@ function leadLines(compare: ParsedCompare, row: ReturnType<typeof findQuantity>)
 }
 
 function leadLine(label: string, value: string, unit: string, primary: boolean): HTMLElement {
+  const names: string[] = [];
+  if (primary) names.push("lead-figure");
+  if (value.includes("缺失")) names.push("mark-gap");
   return h("p", { className: "scan-line" }, [
     h("span", { className: "lead-side", text: label }),
-    h("strong", { className: primary ? "lead-figure" : undefined, text: `${value} ${unit}` }),
+    h("strong", { className: names.length > 0 ? names.join(" ") : undefined, text: `${value} ${unit}` }),
   ]);
 }
 
@@ -1506,7 +1595,7 @@ function batteryText(scheme: unknown): string {
 
 function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {
   if (!row) {
-    return h("p", { className: "metric-line" }, [h("span", { text: label }), h("strong", { text: "缺失" })]);
+    return h("p", { className: "metric-line" }, [h("span", { text: label }), h("strong", { className: "mark-gap", text: "缺失" })]);
   }
   const cell = row[side];
   const quiet = row.marking === "simulated" || row.marking === scientificStatus ? "" : row.marking;

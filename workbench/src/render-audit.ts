@@ -351,7 +351,7 @@ function emptyPanel(id: string, labelledBy: string, datasetKey: "case" | "factor
   panel.setAttribute("aria-labelledby", labelledBy);
   panel.tabIndex = 0;
   panel.hidden = true;
-  panel.append(h("p", { className: "info", attrs: { role: "status" }, text: "尚未读取。" }));
+  panel.append(stateStatus("待读取", "打开这一项时才读取已发表原文。", false));
   return panel;
 }
 
@@ -360,7 +360,7 @@ function showPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor"
     const on = panel.dataset[datasetKey] === key;
     panel.hidden = !on;
     if (on && panel.dataset.loaded !== "true") {
-      panel.replaceChildren(h("p", { attrs: { role: "status" }, text: "正在读取这一份夹具…" }));
+      panel.replaceChildren(stateStatus("正在读取", "正在读取这一份夹具…", false));
     }
   }
 }
@@ -370,9 +370,19 @@ function failPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor"
   if (panel === undefined) return;
   delete panel.dataset.loaded;
   panel.replaceChildren(
-    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
-    h("p", { text: "这一份夹具没有载入，没有写出替代内容。" }),
+    stateStatus("读取失败", message, true),
+    h("p", { className: "card-note", text: "这一份夹具没有载入，没有写出替代内容。" }),
   );
+}
+
+function stateStatus(mark: string, detail: string, alert: boolean): HTMLElement {
+  return h("p", {
+    className: alert ? "notice state-line" : "state-line",
+    attrs: { role: alert ? "alert" : "status" },
+  }, [
+    h("span", { className: "state-mark", text: mark }),
+    h("span", { className: "state-detail", text: detail }),
+  ]);
 }
 
 function moveWithinCases(

@@ -88,6 +88,10 @@ button, .side-nav a, .factor-nav a {
 
 button:hover, .side-nav a:hover, .factor-nav a:hover { background: var(--soft); }
 
+button:active,
+.side-nav a:active,
+.factor-nav a:active { background: var(--border); }
+
 button.primary {
   background: var(--accent);
   color: var(--accent-ink);
@@ -97,6 +101,28 @@ button.primary {
 button.primary:hover {
   background: var(--accent);
   color: var(--accent-ink);
+  opacity: 0.88;
+}
+
+button.primary:active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  opacity: 0.72;
+}
+
+button.primary[aria-disabled="true"],
+button.primary[aria-disabled="true"]:hover,
+button.primary[aria-disabled="true"]:active {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed="true"],
+button[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  opacity: 1;
 }
 
 button.ghost {
@@ -142,12 +168,22 @@ button.ghost {
   border-color: var(--accent);
 }
 
+.side-nav a[aria-current="true"]:active,
+.factor-nav a[aria-current="true"]:active,
+.factor-tabs button[aria-selected="true"]:active,
+.access-tabs button[aria-pressed="true"]:active,
+.segmented button[aria-pressed="true"]:active {
+  opacity: 0.72;
+}
+
 .export-status {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
-  max-width: 16rem;
+  max-width: 100%;
 }
+.export-status[data-state="blocked"] { color: var(--warn); }
+.export-status[data-state="done"] { color: var(--text); }
 .export-status:empty { display: none; }
 
 .skip {
@@ -242,9 +278,17 @@ button.ghost {
 
 .tree-path button[aria-current="true"],
 .tree-path button[aria-current="true"]:hover {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--soft);
+  color: var(--accent);
   border-color: var(--accent);
+}
+
+.tree-path button[aria-current="true"]:active { background: var(--border); }
+
+.tree-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .tree-stage {
@@ -282,11 +326,24 @@ button.tree-card {
   font-weight: 400;
 }
 
+.tree-kicker {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .tree-title {
   font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
 }
+
+button.tree-card:hover {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
+button.tree-card:active { background: var(--border); }
 
 .tree-note {
   color: var(--muted);
@@ -438,24 +495,8 @@ h3 { font-size: 14px; font-weight: 700; }
 .diff-unchanged .num { font-family: "Noto Sans SC", sans-serif; font-weight: 700; }
 .sheet h2, .notes { margin-bottom: 8px; }
 .sheet-scroll { overflow-x: auto; }
-.inventory-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  max-width: 100%;
-}
 .inventory-card { min-width: 0; max-width: 100%; }
 .inventory-card .scan-facts { grid-template-columns: 1fr 1fr; }
-.inventory-table {
-  width: max-content;
-  min-width: 100%;
-}
-.inventory-table th,
-.inventory-table td,
-.inventory-table .num {
-  white-space: nowrap;
-}
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
 th, td {
   text-align: left;
@@ -653,8 +694,75 @@ pre {
   background: var(--bg);
   padding: 8px 12px;
 }
-.card:hover { border-color: var(--muted); }
 .card:focus-within { border-color: var(--accent); }
+
+.card-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.mark-gap,
+strong.mark-gap,
+.reading-honesty {
+  color: var(--warn);
+}
+
+.reading-marks,
+.reading-stack,
+.reading-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.reading-stack,
+.reading-group {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reading-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.reading-honesty {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.state-shell[data-state="loading"] { border-style: dashed; }
+
+.state-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.state-mark {
+  flex: 0 0 auto;
+  border-radius: 4px;
+  padding: 4px 10px;
+  background: var(--warnbg);
+  color: var(--warn);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.state-detail { min-width: 0; }
 .card-fold summary:hover,
 .card-fold summary:focus-visible { color: var(--accent); }
 

@@ -77,7 +77,12 @@ async function loadAccessText(): Promise<AccessFirstResult> {
 /** 取回夹具原文。调用方导出时使用这个字符串，不重新序列化。 */
 export async function fetchFixtureText(path: string): Promise<string> {
   const url = publicUrl(path);
-  const response = await fetch(url);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new Error(`无法读取 ${url}`);
+  }
   if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
   return response.text();
 }
