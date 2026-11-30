@@ -9,7 +9,7 @@
 | E | TypeScript 浏览器工作台。第一切片只呈现阶段 C 的方案对照；信息架构见 docs/WORKBENCH.md | 由 prototype/ 演进，ESLint；交互、可访问性与导出检查，数值与 Go 命令行对照。模型未经科学核对前界面保持未验证。Qt 可选且延后，不是本阶段主工作台 |
 | F | 独立验证与对外研究报告 | 匹配的实验参考、独立复核、记录误差与不确定度 |
 
-阶段 A 的草案、产品定位和来源登记已在仓库中。阶段 B 里，第一切片的单位、坐标与时间已经写入 [docs/DATA_CONTRACT.md](DATA_CONTRACT.md)（SAT-REQ-001，议题 [#5](https://github.com/leopold1989/indigit-sat/issues/5)）。精度门、第一物理模型的科学合同，以及用已登记文献做核对，仍未完成。公开来源只作为输入。科学精度仍待阶段 F；这不阻止阶段 C 开工。写进文档不等于议题关闭。
+阶段 A 的草案、产品定位和来源登记已在仓库中。阶段 B 里，第一切片的单位、坐标与时间已经写入 [docs/DATA_CONTRACT.md](DATA_CONTRACT.md)（SAT-REQ-001，议题 [#5](https://github.com/leopold1989/indigit-sat/issues/5)）。精度门、第一物理模型的科学合同，以及用已登记文献做核对，仍未完成。公开来源只作为输入。科学精度仍待阶段 F；这不阻止阶段 C 开工。所有者于 2026-11-30 要求全部开工，不再以科学验收作为前置条件，所以阶段 F 可以开始。第一刀是议题 [#114](https://github.com/leopold1989/indigit-sat/issues/114) 的验证台账。已发表方案量仍标 simulated，科学状态仍是 unverified，参考测量、误差和不确定度保持缺失。SAT-REQ-007 的诚实要求不放宽。阶段 F 的退出条件仍是匹配的实验参考、独立复核、记录误差与不确定度，这些仍未达成。写进文档不等于议题关闭。
 
 ## 产品定位
 
@@ -182,5 +182,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 后续：计算内核的 Go 端口，不做通用插件平台 | [#74](https://github.com/leopold1989/indigit-sat/issues/74)，拉取请求 [#108](https://github.com/leopold1989/indigit-sat/pull/108)（`1a0a282`） | SAT-REQ-003、008 | 光照、热包络、功率账本有 Go interface。第一方圆柱本影、稳态节点和功率账本是唯一权威输出。参考实现单独标记。第一切片已在主线上。不加载进程外模块。进程外发现、`plugin.Open`、插件宿主或 Python 留到以后。不开阶段 F。议题仍然开着 |
 | 原型 4 第一刀：同一假定区域的覆盖与重访 | [#107](https://github.com/leopold1989/indigit-sat/issues/107) | SAT-REQ-012 | Go 根据已发表的成像访问写出覆盖结论。重访间隔没有发表时保持缺失。工作台在区域成像下一层显示，不进首屏，不新增第五张根卡。不进入能量账，不新增授权因素。不是星座运行台，不开原型 5，不开阶段 F。不扩展议题 #74 或 #63 |
 | 原型 5 第一问：设计轨道上的几何星间视线 | [#112](https://github.com/leopold1989/indigit-sat/issues/112)，拉取请求 [#111](https://github.com/leopold1989/indigit-sat/pull/111) | SAT-REQ-013 | Go 对两份或三份已经写下的设计轨道，在假定轨道正午写出距离和球地球遮挡。工作台在方案对照下一层显示，锚点 `#isl`，不进首屏，不新增第五张根卡。不进入能量账，不新增授权因素。不是星座运行台，不是路由或调度，不读取星历目录。第一问已在主线上，议题 #112 的第一切片在 GitHub 上已关闭完成。不开阶段 F。不扩展议题 #63 或 #74 |
+| 阶段 F 第一刀：验证台账 | [#114](https://github.com/leopold1989/indigit-sat/issues/114) | SAT-REQ-007 | Go 发表 `sat validation-record`。列出已发表方案量。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度保持 missing。校准来源与验证来源分开。已登记文献仍是 input。工作台在依据下一层显示，锚点 `#validation`，不进首屏，不新增第五张根卡。浏览器不计算误差。授权因素仍是 30 项。方案 A 冻结身份不变。SAT-REQ-007 未满足，阶段 F 未退出。不扩展议题 #63 或 #74 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

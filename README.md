@@ -75,6 +75,7 @@ go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.
 go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-mismatch.json
 go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access configs/access/imaging-access-a.json --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json
 go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
+go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 ```
 
 `sat reference-eclipse` 是可选命令。不运行它时，对照、三十个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 已经关闭。可选地影参考仍在。
@@ -84,6 +85,8 @@ go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/sch
 `sat coverage` 读取至少两份已经写下的成像访问。沿轨角和跨轨角必须相同，这才是同一个假定区域，在各自的轨道几何帧里。方案 B 用已有访问。方案 A 补一份 assumed 访问，角度相同。命令只抄已发表序列的几何可达和光照结论。两份都是 covered，判定都是 target_eclipse。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。重访间隔没有发表，写成 missing。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 
 `sat isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的几何视线。方案没有沿轨相位，所以 ψ 写成 0，来源 assumed。历元和地名保持 missing。地球半径和太阳赤纬必须相同。示例两侧都是 6378137 m 和 0 rad，来源 assumed。方案 A 半长轴 6878137.000000 m，倾角 1.699982 rad。方案 B 半长轴 6978137.000000 m，倾角 1.706716 rad。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted。这些数标记 simulated。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。方案 A 的冻结身份不变。输出标记 simulated，科学状态 unverified。这一问最多三份方案。这不是星座运行台，也不是路由或调度，也不读取 TLE。
+
+`sat validation-record` 把方案 A 与方案 B 已经发表的对照量、辅助量、能量账和地影焦耳抄成验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度是 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input。方案 A 的功率裕度仍是 13.728951 W。方案 B 的帆板节点低值仍是 missing。方案 A 的冻结身份不变。授权因素仍是三十项。能量账和轨道输入不改写。输出不把仿真写成测量，也不把仿真当作 SAT-REQ-007 的参考。`sat_req_007` 是 not_satisfied，`stage_f_exit` 是 not_met。精度门仍等所有者与领域评审。这是阶段 F 的第一刀，因为科学验收不再是开工条件。SAT-REQ-007 仍未满足，阶段 F 仍未退出。
 
 `sat cases` 列出三份命名工况。`sat apply-case` 把其中一份套到它声明的初态上，并写出每一项假定值。`difference_class` 是 `named_case`，不是单因素结论，也不是方案差值。最热和最冷的初态是方案 A。最热不改装填因子：所选吸收率与效率下，降低装填因子会升温，与默认系数下装填因子下降则降温的已发表对照不同号。方案 A 的地影时长为 0，所以最热也不改地影负载。整轨断电的初态是方案 B，只把日照负载和地影负载设为 0 W；没有授权因素可以关掉帆板发电。这些数字是 simulated，科学状态 unverified。这仍不是阶段 F。
 

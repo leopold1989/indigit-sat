@@ -38,6 +38,14 @@ import { coverageLabel, parseCoverageReport, publishedBoolWord, publishedInterva
 import type { CoverageReport, CoverageScheme } from "./parse-coverage.ts";
 import { islLimitLabel, islSampleLabel, losLabel, parseISLReport } from "./parse-isl.ts";
 import type { ISLCraft, ISLLink, ISLReport } from "./parse-isl.ts";
+import {
+  inventoryGapLabel,
+  inventoryGroupLabel,
+  inventoryQuantityLabel,
+  parseValidationRecord,
+  validationStateLabel,
+} from "./parse-validation.ts";
+import type { ValidationRecord, ValidationRow, ValidationScheme } from "./parse-validation.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows, unchangedNames } from "./partition.ts";
@@ -80,6 +88,9 @@ export interface WorkbenchView {
   armISL: () => void;
   fillISL: (text: string) => void;
   failISL: (message: string) => void;
+  armValidation: () => void;
+  fillValidation: (text: string) => void;
+  failValidation: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -112,6 +123,7 @@ export function renderWorkbench(
     coverageText: undefined,
     networkText: undefined,
     islText: undefined,
+    validationText: undefined,
   };
   const exportButton = h("button", {
     className: "primary",
@@ -166,7 +178,8 @@ export function renderWorkbench(
     h("p", { text: "发射约束在方案对照的下一层，锚点是 #launch。页面只显示已经发表的质量、包络、入轨假定和一致性结论。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或 LTAN。" }),
     h("p", { text: "已发表线性导热网络在方案对照的下一层，锚点是 #conductance-network。页面只显示 Go 已经写出的方案对照。它不是第三十一个授权因素。浏览器不解这个网络，也不把样本瓦特写入轨道账。" }),
     h("p", { text: "星间视线在方案对照的下一层，锚点是 #isl。页面只显示已经发表的轨道正午距离和地球遮挡。浏览器不求解视线、距离或遮挡，也不根据星历目录预测下一次建链。" }),
-    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。星间视线在方案对照的下一层，锚点是 #isl，打开后才读取已经发表的距离和地球遮挡。浏览器不求解视线。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
+    h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
+    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。星间视线在方案对照的下一层，锚点是 #isl，打开后才读取已经发表的距离和地球遮挡。浏览器不求解视线。验证清单在依据的下一层，锚点是 #validation，打开后才读取已经发表的台账。浏览器不计算误差。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -221,6 +234,7 @@ export function renderWorkbench(
       anchor("方案几何", "#geometry"),
       anchor("来源", "#provenance"),
       anchor("证据", "#evidence"),
+      anchor("验证清单", "#validation"),
     ]),
     h("p", { className: "side-title", text: "工况" }),
     h(
@@ -439,6 +453,21 @@ export function renderWorkbench(
     "星间视线",
     "两份设计轨道在假定轨道正午的距离和地球遮挡。浏览器不求解视线。",
   );
+  let validationNode = deferredShell(
+    "validation",
+    "验证清单",
+    location.hash === "#validation" ? "正在读取验证清单原文…" : "打开这一节时读取已发表的验证清单原文。",
+    "validation-status",
+  );
+  validationNode.classList.remove("card-span-3");
+  validationNode.classList.add("card-span-6");
+  const validationDoor = treeCard(
+    "validation",
+    "验证清单",
+    "已发表方案量的台账。参考测量、误差和不确定度保持缺失。浏览器不计算误差。",
+  );
+  validationDoor.classList.remove("card-span-3");
+  validationDoor.classList.add("card-span-6");
   islDoor.classList.remove("card-span-3");
   islDoor.classList.add("card-span-6");
   const recordsDoor = treeCard(
@@ -463,8 +492,9 @@ export function renderWorkbench(
     coverage: [coverageNode],
     "conductance-network": [networkNode],
     isl: [islNode],
+    validation: [validationNode],
     records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
-    basis: [provenanceSection, evidenceSection],
+    basis: [provenanceSection, evidenceSection, validationDoor],
     geometry: [geometry],
   };
   const pool = h("div", { attrs: { id: "tree-pool", hidden: "hidden" } });
@@ -700,6 +730,23 @@ export function renderWorkbench(
       islNode = built;
       if (index >= 0) views.isl[index] = built;
     },
+    armValidation: () => {
+      setShellStatus(validationNode, "validation-status", "正在读取验证清单原文…");
+    },
+    fillValidation: (text) => {
+      const built = validationLoaded(text);
+      const index = views.validation.indexOf(validationNode);
+      validationNode.replaceWith(built);
+      validationNode = built;
+      if (index >= 0) views.validation[index] = built;
+    },
+    failValidation: (message) => {
+      const built = validationFailed(message);
+      const index = views.validation.indexOf(validationNode);
+      validationNode.replaceWith(built);
+      validationNode = built;
+      if (index >= 0) views.validation[index] = built;
+    },
     accessPlayback,
   };
 }
@@ -830,6 +877,122 @@ function islFailed(message: string): HTMLElement {
     h("h2", { text: "星间视线" }),
     h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
   ]);
+}
+
+function validationLoaded(text: string): HTMLElement {
+  let record: ValidationRecord;
+  try {
+    record = parseValidationRecord(text);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "验证清单原文读不出来";
+    return validationFailed(message);
+  }
+  return h("section", { className: "card card-span-6", attrs: { id: "validation" } }, [
+    h("h2", { text: "验证清单" }),
+    h("p", {
+      className: "card-note",
+      text: "已发表方案量的台账。浏览器不计算误差、残差或验证。参考测量、误差和不确定度保持缺失。SAT-REQ-007 未满足，阶段 F 未退出。",
+    }),
+    h("div", { className: "inventory-stack" }, [
+      validationSummary(record),
+      ...record.schemes.map((scheme) => validationSchemeCard(scheme)),
+    ]),
+  ]);
+}
+
+function validationFailed(message: string): HTMLElement {
+  return h("section", { className: "card card-span-6", attrs: { id: "validation" } }, [
+    h("h2", { text: "验证清单" }),
+    h("p", { className: "notice", text: message, attrs: { role: "alert" } }),
+  ]);
+}
+
+function validationSummary(record: ValidationRecord): HTMLElement {
+  return h("article", { className: "card inventory-card" }, [
+    h("h2", { text: "台账" }),
+    h("p", { className: "card-note", text: publishedMark(record.outputMarking) }),
+    h("div", { className: "scan-facts" }, [
+      scanFact("科学状态", publishedMark(record.scientificStatus), false),
+      scanFact("SAT-REQ-007", validationStateLabel(record.satReq007), false),
+      scanFact("阶段 F 退出", validationStateLabel(record.stageFExit), false),
+      scanFact("精度门", validationStateLabel(record.accuracyGate), false),
+      scanFact("校准来源角色", validationStateLabel(record.calibrationSourceRole), false),
+      scanFact("验证来源角色", validationStateLabel(record.validationSourceRole), false),
+      scanFact("校准来源", inventoryGapLabel(record.calibrationSource), false),
+      scanFact("验证来源", inventoryGapLabel(record.validationSource), false),
+      scanFact("校准集", validationStateLabel(record.calibrationSet), false),
+      scanFact("独立验证集", validationStateLabel(record.independentValidationSet), false),
+      scanFact("已登记文献", validationStateLabel(record.literatureRole), false),
+      scanFact("文献是否提升", validationStateLabel(record.registeredLiterature), false),
+      scanFact("参考测量", inventoryGapLabel(record.referenceMeasurement), false),
+      scanFact("误差", inventoryGapLabel(record.error), false),
+      scanFact("不确定度", inventoryGapLabel(record.uncertainty), false),
+      scanFact("仿真写成测量", validationStateLabel(record.simulatedAsMeasurement), false),
+      scanFact("仿真当作验证参考", validationStateLabel(record.simulatedAsValidationReference), false),
+      scanFact("可选地影参考", validationStateLabel(record.optionalEclipseReference), false),
+      scanFact("时间细化", validationStateLabel(record.timeRefinement), false),
+      scanFact("授权因素", validationStateLabel(record.authorizedFactors), false),
+      scanFact("能量账", validationStateLabel(record.energyLedger), false),
+      scanFact("方案轨道", validationStateLabel(record.orbitInputs), false),
+      scanFact("方案份数", blankAsMissing(record.schemeCount), false),
+      scanFact("已发表量行数", blankAsMissing(record.quantityCount), false),
+    ]),
+  ]);
+}
+
+function validationSchemeCard(scheme: ValidationScheme): HTMLElement {
+  const title = scheme.schemeId === "" ? "缺失" : scheme.schemeId;
+  return h("article", { className: "card inventory-card" }, [
+    h("h2", { text: title }),
+    h("p", { className: "card-note", text: publishedMark(scheme.scientificStatus) }),
+    h("p", { className: "hash", text: `冻结身份 ${blankAsMissing(scheme.frozenIdentity)}` }),
+    h("div", { className: "scan-facts" }, [
+      scanFact("标记", publishedMark(scheme.outputMarking), false),
+      scanFact("节点地方时", publishedMark(scheme.nodeKind), false),
+    ]),
+    h("div", { className: "sheet-scroll" }, [
+      h("table", { className: "inventory-table" }, [
+        h("caption", { text: "已发表方案量。参考测量、误差和不确定度保持缺失。浏览器不计算误差。" }),
+        h("thead", {}, [
+          h("tr", {}, [
+            h("th", { text: "分组", attrs: { scope: "col" } }),
+            h("th", { text: "量", attrs: { scope: "col" } }),
+            h("th", { text: "模型输出", attrs: { scope: "col" } }),
+            h("th", { text: "标记", attrs: { scope: "col" } }),
+            h("th", { text: "科学状态", attrs: { scope: "col" } }),
+            h("th", { text: "参考测量", attrs: { scope: "col" } }),
+            h("th", { text: "误差", attrs: { scope: "col" } }),
+            h("th", { text: "不确定度", attrs: { scope: "col" } }),
+            h("th", { text: "校准来源", attrs: { scope: "col" } }),
+            h("th", { text: "验证来源", attrs: { scope: "col" } }),
+          ]),
+        ]),
+        h("tbody", {}, scheme.rows.map((row) => validationRow(row))),
+      ]),
+    ]),
+  ]);
+}
+
+function validationRow(row: ValidationRow): HTMLElement {
+  return h("tr", {}, [
+    h("td", { text: inventoryGroupLabel(row.group) }),
+    h("th", { text: inventoryQuantityLabel(row.quantity), attrs: { scope: "row" } }),
+    h("td", { className: "num", text: inventoryModelOutput(row) }),
+    h("td", { text: publishedMark(row.outputMarking) }),
+    h("td", { text: publishedMark(row.scientificStatus) }),
+    h("td", { text: inventoryGapLabel(row.referenceMeasurement) }),
+    h("td", { text: inventoryGapLabel(row.error) }),
+    h("td", { text: inventoryGapLabel(row.uncertainty) }),
+    h("td", { text: inventoryGapLabel(row.calibrationSource) }),
+    h("td", { text: inventoryGapLabel(row.validationSource) }),
+  ]);
+}
+
+function inventoryModelOutput(row: ValidationRow): string {
+  if (row.group === "eclipse_verdict") return verdictLabel(row.modelOutput);
+  if (row.modelOutput === "" || row.modelOutput === "missing") return "缺失";
+  if (row.unit === "") return displayCliNumber(row.modelOutput, true);
+  return `${displayCliNumber(row.modelOutput, true)} ${row.unit}`;
 }
 
 function islSummary(report: ISLReport): HTMLElement {

@@ -438,6 +438,24 @@ h3 { font-size: 14px; font-weight: 700; }
 .diff-unchanged .num { font-family: "Noto Sans SC", sans-serif; font-weight: 700; }
 .sheet h2, .notes { margin-bottom: 8px; }
 .sheet-scroll { overflow-x: auto; }
+.inventory-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+.inventory-card { min-width: 0; max-width: 100%; }
+.inventory-card .scan-facts { grid-template-columns: 1fr 1fr; }
+.inventory-table {
+  width: max-content;
+  min-width: 100%;
+}
+.inventory-table th,
+.inventory-table td,
+.inventory-table .num {
+  white-space: nowrap;
+}
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
 th, td {
   text-align: left;
@@ -680,6 +698,7 @@ summary {
 }
 
 @media (max-width: 720px) {
+  .inventory-card .scan-facts { grid-template-columns: 1fr; }
   .compact-table thead {
     position: absolute;
     width: 1px;

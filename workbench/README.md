@@ -135,6 +135,10 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 
 `public/fixtures/isl.txt` 是 `sat isl` 对方案 A 与方案 B 的原文。页面锚点是 `#isl`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取，也不是第五张根卡。浏览器不求解视线、距离或遮挡。示例距离是 8903637.954640 m，`geometric_los` 是 occulted。ψ 来源是 assumed。历元和地名是 missing。距离和遮挡标记 simulated，科学状态 unverified。
 
+## 验证清单
+
+`public/fixtures/validation-record.txt` 是 `sat validation-record` 对方案 A 与方案 B 的原文。页面锚点是 `#validation`，挂在依据的下一层。它不是三十个单因素按钮之一，也不进入首屏读取，也不是第五张根卡，也不替换来源和证据。浏览器不计算误差、残差或验证。模型输出标记 simulated，科学状态 unverified。参考测量、误差和不确定度是 missing。已登记文献仍是 input。SAT-REQ-007 未满足，阶段 F 未退出。
+
 ## 导出当前对照
 
 顶栏按钮按当前锚点下载页面已经加载的夹具。浏览器不调用 `sat`，不重算，不把屏幕上的数字再解析成新的浮点结果。
@@ -150,9 +154,10 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbe
 | `#coverage` | `coverage.txt` 原文。只下载已经载入的字节 |
 | `#conductance-network` | `compare-conductance-network.txt` 原文。只下载已经载入的字节 |
 | `#isl` | `isl.txt` 原文。只下载已经载入的字节 |
+| `#validation` | `validation-record.txt` 原文。只下载已经载入的字节 |
 
-夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。成像过境随首屏读入；读失败时不写出替代 JSON。因素、工况、地影参考、发射约束、覆盖与重访、导热网络和星间视线只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
+夹具没有载入时，按钮仍在键盘顺序里，但不会写出替代内容。成像过境随首屏读入；读失败时不写出替代 JSON。因素、工况、地影参考、发射约束、覆盖与重访、导热网络、星间视线和验证清单只在打开之后才有原文可导出。科学状态保持 `unverified`。顶栏「未验证」保留。`simulated` 标记保留，界面写成「仿真」。
 
 ## 键盘
 
-可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」、「覆盖与重访」、「导热网络」、「星间视线」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。五组的顺序不改。
+可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」、「覆盖与重访」、「导热网络」、「星间视线」、「验证清单」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。五组的顺序不改。

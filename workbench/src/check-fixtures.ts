@@ -16,6 +16,12 @@ import { consistencyLabel, parseLaunchReports } from "./parse-launch.ts";
 import { coverageLabel, parseCoverageReport } from "./parse-coverage.ts";
 import { islLimitLabel, islSampleLabel, losLabel, parseISLReport } from "./parse-isl.ts";
 import {
+  inventoryGapLabel,
+  inventoryGroupLabel,
+  parseValidationRecord,
+  validationStateLabel,
+} from "./parse-validation.ts";
+import {
   ACCESS_EXPORT_FILE,
   ACCESS_EXPORT_IDS,
   CASE_EXPORT_FILES,
@@ -30,6 +36,7 @@ import {
   LAUNCH_EXPORT_FILE,
   COVERAGE_EXPORT_FILE,
   ISL_EXPORT_FILE,
+  VALIDATION_EXPORT_FILE,
   loadedExportFromFixture,
   REFERENCE_EXPORT_FILE,
 } from "./export-view.ts";
@@ -1366,6 +1373,69 @@ expect(!loadFixtureSource.includes(ISL_EXPORT_FILE), "首屏读取了星间视�
 expect(mainSource.indexOf(`fixtures/${ISL_EXPORT_FILE}`) > openDeferredAt, "星间视线没有留到打开锚点再读");
 expect(FACTOR_VIEWS.length === 30, "星间视线不能变成第三十一个因素");
 
+const validationText = readFileSync(join(fixtures, VALIDATION_EXPORT_FILE), "utf8");
+expect(!firstPaintFiles.includes(VALIDATION_EXPORT_FILE), "验证清单被算进了首屏");
+expect(validationText.startsWith("indigit-sat validation-record\n"), "验证清单原文不是 sat validation-record");
+expect(validationText.split("indigit-sat validation-scheme").length === 3, "验证清单应有两份方案");
+for (const phrase of [
+  "role: validation_inventory",
+  "scientific_status: unverified",
+  "output_marking: simulated",
+  "sat_req_007: not_satisfied",
+  "stage_f_exit: not_met",
+  "accuracy_gate: pending_owner_and_domain_review",
+  "calibration_source_role: separate",
+  "validation_source_role: separate",
+  "calibration_set: none",
+  "independent_validation_set: none",
+  "literature_role: input",
+  "registered_literature: not_promoted",
+  "reference_measurement: missing",
+  "error: missing",
+  "uncertainty: missing",
+  "simulated_as_measurement: false",
+  "simulated_as_validation_reference: false",
+  "optional_eclipse_reference: not_a_validation_reference",
+  "time_refinement: not_a_validation_error",
+  "authorized_factors: unchanged",
+  "energy_ledger: not_rewritten",
+  "orbit_inputs: not_rewritten",
+  "scheme_count: 2",
+  "quantity_count: 68",
+  "frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+  "scheme_id: scheme-a",
+  "power_margin_w\tW\t13.728951\tsimulated\tunverified\tmissing\tmissing\tmissing\tmissing\tmissing",
+  "scheme_id: scheme-b",
+  "array_temperature_envelope_low_k\tK\tmissing\tsimulated\tunverified\tmissing\tmissing\tmissing\tmissing\tmissing",
+  "eclipse_duration_s\ts\t2062.580341\tsimulated",
+]) {
+  expect(validationText.includes(phrase), `验证清单原文缺少 ${phrase}`);
+}
+expect(!validationText.includes("measured") && !validationText.includes("calibrated") && !validationText.includes("2053.227009") && !validationText.includes("sat_req_007: satisfied") && !validationText.includes("stage_f_exit: met"), "验证清单写成了测量、校准、地影参考或已满足");
+const validationRecord = parseValidationRecord(validationText);
+expect(validationRecord.satReq007 === "not_satisfied" && validationRecord.stageFExit === "not_met" && validationRecord.literatureRole === "input" && validationRecord.quantityCount === "68" && validationRecord.schemes.length === 2, "验证清单没有按原文读出");
+expect(validationRecord.schemes[0]?.schemeId === "scheme-a" && validationRecord.schemes[0].frozenIdentity.includes("ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "方案 A 的冻结身份没有按原文读出");
+const schemeBLow = validationRecord.schemes[1]?.rows.find((row) => row.quantity === "array_temperature_envelope_low_k" && row.group === "value");
+expect(schemeBLow?.modelOutput === "missing" && schemeBLow.outputMarking === "simulated" && schemeBLow.scientificStatus === "unverified", "方案 B 的帆板低值没有保持缺失");
+expect(validationRecord.schemes.every((scheme) => scheme.rows.every((row) => row.referenceMeasurement === "missing" && row.error === "missing" && row.uncertainty === "missing" && row.calibrationSource === "missing" && row.validationSource === "missing" && row.scientificStatus === "unverified")), "验证清单的误差或科学状态被填上了");
+const swappedValidation = validationText.replace("\tmissing\tmissing\tmissing\tmissing\tmissing\n", "\t9.000000\tmissing\tmissing\tmissing\tmissing\n");
+expect(parseValidationRecord(swappedValidation).schemes[0]?.rows[0]?.referenceMeasurement === "9.000000", "解析器改写了已发表的参考测量");
+expect(validationStateLabel("not_satisfied") === "未满足 · not_satisfied" && validationStateLabel("not_met") === "未达成 · not_met" && inventoryGapLabel("missing") === "缺失 · missing" && inventoryGroupLabel("ledger") === "能量账", "验证清单标题没有跟着已发表的词");
+const validationParser = readFileSync(join(workbench, "src/parse-validation.ts"), "utf8");
+expect(!validationParser.includes("Number(") && !validationParser.includes("parseFloat") && !validationParser.includes("Math."), "浏览器把验证清单再解析成了浮点数");
+const validationSummaryStart = renderSource.indexOf("function validationSummary");
+const validationSummaryEnd = renderSource.indexOf("function validationSchemeCard");
+const validationSummaryBody = validationSummaryStart === -1 || validationSummaryEnd === -1 ? "" : renderSource.slice(validationSummaryStart, validationSummaryEnd);
+expect(validationSummaryBody.includes("record.quantityCount") && validationSummaryBody.includes("record.schemeCount") && !validationSummaryBody.includes(".length") && !validationSummaryBody.includes("parseFloat"), "验证清单卡片用行数重算了台账");
+const validationOutputStart = renderSource.indexOf("function inventoryModelOutput");
+const validationOutputEnd = renderSource.indexOf("function islSummary");
+const validationOutputBody = validationOutputStart === -1 || validationOutputEnd === -1 ? "" : renderSource.slice(validationOutputStart, validationOutputEnd);
+expect(validationOutputBody.includes("row.modelOutput") && !validationOutputBody.includes("parseFloat") && !validationOutputBody.includes(" - "), "验证清单用模型输出重算了误差");
+expect(renderSource.includes("浏览器不计算误差、残差或验证"), "工作台没有写明浏览器不计算误差");
+expect(!loadFixtureSource.includes(VALIDATION_EXPORT_FILE), "首屏读取了验证清单");
+expect(mainSource.indexOf(`fixtures/${VALIDATION_EXPORT_FILE}`) > openDeferredAt, "验证清单没有留到打开锚点再读");
+expect(FACTOR_VIEWS.length === 30, "验证清单不能变成第三十一个因素");
+
 const networkText = readFileSync(join(fixtures, CONDUCTANCE_NETWORK_EXPORT_FILE), "utf8");
 expect(!firstPaintFiles.includes(CONDUCTANCE_NETWORK_EXPORT_FILE), "导热网络被算进了首屏");
 expect(networkText.startsWith("indigit-sat compare\n"), "导热网络原文不是 compare");
@@ -1574,6 +1644,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(exportFile({ kind: "isl" }, { ...loaded, islText: undefined }) === undefined, "星间视线缺失时仍导出了内容");
   expect(exportControlText({ kind: "isl" }) === "导出星间视线" && exportControlName({ kind: "isl" }).includes("isl"), "星间视线导出控件没有写明原文");
   expect(currentNavHref({ kind: "isl" }) === "#isl", "星间视线的当前项链接不对");
+  const validationDisk = readFileSync(join(fixtures, VALIDATION_EXPORT_FILE));
+  const validationBody = validationDisk.toString("utf8");
+  expect(exportViewFromHash("#validation").kind === "validation", "验证清单锚点被当成了主对照");
+  expect(exportViewFromHash("#provenance").kind === "compare" && exportViewFromHash("#evidence").kind === "compare", "来源或证据被改成了验证清单导出");
+  const validationFile = exportFile({ kind: "validation" }, { ...loaded, validationText: validationBody });
+  expect(validationFile?.filename === VALIDATION_EXPORT_FILE && validationFile.body === validationBody, "验证清单导出与 validation-record.txt 不一致");
+  expect(validationFile !== undefined && Buffer.from(validationFile.body, "utf8").equals(validationDisk), "验证清单导出字节与夹具文件不一致");
+  expect(exportFile({ kind: "validation" }, { ...loaded, validationText: undefined }) === undefined, "验证清单缺失时仍导出了内容");
+  expect(exportControlText({ kind: "validation" }) === "导出验证清单" && exportControlName({ kind: "validation" }).includes("validation-record"), "验证清单导出控件没有写明原文");
+  expect(currentNavHref({ kind: "validation" }) === "#validation", "验证清单的当前项链接不对");
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
@@ -1619,6 +1699,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(treeViewFromHash("#access") === "playback" && treeParent("playback") === "imaging", "#access 没有进到过境的五拍");
   expect(treeViewFromHash("#access-region") === "imaging" && treeViewFromHash("#access-pass") === "imaging" && treeViewFromHash("#access-bus") === "imaging", "区域、过境或这趟母线没有展到区域成像");
   expect(treeViewFromHash("#provenance") === "basis" && treeViewFromHash("#evidence") === "basis", "来源或证据没有展到依据");
+  expect(treeViewFromHash("#validation") === "validation" && treeParent("validation") === "basis" && treeHash("validation") === "#validation", "#validation 没有进到依据下的验证清单");
+  expect(treeCrumbs("validation").map((crumb) => crumb.label).join(" / ") === "工作台 / 依据 / 验证清单", "验证清单的路径不是依据下的验证清单");
   expect(
     renderSource.includes('"data-fold": "evidence"') &&
       renderSource.includes('"data-fold": "provenance"') &&
@@ -1631,7 +1713,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(treeViewFromHash("#conductance-network") === "conductance-network" && treeParent("conductance-network") === "compare" && treeHash("conductance-network") === "#conductance-network", "#conductance-network 没有进到方案对照下的导热网络");
   expect(treeViewFromHash("#isl") === "isl" && treeParent("isl") === "compare" && treeHash("isl") === "#isl", "#isl 没有进到方案对照下的星间视线");
   expect(treeCrumbs("isl").map((crumb) => crumb.label).join(" / ") === "工作台 / 方案对照 / 星间视线", "星间视线的路径不是方案对照下的星间视线");
-  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访") && !rootBlock.includes("导热网络") && !rootBlock.includes("星间视线"), "发射约束、覆盖、导热网络或星间视线被放进了四张根卡");
+  expect(!rootBlock.includes("发射约束") && !rootBlock.includes("覆盖与重访") && !rootBlock.includes("导热网络") && !rootBlock.includes("星间视线") && !rootBlock.includes("验证清单"), "发射约束、覆盖、导热网络、星间视线或验证清单被放进了四张根卡");
   expect(renderSource.includes('event.key === "Escape"') && renderSource.includes('event.key === "Enter"') && renderSource.includes('event.key === " "'), "树不能用回车、空格或 Escape 操作");
   expect(cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "浅色或深色令牌不在");
   expect(!/#1a73e8|#4285f4|#10171c|#86b8f4|#f4efe6|#0f6e62/i.test(cssSource), "样式仍用旧石墨、暖纸或谷歌品牌蓝");

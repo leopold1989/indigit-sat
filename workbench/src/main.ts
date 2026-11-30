@@ -23,6 +23,7 @@ const caseJobs = new Map<CaseKey, Promise<string>>();
 let referenceJob: Promise<void> | undefined;
 let launchJob: Promise<void> | undefined;
 let networkJob: Promise<void> | undefined;
+let validationJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -35,6 +36,7 @@ const request: DeferredRequest = {
 try {
   const first = await loadFirstScreen();
   const view = renderWorkbench(root, first.screen, request, first.access);
+  openDeferred(view, window.location.hash);
   for (const mount of view.gltf) {
     void mountGltf(mount);
   }
@@ -75,6 +77,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "coverage") void loadCoverageInto(view);
   if (id === "conductance-network") void loadNetworkInto(view);
   if (id === "isl") void loadISLInto(view);
+  if (id === "validation") void loadValidationInto(view);
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
@@ -202,6 +205,25 @@ async function loadISLInto(view: WorkbenchView): Promise<void> {
       view.syncExport();
     });
   return islJob;
+}
+
+async function loadValidationInto(view: WorkbenchView): Promise<void> {
+  if (view.loaded.validationText !== undefined) return;
+  if (validationJob !== undefined) return validationJob;
+  view.armValidation();
+  validationJob = fetchFixtureText("fixtures/validation-record.txt")
+    .then((text) => {
+      view.loaded.validationText = text;
+      view.fillValidation(text);
+      view.syncExport();
+    })
+    .catch((error: unknown) => {
+      validationJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取验证清单";
+      view.failValidation(message);
+      view.syncExport();
+    });
+  return validationJob;
 }
 
 async function loadNetworkInto(view: WorkbenchView): Promise<void> {
