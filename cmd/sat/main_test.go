@@ -1842,6 +1842,75 @@ func TestISLCLI(t *testing.T) {
 	}
 }
 
+func TestValidationRecordCLI(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"validation-record",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+	}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"indigit-sat validation-record\n",
+		"role: validation_inventory",
+		"sat_req_007: not_satisfied",
+		"stage_f_exit: not_met",
+		"accuracy_gate: pending_owner_and_domain_review",
+		"literature_role: input",
+		"calibration_set: none",
+		"independent_validation_set: none",
+		"reference_measurement: missing",
+		"error: missing",
+		"uncertainty: missing",
+		"authorized_factors: unchanged",
+		"energy_ledger: not_rewritten",
+		"orbit_inputs: not_rewritten",
+		"frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"scheme_id: scheme-a",
+		"scheme_id: scheme-b",
+		"array_temperature_envelope_low_k\tK\tmissing\tsimulated\tunverified\tmissing\tmissing\tmissing\tmissing\tmissing",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("验证清单缺少 %q", want)
+		}
+	}
+	if strings.Contains(text, "measured") || strings.Contains(text, "2053.227009") || strings.Contains(text, "sat_req_007: satisfied") {
+		t.Fatal("验证清单写成了测量、地影参考或已满足")
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/validation-record.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(published) != text {
+		t.Fatal("validation-record.txt 与 sat validation-record 原文不一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validation-record"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("没有方案应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	out := filepath.Join(t.TempDir(), "should-not-exist.txt")
+	code = Execute([]string{
+		"validation-record",
+		"--scheme", "../../configs/schemes/missing-scheme.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺文件时应拒绝，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后留下了输出文件")
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))

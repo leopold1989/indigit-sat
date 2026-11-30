@@ -16,7 +16,8 @@ export type ExportView =
   | { kind: "launch" }
   | { kind: "coverage" }
   | { kind: "conductance-network" }
-  | { kind: "isl" };
+  | { kind: "isl" }
+  | { kind: "validation" };
 
 /** 已发表夹具文件名。蓄电池和散热面积沿用现有文件名，不另起一份。 */
 export const FACTOR_EXPORT_FILES = {
@@ -65,6 +66,7 @@ export const LAUNCH_EXPORT_FILE = "launch-constraint.txt";
 export const COVERAGE_EXPORT_FILE = "coverage.txt";
 export const CONDUCTANCE_NETWORK_EXPORT_FILE = "compare-conductance-network.txt";
 export const ISL_EXPORT_FILE = "isl.txt";
+export const VALIDATION_EXPORT_FILE = "validation-record.txt";
 
 /** 第一行任务卡片和五拍播放都导出同一份已加载的成像 JSON。 */
 export const ACCESS_EXPORT_IDS = ["access", "access-region", "access-pass", "access-bus"] as const;
@@ -83,6 +85,7 @@ export interface LoadedExportText {
   coverageText: string | undefined;
   networkText: string | undefined;
   islText: string | undefined;
+  validationText: string | undefined;
 }
 
 export interface ExportFile {
@@ -99,6 +102,7 @@ export function loadedExportFromFixture(
   coverageText: string | undefined = undefined,
   networkText: string | undefined = undefined,
   islText: string | undefined = undefined,
+  validationText: string | undefined = undefined,
 ): LoadedExportText {
   const factors = {} as Record<FactorKey, string>;
   for (const view of FACTOR_VIEWS) {
@@ -118,6 +122,7 @@ export function loadedExportFromFixture(
     coverageText,
     networkText,
     islText,
+    validationText,
   };
 }
 
@@ -133,6 +138,7 @@ export function exportViewFromHash(hash: string): ExportView {
   if (id === "coverage") return { kind: "coverage" };
   if (id === "conductance-network") return { kind: "conductance-network" };
   if (id === "isl") return { kind: "isl" };
+  if (id === "validation") return { kind: "validation" };
   return { kind: "compare" };
 }
 
@@ -160,6 +166,8 @@ export function currentNavHref(view: ExportView, hash = ""): string {
       return "#conductance-network";
     case "isl":
       return "#isl";
+    case "validation":
+      return "#validation";
   }
 }
 
@@ -191,6 +199,8 @@ export function exportControlText(view: ExportView): string {
       return "导出导热网络";
     case "isl":
       return "导出星间视线";
+    case "validation":
+      return "导出验证清单";
   }
 }
 
@@ -215,6 +225,8 @@ export function exportControlName(view: ExportView): string {
       return "导出导热网络，已发表的 compare-conductance-network 原文";
     case "isl":
       return "导出星间视线，已发表的 isl 原文";
+    case "validation":
+      return "导出验证清单，已发表的 validation-record 原文";
   }
 }
 
@@ -243,6 +255,8 @@ export function exportFile(view: ExportView, loaded: LoadedExportText): ExportFi
       return textFile(CONDUCTANCE_NETWORK_EXPORT_FILE, loaded.networkText);
     case "isl":
       return textFile(ISL_EXPORT_FILE, loaded.islText);
+    case "validation":
+      return textFile(VALIDATION_EXPORT_FILE, loaded.validationText);
   }
 }
 

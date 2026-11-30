@@ -1,9 +1,9 @@
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 
 /** 树最多三层：根、子卡、再进一层。 */
-export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch" | "coverage" | "conductance-network" | "isl";
+export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch" | "coverage" | "conductance-network" | "isl" | "validation";
 
-const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry", "launch", "coverage", "conductance-network", "isl"];
+const TREE_VIEWS: readonly TreeView[] = ["root", "imaging", "playback", "compare", "records", "basis", "geometry", "launch", "coverage", "conductance-network", "isl", "validation"];
 
 export function isTreeView(value: string | undefined): value is TreeView {
   return value !== undefined && (TREE_VIEWS as readonly string[]).includes(value);
@@ -21,6 +21,7 @@ export function treeViewFromHash(hash: string): TreeView {
   if (id === "access-region" || id === "access-pass" || id === "access-bus") return "imaging";
   if (id === "coverage") return "coverage";
   if (id === "provenance" || id === "evidence") return "basis";
+  if (id === "validation") return "validation";
   if (id === "geometry") return "geometry";
   if (id === "launch") return "launch";
   if (id === "conductance-network") return "conductance-network";
@@ -50,6 +51,8 @@ export function treeParent(view: TreeView): TreeView {
     case "conductance-network":
     case "isl":
       return "compare";
+    case "validation":
+      return "basis";
     case "imaging":
     case "compare":
     case "basis":
@@ -85,6 +88,8 @@ export function treeHash(view: TreeView): string {
       return "#conductance-network";
     case "isl":
       return "#isl";
+    case "validation":
+      return "#validation";
   }
 }
 
@@ -111,6 +116,8 @@ export function treeCrumbs(view: TreeView): TreeCrumb[] {
       return [root, { view: "compare", label: "方案对照" }, { view: "isl", label: "星间视线" }];
     case "basis":
       return [root, { view: "basis", label: "依据" }];
+    case "validation":
+      return [root, { view: "basis", label: "依据" }, { view: "validation", label: "验证清单" }];
     case "geometry":
       return [root, { view: "geometry", label: "方案几何" }];
   }

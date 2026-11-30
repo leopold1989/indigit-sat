@@ -1,0 +1,112 @@
+indigit-sat validation-record
+role: validation_inventory
+scientific_status: unverified
+output_marking: simulated
+sat_req_007: not_satisfied
+stage_f_exit: not_met
+accuracy_gate: pending_owner_and_domain_review
+calibration_source_role: separate
+validation_source_role: separate
+calibration_source: missing
+validation_source: missing
+calibration_set: none
+independent_validation_set: none
+literature_role: input
+registered_literature: not_promoted
+reference_measurement: missing
+error: missing
+uncertainty: missing
+simulated_as_measurement: false
+simulated_as_validation_reference: false
+optional_eclipse_reference: not_a_validation_reference
+time_refinement: not_a_validation_error
+authorized_factors: unchanged
+energy_ledger: not_rewritten
+orbit_inputs: not_rewritten
+scheme_count: 2
+quantity_count: 68
+note: 这是 SAT-REQ-007 的验证台账，不是科学验收。模型输出仍是 simulated，科学状态仍是 unverified。参考测量、误差和不确定度保持 missing。校准来源与验证来源分开，两侧都缺失。已登记文献仍是 input，不升为校准集或独立验证集。仿真结果不写成测量，也不当作参考。可选地影参考不是验证参考。时间细化的绝对差不是本条的误差。精度门仍等所有者与领域评审。授权因素仍是三十项。能量账和轨道输入不改写。同一已发表量若同时出现在对照表和能量账，两行都抄原文。阶段 F 的退出条件未达成。
+indigit-sat validation-scheme
+scheme_id: scheme-a
+frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92
+source_sha256: sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47
+scientific_status: unverified
+output_marking: simulated
+node_kind: ltan
+column	group	quantity	unit	model_output	output_marking	scientific_status	reference_measurement	error	uncertainty	calibration_source	validation_source
+inventory	value	orbit_altitude_m	m	500000.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	value	nodal_local_time_h	h	6.000000	ltan	unverified	missing	missing	missing	missing	missing
+inventory	value	illumination_sunlit_fraction	1	1.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	eclipse_duration_s	s	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	power_margin_w	W	13.728951	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	body_temperature_envelope_low_k	K	255.729250	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	body_temperature_envelope_high_k	K	260.176601	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	array_temperature_envelope_low_k	K	305.188877	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	array_temperature_envelope_high_k	K	305.188877	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	orbit_period_s	s	5676.978029	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	inclination_rad	rad	1.699982	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	beta_rad	rad	-1.441611	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	eclipse_fraction	1	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	generated_power_w	W	43.728951	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	sunlit_load_w	W	30.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	bus_load_w	W	30.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	eclipse_load_w	W	30.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_energy_capacity_j	J	54000.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_usable_fraction	1	0.800000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_charge_discharge_efficiency	1	1.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	ledger	illumination_sunlit_fraction	1	1.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	eclipse_duration_s	s	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_generation_w	W	43.728951	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	bus_load_w	W	-30.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	power_margin_w	W	13.728951	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	body_temperature_envelope_low_k	K	255.729250	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	body_temperature_envelope_high_k	K	260.176601	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_temperature_envelope_low_k	K	305.188877	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_temperature_envelope_high_k	K	305.188877	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_load_energy_j	J	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_generation_energy_j	J	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	battery_usable_energy_j	J	43200.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_energy_margin_j	J	43200.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_verdict	eclipse_verdict	label	carries	simulated	unverified	missing	missing	missing	missing	missing
+indigit-sat validation-scheme
+scheme_id: scheme-b
+frozen_identity: sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f
+source_sha256: sha256:4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73
+scientific_status: unverified
+output_marking: simulated
+node_kind: ltan
+column	group	quantity	unit	model_output	output_marking	scientific_status	reference_measurement	error	uncertainty	calibration_source	validation_source
+inventory	value	orbit_altitude_m	m	600000.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	value	nodal_local_time_h	h	10.500000	ltan	unverified	missing	missing	missing	missing	missing
+inventory	value	illumination_sunlit_fraction	1	0.644458	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	eclipse_duration_s	s	2062.580341	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	power_margin_w	W	-19.225324	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	body_temperature_envelope_low_k	K	205.973620	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	body_temperature_envelope_high_k	K	275.017099	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	array_temperature_envelope_low_k	K	missing	simulated	unverified	missing	missing	missing	missing	missing
+inventory	value	array_temperature_envelope_high_k	K	239.983356	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	orbit_period_s	s	5801.231786	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	inclination_rad	rad	1.706716	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	beta_rad	rad	-0.388882	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	eclipse_fraction	1	0.355542	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	generated_power_w	W	10.774676	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	sunlit_load_w	W	30.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	bus_load_w	W	30.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	eclipse_load_w	W	30.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_energy_capacity_j	J	54000.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_usable_fraction	1	0.800000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	auxiliary	battery_charge_discharge_efficiency	1	1.000000	assumed	unverified	missing	missing	missing	missing	missing
+inventory	ledger	illumination_sunlit_fraction	1	0.644458	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	eclipse_duration_s	s	2062.580341	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_generation_w	W	10.774676	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	bus_load_w	W	-30.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	power_margin_w	W	-19.225324	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	body_temperature_envelope_low_k	K	205.973620	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	body_temperature_envelope_high_k	K	275.017099	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_temperature_envelope_low_k	K	missing	simulated	unverified	missing	missing	missing	missing	missing
+inventory	ledger	array_temperature_envelope_high_k	K	239.983356	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_load_energy_j	J	61877.410238	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_generation_energy_j	J	0.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	battery_usable_energy_j	J	43200.000000	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_energy	eclipse_energy_margin_j	J	-18677.410238	simulated	unverified	missing	missing	missing	missing	missing
+inventory	eclipse_verdict	eclipse_verdict	label	deficit	simulated	unverified	missing	missing	missing	missing	missing
