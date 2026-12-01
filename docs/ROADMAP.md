@@ -129,7 +129,7 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 
 ### 工具链
 
-开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。工程检查在本地或 Agent 环境运行：根目录 `go test ./...`，以及工作台的 `npm ci`、`tsc`、`eslint`、`check-fixtures`。这是工程检查，不是科学验收，也不开始阶段 F。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned；此前由 PR #20 合入的 GitHub Actions 工作流已删除（[#80](https://github.com/leopold1989/indigit-sat/issues/80)）。不把 Actions 当作合并门。
+开发锁定 Go 1.27.4，以及 TypeScript 7.0.2 与 ESLint 10.15.0。记录位置见下方技术基线。版本锁定不表示物理模型已实现或已验证。工程检查在本地或 Agent 环境运行：根目录 `go test ./...`，以及工作台的 `npm ci`、`tsc`、`eslint`、`check-fixtures`。这是工程检查，不是科学验收，也不开始阶段 F。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned；此前由 PR #20 合入的 GitHub Actions 工作流已删除（[#80](https://github.com/leopold1989/indigit-sat/issues/80)）。不把 Actions 当作合并门。人工构建的顺序写在 [docs/BUILD.md](BUILD.md)。写入该文档只记录工程步骤，不表示阶段 F 已经退出，也不表示 SAT-REQ-007 已经满足。
 
 ### 任务记录
 
@@ -186,5 +186,6 @@ indigit-sat 是面向小卫星与微小卫星团队的硬件冻结前方案权�
 | 原型 5 第一问：设计轨道上的几何星间视线 | [#112](https://github.com/leopold1989/indigit-sat/issues/112)，拉取请求 [#111](https://github.com/leopold1989/indigit-sat/pull/111) | SAT-REQ-013 | Go 对两份或三份已经写下的设计轨道，在假定轨道正午写出距离和球地球遮挡。工作台在方案对照下一层显示，锚点 `#isl`，不进首屏，不新增第五张根卡。不进入能量账，不新增授权因素。不是星座运行台，不是路由或调度，不读取星历目录。第一问已在主线上，议题 #112 的第一切片在 GitHub 上已关闭完成。不开阶段 F。不扩展议题 #63 或 #74 |
 | 阶段 F 第一刀：验证台账 | [#114](https://github.com/leopold1989/indigit-sat/issues/114) | SAT-REQ-007 | Go 发表 `sat validation-record`。列出已发表方案量。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度保持 missing。校准来源与验证来源分开。已登记文献仍是 input。工作台在依据下一层显示，锚点 `#validation`，不进首屏，不新增第五张根卡。浏览器不计算误差。授权因素仍是 30 项。方案 A 冻结身份不变。SAT-REQ-007 未满足，阶段 F 未退出。不扩展议题 #63 或 #74 |
 | 工作台交互设计 | [#116](https://github.com/leopold1989/indigit-sat/issues/116) | 阶段 E，SAT-REQ-006 | 只改交互与信息设计。四张根卡、锚点和锁定色板不变。控件有悬停、焦点、选中、按下和不可用。后加视图与前面的卡片同一套阅读，`#validation` 逐条读已发表量。缺失、未验证、仿真保持警告色。不改模型或夹具，不开阶段 F 的验收，不扩展 #63 或 #74。写进文档不等于议题关闭 |
+| 文档：人工构建的具体步骤 | [#118](https://github.com/leopold1989/indigit-sat/issues/118) | 工程文档 | 顺序见 [docs/BUILD.md](BUILD.md)：取得仓库、核对 Go 1.27.4 与 Node.js 26.13.1、Go 测试与命令行构建、工作台检查、开发服务器、生产构建与预览。写入该文档不是科学验收。SAT-REQ-007 仍未满足，阶段 F 仍未退出。关闭议题只表示步骤已经写进仓库 |
 
 技术基线已确认：阶段 C 及可复算实验使用 Go 1.27.4（仓库根 `go.mod` 的 `go` 行）；阶段 E 的主工作台为 TypeScript 7.0.2，并以 ESLint 10.15.0 检查（`workbench/package.json` 与 `package-lock.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。界面来源是当前 prototype/，信息架构草案是 docs/WORKBENCH.md。2026-11-26 读取的版本：Go 取自 https://go.dev/VERSION?m=text 的当前稳定版；TypeScript 与 ESLint 取自 npm dist-tag `latest`。同日 go.dev 的稳定列表里还有 Go 1.26.11，本仓库开发只锁定较新的 1.27.4。C++20、CMake/CTest、Qt 6 不再作为拟议基线。物理核心与界面隔离、显式端口和单位、冻结配置、失败原子性，以及基于命令行的回放与复算保持不变。第一切片已有未验证的方案估算、命令行差值和 glTF 导出。TypeScript 工作台在 `workbench/`，只呈现这一对照。这些输出不是科学验收。

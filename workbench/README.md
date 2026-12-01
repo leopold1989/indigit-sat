@@ -8,6 +8,8 @@
 
 ## 命令
 
+从取得仓库走到这些检查、开发服务器，以及 `npm run build` 与 `npm run preview`，见 [人工构建步骤](../docs/BUILD.md)。下面仍是工作台自己的命令。重新生成夹具的清单也留在本文后半，普通构建不运行它们。
+
 ```bash
 npm ci
 npm run versions
