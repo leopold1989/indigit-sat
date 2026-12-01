@@ -12,6 +12,7 @@
 - [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
 - [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。界面在 [workbench/](workbench/README.md)，只呈现命令行结果。
 - [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
+- [人工构建](docs/BUILD.md)：从取得私有仓库到核对 Go 与 Node、测试并构建命令行、检查工作台、开发服务器和生产预览。
 - 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
@@ -112,4 +113,4 @@ npm run dev
 
 `npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。
 
-工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。
+工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。从取得仓库到这些检查、以及开发服务器和生产预览的顺序见 [人工构建](docs/BUILD.md)。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。
