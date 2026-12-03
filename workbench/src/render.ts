@@ -51,6 +51,8 @@ import { parseCompare } from "./parse-compare.ts";
 import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows, unchangedNames } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
+import { mountShortcutMap } from "./shortcuts.ts";
+import { stateLine } from "./state-line.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import type { CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
 
@@ -98,7 +100,7 @@ export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
     h("section", { className: "card state-shell", attrs: { "data-state": "error" } }, [
       h("h1", { text: "对照没有载入" }),
-      stateLine("读取失败", message, "alert"),
+      stateLine("读取失败", message, "error"),
       h("p", { className: "card-note", text: "工作台不另算光照、地影、功率或温度，也不编造数字。" }),
     ]),
   );
@@ -181,7 +183,7 @@ export function renderWorkbench(
     h("p", { text: "已发表线性导热网络在方案对照的下一层，锚点是 #conductance-network。页面只显示 Go 已经写出的方案对照。它不是第三十一个授权因素。浏览器不解这个网络，也不把样本瓦特写入轨道账。" }),
     h("p", { text: "星间视线在方案对照的下一层，锚点是 #isl。页面只显示已经发表的轨道正午距离和地球遮挡。浏览器不求解视线、距离或遮挡，也不根据星历目录预测下一次建链。" }),
     h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
-    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。星间视线在方案对照的下一层，锚点是 #isl，打开后才读取已经发表的距离和地球遮挡。浏览器不求解视线。验证清单在依据的下一层，锚点是 #validation，打开后才读取已经发表的台账。浏览器不计算误差。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
+    h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
     metaList([
@@ -203,7 +205,7 @@ export function renderWorkbench(
     ]),
     h("div", { className: "project" }, [
       h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
-      h("small", { text: "第一切片 · 已发表的区域成像过境" }),
+      h("small", { text: "已发表对照" }),
     ]),
     h("div", { className: "top-actions" }, [...badges, disclosure, exportButton, exportStatus, theme]),
   ]);
@@ -511,7 +513,8 @@ export function renderWorkbench(
   const pool = h("div", { attrs: { id: "tree-pool", hidden: "hidden" } });
   const stage = h("div", { className: "tree-stage", attrs: { id: "tree-stage", tabindex: "-1" } });
   const path = h("nav", { className: "tree-path", attrs: { "aria-label": "路径" } });
-  const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。" });
+  const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。Shift+/ 打开快捷键表。" });
+  const shortcuts = mountShortcutMap();
   let currentView: TreeView | null = null;
   let leaveTimer = 0;
 
@@ -553,7 +556,12 @@ export function renderWorkbench(
     void stage.offsetWidth;
     stage.classList.add("tree-enter");
     const current = path.querySelector("[aria-current='true']");
-    if (current instanceof HTMLElement) current.focus();
+    if (current instanceof HTMLElement) {
+      const header = document.querySelector("header.top");
+      const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+      current.style.scrollMarginTop = `${Math.ceil(headerBottom + 8)}px`;
+      current.focus();
+    }
   };
 
   const goTree = (view: TreeView): void => {
@@ -598,6 +606,11 @@ export function renderWorkbench(
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      if (shortcuts.isOpen()) {
+        event.preventDefault();
+        shortcuts.close();
+        return;
+      }
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
       if (currentView === null || currentView === "root") return;
       event.preventDefault();
@@ -774,27 +787,15 @@ function treeCard(view: TreeView, title: string, note: string): HTMLButtonElemen
   ]);
 }
 
-function stateLine(mark: string, message: string, role: "status" | "alert", statusKey?: string): HTMLElement {
-  return h("p", {
-    className: role === "alert" ? "notice state-line" : "state-line",
-    attrs: {
-      role,
-      ...(statusKey === undefined ? {} : { "data-shell": statusKey }),
-    },
-  }, [
-    h("span", { className: "state-mark", text: mark }),
-    h("span", { className: "state-detail", text: message }),
-  ]);
-}
-
 function deferredShell(id: string, title: string, message: string, statusKey: string): HTMLElement {
   const loading = message.startsWith("正在读取");
+  const kind = loading ? "loading" : "pending";
   return h("section", {
     className: "card card-span-3 state-shell",
-    attrs: { id, "aria-busy": loading ? "true" : "false", "data-state": loading ? "loading" : "idle" },
+    attrs: { id, "aria-busy": loading ? "true" : "false", "data-state": kind },
   }, [
     h("h2", { text: title }),
-    stateLine(loading ? "正在读取" : "待读取", message, "status", statusKey),
+    stateLine(loading ? "正在读取" : "待读取", message, kind, statusKey),
   ]);
 }
 
@@ -803,9 +804,14 @@ function setShellStatus(section: HTMLElement, statusKey: string, message: string
   section.dataset.state = "loading";
   const status = section.querySelector(`[data-shell="${statusKey}"]`);
   if (!(status instanceof HTMLElement)) return;
+  status.dataset.state = "loading";
+  status.classList.remove("notice");
   const mark = status.querySelector(".state-mark");
   const detail = status.querySelector(".state-detail");
-  if (mark instanceof HTMLElement) mark.textContent = "正在读取";
+  if (mark instanceof HTMLElement) {
+    mark.dataset.state = "loading";
+    mark.textContent = "正在读取";
+  }
   if (detail instanceof HTMLElement) detail.textContent = message;
   else status.textContent = message;
 }
@@ -816,7 +822,7 @@ function failedShell(id: string, title: string, message: string, span: string): 
     attrs: { id, "data-state": "error" },
   }, [
     h("h2", { text: title }),
-    stateLine("读取失败", message, "alert"),
+    stateLine("读取失败", message, "error"),
     h("p", { className: "card-note", text: "这里不编造数字，也不写出替代内容。" }),
   ]);
 }
@@ -912,8 +918,6 @@ function islLoaded(text: string): HTMLElement {
     h("div", { className: "reading-marks" }, [
       honestyChip(publishedMark(report.scientificStatus)),
       honestyChip(publishedMark(report.outputMarking)),
-      honestyChip(`地名 ${publishedMark(report.placeName)}`),
-      honestyChip(`历元 ${publishedMark(report.epoch)}`),
     ]),
     h("div", { className: "lead-trades" }, [
       islSummary(report),
@@ -937,20 +941,13 @@ function validationLoaded(text: string): HTMLElement {
   }
   return h("section", { className: "card card-span-6 reading", attrs: { id: "validation" } }, [
     h("h2", { text: "验证清单" }),
-    h("p", {
-      className: "card-note",
-      text: "已发表方案量的台账。浏览器不计算误差、残差或验证。参考测量、误差和不确定度保持缺失。SAT-REQ-007 未满足，阶段 F 未退出。",
-    }),
     h("div", { className: "reading-marks" }, [
       honestyChip(publishedMark(record.scientificStatus)),
       honestyChip(publishedMark(record.outputMarking)),
-      honestyChip(`参考测量 ${inventoryGapLabel(record.referenceMeasurement)}`),
-      honestyChip(`误差 ${inventoryGapLabel(record.error)}`),
-      honestyChip(`不确定度 ${inventoryGapLabel(record.uncertainty)}`),
     ]),
     h("div", { className: "reading-stack" }, [
       validationSummary(record),
-      ...record.schemes.map((scheme) => validationSchemeCard(scheme)),
+      ...record.schemes.map((scheme) => validationSchemeCard(scheme, record)),
     ]),
   ]);
 }
@@ -962,9 +959,7 @@ function validationFailed(message: string): HTMLElement {
 function validationSummary(record: ValidationRecord): HTMLElement {
   return h("article", { className: "card inventory-card" }, [
     h("h2", { text: "台账" }),
-    h("div", { className: "reading-marks" }, [honestyChip(publishedMark(record.outputMarking))]),
     h("div", { className: "scan-facts" }, [
-      scanFact("科学状态", publishedMark(record.scientificStatus), false),
       scanFact("SAT-REQ-007", validationStateLabel(record.satReq007), false),
       scanFact("阶段 F 退出", validationStateLabel(record.stageFExit), false),
       scanFact("精度门", validationStateLabel(record.accuracyGate), false),
@@ -992,17 +987,21 @@ function validationSummary(record: ValidationRecord): HTMLElement {
   ]);
 }
 
-function validationSchemeCard(scheme: ValidationScheme): HTMLElement {
+function validationSchemeCard(scheme: ValidationScheme, record: ValidationRecord): HTMLElement {
   const title = scheme.schemeId === "" ? "缺失" : scheme.schemeId;
+  const marks = scheme.scientificStatus === record.scientificStatus
+    ? []
+    : [honestyChip(publishedMark(scheme.scientificStatus))];
+  const facts = [scanFact("节点地方时", publishedMark(scheme.nodeKind), false)];
+  if (scheme.outputMarking !== record.outputMarking) {
+    facts.unshift(scanFact("标记", publishedMark(scheme.outputMarking), false));
+  }
   return h("article", { className: "card inventory-card" }, [
     h("h2", { className: title === "缺失" ? "mark-gap" : undefined, text: title }),
-    h("div", { className: "reading-marks" }, [honestyChip(publishedMark(scheme.scientificStatus))]),
+    ...(marks.length > 0 ? [h("div", { className: "reading-marks" }, marks)] : []),
     h("p", { className: "hash", text: `冻结身份 ${blankAsMissing(scheme.frozenIdentity)}` }),
-    h("div", { className: "scan-facts" }, [
-      scanFact("标记", publishedMark(scheme.outputMarking), false),
-      scanFact("节点地方时", publishedMark(scheme.nodeKind), false),
-    ]),
-    ...rowsByGroup(scheme.rows).map((rows) => validationGroup(rows)),
+    h("div", { className: "scan-facts" }, facts),
+    ...rowsByGroup(scheme.rows).map((rows) => validationGroup(rows, scheme, record)),
   ]);
 }
 
@@ -1026,22 +1025,36 @@ function rowsByGroup(rows: readonly ValidationRow[]): ValidationRow[][] {
   return grouped;
 }
 
-function validationGroup(rows: readonly ValidationRow[]): HTMLElement {
+function validationGroup(rows: readonly ValidationRow[], scheme: ValidationScheme, record: ValidationRecord): HTMLElement {
   return h("div", { className: "reading-group" }, [
     h("h3", { text: inventoryGroupLabel(rows[0]?.group ?? "") }),
-    ...rows.map((row) => validationReadingRow(row)),
+    ...rows.map((row) => validationReadingRow(row, scheme, record)),
   ]);
 }
 
-function validationReadingRow(row: ValidationRow): HTMLElement {
+function validationReadingRow(row: ValidationRow, scheme: ValidationScheme, record: ValidationRecord): HTMLElement {
   const figure = inventoryModelOutput(row);
-  return h("div", { className: "reading-row" }, [
+  const children: Node[] = [
     h("p", { className: "scan-line" }, [
       h("span", { className: "lead-side", text: inventoryQuantityLabel(row.quantity) }),
       h("strong", { className: figure.includes("缺失") ? "lead-figure mark-gap" : "lead-figure", text: figure }),
     ]),
-    h("p", { className: "reading-honesty", text: validationHonesty(row) }),
-  ]);
+  ];
+  if (!rowRepeatsShown(row, scheme, record)) {
+    children.push(h("p", { className: "reading-honesty", text: validationHonesty(row) }));
+  }
+  return h("div", { className: "reading-row" }, children);
+}
+
+/** 这一行的标记和缺口与方案卡、台账抬头相同，再写一遍不增加信息。 */
+function rowRepeatsShown(row: ValidationRow, scheme: ValidationScheme, record: ValidationRecord): boolean {
+  return row.outputMarking === scheme.outputMarking
+    && row.scientificStatus === scheme.scientificStatus
+    && row.referenceMeasurement === record.referenceMeasurement
+    && row.error === record.error
+    && row.uncertainty === record.uncertainty
+    && row.calibrationSource === record.calibrationSource
+    && row.validationSource === record.validationSource;
 }
 
 function validationHonesty(row: ValidationRow): string {
@@ -1173,7 +1186,6 @@ function coverageLoaded(text: string): HTMLElement {
     h("div", { className: "reading-marks" }, [
       honestyChip(publishedMark(report.scientificStatus)),
       honestyChip(publishedMark(report.outputMarking)),
-      honestyChip(`重访间隔 ${publishedInterval(report.revisitIntervalS, report.revisitIntervalUnit)}`),
     ]),
     h("div", { className: "lead-trades" }, [coverageSummary(report), ...report.schemes.map((scheme) => coverageSchemeCard(scheme))]),
   ]);
@@ -1319,7 +1331,7 @@ function missionTrades(access: AccessFirstResult): HTMLElement {
 function missionErrorCard(title: string, id: string, message: string): HTMLElement {
   return h("article", { className: "card lead-card state-shell", attrs: { id, "data-state": "error" } }, [
     h("h2", { text: title }),
-    stateLine("读取失败", message, "alert"),
+    stateLine("读取失败", message, "error"),
     h("p", { className: "card-note", text: "这里不编造区域、时间或瓦特。" }),
   ]);
 }
@@ -1352,7 +1364,6 @@ function passCard(doc: AccessDocument): HTMLElement {
       scanFact("几何可达", publishedBool(doc.lighting.geometry_reachable), false),
       scanFact("光照差", publishedBool(doc.lighting.lighting_poor), false),
     ]),
-    h("p", { text: doc.lighting.label }),
     h("p", { className: "info", text: "已发表的一次访问，不是实时预报，也不是根据 TLE 或公开星历目录预测的下次过境。" }),
     h("div", { className: "scan-block" }, [
       h("p", { className: "mission-kicker", text: "节拍" }),
@@ -1628,23 +1639,41 @@ function definition(term: string, value: string): HTMLElement {
 }
 
 function viewport(title: string, schemeId: string, url: string): { article: HTMLElement; mount: GltfMount } {
+  const viewName = schemeId.length > 0 ? schemeId : "缺失";
   const canvas = h("canvas", {
     attrs: {
-      "aria-label": `${title} ${schemeId} 的 glTF 显示副本。simulated，未验证。几何权威是参数化方案，不是这个场景。`,
+      "aria-label": `${title} ${viewName} 的 glTF 显示副本。simulated，未验证。几何权威是参数化方案，不是这个场景。`,
     },
   });
-  const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取 glTF…" });
+  const status = h("p", {
+    className: "gltf-status",
+    attrs: { role: "status", "data-state": "loading" },
+    text: "正在读取 glTF…",
+  });
   const legend = h("p", { className: "info", text: "" });
   const reset = h("button", { className: "ghost", text: "重置视角", attrs: { type: "button" } });
-  const frameBox = h("div", { className: "viewport" }, [canvas]);
+  const frameBox = h("div", { className: "viewport viewport-large" }, [canvas]);
+  const titleNode = h("h3", { text: viewName });
+  const nodes = h("div", {
+    className: "node-tree",
+    attrs: { "aria-label": `${viewName} 的已发表节点` },
+  }, [
+    stateLine("正在读取", "正在读取已发表节点…", "loading"),
+  ]);
+  const prefixNote = h("div", { className: "prefix-note", attrs: { hidden: "hidden" } });
   const article = h("article", { className: "gltf-card" }, [
-    h("h3", { text: `${title} · ${schemeId}` }),
+    h("p", { className: "mission-kicker", text: title }),
+    titleNode,
+    prefixNote,
+    h("div", { className: "gltf-bench" }, [nodes, frameBox]),
     status,
-    frameBox,
     reset,
     legend,
   ]);
-  return { article, mount: { canvas, status, legend, reset, url } };
+  return {
+    article,
+    mount: { canvas, status, legend, reset, url, title: titleNode, nodes, prefixNote, requestedSchemeId: schemeId },
+  };
 }
 
 function modelRow(title: string, tag: string, detail: string): HTMLElement {

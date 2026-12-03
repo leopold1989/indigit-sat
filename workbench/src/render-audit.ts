@@ -1,4 +1,5 @@
 import { h } from "./dom.ts";
+import { stateLine } from "./state-line.ts";
 import { differenceColumnLabel, displayCliNumber, quantityLabel, schemeSideLabel, verdictLabel } from "./labels.ts";
 import {
   CASE_VIEWS,
@@ -169,8 +170,10 @@ export function caseSection(request: (key: CaseKey) => void): {
     });
   });
   const panels = CASE_VIEWS.map((view) => emptyPanel(casePanelId(view.key), caseTabId(view.key), "case", view.key));
+  const waiting = stateLine("待读取", "还没有打开具体一项。点一个按钮后才读取已发表原文。", "pending");
 
   const select = (key: CaseKey): void => {
+    waiting.hidden = true;
     for (const tab of tabs) {
       const on = tab.dataset.case === key;
       tab.setAttribute("aria-selected", on ? "true" : "false");
@@ -227,6 +230,7 @@ export function caseSection(request: (key: CaseKey) => void): {
   const section = h("section", { className: "card card-span-2", attrs: { id: "cases" } }, [
     h("h2", { text: "工况" }),
     tablist,
+    waiting,
     ...panels,
   ]);
   return { section, fill, fail };
@@ -275,8 +279,10 @@ export function factorSection(request: (key: FactorKey) => void): {
   }
   const tabs = groups.flat();
   const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => emptyPanel(factorPanelId(key), factorTabId(key), "factor", key)));
+  const waiting = stateLine("待读取", "还没有打开具体一项。点一个按钮后才读取已发表原文。", "pending");
 
   const select = (key: FactorKey): void => {
+    waiting.hidden = true;
     for (const groupTabs of groups) {
       const selectedInGroup = groupTabs.some((tab) => tab.dataset.factor === key);
       for (const [index, tab] of groupTabs.entries()) {
@@ -338,6 +344,7 @@ export function factorSection(request: (key: FactorKey) => void): {
   const section = h("section", { className: "card card-span-4", attrs: { id: "factors" } }, [
     h("h2", { text: "只改一项" }),
     h("div", { className: "factor-groups" }, groupNodes),
+    waiting,
     ...panels,
   ]);
   return { section, fill, fail };
@@ -351,7 +358,7 @@ function emptyPanel(id: string, labelledBy: string, datasetKey: "case" | "factor
   panel.setAttribute("aria-labelledby", labelledBy);
   panel.tabIndex = 0;
   panel.hidden = true;
-  panel.append(stateStatus("待读取", "打开这一项时才读取已发表原文。", false));
+  panel.append(stateLine("待读取", "打开这一项时才读取已发表原文。", "pending"));
   return panel;
 }
 
@@ -360,7 +367,7 @@ function showPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor"
     const on = panel.dataset[datasetKey] === key;
     panel.hidden = !on;
     if (on && panel.dataset.loaded !== "true") {
-      panel.replaceChildren(stateStatus("正在读取", "正在读取这一份夹具…", false));
+      panel.replaceChildren(stateLine("正在读取", "正在读取这一份夹具…", "loading"));
     }
   }
 }
@@ -370,19 +377,9 @@ function failPanel(panels: readonly HTMLElement[], datasetKey: "case" | "factor"
   if (panel === undefined) return;
   delete panel.dataset.loaded;
   panel.replaceChildren(
-    stateStatus("读取失败", message, true),
+    stateLine("读取失败", message, "error"),
     h("p", { className: "card-note", text: "这一份夹具没有载入，没有写出替代内容。" }),
   );
-}
-
-function stateStatus(mark: string, detail: string, alert: boolean): HTMLElement {
-  return h("p", {
-    className: alert ? "notice state-line" : "state-line",
-    attrs: { role: alert ? "alert" : "status" },
-  }, [
-    h("span", { className: "state-mark", text: mark }),
-    h("span", { className: "state-detail", text: detail }),
-  ]);
 }
 
 function moveWithinCases(

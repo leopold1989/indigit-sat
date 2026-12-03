@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createAtmosphereMaterial, createEarthMaterial, EARTH_TEXTURE_PATH, loadEarthTexture } from "./earth-texture.ts";
 import { publicUrl } from "./load-fixture.ts";
+import { markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout } from "./render-access.ts";
@@ -15,14 +16,14 @@ const WIDE_VIEW_FOV_DEG = 36;
 
 export async function mountAccess(mount: AccessMount, doc: AccessDocument): Promise<void> {
   if (doc.display.axis_map !== FRAME_AXIS_MAP) {
-    mount.status.textContent = "帧 F 的显示置换与工作台不一致，没有播放。";
+    markReadout(mount.status, "error", "读取失败。帧 F 的显示置换与工作台不一致，没有播放。");
     return;
   }
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
   } catch (error) {
-    mount.status.textContent = `视口没有建立。${messageOf(error)}`;
+    markReadout(mount.status, "error", `读取失败。视口没有建立。${messageOf(error)}`);
     return;
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -165,14 +166,14 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     });
   });
 
-  mount.status.textContent = [
+  markReadout(mount.status, earthNote.includes("没有载入") ? "error" : "ready", [
     `scientific_status ${doc.scientific_status}`,
     `output_marking ${doc.output_marking}`,
     doc.lighting.label,
     "姿态和位置在相邻样本之间插值，只用于显示。读数用不晚于该时刻的 Go 样本。",
     doc.display.note,
     earthNote,
-  ].join("\n");
+  ].join("\n"));
   draw();
 
   try {
@@ -181,7 +182,8 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     meshReady = true;
     draw();
   } catch (error) {
-    mount.status.textContent += `\n网格没有载入。${messageOf(error)} 轨道和采样仍可播放。`;
+    mount.status.dataset.state = "error";
+    mount.status.textContent += `\n读取失败。网格没有载入。${messageOf(error)} 轨道和采样仍可播放。`;
   }
 
   window.addEventListener("pagehide", () => {
