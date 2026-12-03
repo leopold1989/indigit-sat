@@ -353,23 +353,10 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 	if sharedArrayWidthChange(a, b, changed) {
 		return ClassSingleFactor, ArrayWidthPath
 	}
-	if sharedArrayCellEfficiencyChange(a, b, changed) {
-		return ClassSingleFactor, ArrayCellEfficiencyPath
-	}
-	if sharedArrayEfficiencyTemperatureCoeffChange(a, b, changed) {
-		return ClassSingleFactor, ArrayEfficiencyTemperatureCoeffPath
-	}
-	if sharedArrayPackingFactorChange(a, b, changed) {
-		return ClassSingleFactor, ArrayPackingFactorPath
-	}
-	if sharedArraySolarAbsorptanceChange(a, b, changed) {
-		return ClassSingleFactor, ArraySolarAbsorptancePath
-	}
-	if sharedArraySubstrateSolarAbsorptanceChange(a, b, changed) {
-		return ClassSingleFactor, ArraySubstrateSolarAbsorptancePath
-	}
-	if sharedArrayIREmissivityChange(a, b, changed) {
-		return ClassSingleFactor, ArrayIREmissivityPath
+	for _, item := range sharedArrayFactors {
+		if sharedArrayFieldChange(a, b, changed, item.field, item.pick) {
+			return ClassSingleFactor, item.path
+		}
 	}
 	if sharedBodySolarAbsorptanceChange(a, b, changed) {
 		return ClassSingleFactor, BodySolarAbsorptancePath
@@ -378,24 +365,6 @@ func classify(a, b core.Scheme, changed []string) (string, string) {
 		return ClassSingleFactor, BodyIREmissivityPath
 	}
 	return ClassScheme, ""
-}
-
-func sharedArrayIREmissivityChange(a, b core.Scheme, changed []string) bool {
-	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayIREmissivityPaths(n)) {
-		return false
-	}
-	baseValue := a.SolarArrays[0].IREmissivity
-	otherValue := b.SolarArrays[0].IREmissivity
-	if baseValue == otherValue {
-		return false
-	}
-	for i := range a.SolarArrays {
-		if a.SolarArrays[i].IREmissivity != baseValue || b.SolarArrays[i].IREmissivity != otherValue {
-			return false
-		}
-	}
-	return true
 }
 
 func sharedBodySolarAbsorptanceChange(a, b core.Scheme, changed []string) bool {
@@ -424,100 +393,34 @@ func sharedBodyFaceChange(a, b core.Scheme, changed []string, pick func(core.Bod
 	return true
 }
 
-// sharedArraySubstrateSolarAbsorptanceChange 把各翼相同的 substrate_solar_absorptance 当成一个授权参数。
-// 只改其中一翼，或两翼基板吸收率变得不同，都不是这一因素。
-func sharedArraySubstrateSolarAbsorptanceChange(a, b core.Scheme, changed []string) bool {
-	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arraySubstrateSolarAbsorptancePaths(n)) {
-		return false
-	}
-	baseAbsorptance := a.SolarArrays[0].SubstrateSolarAbsorptance
-	otherAbsorptance := b.SolarArrays[0].SubstrateSolarAbsorptance
-	if baseAbsorptance == otherAbsorptance {
-		return false
-	}
-	for i := range a.SolarArrays {
-		if a.SolarArrays[i].SubstrateSolarAbsorptance != baseAbsorptance || b.SolarArrays[i].SubstrateSolarAbsorptance != otherAbsorptance {
-			return false
-		}
-	}
-	return true
+type arrayShare struct {
+	path  string
+	field string
+	pick  func(core.SolarArray) float64
 }
 
-// sharedArraySolarAbsorptanceChange 把各翼相同的 solar_absorptance 当成一个授权参数。
-// 只改其中一翼，或两翼吸收率变得不同，都不是这一因素。
-func sharedArraySolarAbsorptanceChange(a, b core.Scheme, changed []string) bool {
-	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arraySolarAbsorptancePaths(n)) {
-		return false
-	}
-	baseAbsorptance := a.SolarArrays[0].SolarAbsorptance
-	otherAbsorptance := b.SolarArrays[0].SolarAbsorptance
-	if baseAbsorptance == otherAbsorptance {
-		return false
-	}
-	for i := range a.SolarArrays {
-		if a.SolarArrays[i].SolarAbsorptance != baseAbsorptance || b.SolarArrays[i].SolarAbsorptance != otherAbsorptance {
-			return false
-		}
-	}
-	return true
+// sharedArrayFactors 的顺序与原先逐个判断相同。各因素看的路径不同，只有一项能成立。
+var sharedArrayFactors = []arrayShare{
+	{ArrayCellEfficiencyPath, "cell_efficiency", func(a core.SolarArray) float64 { return a.CellEfficiency }},
+	{ArrayEfficiencyTemperatureCoeffPath, "efficiency_temperature_coeff_per_k", func(a core.SolarArray) float64 { return a.EfficiencyTemperatureCoeffPerK }},
+	{ArrayPackingFactorPath, "packing_factor", func(a core.SolarArray) float64 { return a.PackingFactor }},
+	{ArraySolarAbsorptancePath, "solar_absorptance", func(a core.SolarArray) float64 { return a.SolarAbsorptance }},
+	{ArraySubstrateSolarAbsorptancePath, "substrate_solar_absorptance", func(a core.SolarArray) float64 { return a.SubstrateSolarAbsorptance }},
+	{ArrayIREmissivityPath, "ir_emissivity", func(a core.SolarArray) float64 { return a.IREmissivity }},
 }
 
-// sharedArrayEfficiencyTemperatureCoeffChange 把各翼相同的效率温度系数当成一个授权参数。
-// 只改其中一翼，或两翼系数变得不同，都不是这一因素。
-func sharedArrayEfficiencyTemperatureCoeffChange(a, b core.Scheme, changed []string) bool {
+func sharedArrayFieldChange(a, b core.Scheme, changed []string, field string, pick func(core.SolarArray) float64) bool {
 	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayEfficiencyTemperatureCoeffPaths(n)) {
+	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, indexedPaths("solar_arrays[%d]."+field, n)) {
 		return false
 	}
-	baseCoeff := a.SolarArrays[0].EfficiencyTemperatureCoeffPerK
-	otherCoeff := b.SolarArrays[0].EfficiencyTemperatureCoeffPerK
-	if baseCoeff == otherCoeff {
+	baseValue := pick(a.SolarArrays[0])
+	otherValue := pick(b.SolarArrays[0])
+	if baseValue == otherValue {
 		return false
 	}
 	for i := range a.SolarArrays {
-		if a.SolarArrays[i].EfficiencyTemperatureCoeffPerK != baseCoeff || b.SolarArrays[i].EfficiencyTemperatureCoeffPerK != otherCoeff {
-			return false
-		}
-	}
-	return true
-}
-
-// sharedArrayPackingFactorChange 把各翼相同的 packing_factor 当成一个授权参数。
-// 只改其中一翼，或两翼装填因子变得不同，都不是这一因素。
-func sharedArrayPackingFactorChange(a, b core.Scheme, changed []string) bool {
-	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayPackingFactorPaths(n)) {
-		return false
-	}
-	basePacking := a.SolarArrays[0].PackingFactor
-	otherPacking := b.SolarArrays[0].PackingFactor
-	if basePacking == otherPacking {
-		return false
-	}
-	for i := range a.SolarArrays {
-		if a.SolarArrays[i].PackingFactor != basePacking || b.SolarArrays[i].PackingFactor != otherPacking {
-			return false
-		}
-	}
-	return true
-}
-
-// sharedArrayCellEfficiencyChange 把各翼相同的 cell_efficiency 当成一个授权参数。
-// 只改其中一翼，或两翼效率变得不同，都不是这一因素。
-func sharedArrayCellEfficiencyChange(a, b core.Scheme, changed []string) bool {
-	n := len(a.SolarArrays)
-	if n == 0 || n != len(b.SolarArrays) || !slices.Equal(changed, arrayCellEfficiencyPaths(n)) {
-		return false
-	}
-	baseEfficiency := a.SolarArrays[0].CellEfficiency
-	otherEfficiency := b.SolarArrays[0].CellEfficiency
-	if baseEfficiency == otherEfficiency {
-		return false
-	}
-	for i := range a.SolarArrays {
-		if a.SolarArrays[i].CellEfficiency != baseEfficiency || b.SolarArrays[i].CellEfficiency != otherEfficiency {
+		if pick(a.SolarArrays[i]) != baseValue || pick(b.SolarArrays[i]) != otherValue {
 			return false
 		}
 	}
@@ -736,23 +639,10 @@ func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerR
 	return numericZeros(names, rows, aux, book, eclipse)
 }
 
-// unchangedArrayBodyConductanceQuantities 收录差值为 0 的发电、功率裕度、温度端和地影焦耳。
+// unchangedArrayBodyConductanceQuantities 与散热太阳吸收率使用同一张候选名单，顺序相同。
 // 有差值的温度端留在对照表。这一因素不拆出散热节点。
 func unchangedArrayBodyConductanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
+	return unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
 }
 
 // unchangedBodyRadiatorConductanceQuantities 收录差值为 0 的发电、功率裕度、帆板温度和地影焦耳。
@@ -772,23 +662,10 @@ func unchangedBodyRadiatorConductanceQuantities(rows, aux []Row, book []LedgerRo
 	return numericZeros(names, rows, aux, book, eclipse)
 }
 
-// unchangedRadiatorEmissivityQuantities 只收录差值为 0 的发电、功率裕度和地影焦耳。
+// unchangedRadiatorEmissivityQuantities 与散热太阳吸收率使用同一张候选名单，顺序相同。
 // 有差值的量留在对照表里，不写进 unchanged_quantities。
 func unchangedRadiatorEmissivityQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
+	return unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
 }
 
 // unchangedBatteryUsableFractionQuantities 只收录差值为 0 的发电、功率裕度、温度包络、
@@ -865,23 +742,10 @@ func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []
 	return numericZeros(names, rows, aux, book, eclipse)
 }
 
-// unchangedArraySolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
+// unchangedArraySolarAbsorptanceQuantities 与太阳赤纬使用同一张候选名单，顺序相同。
 // 日照分数、地影时长、轨道高度和合成 bus_load_w 不在这张候选名单里，即使差值为 0 也不改写成不变。
 func unchangedArraySolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
+	return unchangedSolarDeclinationQuantities(rows, aux, book, eclipse)
 }
 
 // unchangedArrayPackingFactorQuantities 只收录差值为 0 的温度包络和地影焦耳。
@@ -900,36 +764,15 @@ func unchangedArrayPackingFactorQuantities(rows, aux []Row, book []LedgerRow, ec
 	return numericZeros(names, rows, aux, book, eclipse)
 }
 
-// unchangedArrayCellEfficiencyQuantities 只收录差值为 0 的温度包络和地影焦耳。
-// 发电和功率裕度应有差值，不在这张候选名单里。有差值的温度端留在对照表里。
+// unchangedArrayCellEfficiencyQuantities 与装填因子使用同一张候选名单，顺序相同。
 func unchangedArrayCellEfficiencyQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
+	return unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
 }
 
-// unchangedArrayAreaQuantities 只收录差值为 0 的温度包络和地影焦耳。
+// unchangedArrayAreaQuantities 与装填因子使用同一张候选名单，顺序相同。
 // 有差值的量留在对照表里，不写进 unchanged_quantities。
 func unchangedArrayAreaQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
+	return unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
 }
 
 type quantityView struct {
@@ -981,27 +824,11 @@ func numericZeros(names []string, rows, aux []Row, book []LedgerRow, eclipse []E
 }
 
 func quantityDiff(name string, rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) (float64, bool) {
-	for _, row := range rows {
-		if row.Name == name {
-			return row.Diff, row.DiffPresent
-		}
+	view := viewQuantity(name, rows, aux, book, eclipse)
+	if !view.found || !view.diffPresent {
+		return 0, false
 	}
-	for _, row := range aux {
-		if row.Name == name {
-			return row.Diff, row.DiffPresent
-		}
-	}
-	for _, row := range book {
-		if row.Name == name {
-			return row.Diff, row.DiffPresent
-		}
-	}
-	for _, row := range eclipse {
-		if row.Name == name {
-			return row.Diff, row.DiffPresent
-		}
-	}
-	return 0, false
+	return view.diff, true
 }
 
 func ignoreInput(path string) bool {
