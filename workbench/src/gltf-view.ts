@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { h } from "./dom.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
 import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
+import { markReadout, stateLine } from "./state-line.ts";
 import type { GltfMeta } from "./types.ts";
 
 export interface GltfMount {
@@ -11,6 +13,16 @@ export interface GltfMount {
   legend: HTMLElement;
   reset: HTMLButtonElement;
   url: string;
+  title: HTMLElement;
+  nodes: HTMLElement;
+  prefixNote: HTMLElement;
+  requestedSchemeId: string;
+}
+
+interface NamedPart {
+  name: string;
+  meshes: THREE.Mesh[];
+  button: HTMLButtonElement;
 }
 
 export async function mountGltf(mount: GltfMount): Promise<void> {
@@ -19,19 +31,17 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     const response = await fetch(mount.url);
     if (!response.ok) throw new Error(`无法读取 ${mount.url}（${String(response.status)}）`);
     meta = readGltfMeta(await response.json());
-    writeMeta(mount, meta, "");
   } catch (error) {
-    mount.status.textContent = `glTF 没有载入。${messageOf(error)}`;
-    mount.reset.disabled = true;
+    failMount(mount, `glTF 没有载入。${messageOf(error)}`);
     return;
   }
+  applySchemePrefix(mount, meta);
 
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
   } catch (error) {
-    writeMeta(mount, meta, `视口没有建立。${messageOf(error)}`);
-    mount.reset.disabled = true;
+    failMount(mount, `视口没有建立。${messageOf(error)}`);
     return;
   }
 
@@ -67,17 +77,89 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
   const observer = view ? new ResizeObserver(() => resize()) : null;
   if (view && observer) observer.observe(view);
 
+  const highlights: THREE.LineSegments[] = [];
+  let edgeMaterial: THREE.LineBasicMaterial | null = null;
+  const clearHighlight = (): void => {
+    for (const line of highlights) {
+      line.removeFromParent();
+      line.geometry.dispose();
+    }
+    highlights.length = 0;
+    edgeMaterial?.dispose();
+    edgeMaterial = null;
+  };
+  const highlightMeshes = (meshes: readonly THREE.Mesh[]): void => {
+    clearHighlight();
+    edgeMaterial = new THREE.LineBasicMaterial({
+      color: selectionHex(),
+      depthTest: false,
+      depthWrite: false,
+    });
+    for (const mesh of meshes) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry);
+      const line = new THREE.LineSegments(edges, edgeMaterial);
+      line.renderOrder = 10;
+      mesh.add(line);
+      highlights.push(line);
+    }
+  };
+
   let fit = (): void => undefined;
+  let parts: NamedPart[] = [];
+  const selectPrefix = (prefixButton: HTMLButtonElement): void => {
+    clearHighlight();
+    prefixButton.setAttribute("aria-current", "true");
+    for (const part of parts) part.button.removeAttribute("aria-current");
+    draw();
+  };
+  const selectPart = (prefixButton: HTMLButtonElement, part: NamedPart): void => {
+    highlightMeshes(part.meshes);
+    prefixButton.removeAttribute("aria-current");
+    for (const item of parts) {
+      if (item === part) item.button.setAttribute("aria-current", "true");
+      else item.button.removeAttribute("aria-current");
+    }
+    draw();
+  };
+
   try {
     const gltf = await new GLTFLoader().loadAsync(mount.url);
     scene.add(gltf.scene);
     fit = frame(gltf.scene, camera, controls);
     fit();
+    const viewName = mount.title.textContent ?? mount.requestedSchemeId;
+    const prefixButton = h("button", {
+      text: viewName,
+      attrs: { type: "button", "aria-current": "true", "aria-label": `当前视图 ${viewName}` },
+    });
+    parts = collectParts(gltf.scene).map((part) => {
+      const button = h("button", {
+        text: partCaption(part.name),
+        attrs: { type: "button" },
+      });
+      const named: NamedPart = { name: part.name, meshes: part.meshes, button };
+      button.addEventListener("click", () => {
+        selectPart(prefixButton, named);
+      });
+      return named;
+    });
+    prefixButton.addEventListener("click", () => {
+      selectPrefix(prefixButton);
+    });
+    const children: Node[] = [prefixButton, ...parts.map((part) => part.button)];
+    if (parts.length === 0) {
+      children.push(h("p", { className: "card-note", text: "没有已发表的命名网格。" }));
+    }
+    mount.nodes.replaceChildren(...children);
+    showReady(mount, meta);
     draw();
-    writeMeta(mount, meta, "");
+    bindPick(mount.canvas, camera, parts, () => {
+      selectPrefix(prefixButton);
+    }, (part) => {
+      selectPart(prefixButton, part);
+    });
   } catch (error) {
-    writeMeta(mount, meta, `Three.js 没有显示网格。${messageOf(error)}`);
-    mount.reset.disabled = true;
+    failMount(mount, `Three.js 没有显示网格。${messageOf(error)}`);
   }
 
   mount.reset.addEventListener("click", () => {
@@ -85,11 +167,131 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     draw();
   });
 
+  const themeObserver = new MutationObserver(() => {
+    if (edgeMaterial) edgeMaterial.color.set(selectionHex());
+    draw();
+  });
+  themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
   window.addEventListener("pagehide", () => {
     observer?.disconnect();
+    themeObserver.disconnect();
+    clearHighlight();
     controls.dispose();
     renderer.dispose();
   });
+}
+
+function bindPick(
+  canvas: HTMLCanvasElement,
+  camera: THREE.PerspectiveCamera,
+  parts: readonly NamedPart[],
+  selectPrefix: () => void,
+  selectPart: (part: NamedPart) => void,
+): void {
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let originX = 0;
+  let originY = 0;
+  let dragged = false;
+  canvas.addEventListener("pointerdown", (event) => {
+    originX = event.clientX;
+    originY = event.clientY;
+    dragged = false;
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.buttons === 0) return;
+    if (Math.hypot(event.clientX - originX, event.clientY - originY) > 5) dragged = true;
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (dragged) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const meshes = parts.flatMap((part) => part.meshes);
+    const hit = raycaster.intersectObjects(meshes, false)[0]?.object;
+    if (!(hit instanceof THREE.Mesh)) {
+      selectPrefix();
+      return;
+    }
+    const part = parts.find((item) => item.meshes.includes(hit));
+    if (part === undefined) selectPrefix();
+    else selectPart(part);
+  });
+}
+
+function collectParts(root: THREE.Object3D): { name: string; meshes: THREE.Mesh[] }[] {
+  const order: string[] = [];
+  const groups = new Map<string, THREE.Mesh[]>();
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || obj.name.length === 0) return;
+    const existing = groups.get(obj.name);
+    if (existing === undefined) {
+      order.push(obj.name);
+      groups.set(obj.name, [obj]);
+    } else {
+      existing.push(obj);
+    }
+  });
+  return order.map((name) => ({ name, meshes: groups.get(name) ?? [] }));
+}
+
+/** 只给已发表节点名配中文角色。不认识的名字保持原样。 */
+function partCaption(name: string): string {
+  if (name === "body") return "本体 · body";
+  if (name === "wing_pos_y" || name === "wing_neg_y") return `帆板 · ${name}`;
+  if (name === "zenith_radiator") return `散热面 · ${name}`;
+  return name;
+}
+
+function selectionHex(): number {
+  const raw = getComputedStyle(document.body).getPropertyValue("--text").trim();
+  return new THREE.Color(raw.length > 0 ? raw : "#14161A").getHex();
+}
+
+function applySchemePrefix(mount: GltfMount, meta: GltfMeta): void {
+  if (meta.schemeId === "缺失") return;
+  mount.title.textContent = meta.schemeId;
+  if (meta.schemeId === mount.requestedSchemeId) {
+    mount.prefixNote.replaceChildren();
+    mount.prefixNote.hidden = true;
+    return;
+  }
+  mount.prefixNote.hidden = false;
+  mount.prefixNote.replaceChildren(stateLine(
+    "前缀不一致",
+    `文件里的方案前缀是 ${meta.schemeId}。打开这个视口时用的前缀是 ${mount.requestedSchemeId || "缺失"}。`,
+    "stale",
+  ));
+}
+
+function showReady(mount: GltfMount, meta: GltfMeta): void {
+  const lines = [
+    `scientific_status ${meta.scientificStatus}`,
+    `output_marking ${meta.outputMarking}`,
+    `geometry_authority ${meta.geometryAuthority}`,
+    `scheme_id ${meta.schemeId}`,
+    `frozen_identity ${meta.frozenIdentity}`,
+    `model_id ${meta.modelId}`,
+    `units ${meta.units}`,
+    meta.bodyFrame,
+    meta.axisMap,
+    GEOMETRY_AUTHORITY_NOTE,
+    VIEWPORT_LIGHT_NOTE,
+    COLOR_NOTE,
+    meta.colorNote,
+  ];
+  markReadout(mount.status, "ready", lines.join("\n"));
+  const materials = meta.materialNames.length > 0 ? meta.materialNames.join("、") : "缺失";
+  mount.legend.textContent = `材质：${materials}。`;
+}
+
+function failMount(mount: GltfMount, message: string): void {
+  markReadout(mount.status, "error", `读取失败。${message}`);
+  mount.nodes.replaceChildren(stateLine("读取失败", message, "error"));
+  mount.reset.disabled = true;
 }
 
 function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: OrbitControls): () => void {
@@ -107,29 +309,6 @@ function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: 
     controls.target.copy(center);
     controls.update();
   };
-}
-
-function writeMeta(mount: GltfMount, meta: GltfMeta, problem: string): void {
-  const lines = [
-    `scientific_status ${meta.scientificStatus}`,
-    `output_marking ${meta.outputMarking}`,
-    `geometry_authority ${meta.geometryAuthority}`,
-    `scheme_id ${meta.schemeId}`,
-    `frozen_identity ${meta.frozenIdentity}`,
-    `model_id ${meta.modelId}`,
-    `units ${meta.units}`,
-    meta.bodyFrame,
-    meta.axisMap,
-    GEOMETRY_AUTHORITY_NOTE,
-    VIEWPORT_LIGHT_NOTE,
-    COLOR_NOTE,
-    meta.colorNote,
-  ];
-  if (problem.length > 0) lines.push(problem);
-  mount.status.textContent = lines.join("\n");
-  const nodes = meta.nodeNames.length > 0 ? meta.nodeNames.join("、") : "缺失";
-  const materials = meta.materialNames.length > 0 ? meta.materialNames.join("、") : "缺失";
-  mount.legend.textContent = `节点：${nodes}。材质：${materials}。`;
 }
 
 function messageOf(error: unknown): string {

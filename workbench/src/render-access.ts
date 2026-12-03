@@ -19,7 +19,11 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       "aria-label": "成像访问演示。轨道弧、太阳、地影、本体和视线来自 Go 采样。地球是自然色示意，明暗按已发表太阳方向，不是温度。simulated，未验证。不是谷歌地球。",
     },
   });
-  const status = h("p", { className: "gltf-status", attrs: { role: "status" }, text: "正在读取成像访问序列…" });
+  const status = h("p", {
+    className: "gltf-status",
+    attrs: { role: "status", "data-state": "loading" },
+    text: "正在读取成像访问序列…",
+  });
   const readout = h("p", { className: "access-readout", attrs: { role: "status" }, text: "" });
   const beatLabel = h("p", { className: "info", attrs: { role: "status" }, text: "" });
   const play = h("button", { text: "播放", attrs: { type: "button" } });

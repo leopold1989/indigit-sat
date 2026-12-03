@@ -1,0 +1,111 @@
+import { h } from "./dom.ts";
+
+/** 只登记页面上已经接上的按键。没有行为的组合不写进来。 */
+export interface ShortcutBinding {
+  keys: string;
+  label: string;
+  scope: string;
+}
+
+export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
+  { keys: "Enter", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片" },
+  { keys: "Space", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片" },
+  { keys: "Escape", label: "返回上一层。快捷键表开着时先关闭表", scope: "不在根层，且焦点不在输入框里" },
+  { keys: "← → ↑ ↓", label: "在当前这一组标签里切换", scope: "焦点在「只改一项」或「命名工况」里" },
+  { keys: "Home", label: "切到这一组的第一项", scope: "焦点在「只改一项」或「命名工况」里" },
+  { keys: "End", label: "切到这一组的最后一项", scope: "焦点在「只改一项」或「命名工况」里" },
+  { keys: "Shift + /", label: "打开或关闭这个快捷键表", scope: "表已经打开时，搜索框里的这一键也会关闭它" },
+];
+
+export interface ShortcutMap {
+  isOpen: () => boolean;
+  close: () => void;
+}
+
+/** Shift+/ 打开可搜索的快捷键表。监听在这里登记，和树的 Escape 分开。 */
+export function mountShortcutMap(): ShortcutMap {
+  const rows = SHORTCUT_BINDINGS.map((binding) => {
+    const item = h("li", { className: "shortcut-row" }, [
+      h("span", { className: "shortcut-keys", text: binding.keys }),
+      h("span", { className: "shortcut-label", text: binding.label }),
+      h("span", { className: "shortcut-scope", text: binding.scope }),
+    ]);
+    item.dataset.search = `${binding.keys} ${binding.label} ${binding.scope}`.toLowerCase();
+    return item;
+  });
+  const empty = h("p", { className: "card-note", text: "没有匹配的快捷键。", attrs: { hidden: "hidden" } });
+  const list = h("ul", { className: "shortcut-list" }, rows);
+  const search = h("input", {
+    attrs: {
+      type: "search",
+      placeholder: "搜索快捷键",
+      "aria-label": "搜索快捷键",
+    },
+  });
+  const dialog = h("div", {
+    className: "shortcut-dialog",
+    attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "shortcut-title" },
+  }, [
+    h("h2", { text: "快捷键", attrs: { id: "shortcut-title" } }),
+    h("p", { className: "card-note", text: "只列出已经接上的按键。没有写在这里的按键不会额外做事。" }),
+    search,
+    list,
+    empty,
+  ]);
+  const layer = h("div", { className: "shortcut-layer", attrs: { hidden: "hidden" } }, [
+    h("div", { className: "shortcut-backdrop" }),
+    dialog,
+  ]);
+  let returnFocus: HTMLElement | null = null;
+
+  const applyFilter = (): void => {
+    const query = search.value.trim().toLowerCase();
+    let shown = 0;
+    for (const item of rows) {
+      const hit = query.length === 0 || (item.dataset.search ?? "").includes(query);
+      item.hidden = !hit;
+      if (hit) shown += 1;
+    }
+    empty.hidden = shown > 0;
+    list.hidden = shown === 0;
+  };
+  search.addEventListener("input", applyFilter);
+
+  const close = (): void => {
+    layer.hidden = true;
+    search.value = "";
+    applyFilter();
+    returnFocus?.focus();
+    returnFocus = null;
+  };
+  const open = (): void => {
+    if (layer.hidden === false) {
+      close();
+      return;
+    }
+    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    layer.hidden = false;
+    search.focus();
+  };
+
+  layer.addEventListener("click", (event) => {
+    if (event.target === layer || (event.target instanceof Element && event.target.classList.contains("shortcut-backdrop"))) {
+      close();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const slash = event.code === "Slash" && event.shiftKey;
+    if (!slash && event.key !== "?") return;
+    const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement;
+    if (typing && (layer.hidden || event.target !== search)) return;
+    event.preventDefault();
+    open();
+  });
+
+  document.body.append(layer);
+  return {
+    isOpen: () => layer.hidden === false,
+    close,
+  };
+}
