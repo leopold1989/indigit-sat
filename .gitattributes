@@ -6,3 +6,5 @@
 /workbench/public/earth/*.jpg -text
 /workbench/public/fonts/*.woff2 -text
 /docs/references/land/*.jpg -text
+# Display fixtures are hashed and compared as raw bytes. autocrlf must not rewrite them.
+/workbench/public/fixtures/** -text
