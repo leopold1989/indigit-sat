@@ -7,6 +7,7 @@ import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
+import { mountTradeInspect } from "./trade-inspect.ts";
 import type { DeferredRequest, WorkbenchView } from "./render.ts";
 import type { CaseFixture, FactorFixture } from "./types.ts";
 import "./styles.css";
@@ -36,6 +37,7 @@ const request: DeferredRequest = {
 try {
   const first = await loadFirstScreen();
   const view = renderWorkbench(root, first.screen, request, first.access);
+  mountTradeInspect();
   openDeferred(view, window.location.hash);
   for (const mount of view.gltf) {
     void mountGltf(mount);

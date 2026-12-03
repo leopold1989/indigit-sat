@@ -672,6 +672,32 @@ pre {
   min-width: 0;
 }
 .scan-line .lead-figure { font-size: 18px; white-space: nowrap; }
+.trade-inspect-panel {
+  position: fixed;
+  z-index: 4;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  padding: 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms linear;
+}
+.trade-inspect-panel[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.trade-inspect-kicker {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.trade-inspect-panel .scan-line strong { white-space: normal; }
 .scan-facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
