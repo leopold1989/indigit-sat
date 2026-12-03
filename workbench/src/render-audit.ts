@@ -23,6 +23,7 @@ import {
   wattLedgerRows,
 } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
+import { bindTradeInspect, clearTradeInspect, READING_KICKER, refinementInspectFacts, SWEEP_KICKER, sweepInspectFacts, visibleRowInspectFacts, readingInspectFacts } from "./trade-inspect.ts";
 import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
 
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
@@ -67,16 +68,7 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
         h(
           "tbody",
           {},
-          rows.map((row) =>
-            h("tr", {}, [
-              h("th", { className: "ledger-name", text: quantityLabel(row.name), attrs: { scope: "row" } }),
-              textCell(row.unit, "单位"),
-              textCell(row.marking, "标记"),
-              numberCell(row.schemeA, compare.scientificStatus, row.marking, sideA),
-              numberCell(row.schemeB, compare.scientificStatus, row.marking, sideB),
-              presentedDifferenceCell(row.name, row.difference, compare.scientificStatus, row.marking, unchanged, differenceLabel),
-            ]),
-          ),
+          rows.map((row) => quantitySheetRow(compare, row, sideA, sideB, differenceLabel, unchanged)),
         ),
       ]),
     ]),
@@ -189,10 +181,14 @@ export function caseSection(request: (key: CaseKey) => void): {
     const built = casePanel(caseView(key).title, fixture);
     panel.replaceChildren(...built.childNodes);
     panel.dataset.loaded = "true";
+    const tab = tabs.find((item) => item.dataset.case === key);
+    if (tab !== undefined) bindTradeInspect(tab, SWEEP_KICKER, sweepInspectFacts(fixture.compare));
   };
 
   const fail = (key: CaseKey, message: string): void => {
     failPanel(panels, "case", key, message);
+    const tab = tabs.find((item) => item.dataset.case === key);
+    if (tab !== undefined) clearTradeInspect(tab);
   };
 
   const showFromHash = (hash: string, scroll: boolean): void => {
@@ -301,10 +297,14 @@ export function factorSection(request: (key: FactorKey) => void): {
     const built = factorPanel(factorView(key).title, fixture);
     panel.replaceChildren(...built.childNodes);
     panel.dataset.loaded = "true";
+    const tab = tabs.find((item) => item.dataset.factor === key);
+    if (tab !== undefined) bindTradeInspect(tab, SWEEP_KICKER, sweepInspectFacts(fixture.compare));
   };
 
   const fail = (key: FactorKey, message: string): void => {
     failPanel(panels, "factor", key, message);
+    const tab = tabs.find((item) => item.dataset.factor === key);
+    if (tab !== undefined) clearTradeInspect(tab);
   };
 
   const showFromHash = (hash: string, scroll: boolean): void => {
@@ -575,16 +575,7 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
         h(
           "tbody",
           {},
-          listed.map((item) =>
-            h("tr", {}, [
-              h("th", { className: "ledger-name", text: item.label, attrs: { scope: "row" } }),
-              textCell(item.unit, "单位"),
-              textCell(item.marking, "标记"),
-              numberCell(item.schemeA, compare.scientificStatus, item.marking, sideA),
-              numberCell(item.schemeB, compare.scientificStatus, item.marking, sideB),
-              presentedDifferenceCell(item.name, { raw: item.differenceRaw, present: item.differenceRaw !== "missing" }, compare.scientificStatus, item.marking, [item.name], "对照"),
-            ]),
-          ),
+          listed.map((item) => unchangedRow(compare, item, sideA, sideB)),
         ),
       ]),
     ]),
@@ -637,7 +628,6 @@ function eclipseTable(compare: ParsedCompare): HTMLElement {
 }
 
 function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseEnergyRow>, caption: string): HTMLElement {
-  const unchanged = unchangedNames(compare.unchangedQuantities);
   const sideA = schemeSideLabel(compare.differenceClass, "a");
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   const differenceLabel = differenceColumnLabel(compare.differenceClass);
@@ -655,29 +645,79 @@ function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseE
       h(
         "tbody",
         {},
-        rows.map((row) => annotatedLine(row, compare.scientificStatus, unchanged, differenceLabel, sideA, sideB)),
+        rows.map((row) => annotatedLine(compare, row)),
       ),
     ]),
   ]);
 }
 
-function annotatedLine(
-  row: LedgerRow | EclipseEnergyRow,
-  scientificStatus: string,
-  unchanged: readonly string[],
-  differenceLabel: string,
-  sideA: string,
-  sideB: string,
-): HTMLTableRowElement {
-  return h("tr", {}, [
+function annotatedLine(compare: ParsedCompare, row: LedgerRow | EclipseEnergyRow): HTMLTableRowElement {
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const sideA = schemeSideLabel(compare.differenceClass, "a");
+  const sideB = schemeSideLabel(compare.differenceClass, "b");
+  const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  const line = h("tr", {}, [
     h("th", { className: "ledger-name", attrs: { scope: "row" } }, [
       h("span", { className: "ledger-title", text: quantityLabel(row.name) }),
       h("span", { className: "ledger-meta", text: `${row.unit} · 所有者 ${row.owner}` }),
     ]),
-    numberCell(row.schemeA, scientificStatus, row.marking, sideA),
-    numberCell(row.schemeB, scientificStatus, row.marking, sideB),
-    presentedDifferenceCell(row.name, row.difference, scientificStatus, row.marking, unchanged, differenceLabel),
+    numberCell(row.schemeA, compare.scientificStatus, row.marking, sideA),
+    numberCell(row.schemeB, compare.scientificStatus, row.marking, sideB),
+    presentedDifferenceCell(row.name, row.difference, compare.scientificStatus, row.marking, unchanged, differenceLabel),
   ]);
+  bindTradeInspect(line, READING_KICKER, visibleRowInspectFacts(compare, row, true));
+  return line;
+}
+
+function quantitySheetRow(
+  compare: ParsedCompare,
+  row: CompareRow,
+  sideA: string,
+  sideB: string,
+  differenceLabel: string,
+  unchanged: readonly string[],
+): HTMLTableRowElement {
+  const line = h("tr", {}, [
+    h("th", { className: "ledger-name", text: quantityLabel(row.name), attrs: { scope: "row" } }),
+    textCell(row.unit, "单位"),
+    textCell(row.marking, "标记"),
+    numberCell(row.schemeA, compare.scientificStatus, row.marking, sideA),
+    numberCell(row.schemeB, compare.scientificStatus, row.marking, sideB),
+    presentedDifferenceCell(row.name, row.difference, compare.scientificStatus, row.marking, unchanged, differenceLabel),
+  ]);
+  bindTradeInspect(line, READING_KICKER, visibleRowInspectFacts(compare, row, true));
+  return line;
+}
+
+function unchangedRow(
+  compare: ParsedCompare,
+  item: { name: string; label: string; unit: string; marking: string; schemeA: CompareCell; schemeB: CompareCell; differenceRaw: string },
+  sideA: string,
+  sideB: string,
+): HTMLTableRowElement {
+  const difference: CompareCell = { raw: item.differenceRaw, present: item.differenceRaw !== "missing" };
+  const line = h("tr", {}, [
+    h("th", { className: "ledger-name", text: item.label, attrs: { scope: "row" } }),
+    textCell(item.unit, "单位"),
+    textCell(item.marking, "标记"),
+    numberCell(item.schemeA, compare.scientificStatus, item.marking, sideA),
+    numberCell(item.schemeB, compare.scientificStatus, item.marking, sideB),
+    presentedDifferenceCell(item.name, difference, compare.scientificStatus, item.marking, [item.name], "对照"),
+  ]);
+  bindTradeInspect(line, READING_KICKER, readingInspectFacts({
+    sideA,
+    sideB,
+    differenceLabel: "对照",
+    schemeA: item.schemeA,
+    schemeB: item.schemeB,
+    difference,
+    unit: item.unit,
+    shownA: displayCliNumber(item.schemeA.raw, item.schemeA.present),
+    shownB: displayCliNumber(item.schemeB.raw, item.schemeB.present),
+    shownDifference: "不变",
+    ownerVisible: true,
+  }));
+  return line;
 }
 
 function refinementTable(compare: ParsedCompare): HTMLElement {
@@ -699,8 +739,8 @@ function refinementTable(compare: ParsedCompare): HTMLElement {
       h(
         "tbody",
         {},
-        compare.refinement.map((row) =>
-          h("tr", {}, [
+        compare.refinement.map((row) => {
+          const line = h("tr", {}, [
             h("th", { text: quantityLabel(row.name), attrs: { scope: "row" } }),
             h("td", { text: row.unit }),
             h("td", { text: row.scheme }),
@@ -709,8 +749,10 @@ function refinementTable(compare: ParsedCompare): HTMLElement {
             numberCell(row.base, compare.scientificStatus, compare.refinementMarking),
             numberCell(row.fine, compare.scientificStatus, compare.refinementMarking),
             numberCell(row.absDelta, compare.scientificStatus, compare.refinementMarking),
-          ]),
-        ),
+          ]);
+          bindTradeInspect(line, READING_KICKER, refinementInspectFacts(row));
+          return line;
+        }),
       ),
     ]),
   ]);

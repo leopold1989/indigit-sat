@@ -49,6 +49,7 @@ import type { ValidationRecord, ValidationRow, ValidationScheme } from "./parse-
 import { publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, factorView, findQuantity, otherValueRows, temperatureLedgerRows, unchangedNames } from "./partition.ts";
+import { bindTradeInspect, READING_KICKER, readingInspectFacts, singleCellInspectFacts } from "./trade-inspect.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import { mountShortcutMap } from "./shortcuts.ts";
@@ -1488,7 +1489,7 @@ function leadQuantityCard(title: string, compare: ParsedCompare, name: string): 
   const row = findQuantity(compare, name);
   return h("article", { className: "card lead-card" }, [
     h("h2", { text: title }),
-    h("div", { className: "scan-block" }, leadLines(compare, row)),
+    h("div", { className: "scan-block" }, leadLines(compare, name, row)),
   ]);
 }
 
@@ -1496,7 +1497,7 @@ function leadEclipseCard(compare: ParsedCompare): HTMLElement {
   const row = findQuantity(compare, "eclipse_energy_margin_j");
   return h("article", { className: "card lead-card", attrs: { id: "eclipse-energy" } }, [
     h("h2", { text: "地影能量" }),
-    h("div", { className: "scan-block" }, leadLines(compare, row)),
+    h("div", { className: "scan-block" }, leadLines(compare, "eclipse_energy_margin_j", row)),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "a")} ${verdictLabel(compare.eclipseVerdictA)}` }),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "b")} ${verdictLabel(compare.eclipseVerdictB)}` }),
     h("details", { className: "card-fold", attrs: { "data-fold": "eclipse-energy" } }, [
@@ -1510,12 +1511,7 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
   const rows = temperatureLedgerRows(compare.ledger);
   const body = rows.length === 0
     ? [h("p", { text: "命令行没有温度包络。" })]
-    : rows.map((row) =>
-      scanLine(
-        quantityLabel(row.name),
-        `${displayCliNumber(row.schemeA.raw, row.schemeA.present)} / ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit}`,
-      ),
-    );
+    : rows.map((row) => temperatureLeadLine(compare, row));
   const children: Node[] = [h("h2", { text: "温度包络" }), h("div", { className: "scan-block" }, body)];
   if (rows.length > 0) {
     children.push(
@@ -1528,14 +1524,63 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
   return h("article", { className: "card lead-card", attrs: { id: "temperature" } }, children);
 }
 
-function leadLines(compare: ParsedCompare, row: ReturnType<typeof findQuantity>): HTMLElement[] {
+function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof findQuantity>): HTMLElement[] {
   if (row === undefined) return [h("p", { className: "mark-gap", text: "缺失" })];
   const unit = row.unit;
-  return [
-    leadLine(schemeSideLabel(compare.differenceClass, "a"), displayCliNumber(row.schemeA.raw, row.schemeA.present), unit, false),
-    leadLine(schemeSideLabel(compare.differenceClass, "b"), displayCliNumber(row.schemeB.raw, row.schemeB.present), unit, false),
-    leadLine(differenceColumnLabel(compare.differenceClass), displayCliNumber(row.difference.raw, row.difference.present), unit, true),
+  const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
+  const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
+  const shownDifference = displayCliNumber(row.difference.raw, row.difference.present);
+  const lines = [
+    leadLine(schemeSideLabel(compare.differenceClass, "a"), shownA, unit, false),
+    leadLine(schemeSideLabel(compare.differenceClass, "b"), shownB, unit, false),
+    leadLine(differenceColumnLabel(compare.differenceClass), shownDifference, unit, true),
   ];
+  const facts = readingInspectFacts({
+    sideA: schemeSideLabel(compare.differenceClass, "a"),
+    sideB: schemeSideLabel(compare.differenceClass, "b"),
+    differenceLabel: differenceColumnLabel(compare.differenceClass),
+    schemeA: row.schemeA,
+    schemeB: row.schemeB,
+    difference: row.difference,
+    unit,
+    shownA,
+    shownB,
+    shownDifference,
+    ...quantityMeta(compare, name),
+    ownerVisible: false,
+  });
+  for (const line of lines) bindTradeInspect(line, READING_KICKER, facts);
+  return lines;
+}
+
+function temperatureLeadLine(compare: ParsedCompare, row: ReturnType<typeof temperatureLedgerRows>[number]): HTMLElement {
+  const line = scanLine(
+    quantityLabel(row.name),
+    `${displayCliNumber(row.schemeA.raw, row.schemeA.present)} / ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit}`,
+  );
+  bindTradeInspect(line, READING_KICKER, readingInspectFacts({
+    sideA: schemeSideLabel(compare.differenceClass, "a"),
+    sideB: schemeSideLabel(compare.differenceClass, "b"),
+    differenceLabel: differenceColumnLabel(compare.differenceClass),
+    schemeA: row.schemeA,
+    schemeB: row.schemeB,
+    difference: row.difference,
+    unit: row.unit,
+    emitDifference: differenceText(unchangedNames(compare.unchangedQuantities), row.name, row.difference),
+    role: row.role,
+    sign: row.sign,
+    owner: row.owner,
+    ownerVisible: false,
+  }));
+  return line;
+}
+
+function quantityMeta(compare: ParsedCompare, name: string): { role?: string; sign?: string; owner?: string } {
+  const ledger = compare.ledger.find((item) => item.name === name);
+  if (ledger !== undefined) return { role: ledger.role, sign: ledger.sign, owner: ledger.owner };
+  const energy = compare.eclipseEnergy.find((item) => item.name === name);
+  if (energy !== undefined) return { role: energy.role, sign: energy.sign, owner: energy.owner };
+  return {};
 }
 
 function leadLine(label: string, value: string, unit: string, primary: boolean): HTMLElement {
@@ -1615,6 +1660,7 @@ function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA
     h("strong", { text: displayCliNumber(cell.raw, cell.present), attrs: { title: `${cell.raw} · ${row.marking}` } }),
   ]);
   if (quiet.length > 0) line.append(h("small", { text: quiet }));
+  bindTradeInspect(line, READING_KICKER, singleCellInspectFacts(label, cell, row.unit));
   return line;
 }
 

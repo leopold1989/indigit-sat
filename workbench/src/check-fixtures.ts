@@ -70,7 +70,14 @@ import {
 } from "./partition.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
-import type { DisplayFixture } from "./types.ts";
+import {
+  readingInspectFacts,
+  refinementInspectFacts,
+  singleCellInspectFacts,
+  sweepInspectFacts,
+  visibleRowInspectFacts,
+} from "./trade-inspect.ts";
+import type { DisplayFixture, ParsedCompare } from "./types.ts";
 
 const workbench = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixtures = join(workbench, "public", "fixtures");
@@ -953,6 +960,7 @@ expect(arrayBodyConductanceOnly.notes.some((note) => note.includes("Q = G (T_arr
 expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity,body_radiator_conductance,array_body_conductance", "授权因素登记顺序不对");
 expect(FACTOR_VIEWS.length === 30, "授权因素不是三十项");
 checkNamedCases(fixture);
+checkTradeInspect(parsed, arrayBodyConductanceOnly, bodyRadiatorConductanceOnly);
 expect(parsed.analysisCase === "" && parsed.caseFactors.length === 0 && parsed.differenceClass === "scheme", "主对照被写成了命名工况");
 expect(differenceColumnLabel("named_case") === "工况差值" && differenceColumnLabel("scheme") === "方案差值" && differenceColumnLabel("single_factor") === "单因素差值", "差值列标题不对");
 const groupedKeys = FACTOR_GROUPS.flatMap((group) => group.keys);
@@ -1711,6 +1719,108 @@ function checkExportPayload(fixture: DisplayFixture): void {
   );
   expect(renderSource.includes('text: "只改一项"') && renderSource.includes('text: "来源"'), "中文名称没有改过来");
   expect(!renderSource.includes('text: "单因素夹具"') && !renderSource.includes('text: "追溯"') && !renderSource.includes('text: "地影焦耳"'), "旧区块标题还在");
+}
+
+function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bodyRadiator: ParsedCompare): void {
+  const margin = compare.ledger.find((row) => row.name === "power_margin_w");
+  expect(margin !== undefined, "主对照账本没有功率裕度");
+  if (margin === undefined) return;
+  const ledgerFacts = visibleRowInspectFacts(compare, margin, true);
+  expect(
+    ledgerFacts.map((fact) => `${fact.label}=${fact.value}`).join(" | ") === "角色=系统合计 | 符号=只等于功率端口之和",
+    "功率裕度账本悬停重复了已经写出的数字，或改写了角色和符号",
+  );
+  const leadFacts = readingInspectFacts({
+    sideA: "方案 A",
+    sideB: "方案 B",
+    differenceLabel: "方案差值",
+    schemeA: margin.schemeA,
+    schemeB: margin.schemeB,
+    difference: margin.difference,
+    unit: margin.unit,
+    shownA: displayCliNumber(margin.schemeA.raw, margin.schemeA.present),
+    shownB: displayCliNumber(margin.schemeB.raw, margin.schemeB.present),
+    shownDifference: displayCliNumber(margin.difference.raw, margin.difference.present),
+    role: margin.role,
+    sign: margin.sign,
+    owner: margin.owner,
+    ownerVisible: false,
+  });
+  expect(leadFacts.some((fact) => fact.label === "所有者" && fact.value === "ledger"), "功率裕度悬停没有写出已发表的所有者");
+  expect(!leadFacts.some((fact) => fact.value.includes("13.728951")), "功率裕度悬停重复了格子里已经写出的数字");
+  const altitude = compare.rows.find((row) => row.name === "orbit_altitude_m");
+  const altitudeFacts = altitude === undefined ? [] : singleCellInspectFacts("轨道高度", altitude.schemeA, altitude.unit);
+  expect(altitudeFacts.length === 1 && altitudeFacts[0]?.value === "500000.000000 m", "轨道高度悬停没有保留命令行原文");
+  const marginValue = compare.rows.find((row) => row.name === "power_margin_w");
+  expect(marginValue !== undefined && singleCellInspectFacts("功率裕度", marginValue.schemeA, marginValue.unit).length === 0, "已经等于命令行原文的格子仍造了浮层");
+  const arrayLow = compare.ledger.find((row) => row.name === "array_temperature_envelope_low_k");
+  expect(arrayLow !== undefined, "主对照没有帆板温度低值");
+  if (arrayLow !== undefined) {
+    const lowFacts = readingInspectFacts({
+      sideA: "方案 A",
+      sideB: "方案 B",
+      differenceLabel: "方案差值",
+      schemeA: arrayLow.schemeA,
+      schemeB: arrayLow.schemeB,
+      difference: arrayLow.difference,
+      unit: arrayLow.unit,
+      emitDifference: differenceText(unchangedNames(compare.unchangedQuantities), arrayLow.name, arrayLow.difference),
+      role: arrayLow.role,
+      sign: arrayLow.sign,
+      owner: arrayLow.owner,
+      ownerVisible: false,
+    });
+    expect(lowFacts.some((fact) => fact.label === "方案 B" && fact.value === "缺失"), "帆板温度低值悬停没有保持方案 B 缺失");
+    expect(!lowFacts.some((fact) => fact.label.includes("方案 B") && /\d/.test(fact.value)), "帆板温度低值悬停给方案 B 填了数字");
+    expect(lowFacts.some((fact) => fact.label === "方案 A" && fact.value === "305.188877 K"), "帆板温度低值悬停没有写出方案 A 的已发表数字");
+    expect(lowFacts.some((fact) => fact.label === "所有者" && fact.value === "array_node"), "帆板温度低值悬停没有写出所有者");
+  }
+  const sweep = sweepInspectFacts(compare);
+  const sweepText = sweep.map((fact) => `${fact.label} ${fact.value}`).join("\n");
+  expect(sweep.some((fact) => fact.label === "功率裕度 · 方案 A" && fact.value === "13.728951 W"), "主对照悬停没有写出已发表功率裕度");
+  expect(sweep.some((fact) => fact.label === "功率裕度 · 方案差值" && fact.value === "-32.954275 W"), "主对照悬停没有写出已发表功率裕度差值");
+  expect(sweep.some((fact) => fact.label === "帆板节点温度包络低值 · 方案 B" && fact.value === "缺失"), "主对照悬停把帆板低值填上了");
+  expect(!sweep.some((fact) => fact.label.includes("散热节点")), "主对照悬停造了没有发表的散热节点");
+  expect(sweep.some((fact) => fact.label === "方案 A · eclipse_verdict" && fact.value === "可以携带地影 · carries"), "主对照悬停改写了 carries");
+  expect(sweep.some((fact) => fact.label === "方案 B · eclipse_verdict" && fact.value === "不能携带，能量亏缺 · deficit"), "主对照悬停改写了 deficit");
+  expect(!sweepText.includes("通过") && !sweepText.includes("失败") && !/passed|failed/i.test(sweepText), "悬停把地影结论写成了通过或失败");
+  const coupled = sweepInspectFacts(arrayBody);
+  expect(coupled.some((fact) => fact.label === "功率裕度 · 单因素差值" && fact.value === "不变"), "导热悬停把点名为不变的功率裕度写成了变化");
+  expect(coupled.some((fact) => fact.label === "功率裕度 · 命令行原文 · 单因素差值" && fact.value === "0.000000 W"), "导热悬停没有保留功率裕度的命令行原文");
+  const coupledMargin = arrayBody.ledger.find((row) => row.name === "power_margin_w");
+  const coupledRow = coupledMargin === undefined ? [] : visibleRowInspectFacts(arrayBody, coupledMargin, true);
+  expect(coupledRow.some((fact) => fact.label === "命令行原文 · 单因素差值" && fact.value === "0.000000 W"), "账本行没有在「不变」旁边保留命令行原文");
+  expect(!coupledRow.some((fact) => fact.label === "单因素差值"), "账本行把已经写成不变的差值又写了一遍");
+  const radiatorSweep = sweepInspectFacts(bodyRadiator);
+  expect(radiatorSweep.some((fact) => fact.label === "散热节点温度包络低值 · 方案 A" && fact.value === "缺失"), "散热节点低值悬停没有保持初态缺失");
+  expect(radiatorSweep.some((fact) => fact.label === "散热节点温度包络低值 · 方案 B" && fact.value === "239.022987 K"), "散热节点低值悬停没有写出已发表数字");
+  expect(radiatorSweep.some((fact) => fact.label === "散热节点温度包络高值 · 方案 B" && fact.value === "245.36347 K"), "散热节点高值悬停没有写出已发表数字");
+  expect(radiatorSweep.some((fact) => fact.label === "散热节点温度包络高值 · 命令行原文 · 方案 B" && fact.value === "245.363470 K"), "散热节点高值悬停丢掉了命令行末尾的零");
+  const fine = compare.refinement.find((row) => row.name === "body_temperature_envelope_high_k" && row.scheme === "scheme_a");
+  const fineFacts = fine === undefined ? [] : refinementInspectFacts(fine);
+  expect(fineFacts.some((fact) => fact.label === "命令行原文 · 绝对差" && fact.value === "0.000030 K"), "细化绝对差没有保留命令行末尾的零");
+  expect(!fineFacts.some((fact) => fact.label === "粗"), "细化悬停重复了已经等于原文的粗样本");
+  const inspectSource = readFileSync(join(workbench, "src/trade-inspect.ts"), "utf8");
+  const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+  const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+  const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
+  const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const workbenchDoc = readFileSync(join(repo, "docs/WORKBENCH.md"), "utf8");
+  const readme = readFileSync(join(workbench, "README.md"), "utf8");
+  expect(!inspectSource.includes("通过") && !inspectSource.includes("失败") && !/passed|failed/i.test(inspectSource), "悬停实现写成了通过或失败");
+  expect(mainSource.includes("mountTradeInspect()"), "工作台没有挂上对照悬停");
+  expect(renderSource.includes("readingInspectFacts") && renderSource.includes("singleCellInspectFacts"), "方案对照读数没有接上悬停");
+  expect((auditSource.match(/sweepInspectFacts\(/g) ?? []).length === 2, "因素和工况没有在读入之后才挂悬停");
+  expect((auditSource.match(/clearTradeInspect\(/g) ?? []).length === 2, "读取失败后没有撤下悬停");
+  const emptyAt = auditSource.indexOf("function emptyPanel");
+  const emptyBody = auditSource.slice(emptyAt, auditSource.indexOf("function showPanel"));
+  expect(emptyAt !== -1 && !emptyBody.includes("sweepInspectFacts") && !emptyBody.includes("bindTradeInspect"), "未读入的因素面板被挂上了悬停");
+  const caseFactorAt = auditSource.indexOf("function caseFactorTable");
+  const caseFactorBody = auditSource.slice(caseFactorAt, auditSource.indexOf("function moveWithinGroup"));
+  expect(caseFactorAt !== -1 && !caseFactorBody.includes("bindTradeInspect"), "工况因素表在没有多出来的字段时仍挂了悬停");
+  expect(cssSource.includes(".trade-inspect-panel") && cssSource.includes("transition: opacity 150ms linear") && cssSource.includes("prefers-reduced-motion"), "悬停浮层没有 150 ms 透明度过渡");
+  expect(workbenchDoc.includes("还没写出来的已发表字段") && workbenchDoc.includes("不把 carries 或 deficit 涂成通过或失败") && workbenchDoc.includes("SAT-REQ-007 仍未满足"), "工作台文档没有写明悬停边界，或改写了 SAT-REQ-007");
+  expect(readme.includes("不把已发表的 carries 或 deficit 涂成通过或失败"), "工作台说明没有写明悬停不评分");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {
