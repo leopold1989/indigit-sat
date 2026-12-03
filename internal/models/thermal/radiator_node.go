@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/leopold1989/indigit-sat/internal/core"
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 	"github.com/leopold1989/indigit-sat/internal/models/arraypoint"
 	"github.com/leopold1989/indigit-sat/internal/models/environment"
@@ -137,65 +136,11 @@ func emittingAreaRole(surfaces []geometry.Surface, role string) float64 {
 // heatSplit 与 heatAt 使用同一套吸收，只把散热面从本体热流里分开。
 // 合成后的 bus_load_w 仍只加在本体上。遮挡本体面仍跳过。
 func heatSplit(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, float64, error) {
-	if _, err := power.SharedIamB0(surfaces); err != nil {
+	parts, err := absorbHeat(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing, func(name string) error {
+		return fmt.Errorf("表面 %s 的角色不能进入热节点", name)
+	})
+	if err != nil {
 		return 0, 0, err
 	}
-	if _, err := power.SharedEOLDegradation(surfaces); err != nil {
-		return 0, 0, err
-	}
-	sun := environment.SunDirection(est.BetaRad, psi)
-	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
-	bodyQ := busLoad
-	radQ := 0.0
-	for _, surface := range surfaces {
-		if surface.Role == geometry.RoleBody && surface.ThermalRole == core.ThermalOccluded {
-			continue
-		}
-		normal, err := arraypoint.IncidenceNormal(pointing, surface.GeneratesPower, surface.Normal, sun)
-		if err != nil {
-			return 0, 0, err
-		}
-		cos := normal.Dot(sun)
-		if cos < 0 {
-			cos = 0
-		}
-		nadir := normal.Z
-		if nadir < 0 {
-			nadir = 0
-		}
-		absorbed := 0.0
-		if !eclipse {
-			if surface.GeneratesPower {
-				eta, err := power.EffectiveCellEfficiency(surface.CellEfficiency, surface.EOLDegradation)
-				if err != nil {
-					return 0, 0, err
-				}
-				cell := surface.SolarAbsorptance * (1 - eta) * surface.PackingFactor
-				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
-				beam := cos
-				if cos > 0 && surface.IamB0 != 0 {
-					scale, err := power.IncidenceScale(cos, surface.IamB0)
-					if err != nil {
-						return 0, 0, err
-					}
-					beam = cos * scale
-				}
-				absorbed += solar * surface.Area * (cell + substrate) * beam
-			} else {
-				absorbed += solar * surface.Area * surface.SolarAbsorptance * cos
-			}
-			absorbed += albedo * solar * surface.Area * surface.SolarAbsorptance * nadir
-		}
-		absorbed += earthIR * surface.Area * surface.IREmissivity * nadir
-		switch surface.Role {
-		case geometry.RoleSolarArray:
-		case geometry.RoleBody:
-			bodyQ += absorbed
-		case geometry.RoleRadiator:
-			radQ += absorbed
-		default:
-			return 0, 0, fmt.Errorf("表面 %s 的角色不能进入热节点", surface.Name)
-		}
-	}
-	return bodyQ, radQ, nil
+	return parts.body, parts.radiator, nil
 }

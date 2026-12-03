@@ -172,23 +172,36 @@ func balance(epsA, minQ, maxQ float64) Envelope {
 }
 
 func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string) (float64, float64, error) {
-	if _, err := power.SharedIamB0(surfaces); err != nil {
+	parts, err := absorbHeat(surfaces, est, psi, solar, albedo, earthIR, busLoad, pointing, func(name string) error {
+		return fmt.Errorf("表面 %s 的角色不能进入两个热节点", name)
+	})
+	if err != nil {
 		return 0, 0, err
 	}
+	return parts.body + parts.radiator, parts.array, nil
+}
+
+type absorbedHeat struct {
+	body, array, radiator float64
+}
+
+func absorbHeat(surfaces []geometry.Surface, est environment.Estimate, psi, solar, albedo, earthIR, busLoad float64, pointing string, badRole func(string) error) (absorbedHeat, error) {
+	if _, err := power.SharedIamB0(surfaces); err != nil {
+		return absorbedHeat{}, err
+	}
 	if _, err := power.SharedEOLDegradation(surfaces); err != nil {
-		return 0, 0, err
+		return absorbedHeat{}, err
 	}
 	sun := environment.SunDirection(est.BetaRad, psi)
 	eclipse := environment.InEclipse(psi, est.EclipseHalfAngleRad)
-	bodyQ := busLoad
-	arrayQ := 0.0
+	out := absorbedHeat{body: busLoad}
 	for _, surface := range surfaces {
 		if surface.Role == geometry.RoleBody && surface.ThermalRole == core.ThermalOccluded {
 			continue
 		}
 		normal, err := arraypoint.IncidenceNormal(pointing, surface.GeneratesPower, surface.Normal, sun)
 		if err != nil {
-			return 0, 0, err
+			return absorbedHeat{}, err
 		}
 		cos := normal.Dot(sun)
 		if cos < 0 {
@@ -209,7 +222,7 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 				// 寿命末期为 0 时电池区仍用 cell_efficiency。非零时改用同一有效效率。
 				eta, err := power.EffectiveCellEfficiency(surface.CellEfficiency, surface.EOLDegradation)
 				if err != nil {
-					return 0, 0, err
+					return absorbedHeat{}, err
 				}
 				cell := surface.SolarAbsorptance * (1 - eta) * surface.PackingFactor
 				substrate := surface.SubstrateSolarAbsorptance * (1 - surface.PackingFactor)
@@ -217,7 +230,7 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 				if cos > 0 && surface.IamB0 != 0 {
 					scale, err := power.IncidenceScale(cos, surface.IamB0)
 					if err != nil {
-						return 0, 0, err
+						return absorbedHeat{}, err
 					}
 					beam = cos * scale
 				}
@@ -230,14 +243,16 @@ func heatAt(surfaces []geometry.Surface, est environment.Estimate, psi, solar, a
 		absorbed += earthIR * surface.Area * surface.IREmissivity * nadir
 		switch surface.Role {
 		case geometry.RoleSolarArray:
-			arrayQ += absorbed
-		case geometry.RoleBody, geometry.RoleRadiator:
-			bodyQ += absorbed
+			out.array += absorbed
+		case geometry.RoleBody:
+			out.body += absorbed
+		case geometry.RoleRadiator:
+			out.radiator += absorbed
 		default:
-			return 0, 0, fmt.Errorf("表面 %s 的角色不能进入两个热节点", surface.Name)
+			return absorbedHeat{}, badRole(surface.Name)
 		}
 	}
-	return bodyQ, arrayQ, nil
+	return out, nil
 }
 
 // emitsInfrared 判断这一面是否把 εAσT^4 计入它所属的节点。
