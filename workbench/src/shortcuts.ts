@@ -22,6 +22,15 @@ export interface ShortcutMap {
   close: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusablesIn(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hidden && el.getClientRects().length > 0,
+  );
+}
+
 /** Shift+/ 打开可搜索的快捷键表。监听在这里登记，和树的 Escape 分开。 */
 export function mountShortcutMap(): ShortcutMap {
   const rows = SHORTCUT_BINDINGS.map((binding) => {
@@ -71,12 +80,48 @@ export function mountShortcutMap(): ShortcutMap {
   };
   search.addEventListener("input", applyFilter);
 
+  const restoreOpenerFocus = (): void => {
+    const target = returnFocus;
+    returnFocus = null;
+    if (target && document.body.contains(target)) target.focus();
+  };
+
+  const trapTab = (event: KeyboardEvent): void => {
+    if (layer.hidden || event.key !== "Tab") return;
+    const items = focusablesIn(dialog);
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = items[0]!;
+    const last = items[items.length - 1]!;
+    const active = document.activeElement;
+    const inside = active instanceof HTMLElement && dialog.contains(active);
+    if (event.shiftKey) {
+      if (!inside || active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+      return;
+    }
+    if (!inside || active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const keepFocusInside = (event: FocusEvent): void => {
+    if (layer.hidden) return;
+    if (event.target instanceof HTMLElement && dialog.contains(event.target)) return;
+    const items = focusablesIn(dialog);
+    items[0]?.focus();
+  };
+
   const close = (): void => {
     layer.hidden = true;
     search.value = "";
     applyFilter();
-    returnFocus?.focus();
-    returnFocus = null;
+    restoreOpenerFocus();
   };
   const open = (): void => {
     if (layer.hidden === false) {
@@ -93,6 +138,8 @@ export function mountShortcutMap(): ShortcutMap {
       close();
     }
   });
+  dialog.addEventListener("keydown", trapTab);
+  layer.addEventListener("focusin", keepFocusInside);
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const slash = event.code === "Slash" && event.shiftKey;
