@@ -24,3 +24,33 @@ export function markReadout(node: HTMLElement, kind: "loading" | "error" | "read
   node.dataset.state = kind;
   node.textContent = text;
 }
+
+/**
+ * 字节进度。只有已知总长度、并且已经收到过未完成的一块时才插入确定进度条。
+ * 一次到齐的响应不画满条。读取结束时调用 remove。
+ */
+export function byteMeter(host: HTMLElement, label: string): {
+  report: (loaded: number, total: number) => void;
+  remove: () => void;
+} {
+  let meter: HTMLProgressElement | undefined;
+  return {
+    report(loaded, total) {
+      if (!Number.isFinite(loaded) || !Number.isFinite(total) || total <= 0) return;
+      if (loaded >= total && meter === undefined) return;
+      if (meter === undefined) {
+        meter = h("progress", {
+          className: "byte-progress",
+          attrs: { max: String(total), value: "0", "aria-label": label },
+        });
+        host.insertAdjacentElement("afterend", meter);
+      }
+      meter.max = total;
+      meter.value = Math.min(Math.max(0, loaded), total);
+    },
+    remove() {
+      meter?.remove();
+      meter = undefined;
+    },
+  };
+}

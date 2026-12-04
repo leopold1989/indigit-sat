@@ -66,6 +66,7 @@ export function mountShortcutMap(): ShortcutMap {
     dialog,
   ]);
   let returnFocus: HTMLElement | null = null;
+  let closeToken = 0;
 
   const applyFilter = (): void => {
     const query = search.value.trim().toLowerCase();
@@ -117,19 +118,53 @@ export function mountShortcutMap(): ShortcutMap {
     items[0]?.focus();
   };
 
-  const close = (): void => {
+  const finishClose = (token: number): void => {
+    if (token !== closeToken) return;
+    closeToken += 1;
     layer.hidden = true;
+    delete layer.dataset.open;
     search.value = "";
     applyFilter();
     restoreOpenerFocus();
   };
+  const close = (): void => {
+    if (layer.hidden || layer.dataset.open !== "true") return;
+    const token = ++closeToken;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      finishClose(token);
+      return;
+    }
+    delete layer.dataset.open;
+    const onEnd = (event: TransitionEvent): void => {
+      if (event.target !== dialog) return;
+      dialog.removeEventListener("transitionend", onEnd);
+      finishClose(token);
+    };
+    dialog.addEventListener("transitionend", onEnd);
+    window.setTimeout(() => {
+      dialog.removeEventListener("transitionend", onEnd);
+      finishClose(token);
+    }, 180);
+  };
   const open = (): void => {
-    if (layer.hidden === false) {
+    if (layer.dataset.open === "true") {
       close();
       return;
     }
-    returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    layer.hidden = false;
+    closeToken += 1;
+    if (returnFocus === null) {
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      layer.dataset.open = "true";
+      layer.hidden = false;
+    } else {
+      layer.hidden = false;
+      void layer.offsetWidth;
+      layer.dataset.open = "true";
+    }
     search.focus();
   };
 
