@@ -71,7 +71,11 @@ const atmosphereFragmentShader = `
   }
 `;
 
-export function loadEarthTexture(url: string, anisotropy: number): Promise<THREE.Texture> {
+export function loadEarthTexture(
+  url: string,
+  anisotropy: number,
+  onBytes?: (loaded: number, total: number) => void,
+): Promise<THREE.Texture> {
   return new Promise((resolve, reject) => {
     const loader = new THREE.TextureLoader();
     loader.load(
@@ -87,7 +91,9 @@ export function loadEarthTexture(url: string, anisotropy: number): Promise<THREE
         texture.needsUpdate = true;
         resolve(texture);
       },
-      undefined,
+      (event) => {
+        if (event.lengthComputable) onBytes?.(event.loaded, event.total);
+      },
       () => reject(new Error("自然色地球影像没有载入")),
     );
   });

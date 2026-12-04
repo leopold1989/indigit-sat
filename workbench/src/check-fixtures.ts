@@ -1496,6 +1496,7 @@ function checkEarthSchematic(): void {
   expect(!loadSource.includes("land-ocean-mask") && !loadSource.includes("land-ocean-ice"), "地球贴图被算进了首屏读取");
   expect(!textureSource.includes("LAND_SCARLET") && !accessView.includes("赤红") && textureSource.includes("sunDirection"), "地球仍按赤红色带填陆地，或没有用太阳方向");
   expect(textureSource.includes("LinearMipmapLinearFilter") && textureSource.includes("anisotropy"), "地球贴图没有做远景过滤");
+  expect(accessView.includes("fill.position.copy(sunDirection)") && accessView.includes("sunLight.position.copy(sunDirection)") && textureSource.includes("TERMINATOR_LO") && textureSource.includes("NIGHT_FILL"), "轨道视口的灯没有沿已发表太阳方向，或地球终止器被换掉了");
   expect(
     renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向") && renderAccess.includes("不是谷歌地球") && renderAccess.includes("不使用谷歌影像或商标") && renderAccess.includes("不是地固坐标") && renderAccess.includes("不是 ECEF") && renderAccess.includes("没有历元") && renderAccess.includes("不标地名") && renderAccess.includes("自然色"),
     "过境视口没有写明自然色地球是示意",
@@ -1682,6 +1683,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!cssSource.includes("fonts.googleapis.com") && !cssSource.includes("fonts.gstatic.com"), "运行时还在请求外部字体");
   expect(cssSource.includes("min-height: 36px") && cssSource.includes(".segmented") && cssSource.includes("border-radius: 8px") && cssSource.includes("border-radius: 4px") && cssSource.includes("border-radius: 6px"), "按钮高度、分段控件或圆角不在");
   expect(cssSource.includes("150ms ease-out") && cssSource.includes("120ms ease-in") && cssSource.includes("translateY(8px)") && cssSource.includes("animation-duration: 0s"), "树的进入、离开或减弱动态效果不在");
+  expect(cssSource.includes(".boot-progress") && cssSource.includes("transition-duration: 0s !important") && !cssSource.includes("transition-duration: 150ms !important"), "首屏进度不在，或减弱动态效果被本地覆盖");
+  expect(loadSource.includes("FIRST_PAINT_STEPS") && loadSource.includes("onStep?.(done, FIRST_PAINT_STEPS)") && !loadSource.includes("setInterval"), "首屏进度不是按已完成份数回报");
   expect(cssSource.includes("button:active") && cssSource.includes('aria-disabled="true"') && cssSource.includes(".mark-gap") && cssSource.includes(".state-shell") && cssSource.includes(".reading-honesty"), "按下、不可用、缺失或加载状态没有写成同一套");
   expect(renderSource.includes('className: "tree-kicker"') && renderSource.includes('text: "打开"') && renderSource.includes("reading-row") && renderSource.includes("function validationReadingRow") && !renderSource.includes("inventory-table"), "树的打开提示不在，或验证清单仍是十列宽表");
   expect(renderSource.includes('"正在读取"') && renderSource.includes('"读取失败"') && renderSource.includes('"待读取"') && renderSource.includes("夹具还没载入，导出不会写出替代内容。"), "加载、失败或未载入导出没有写明状态");

@@ -8,7 +8,9 @@
   <body class="sat">
     <a class="skip" href="#tree-stage">跳到当前视图</a>
     <div id="app" class="shell">
-      <p class="boot" role="status">正在读取区域成像与主对照…</p>
+      <div class="boot" role="status" aria-live="polite">
+        <p class="boot-label">正在读取区域成像与主对照…</p>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

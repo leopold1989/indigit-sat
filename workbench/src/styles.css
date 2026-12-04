@@ -88,7 +88,10 @@ button, .side-nav a, .factor-nav a {
   align-items: center;
 }
 
-button:hover, .side-nav a:hover, .factor-nav a:hover { background: var(--soft); }
+button:hover, .side-nav a:hover, .factor-nav a:hover {
+  background: var(--soft);
+  border-color: var(--accent);
+}
 
 button:active,
 .side-nav a:active,
@@ -205,13 +208,50 @@ button.ghost {
   outline-offset: 2px;
 }
 
+button.primary:focus-visible,
+button[aria-pressed="true"]:focus-visible,
+button[aria-selected="true"]:focus-visible,
+.segmented button[aria-pressed="true"]:focus-visible,
+.access-tabs button[aria-pressed="true"]:focus-visible,
+.side-nav a[aria-current="true"]:focus-visible,
+.factor-nav a[aria-current="true"]:focus-visible,
+.factor-tabs button[aria-selected="true"]:focus-visible {
+  outline-color: var(--text);
+}
+
 .shell {
   max-width: 1440px;
   margin: 0 auto;
   min-height: 100vh;
 }
 
-.boot { padding: 24px; }
+.boot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 28rem;
+  padding: 24px;
+}
+
+.boot-label,
+.boot-count { margin: 0; }
+
+.boot-count {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.boot-progress,
+.byte-progress {
+  width: min(100%, 18rem);
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.byte-progress { display: block; margin-top: 8px; }
 
 .top {
   position: sticky;
@@ -390,8 +430,8 @@ button.tree-card:active { background: var(--border); }
 
 .side-title, h1, h2, h3, p { margin: 0; }
 h1 { font-size: 18px; line-height: 1.3; font-weight: 700; }
-h2 { font-size: 18px; font-weight: 700; }
-h3 { font-size: 14px; font-weight: 700; }
+h2 { font-size: 18px; font-weight: 700; line-height: 1.3; }
+h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 .heading { margin-bottom: 12px; }
 .heading p, .info { margin-top: 8px; }
 
@@ -423,7 +463,7 @@ h3 { font-size: 14px; font-weight: 700; }
 .model-row {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
@@ -535,6 +575,7 @@ pre {
 
 .viewports { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .gltf-card { min-width: 0; }
+.gltf-card h3 { font-size: 16px; line-height: 1.3; }
 .gltf-bench {
   display: grid;
   grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr);
@@ -600,7 +641,7 @@ pre {
 
 .prov-item { padding: 12px 0; border-top: 1px solid var(--border); }
 .prov-value { margin-top: 6px; overflow-wrap: anywhere; }
-.def { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.def { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .def span:last-child { overflow-wrap: anywhere; }
 .panel-title { justify-content: space-between; margin-bottom: 8px; }
 
@@ -658,7 +699,7 @@ pre {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 2px 12px;
+  gap: 4px 12px;
   margin: 0;
 }
 .scan-line .lead-side { display: inline; flex: 0 0 auto; }
@@ -684,11 +725,13 @@ pre {
   border: 1px solid var(--border);
   border-radius: 8px;
   opacity: 0;
+  transform: translateY(8px);
   pointer-events: none;
-  transition: opacity 150ms linear;
+  transition: opacity 150ms linear, transform 150ms ease-out;
 }
 .trade-inspect-panel[data-open="true"] {
   opacity: 1;
+  transform: none;
   pointer-events: auto;
 }
 .trade-inspect-kicker {
@@ -706,7 +749,7 @@ pre {
 .scan-fact {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   margin: 0;
 }
@@ -727,7 +770,7 @@ pre {
 .scan-headline {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   margin: 0;
 }
 .mission-kicker {
@@ -890,19 +933,21 @@ summary {
   z-index: 5;
   display: grid;
   place-items: start center;
-  padding: 48px 16px;
+  padding: 32px 16px;
 }
 .shortcut-layer[hidden] { display: none; }
 .shortcut-backdrop {
   position: absolute;
   inset: 0;
   background: var(--bg);
-  opacity: 0.84;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
 }
+.shortcut-layer[data-open="true"] .shortcut-backdrop { opacity: 0.84; }
 .shortcut-dialog {
   position: relative;
   width: min(32rem, 100%);
-  max-height: calc(100vh - 96px);
+  max-height: calc(100vh - 64px);
   overflow: auto;
   background: var(--panel);
   color: var(--text);
@@ -912,6 +957,13 @@ summary {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+.shortcut-layer[data-open="true"] .shortcut-dialog {
+  opacity: 1;
+  transform: none;
 }
 .shortcut-dialog input {
   width: 100%;
@@ -926,7 +978,7 @@ summary {
 .shortcut-row {
   display: grid;
   grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 2px 12px;
+  gap: 4px 12px;
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
@@ -972,6 +1024,14 @@ summary {
     color: var(--muted);
     font-size: 12px;
     font-weight: 600;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card-fold[open] > :not(summary),
+  .status-note[open] > :not(summary),
+  .factor-panel:not([hidden]) {
+    animation: tree-enter 150ms ease-out;
   }
 }
 

@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { h } from "./dom.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
 import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
-import { markReadout, stateLine } from "./state-line.ts";
+import { byteMeter, markReadout, stateLine } from "./state-line.ts";
 import type { GltfMeta } from "./types.ts";
 
 export interface GltfMount {
@@ -79,7 +79,13 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
 
   const highlights: THREE.LineSegments[] = [];
   let edgeMaterial: THREE.LineBasicMaterial | null = null;
+  let highlightFade = 0;
+  const stopHighlightFade = (): void => {
+    if (highlightFade !== 0) cancelAnimationFrame(highlightFade);
+    highlightFade = 0;
+  };
   const clearHighlight = (): void => {
+    stopHighlightFade();
     for (const line of highlights) {
       line.removeFromParent();
       line.geometry.dispose();
@@ -88,12 +94,31 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     edgeMaterial?.dispose();
     edgeMaterial = null;
   };
+  const fadeHighlight = (material: THREE.LineBasicMaterial): void => {
+    stopHighlightFade();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      material.opacity = 1;
+      draw();
+      return;
+    }
+    material.opacity = 0;
+    const start = performance.now();
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - start) / 150);
+      material.opacity = t;
+      draw();
+      highlightFade = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    highlightFade = requestAnimationFrame(step);
+  };
   const highlightMeshes = (meshes: readonly THREE.Mesh[]): void => {
     clearHighlight();
     edgeMaterial = new THREE.LineBasicMaterial({
       color: selectionHex(),
       depthTest: false,
       depthWrite: false,
+      transparent: true,
+      opacity: 0,
     });
     for (const mesh of meshes) {
       const edges = new THREE.EdgesGeometry(mesh.geometry);
@@ -102,6 +127,7 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
       mesh.add(line);
       highlights.push(line);
     }
+    fadeHighlight(edgeMaterial);
   };
 
   let fit = (): void => undefined;
@@ -122,8 +148,9 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     draw();
   };
 
+  const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
-    const gltf = await new GLTFLoader().loadAsync(mount.url);
+    const gltf = await loadGltf(mount.url, meshMeter.report);
     scene.add(gltf.scene);
     fit = frame(gltf.scene, camera, controls);
     fit();
@@ -160,6 +187,8 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     });
   } catch (error) {
     failMount(mount, `Three.js 没有显示网格。${messageOf(error)}`);
+  } finally {
+    meshMeter.remove();
   }
 
   mount.reset.addEventListener("click", () => {
@@ -176,6 +205,7 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
   window.addEventListener("pagehide", () => {
     observer?.disconnect();
     themeObserver.disconnect();
+    stopHighlightFade();
     clearHighlight();
     controls.dispose();
     renderer.dispose();
@@ -313,4 +343,18 @@ function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: 
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "未知错误";
+}
+
+function loadGltf(url: string, onBytes: (loaded: number, total: number) => void): Promise<{ scene: THREE.Group }> {
+  const loader = new GLTFLoader();
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => resolve(gltf),
+      (event) => {
+        if (event.lengthComputable) onBytes(event.loaded, event.total);
+      },
+      (error) => reject(error instanceof Error ? error : new Error("网格没有载入")),
+    );
+  });
 }

@@ -1,7 +1,8 @@
 import { mountAccess } from "./access-view.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { mountGltf } from "./gltf-view.ts";
-import { fetchFixtureText, loadFirstScreen, publicUrl } from "./load-fixture.ts";
+import { h } from "./dom.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadFirstScreen, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
@@ -35,7 +36,8 @@ const request: DeferredRequest = {
 };
 
 try {
-  const first = await loadFirstScreen();
+  const reportFirstPaint = mountFirstPaintProgress(root);
+  const first = await loadFirstScreen(reportFirstPaint);
   const view = renderWorkbench(root, first.screen, request, first.access);
   mountTradeInspect();
   openDeferred(view, window.location.hash);
@@ -252,4 +254,25 @@ async function loadReferenceEclipse(): Promise<{ text: string }> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
   return { text: await response.text() };
+}
+
+/** 首屏六份夹具的确定进度。份数来自已经完成的读取，不是计时。 */
+function mountFirstPaintProgress(root: HTMLElement): (done: number, total: number) => void {
+  const boot = root.querySelector(".boot");
+  if (!(boot instanceof HTMLElement)) return () => undefined;
+  const meter = h("progress", {
+    className: "boot-progress",
+    attrs: {
+      max: String(FIRST_PAINT_STEPS),
+      value: "0",
+      "aria-label": "首屏夹具已读完的份数",
+    },
+  });
+  const count = h("p", { className: "boot-count", text: `0/${String(FIRST_PAINT_STEPS)}` });
+  boot.append(meter, count);
+  return (done, total) => {
+    meter.max = total;
+    meter.value = done;
+    count.textContent = `${String(done)}/${String(total)}`;
+  };
 }

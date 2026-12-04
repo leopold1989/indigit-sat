@@ -65,7 +65,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
     h("div", { className: "viewport access-viewport" }, [canvas]),
     status,
     readout,
-    h("p", { className: "info", text: "石青弧是日照，暖色弧是地影。白线是视线，短线是本体 +Z。仅在「放大」拍显示示意地面格网，simulated，不是测量影像。视口里的太阳方向光只沿已发表的太阳方向摆放。" }),
+    h("p", { className: "info", text: "石青弧是日照，暖色弧是地影。白线是视线，短线是本体 +Z。仅在「放大」拍显示示意地面格网，simulated，不是测量影像。视口里的方向光和补光都沿已发表的太阳方向。补光的亮侧是向阳，暗侧是背阴，不另设一盏太阳。地球着色不读这两盏灯。" }),
     h("p", { className: "info", text: "地球是自然色示意，simulated，未验证。陆地不再另染色。明暗和淡淡的晕光只按已发表的太阳方向，一侧较亮、一侧较暗。这不是温度，不是地球红外，也不是方案级温度包络。这不是谷歌地球，不使用谷歌影像或商标。影像贴在轨道几何帧上，不是地固坐标（不是 ECEF），没有历元，也不标地名。" }),
     h("details", {}, [
       h("summary", { text: "假定输入" }),

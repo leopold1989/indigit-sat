@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createAtmosphereMaterial, createEarthMaterial, EARTH_TEXTURE_PATH, loadEarthTexture } from "./earth-texture.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { markReadout } from "./state-line.ts";
+import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout } from "./render-access.ts";
@@ -32,18 +32,29 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
 
   const scene = new THREE.Scene();
   scene.background = null;
-  const hemi = new THREE.HemisphereLight(0xe8eef4, 0x12141a, 0.35);
+  // 方向光和补光都沿已发表太阳方向。补光的天侧是向阳，地侧是背阴，不跟世界 +Y，也不是第二盏太阳。
+  // 地球着色器不读这两盏灯，贴图和终止器不变。强度只让网格在向阳面可读，不是太阳常数，也不是温度。
   const sunDisplay = frameToThree(doc.orbit.sun_direction_f);
-  const sunLight = new THREE.DirectionalLight(0xfff4e8, 1.15);
-  sunLight.position.copy(sunDisplay);
-  scene.add(hemi, sunLight);
+  const sunDirection = sunDisplay.clone();
+  if (sunDirection.lengthSq() > 0) sunDirection.normalize();
+  const sunLight = new THREE.DirectionalLight(0xfff4e8, Math.PI);
+  sunLight.position.copy(sunDirection).multiplyScalar(Math.max(doc.orbit.earth_radius_m, 1) * 4);
+  sunLight.target.position.set(0, 0, 0);
+  const fill = new THREE.HemisphereLight(0xfff4e8, 0x1c2430, 0.45);
+  fill.position.copy(sunDirection);
+  scene.add(sunLight, sunLight.target, fill);
 
   const earthGeometry = new THREE.SphereGeometry(doc.orbit.earth_radius_m, 128, 96);
   let earthMaterial: THREE.Material;
   let atmosphere: THREE.Mesh | null = null;
   let earthNote: string;
+  const textureMeter = byteMeter(mount.status, "自然色影像已接收字节");
   try {
-    const texture = await loadEarthTexture(publicUrl(EARTH_TEXTURE_PATH), Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    const texture = await loadEarthTexture(
+      publicUrl(EARTH_TEXTURE_PATH),
+      Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+      textureMeter.report,
+    );
     earthMaterial = createEarthMaterial(texture, sunDisplay);
     const shell = new THREE.SphereGeometry(doc.orbit.earth_radius_m * 1.018, 128, 96);
     atmosphere = new THREE.Mesh(shell, createAtmosphereMaterial(sunDisplay));
@@ -52,6 +63,8 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   } catch (error) {
     earthMaterial = new THREE.MeshLambertMaterial({ color: 0x1d4e6f });
     earthNote = `自然色影像没有载入。${messageOf(error)} 地球仍是纯色，明暗仍沿已发表太阳方向。simulated，未验证。`;
+  } finally {
+    textureMeter.remove();
   }
   const earth = new THREE.Mesh(earthGeometry, earthMaterial);
   scene.add(earth);
@@ -176,14 +189,17 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   ].join("\n"));
   draw();
 
+  const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
-    const gltf = await new GLTFLoader().loadAsync(mount.gltfUrl);
+    const gltf = await loadGltf(mount.gltfUrl, meshMeter.report);
     satellite.add(gltf.scene);
     meshReady = true;
     draw();
   } catch (error) {
     mount.status.dataset.state = "error";
     mount.status.textContent += `\n读取失败。网格没有载入。${messageOf(error)} 轨道和采样仍可播放。`;
+  } finally {
+    meshMeter.remove();
   }
 
   window.addEventListener("pagehide", () => {
@@ -429,6 +445,20 @@ function liftSurface(point: Triple, lift: number): Triple {
 
 function frameToThree(v: Triple): THREE.Vector3 {
   return new THREE.Vector3(v[0], v[2], -v[1]);
+}
+
+function loadGltf(url: string, onBytes: (loaded: number, total: number) => void): Promise<{ scene: THREE.Group }> {
+  const loader = new GLTFLoader();
+  return new Promise((resolve, reject) => {
+    loader.load(
+      url,
+      (gltf) => resolve(gltf),
+      (event) => {
+        if (event.lengthComputable) onBytes(event.loaded, event.total);
+      },
+      (error) => reject(error instanceof Error ? error : new Error("网格没有载入")),
+    );
+  });
 }
 
 function messageOf(error: unknown): string {

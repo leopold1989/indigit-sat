@@ -26,14 +26,24 @@ export interface FirstPaint {
   access: AccessFirstResult;
 }
 
-export async function loadFirstScreen(): Promise<FirstPaint> {
+/** 首屏并行读取的已知份数。进度只按已经完成的份数增加，不按时间填充。 */
+export const FIRST_PAINT_STEPS = 6;
+
+export async function loadFirstScreen(onStep?: (done: number, total: number) => void): Promise<FirstPaint> {
+  let done = 0;
+  const track = async <T>(job: Promise<T>): Promise<T> => {
+    const value = await job;
+    done += 1;
+    onStep?.(done, FIRST_PAINT_STEPS);
+    return value;
+  };
   const [cliText, schemeAText, schemeBText, exportA, exportB, access] = await Promise.all([
-    fetchFixtureText("fixtures/compare.txt"),
-    fetchFixtureText("fixtures/scheme-a.json"),
-    fetchFixtureText("fixtures/scheme-b.json"),
-    fetchFixtureText("fixtures/export-a.txt"),
-    fetchFixtureText("fixtures/export-b.txt"),
-    loadAccessText(),
+    track(fetchFixtureText("fixtures/compare.txt")),
+    track(fetchFixtureText("fixtures/scheme-a.json")),
+    track(fetchFixtureText("fixtures/scheme-b.json")),
+    track(fetchFixtureText("fixtures/export-a.txt")),
+    track(fetchFixtureText("fixtures/export-b.txt")),
+    track(loadAccessText()),
   ]);
   return {
     screen: {
