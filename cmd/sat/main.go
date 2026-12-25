@@ -114,7 +114,7 @@ func usage(w io.Writer) {
   sat apply-case --case hottest|coldest|unpowered (--base 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 工况.txt]
   sat access --scheme 方案.json --access 访问.json [--out 访问.json]
   sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf
-  sat reference-eclipse --scheme 方案.json --reference 地影参考.json [--out 参考.txt]
+  sat reference-eclipse (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --reference 地影参考.json [--out 参考.txt]
   sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]
   sat coverage --scheme 方案.json --access 访问.json --scheme 方案.json --access 访问.json [--out 覆盖.txt]
   sat isl --scheme 方案.json --scheme 方案.json [--scheme 方案.json] [--out 视线.txt]
@@ -125,7 +125,7 @@ func usage(w io.Writer) {
 sat cases 列出命名工况。sat apply-case 把其中一份套到它声明的初态上。--base 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --base 输出与原先逐字节一致。同时传入或都未传入 --base/--preset、未知 --preset 或多余位置参数返回 2。工况只组合已经授权的因素，并写出每一项的假定值。difference_class 是 named_case，不是单因素结论。最热和最冷的初态是方案 A，因为当前圆柱本影里方案 A 的地影时长为 0，这两份工况不靠改高度或 LTAN 制造地影。整轨断电的初态是方案 B，只把日照负载和地影负载设为 0 W；没有授权因素可以关掉帆板发电。输出标记仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。
 命令行会打印能量/功率账本，并在账本旁打印地影焦耳收支。这些焦耳数不加入 power_margin_w。glTF 只是参数方案的显示副本。
 sat access 发表一次成像访问的采样序列。本体姿态和相机万向架分开。目标、万向架限度和机动时长是 assumed。样本发电和样本功率裕度是 simulated，不是轨道平均账本。
-sat reference-eclipse 只打印一份可选的地影参考对照。权威地影时长仍是已发表的圆柱本影。参考时长单独标记，不写回光照、地影或能量账。不运行这条命令时，对照、因素、工况和冻结身份与以前相同。这不是阶段 F，也不是飞行预测。
+sat reference-eclipse 只打印一份可选的地影参考对照。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。同时传入或都未传入 --scheme/--preset、未知 --preset、缺少 --reference 或多余位置参数返回 2。权威地影时长仍是已发表的圆柱本影。参考时长单独标记，不写回光照、地影或能量账。不运行这条命令时，对照、因素、工况和冻结身份与以前相同。这不是阶段 F，也不是飞行预测。
 sat launch-constraint 只打印方案里已经写下的发射约束，以及入轨假定相对方案轨道高度和升交点地方时 LTAN 的一致性结论。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。同时传入或都未传入 --scheme/--preset、未知 --preset 或多余位置参数返回 2。高度和 LTAN 仍是方案输入，不因入轨约束改写。质量、包络和入轨假定不进入能量账，也不是授权的单因素。JSON 缺省没有 launch 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 配第 n 个 --access。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
@@ -1159,10 +1159,30 @@ func cmdAccess(args []string, stdout, stderr io.Writer) int {
 func cmdReferenceEclipse(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("reference-eclipse", stderr)
 	schemePath := fs.String("scheme", "", "方案 JSON")
+	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	referencePath := fs.String("reference", "", "已记录的地影参考 JSON")
 	out := fs.String("out", "", "可选的参考对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "reference-eclipse", stdout, stderr); stop {
 		return code
+	}
+	if flagPassed(fs, "preset") {
+		resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, "scheme", "preset", *schemePath, *preset, stderr)
+		if code != 0 {
+			return code
+		}
+		if code := rejectMissingFlags(stderr, *referencePath == ""); code != 0 {
+			return code
+		}
+		fixture, err := os.ReadFile(*referencePath)
+		if err != nil {
+			fmt.Fprintf(stderr, "读取失败: %s\n", err)
+			return 1
+		}
+		text, err := application.ReferenceEclipseFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset}, fixture)
+		if err != nil {
+			return failRun(err, stderr)
+		}
+		return publish(text, *out, stdout, stderr)
 	}
 	if code := rejectMissingFlags(stderr, *schemePath == "" || *referencePath == ""); code != 0 {
 		return code
