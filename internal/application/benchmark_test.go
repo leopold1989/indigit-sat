@@ -125,6 +125,24 @@ func BenchmarkRunSweepFromPreset(b *testing.B) {
 	}
 }
 
+func BenchmarkRunFromSourcePreset(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		result, err := RunFromSource(SchemeSource{Preset: schemes.PresetSchemeA})
+		if err != nil {
+			b.Fatal(err)
+		}
+		if result.SchemeID != schemes.PresetSchemeA {
+			b.Fatalf("scheme_id = %s", result.SchemeID)
+		}
+		if result.OutputMarking != "simulated" || result.ScientificStatus != "unverified" {
+			b.Fatalf("诚实标记 = %s / %s", result.OutputMarking, result.ScientificStatus)
+		}
+		benchRunSink = result
+	}
+}
+
 func BenchmarkCompare(b *testing.B) {
 	schemeA, hashA := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
 	schemeB, hashB := loadBenchScheme(b, "../../configs/schemes/scheme-b.json")
