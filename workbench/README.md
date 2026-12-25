@@ -1,6 +1,6 @@
 # 第一切片工作台
 
-浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。Three.js 只在打开方案几何或 `#access` 播放时按需载入；首屏与 `#compare` 不下载 `three-vendor`。WebGL 不可用或上下文丢失时，视口内给出中文只读说明，文字、表格与 SVG 仍可查阅。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，并可离线复制 Markdown 或下载 CSV。同一层还读取方案 A 的 `sweep-altitude.json` 与 `sweep-ltan.json`，只呈现中立扫频表，并在表上方用纯 SVG 映射已发表功率裕度、发电和温度包络点位，可离线下载当前扫频 CSV。`#compare` 顶部简报操作栏还可把已经加载的主对照、四方案权衡表和两份扫频摘要组装成完整离线工程简报，复制或下载 `indigit-sat-full-brief.md`。夹具尚未读完或读取失败时，对应小节写明待读取或读取失败原因。工作台不重算扫频或多方案权衡。缺值处折线断开。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
+浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 0.187.0 加载 Go 导出的 glTF。Three.js 只在打开方案几何或 `#access` 播放时按需载入；首屏与 `#compare` 不下载 `three-vendor` chunk（`check-demo-bundle` 核对主入口不静态引用 vendor）。WebGL 探测失败、`webglcontextlost` 或 `webglcontextrestored` 时，视口内给出中文只读说明，文字、表格与 SVG 仍可查阅。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，可用四维度按钮只读聚焦列（全部、轨道与地影、能源与功率、热控包络），并可离线复制 Markdown 或下载 CSV。同一层还读取方案 A 的 `sweep-altitude.json` 与 `sweep-ltan.json`，只呈现中立扫频表，并在表上方用纯 SVG 映射已发表功率裕度、发电和温度包络点位，可离线下载当前扫频 CSV。`#compare` 顶部简报操作栏还可把已经加载的主对照、四方案权衡表和两份扫频摘要组装成完整离线工程简报，复制或下载 `indigit-sat-full-brief.md`；「打印简报」走 `@media print` 样式。顶栏折叠摘要「冻结基线与已加载夹具」列出冻结身份与关键夹具加载状态。`?` 或 Shift+/ 打开快捷键帮助。≤480 px 窄屏（含典型约 390 px 手机）收拢顶栏与简报按钮。夹具尚未读完或读取失败时，对应小节写明待读取或读取失败原因。工作台不重算扫频或多方案权衡。缺值处折线断开。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
 
 科学状态保持 `unverified`。光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 `simulated`。节点地方时是升交点地方时 LTAN，词是 `ltan`。示例常数保持 `assumed`。浏览器不把地影焦耳加进功率裕度。
 
@@ -28,7 +28,7 @@ npm run dev
 npm run build:demo
 ```
 
-`npm run build:demo` 先执行 `vite build`，再执行 `npm run check-demo-bundle`。`vite.config.js` 把 `base` 设为 `./`，因此 `dist/index.html`、打包后的 JS/CSS，以及运行时读取的夹具、glTF、地球贴图和字体都走相对路径。`check-demo-bundle` 核验 `dist/` 下全部 `.html`、`.js`、`.css` 不含 `"/fixtures/"`、`'/fixtures/'`、`"/assets/"`、`'/assets/'` 这类绝对根路径引用，并确认 `dist/fixtures/` 含有主对照文本与 JSON、方案 A/B 方案与 export、`imaging-access.json`、`batch-compare.json`、`sweep-altitude.json`、`sweep-ltan.json` 以及全部 30 项授权单因素夹具，且每个文件非空。演示包保持零 `.map`，各 JS/CSS chunk 小于 800 kB。把 `workbench/dist/` 整目录交给任意静态 HTTP 服务即可打开，根路径 `/` 和子路径 `/demo/` 都可以。子路径的地址要带末尾 `/`。展示机不需要 Go，也不需要 Vite 开发服务器。`npm run preview` 仍可用于本机预览已经写出的 `dist/`。`dist/` 不提交进仓库。
+`npm run build:demo` 先执行 `vite build`（Vite 8.4.0，`sourcemap: false`），再执行 `npm run check-demo-bundle`。`vite.config.js` 把 `base` 设为 `./`，因此 `dist/index.html`、打包后的 JS/CSS，以及运行时读取的夹具、glTF、地球贴图和字体都走相对路径。`check-demo-bundle` 核验：`dist/` 无 sourcemap；全部 `.html`、`.js`、`.css` 不含 `"/fixtures/"` 等绝对根路径；`three` 独立为 `three-vendor-*`，且 `index.html` 与主入口不在首屏静态加载 vendor；`public/` 与 `dist/` 逐字节一致；`dist/fixtures/` 含主对照、方案 A/B、`batch-compare.json`、扫频 JSON 与全部 30 项单因素夹具且非空；各 JS/CSS chunk 小于 800 kB。把 `workbench/dist/` 整目录交给任意静态 HTTP 服务即可打开，根路径 `/` 和子路径 `/demo/` 都可以。子路径的地址要带末尾 `/`。展示机不需要 Go，也不需要 Vite 开发服务器。`npm run preview` 仍可用于本机预览已经写出的 `dist/`。`dist/` 不提交进仓库。
 
 演示包只呈现已经发表的夹具。光照、地影、功率裕度、温度包络和 glTF 仍是 simulated，科学状态仍是 unverified。打开演示不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。顶栏「未验证」和「仿真」保持原样。
 
@@ -178,4 +178,4 @@ go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours
 
 可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」、「覆盖与重访」、「导热网络」、「星间视线」、「验证清单」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。夹具还没载入时按钮仍可聚焦，状态行写明不会写出替代内容。五组的顺序不改。
 
-交互状态见 [docs/WORKBENCH.md](../docs/WORKBENCH.md) 的「交互」一节。根卡和下一层入口是带「打开」的按钮。面包屑的当前项是位置。悬停、按下、选中和不可用各有差别。`#validation` 与发射约束、覆盖与重访、导热网络、星间视线使用同一套阅读：数字一行，缺失、未验证和仿真保持警告色。加载写「正在读取」，尚未读取写「待读取」，二者用强调色。失败写「读取失败」，用警告色。Shift+/ 打开已经接上的快捷键。方案几何的视口标题是方案前缀，左侧节点来自已发表 glTF。`prefers-reduced-motion: reduce` 时过渡是 0 s。
+交互状态见 [docs/WORKBENCH.md](../docs/WORKBENCH.md) 的「交互」一节。根卡和下一层入口是带「打开」的按钮。面包屑的当前项是位置。悬停、按下、选中和不可用各有差别。`#validation` 与发射约束、覆盖与重访、导热网络、星间视线使用同一套阅读：数字一行，缺失、未验证和仿真保持警告色。加载写「正在读取」，尚未读取写「待读取」，二者用强调色。失败写「读取失败」，用警告色。`?` 或 Shift+/ 打开已经接上的快捷键帮助；输入框聚焦时不触发。方案几何的视口标题是方案前缀，左侧节点来自已发表 glTF。`prefers-reduced-motion: reduce` 时过渡是 0 s。

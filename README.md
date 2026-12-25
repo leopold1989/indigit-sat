@@ -10,6 +10,23 @@
 
 单人维护或外部审阅先走这一节。下面的命令、路径和标记与当前 `main` 一致。更长的因素清单仍在「第一切片命令」。
 
+### 单人离线 CLI 闭环速查
+
+下列顺序只依赖仓库与 `go run ./cmd/sat`，不需要网络服务。每一步的输出仍标 simulated，科学状态 unverified，SAT-REQ-007: not_satisfied，Stage F: not_met。
+
+1. **仓库自检**：`go run ./cmd/sat doctor`。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。见下文 `sat doctor` 说明。
+2. **克隆方案**：`go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。
+3. **校验输入**：`go run ./cmd/sat validate --scheme /tmp/my-scheme.json`。
+4. **单次运行**：`go run ./cmd/sat run --scheme /tmp/my-scheme.json`。
+5. **可存档对照**：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。
+6. **写出资料包**：`go run ./cmd/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。
+7. **核验资料包**：`go run ./cmd/sat verify-pack --dir /tmp/sso-trade-pack`。
+8. **对比两份资料包**（需先写出第二份目录，例如改清单或扫频后再跑 `trade-pack`）：`go run ./cmd/sat diff-pack --base /tmp/sso-trade-pack --head /tmp/sso-trade-pack-next`。
+
+### `sat doctor` 自检
+
+`go run ./cmd/sat doctor` 对 `--root` 指向的仓库根做只读自检。默认根目录是当前目录，默认格式是中文 Markdown；JSON 用 `--format json`；`--out` 写出文件时 stdout 仍打印同一份报告。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 `batch-compare.json`、`sweep-altitude.json`、`sweep-ltan.json` 与当前 Go 计算结果的逐字节一致性。不改仓库文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
 1. 仓库自检：`go run ./cmd/sat doctor`。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对 Go 运行时、四份预设方案、方案 A 与方案 B 的冻结身份、三十项授权因素、工作台关键夹具，以及 `batch-compare.json`、`sweep-altitude.json`、`sweep-ltan.json` 与当前 Go 计算结果的逐字节一致性。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 2. 方案对照：`go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。方案 A 冻结身份是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。授权因素仍是三十项。
 3. 可存档报告：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json` 默认写出中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
@@ -21,7 +38,7 @@
 9. 方案校验：`go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json`。默认格式是中文文本。JSON 用 `--format json`。它只读核对方案 JSON 的结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真，不改源文件。校验通过返回 0；字段或结构不合法时仍打印完整诊断并返回 1。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
 10. 方案脚手架：`go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。`--from` 可取 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`。写出后可继续 `sat validate`、`sat run`、`sat compare-report` 与 `sat trade-pack`。生成文件仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 11. 6U 立方星 SSO 预设对照：`configs/schemes/scheme-6u-dd.json`（520000 m，LTAN 6 h）与 `configs/schemes/scheme-6u-am.json`（同一高度，LTAN 10.5 h）。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。来源全部是 assumed。这不是飞行遥测。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。
-12. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`、`npm run check-unit`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#compare` 读取 Go 预计算的四套预设方案权衡汇总，可复制 Markdown 或下载 CSV。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
+12. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`、`npm run check-unit`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。Three.js 在方案几何与 `#access` 播放时按需加载；首屏与 `#compare` 不下载 `three-vendor`。`#compare` 有四维度只读聚焦（全部、轨道与地影、能源与功率、热控包络），可复制/下载对照简报与完整工程简报 `indigit-sat-full-brief.md`。顶栏「冻结基线与已加载夹具」可折叠查看冻结身份与夹具加载状态。`?` 或 Shift+/ 打开快捷键帮助。窄屏在 480 px 及以下收拢顶栏与简报操作栏（典型约 390 px 手机宽度同样适用）。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
 13. 低配构建路径见 [人工构建](docs/BUILD.md) 的「低配机器上的精简路径」。能力与边界见 [能力与边界说明（草案）](docs/CAPABILITIES.md)。
 
 ## 当前交付
@@ -54,6 +71,34 @@
 
 下面命令打印的光照、地影、功率裕度和温度是 simulated，科学状态是 unverified。默认温度是两个稳态节点：帆板节点与本体节点，二者不交换热量。可选本体到散热面导热大于 0 时，散热面成为第三个稳态节点。0 或 JSON 缺省时仍是两个节点。节点地方时标为升交点地方时 LTAN（词 `ltan`）。LTDN 不是方案输入。
 
+### 子命令索引（与 `cmd/sat` 注册一致）
+
+| 子命令 | 作用 |
+|---|---|
+| `compare` | 两份冻结方案的对照文本 |
+| `compare-report` | 可存档 Markdown 或 JSON 对照报告 |
+| `sweep` | 单参数一维扫频（Markdown / JSON / CSV） |
+| `batch-compare` | 多方案中立权衡表（至少两份，最多 20 份） |
+| `doctor` | 仓库只读自检（Go、预设方案、因素、夹具字节） |
+| `trade-pack` | 按清单写出离线权衡资料包 |
+| `diff-pack` | 两份资料包的清单与字节差异 |
+| `verify-pack` | 单份资料包完整性、哈希与诚实边界 |
+| `validate` | 单份方案 JSON 结构与冻结身份预览 |
+| `init-scheme` | 从四套预设克隆干净方案 JSON |
+| `compare-factor` | 三十项授权因素之一的单因素对照 |
+| `run` | 单份方案的完整运行文本 |
+| `cases` | 列出三份命名工况 |
+| `apply-case` | 套用命名工况并写出对照 |
+| `access` | 成像访问采样序列 JSON |
+| `export-gltf` | 参数方案导出 glTF |
+| `reference-eclipse` | 可选圆柱/圆锥地影参考并排 |
+| `launch-constraint` | 发射约束与入轨一致性 |
+| `coverage` | 多星成像覆盖与重访（至少两份访问） |
+| `isl` | 两至三轨星间几何视线 |
+| `validation-record` | 验证台账（参考测量仍为 missing） |
+
+用法与参数以 `go run ./cmd/sat help` 为准。新增子命令须同时更新 `usage()`、本表与本节示例。
+
 ```bash
 go test ./...
 go run ./cmd/sat doctor
@@ -76,6 +121,7 @@ go run ./cmd/sat verify-pack --dir /tmp/sso-trade-pack --format json
 go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json
 go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json --format json
 go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案
+go run ./cmd/sat run --scheme configs/schemes/scheme-a.json
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
@@ -104,6 +150,8 @@ go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other con
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-ir-emissivity.json --factor array_ir_emissivity
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-solar-absorptance.json --factor body_solar_absorptance
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-body-ir-emissivity.json --factor body_ir_emissivity
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-albedo.json --factor albedo
+go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-earth-ir.json --factor earth_ir
 go run ./cmd/sat cases
 go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json
 go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json

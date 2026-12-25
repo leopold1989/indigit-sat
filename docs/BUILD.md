@@ -74,7 +74,11 @@ node --version
 npm --version
 ```
 
-Go 的锁定是仓库根 `go.mod` 的 `go 1.27.4`。与这一行相同的 `toolchain` 行不写入 `go.mod`。本次 `go version` 的输出是：
+Go 的锁定是仓库根 `go.mod` 的 `go 1.27.4`。与这一行相同的 `toolchain` 行不写入 `go.mod`。
+
+工作台依赖版本锁在 `workbench/package.json`：`TypeScript 7.0.2`、`ESLint 10.15.0`、`Vite 8.4.0`、`three 0.187.0`（Three.js）。Node.js 以根 README 为准，当前核对使用 **26.13.1** LTS；`npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。
+
+本次 `go version` 的输出是：
 
 ```text
 go version go1.27.4 linux/amd64
@@ -284,7 +288,9 @@ npm run build:demo
 
 `npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`，生产构建不写出 sourcemap。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
 
-2026-12-25 在工作副本 `/agent/repos/indigit-sat` 执行。当时起点是 main `75fa89bddae67bb922347e66959b087890c4e150`，工作区含本议题尚未合并的改动。`node --version` 是 `v26.13.1`。`npm run build:demo` 退出码 0。校验打印 `demo bundle ok: 59 public files, 1 js, 1 css`。`dist/index.html` 引用 `./assets/` 下的 JS 与 CSS。`git check-ignore -v workbench/dist` 的输出是 `.gitignore:2:dist/	workbench/dist`。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于这次构建。
+`npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。通过时打印 `demo bundle ok: … public files, … js, … css`。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
+
+人工构建与议题核对时，在 `workbench/` 执行 `npm run build:demo`，`node --version` 应为 `v26.13.1`。退出码 0 只表示工程打包护栏通过，不表示科学验收。
 
 把整个 `workbench/dist/` 目录交给任意静态 HTTP 服务。本机仍可用：
 
@@ -328,7 +334,7 @@ npm run preview
 3. `go test ./...` 如果机器撑不住：不要跑。这一检查未通过。需要命令行二进制时，仍执行第 3 节的 `mkdir` 和 `go build -o build/sat ./cmd/sat`。构建退出码 0 只说明编出了文件，不说明测试通过。Windows 上这个文件没有 `.exe` 后缀。看用法时记住第 3 节的 PowerShell 捕获是空的；UTF-8 重定向读到的正文以「用法:」开头。
 4. 要打开工作台时，第 4 节的命令都要真跑：`npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`、`npm run check-unit`。任何一条不是退出码 0 就停。不要运行 `npm audit fix`。
 5. 第 5 节的 `npm run dev` 起来之后，在浏览器打开 http://127.0.0.1:5173/ 。用完结束该进程。不要同时开着预览服务器。2026-12-01 那次 Linux 核对曾经两个端口一起听着；低配机器上不要照那样同时开。
-6. 第 6 节的 `npm run build` 和 `npm run preview` 可以不做。没做的时候，生产构建和预览未通过。页面从第 5 节打开。要把演示包拿到另一台只提供静态文件的机器时，在构建机执行第 6.1 节的 `npm run build:demo`，再复制整个 `dist/`。
+6. 第 6 节的 `npm run build` 和 `npm run preview` 可以不做。没做的时候，生产构建和预览未通过。页面从第 5 节打开。要把演示包拿到另一台只提供静态文件的机器时，在构建机执行第 6.1 节的 `npm run build:demo`（含 `check-demo-bundle`），再复制整个 `dist/`。
 7. 不要运行 `npm run write-fixture`。已提交的 `workbench/public/fixtures/` 直接给检查和开发服务器用。
 
 若仍要跑真正的测试，只是并行进程太多，可以试：
