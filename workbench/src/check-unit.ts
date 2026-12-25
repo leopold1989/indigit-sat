@@ -4,6 +4,13 @@ import { fileURLToPath } from "node:url";
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { COMPARE_BRIEF_FILENAME, COMPARE_BRIEF_KEY_NAMES, formatCompareBrief } from "./compare-export.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown } from "./ui/full-brief.ts";
+import {
+  AUTHORIZED_FACTOR_COUNT,
+  PROVENANCE_SUMMARY_TITLE,
+  buildProvenanceSummary,
+  fixtureStatusText,
+  identityPrefix,
+} from "./ui/provenance-summary.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { parseSweep } from "./parse-sweep.ts";
 import {
@@ -266,6 +273,73 @@ expect(!failedBrief.includes("scheme-6u-am") && !failedBrief.includes("450000.00
 expect(failedBrief.includes("`simulated`") && failedBrief.includes("`unverified`"), "读取失败完整简报丢掉了 simulated 或 unverified");
 expect(failedBrief.includes("# 方案对比简报") && failedBrief.includes("13.728951"), "夹具读取失败时完整简报丢掉了已加载的主对照");
 
+expect(PROVENANCE_SUMMARY_TITLE === "冻结基线与已加载夹具", "来源摘要标题不对");
+expect(AUTHORIZED_FACTOR_COUNT === 30, "来源摘要没有登记三十项授权因素");
+expect(identityPrefix(SCHEME_A_ID) === "sha256:ddc56dd7…" && identityPrefix(SCHEME_B_ID) === "sha256:fef0b5fb…", "冻结身份前缀没有按 sha256 截取");
+expect(identityPrefix("") === "未冻结", "空冻结身份没有记为未冻结");
+
+const loadedSummary = buildProvenanceSummary({
+  schemeAId: compare.schemeA.id,
+  schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+  schemeBId: compare.schemeB.id,
+  schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+  compare: { status: "loaded" },
+  batchCompare: { status: "loaded" },
+  sweepAltitude: { status: "loaded" },
+  sweepLtan: { status: "loaded" },
+});
+expect(loadedSummary.title === PROVENANCE_SUMMARY_TITLE, "全加载摘要标题不对");
+expect(loadedSummary.schemeA.frozenIdentity === SCHEME_A_ID && loadedSummary.schemeB.frozenIdentity === SCHEME_B_ID, "全加载摘要丢掉了方案 A 或方案 B 的完整冻结身份");
+expect(loadedSummary.schemeA.prefix === "sha256:ddc56dd7…" && loadedSummary.schemeB.prefix === "sha256:fef0b5fb…", "全加载摘要没有展示冻结身份前缀");
+expect(loadedSummary.authorizedFactorCount === 30, "全加载摘要没有写出三十项授权因素");
+expect(loadedSummary.fixtures.length === 4 && loadedSummary.fixtures.every((item) => item.status === "loaded" && item.statusLabel === "已加载"), "全加载摘要没有把四份夹具标成已加载");
+expect(loadedSummary.fixtures.map((item) => item.filename).join(",") === "compare.txt,batch-compare.json,sweep-altitude.json,sweep-ltan.json", "全加载摘要没有按主对照与三份延后夹具列出文件名");
+expect(loadedSummary.honesty.outputMarking === "simulated" && loadedSummary.honesty.scientificStatus === "unverified", "全加载摘要丢掉了 simulated 或 unverified");
+expect(loadedSummary.honesty.satReq007 === "SAT-REQ-007: not_satisfied" && loadedSummary.honesty.stageF === "Stage F: not_met", "全加载摘要没有写下阶段边界");
+
+const pendingSummary = buildProvenanceSummary({
+  schemeAId: compare.schemeA.id,
+  schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+  schemeBId: compare.schemeB.id,
+  schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+  compare: { status: "loaded" },
+  batchCompare: { status: "pending" },
+  sweepAltitude: { status: "pending" },
+  sweepLtan: { status: "pending" },
+});
+expect(pendingSummary.fixtures[0]?.status === "loaded" && pendingSummary.fixtures[0]?.statusLabel === "已加载", "待读取摘要丢掉了已加载的主对照");
+expect(pendingSummary.fixtures.slice(1).every((item) => item.status === "pending" && item.statusLabel === "待读取" && fixtureStatusText(item) === "待读取"), "待读取摘要没有把延后夹具标成待读取");
+expect(pendingSummary.schemeA.frozenIdentity === SCHEME_A_ID && pendingSummary.honesty.satReq007 === "SAT-REQ-007: not_satisfied", "待读取摘要丢掉了冻结身份或阶段边界");
+expect(pendingSummary.honesty.outputMarking === "simulated" && pendingSummary.honesty.stageF === "Stage F: not_met", "待读取摘要丢掉了 simulated 或 Stage F");
+
+const failedSummary = buildProvenanceSummary({
+  schemeAId: compare.schemeA.id,
+  schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+  schemeBId: compare.schemeB.id,
+  schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+  compare: { status: "loaded" },
+  batchCompare: { status: "failed", reason: "无法读取 fixtures/batch-compare.json（404）" },
+  sweepAltitude: { status: "failed", reason: "无法读取 fixtures/sweep-altitude.json" },
+  sweepLtan: { status: "pending" },
+});
+const failedBatch = failedSummary.fixtures[1];
+const failedAltitude = failedSummary.fixtures[2];
+expect(failedBatch?.status === "failed" && failedBatch !== undefined && fixtureStatusText(failedBatch) === "读取失败：无法读取 fixtures/batch-compare.json（404）", "读取失败摘要没有写出多方案权衡原因");
+expect(failedAltitude?.status === "failed" && failedAltitude !== undefined && fixtureStatusText(failedAltitude) === "读取失败：无法读取 fixtures/sweep-altitude.json", "读取失败摘要没有写出高度扫频原因");
+expect(failedSummary.fixtures[3]?.status === "pending" && failedSummary.fixtures[3]?.statusLabel === "待读取", "一份扫频仍待读取时摘要没有保持待读取");
+expect(failedSummary.schemeB.frozenIdentity === SCHEME_B_ID && failedSummary.honesty.scientificStatus === "unverified", "读取失败摘要丢掉了方案 B 冻结身份或 unverified");
+expect(failedSummary.authorizedFactorCount === 30 && failedSummary.honesty.stageF === "Stage F: not_met", "读取失败摘要丢掉了三十项授权因素或 Stage F");
+expect(buildProvenanceSummary({
+  schemeAId: compare.schemeA.id,
+  schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+  schemeBId: compare.schemeB.id,
+  schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+  compare: { status: "loaded" },
+  batchCompare: { status: "loaded" },
+  sweepAltitude: { status: "loaded" },
+  sweepLtan: { status: "loaded" },
+}).fixtures.every((item) => item.status === "loaded"), "同一份全加载摘要两次组装结果不一致");
+
 expect(parsePublishedFinite("13.728951") === 13.728951 && parsePublishedFinite("-17.420750") === -17.42075, "已发表有限数字没有按原文解析");
 expect(parsePublishedFinite("missing") === null && parsePublishedFinite("") === null && parsePublishedFinite("NaN") === null && parsePublishedFinite("Infinity") === null, "missing 或非有限值没有保持为空");
 
@@ -377,4 +451,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief and sweep trend charts");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts and provenance summary");

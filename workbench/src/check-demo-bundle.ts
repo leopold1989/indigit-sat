@@ -60,6 +60,22 @@ function leadingSlashAsset(html: string): string | undefined {
   return undefined;
 }
 
+const ABSOLUTE_ROOT_REFS = ['"/fixtures/"', "'/fixtures/'", '"/assets/"', "'/assets/'"] as const;
+
+function expectNonEmpty(rel: string, missing: string): void {
+  const full = join(dist, rel);
+  expect(existsSync(full), missing);
+  if (existsSync(full)) {
+    expect(statSync(full).size > 0, `dist/${rel} 是空文件`);
+  }
+}
+
+function scanAbsoluteRootRefs(rel: string, text: string): void {
+  for (const needle of ABSOLUTE_ROOT_REFS) {
+    expect(!text.includes(needle), `dist/${rel} 仍有绝对根路径引用 ${needle}`);
+  }
+}
+
 expect(existsSync(dist) && statSync(dist).isDirectory(), "缺少 dist/。先运行 vite build");
 expect(existsSync(join(dist, "index.html")), "dist/index.html 不在");
 
@@ -77,7 +93,19 @@ expect(jsAssets.length >= 2, "dist/assets 没有把 three 与业务代码拆开"
 const CHUNK_LIMIT_BYTES = 800 * 1000;
 for (const name of [...jsAssets, ...cssAssets]) {
   const size = statSync(join(assetsDir, name)).size;
-  expect(size <= CHUNK_LIMIT_BYTES, `dist/assets/${name} 是 ${String(size)} 字节，超过 800 kB`);
+  expect(size < CHUNK_LIMIT_BYTES, `dist/assets/${name} 是 ${String(size)} 字节，达到或超过 800 kB`);
+}
+
+if (existsSync(dist) && statSync(dist).isDirectory()) {
+  for (const rel of listFiles(dist)) {
+    if (rel.endsWith(".html") || rel.endsWith(".js") || rel.endsWith(".css")) {
+      scanAbsoluteRootRefs(rel, readFileSync(join(dist, rel), "utf8"));
+    }
+    if (rel.endsWith(".js") || rel.endsWith(".css")) {
+      const size = statSync(join(dist, rel)).size;
+      expect(size < CHUNK_LIMIT_BYTES, `dist/${rel} 是 ${String(size)} 字节，达到或超过 800 kB`);
+    }
+  }
 }
 
 if (existsSync(join(dist, "index.html"))) {
@@ -125,6 +153,23 @@ for (const rel of publicFiles) {
 
 for (const rel of FIRST_SCREEN_FIXTURES) {
   expect(existsSync(join(dist, rel)), `dist/ 缺少首屏或视口所需的 ${rel}`);
+}
+
+const keyFixtures = [
+  "fixtures/compare.txt",
+  "fixtures/compare.json",
+  "fixtures/scheme-a.json",
+  "fixtures/scheme-b.json",
+  "fixtures/export-a.txt",
+  "fixtures/export-b.txt",
+  "fixtures/imaging-access.json",
+  "fixtures/batch-compare.json",
+  "fixtures/sweep-altitude.json",
+  "fixtures/sweep-ltan.json",
+  ...Object.values(FACTOR_EXPORT_FILES).map((file) => `fixtures/${file}`),
+];
+for (const rel of keyFixtures) {
+  expectNonEmpty(rel, `dist/ 缺少关键预计算夹具 ${rel}`);
 }
 
 for (const file of Object.values(FACTOR_EXPORT_FILES)) {
@@ -195,6 +240,7 @@ for (const name of cssAssets) {
   expect(css.includes("../fonts/noto-sans-sc-400.woff2") && css.includes("../fonts/ibm-plex-mono-400.woff2"), `dist/assets/${name} 没有相对路径字体`);
   expect(css.includes("case-factor-table") && css.includes("white-space:nowrap") && css.includes("table-layout:auto"), `dist/assets/${name} 没有保住工况因素表的长标识符`);
   expect(css.includes("@media print"), `dist/assets/${name} 没有 @media print 打印样式`);
+  expect(css.includes("provenance-summary"), `dist/assets/${name} 没有冻结来源摘要样式`);
 }
 
 const jsBodies = jsAssets.map((name) => ({ name, text: readFileSync(join(assetsDir, name), "utf8") }));
@@ -216,6 +262,7 @@ expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.include
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
 expect(appJs.includes("复制完整简报（Markdown）") && appJs.includes("下载完整简报（.md）") && appJs.includes("indigit-sat-full-brief.md"), "业务 JS 没有完整离线工程简报复制或下载");
 expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: not_met"), "业务 JS 没有简报诚实边界");
+expect(appJs.includes("冻结基线与已加载夹具"), "业务 JS 没有冻结基线与已加载夹具摘要");
 expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");

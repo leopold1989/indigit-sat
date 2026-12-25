@@ -1,6 +1,12 @@
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { formatSweepCsv, sweepCsvFilename } from "./sweep-export.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
+import {
+  AUTHORIZED_FACTOR_COUNT,
+  buildProvenanceSummary,
+  fixtureStatusText,
+  type ProvenanceSummary,
+} from "./ui/provenance-summary.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
@@ -200,6 +206,7 @@ export function renderWorkbench(
     h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
     h("p", { text: "多方案权衡汇总在 #compare 里，读取 Go 预计算的 batch-compare.json。页面只显示四套冻结预设方案已经发表的高度、升交点地方时 LTAN、日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
     h("p", { text: "参数扫频预览在 #compare 里，读取 Go 预计算的 sweep-altitude.json 与 sweep-ltan.json。页面只显示方案 A 沿轨道高度或升交点地方时 LTAN 已经发表的日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。趋势图只映射这些已发表点位。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
+    h("p", { text: "顶栏「冻结基线与已加载夹具」只读列出方案 A / 方案 B 的冻结身份、三十项授权因素，以及主对照、batch-compare.json、sweep-altitude.json、sweep-ltan.json 的已加载、待读取或读取失败。浏览器不重算。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -215,6 +222,11 @@ export function renderWorkbench(
     ]),
   ]);
 
+  const provenanceNote = h("details", {
+    className: "status-note provenance-summary",
+    attrs: { id: "provenance-summary" },
+  });
+
   const header = h("header", { className: "top" }, [
     h("div", { className: "brand" }, [
       h("span", { className: "brand-mark", text: "SL", attrs: { "aria-hidden": "true" } }),
@@ -224,7 +236,7 @@ export function renderWorkbench(
       h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
       h("small", { text: "已发表对照" }),
     ]),
-    h("div", { className: "top-actions" }, [...badges, disclosure, exportButton, exportStatus, theme]),
+    h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, theme]),
   ]);
 
   const schemes = h("section", { className: "card card-span-6", attrs: { id: "schemes" } }, [
@@ -460,6 +472,20 @@ export function renderWorkbench(
     sweepAltitude: sweepAltitudeBrief,
     sweepLtan: sweepLtanBrief,
   });
+  const syncProvenanceSummary = (): void => {
+    paintProvenanceSummary(provenanceNote, buildProvenanceSummary({
+      schemeAId: compare.schemeA.id,
+      schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+      schemeBId: compare.schemeB.id,
+      schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+      authorizedFactorCount: AUTHORIZED_FACTOR_COUNT,
+      compare: { status: "loaded" },
+      batchCompare: briefLoad(batchCompareBrief),
+      sweepAltitude: briefLoad(sweepAltitudeBrief),
+      sweepLtan: briefLoad(sweepLtanBrief),
+    }));
+  };
+  syncProvenanceSummary();
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
@@ -813,12 +839,14 @@ export function renderWorkbench(
       const built = batchCompareLoaded(report);
       batchCompareNode.replaceWith(built);
       batchCompareNode = built;
+      syncProvenanceSummary();
     },
     failBatchCompare: (message) => {
       batchCompareBrief = { status: "failed", reason: message };
       const built = batchCompareFailed(message);
       batchCompareNode.replaceWith(built);
       batchCompareNode = built;
+      syncProvenanceSummary();
     },
     armSweep: () => {
       setShellStatus(sweepNode, "sweep-preview-status", "正在读取参数扫频预览…");
@@ -829,6 +857,7 @@ export function renderWorkbench(
       const built = sweepLoaded(altitude, ltan);
       sweepNode.replaceWith(built);
       sweepNode = built;
+      syncProvenanceSummary();
     },
     failSweep: (message) => {
       sweepAltitudeBrief = { status: "failed", reason: message };
@@ -836,9 +865,53 @@ export function renderWorkbench(
       const built = sweepFailed(message);
       sweepNode.replaceWith(built);
       sweepNode = built;
+      syncProvenanceSummary();
     },
     accessPlayback,
   };
+}
+
+function briefLoad<T>(state: FullBriefFixtureState<T>): { status: "loaded" | "pending" | "failed"; reason?: string } {
+  if (state.status === "failed") return { status: "failed", reason: state.reason };
+  if (state.status === "loaded") return { status: "loaded" };
+  return { status: "pending" };
+}
+
+function identityFold(label: string, prefix: string, frozenIdentity: string): HTMLElement {
+  return h("details", { className: "provenance-identity" }, [
+    h("summary", { text: `${label} 冻结身份前缀 ${prefix}` }),
+    h("p", { className: "hash", text: frozenIdentity || "未冻结" }),
+  ]);
+}
+
+function paintProvenanceSummary(host: HTMLElement, summary: ProvenanceSummary): void {
+  const open = host instanceof HTMLDetailsElement ? host.open : false;
+  const identityOpen = new Set(
+    [...host.querySelectorAll("details.provenance-identity")].flatMap((node, index) =>
+      node instanceof HTMLDetailsElement && node.open ? [index] : [],
+    ),
+  );
+  const fixtureItems = summary.fixtures.map((fixture) =>
+    h("li", {
+      text: `${fixture.label} ${fixture.filename}：${fixtureStatusText(fixture)}`,
+      attrs: { "data-fixture": fixture.key, "data-state": fixture.status },
+    }),
+  );
+  host.replaceChildren(
+    h("summary", { text: summary.title }),
+    identityFold(summary.schemeA.schemeLabel, summary.schemeA.prefix, summary.schemeA.frozenIdentity),
+    identityFold(summary.schemeB.schemeLabel, summary.schemeB.prefix, summary.schemeB.frozenIdentity),
+    h("p", { text: `授权单因素 ${String(summary.authorizedFactorCount)} 项` }),
+    h("ul", { className: "provenance-fixtures" }, fixtureItems),
+    h("p", {
+      className: "provenance-honesty",
+      text: `${summary.honesty.outputMarking} · ${summary.honesty.scientificStatus} · ${summary.honesty.satReq007} · ${summary.honesty.stageF}`,
+    }),
+  );
+  if (host instanceof HTMLDetailsElement) host.open = open;
+  for (const [index, node] of [...host.querySelectorAll("details.provenance-identity")].entries()) {
+    if (node instanceof HTMLDetailsElement) node.open = identityOpen.has(index);
+  }
 }
 
 function treeCard(view: TreeView, title: string, note: string): HTMLButtonElement {
