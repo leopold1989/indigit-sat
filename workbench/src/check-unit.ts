@@ -265,6 +265,18 @@ import {
   formatCoverageExportMarkdown,
 } from "./ui/coverage-export.ts";
 import {
+  ISL_EXPORT_CSV_FILENAME,
+  ISL_EXPORT_CSV_HEADER,
+  ISL_EXPORT_HONESTY,
+  ISL_EXPORT_MARKDOWN_FILENAME,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_SCOPE_NOTE,
+  formatISLExportCsv,
+  formatISLExportMarkdown,
+  islExportCsvFilename,
+  islExportMarkdownFilename,
+} from "./ui/isl-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -1718,6 +1730,79 @@ expect(escapedCoverageCsv.includes("\"几何可达,\"\"光照差\"\"\n第二行\
 expect(escapedCoverageCsv.includes("honesty,只读摘要,"), "覆盖与重访 CSV 转义后没有保留诚实说明行");
 expect(splitCsvLine(escapedCoverageCsv.split("\n")[0] ?? "").length === COVERAGE_EXPORT_CSV_HEADER.length, "覆盖与重访 CSV 转义表头列数不对");
 
+const islPublished = readFileSync(join(fixtures, "isl.txt"), "utf8");
+expect(islExportMarkdownFilename() === ISL_EXPORT_MARKDOWN_FILENAME && ISL_EXPORT_MARKDOWN_FILENAME === "indigit-sat-isl.md", "星间视线 Markdown 下载文件名不是 indigit-sat-isl.md");
+expect(islExportCsvFilename() === ISL_EXPORT_CSV_FILENAME && ISL_EXPORT_CSV_FILENAME === "indigit-sat-isl.csv", "星间视线 CSV 下载文件名不是 indigit-sat-isl.csv");
+const islMarkdown = formatISLExportMarkdown(islPublished);
+const islCsv = formatISLExportCsv(islPublished);
+expect(islMarkdown.startsWith("# 星间视线只读摘要\n"), "星间视线 Markdown 标题不对");
+expect(islMarkdown.includes("## scheme-a") && islMarkdown.includes("## scheme-b") && islMarkdown.includes("## scheme-a → scheme-b"), "星间视线 Markdown 没有抄下已发表方案标识或链路两端");
+expect(islMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && islMarkdown.includes("sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"), "星间视线 Markdown 没有抄下已发表冻结身份");
+expect(islMarkdown.includes("sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47") && islMarkdown.includes("sha256:4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73"), "星间视线 Markdown 没有抄下已发表源 SHA-256");
+expect(islMarkdown.includes("| `place_name` | missing |") && islMarkdown.includes("| `epoch` | missing |"), "星间视线 Markdown 没有把未发表地名或历元保持 missing");
+expect(islMarkdown.includes("| `catalog` | not_ingested |") && islMarkdown.includes("| `next_pass` | not_predicted |") && islMarkdown.includes("| `sample` | orbit_noon |") && islMarkdown.includes("| `psi_rad` | 0.000000 | rad | assumed |"), "星间视线 Markdown 没有抄下已发表目录、预报、样本或 ψ 来源");
+expect(islMarkdown.includes("| `altitude_m` | 500000.000000 | m | assumed |") && islMarkdown.includes("| `altitude_m` | 600000.000000 | m | assumed |") && islMarkdown.includes("| `ltan_h` | 6.000000 | h | assumed |") && islMarkdown.includes("| `ltan_h` | 10.500000 | h | assumed |"), "星间视线 Markdown 没有抄下已发表高度或 LTAN");
+expect(islMarkdown.includes("| `semi_major_axis_m` | 6878137.000000 | m | simulated |") && islMarkdown.includes("| `inclination_rad` | 1.699982 | rad | simulated |") && islMarkdown.includes("| `semi_major_axis_m` | 6978137.000000 | m | simulated |") && islMarkdown.includes("| `inclination_rad` | 1.706716 | rad | simulated |"), "星间视线 Markdown 没有抄下已发表半长轴或倾角");
+expect(islMarkdown.includes("| `range_m` | 8903637.954640 | m | simulated |") && islMarkdown.includes("| `earth_occulted` | true |") && islMarkdown.includes("| `geometric_los` | occulted |"), "星间视线 Markdown 没有抄下已发表距离、地球遮挡或几何视线");
+expect(islMarkdown.includes("`simulated`") && islMarkdown.includes("`unverified`") && islMarkdown.includes("SAT-REQ-007: not_satisfied") && islMarkdown.includes("Stage F: not_met"), "星间视线 Markdown 丢掉了诚实边界");
+expect(islMarkdown.includes(ISL_EXPORT_SCOPE_NOTE) && islMarkdown.includes(ISL_EXPORT_HONESTY) && islMarkdown.includes("高度和 LTAN 仍是方案输入") && islMarkdown.includes("视线不进入能量账") && islMarkdown.includes("不是授权因素") && islMarkdown.includes("不是星座运行台") && islMarkdown.includes("不是路由或调度") && islMarkdown.includes("浏览器不求解距离或地球遮挡"), "星间视线 Markdown 丢掉了范围说明");
+expect(!islMarkdown.includes("measured") && !islMarkdown.includes("已验证"), "星间视线 Markdown 写成了测量或已验证");
+expect(!/\d{4}-\d{2}-\d{2}/.test(islMarkdown) && !islMarkdown.includes("/agent") && !islMarkdown.includes("workbench/public"), "星间视线 Markdown 写入了时间戳或绝对路径");
+expect(islCsv.startsWith(`${ISL_EXPORT_CSV_HEADER.join(",")}\n`), "星间视线 CSV 表头不对");
+expect(islCsv.includes("spacecraft,scheme-a,sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92,sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47,") && islCsv.includes("spacecraft,scheme-b,sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f,sha256:4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73,"), "星间视线 CSV 没有抄下方案标识、冻结身份或源 SHA-256");
+expect(islCsv.includes("report,missing,missing,missing,missing,missing,missing,missing,orbit_noon,0.000000,rad,assumed,2,1,") && islCsv.includes(",not_ingested,not_predicted,"), "星间视线 CSV 没有抄下已发表样本、ψ 来源、目录或预报");
+expect(islCsv.includes(",500000.000000,m,assumed,6.000000,h,ltan,assumed,6878137.000000,m,simulated,1.699982,rad,simulated,") && islCsv.includes(",600000.000000,m,assumed,10.500000,h,ltan,assumed,6978137.000000,m,simulated,1.706716,rad,simulated,"), "星间视线 CSV 没有抄下已发表高度、LTAN、半长轴或倾角");
+expect(islCsv.includes("link,missing,missing,missing,scheme-a,scheme-b,") && islCsv.includes(",8903637.954640,m,simulated,true,occulted,simulated,"), "星间视线 CSV 没有抄下已发表链路两端、距离、地球遮挡或几何视线");
+expect(islCsv.includes("honesty,只读摘要,"), "星间视线 CSV 没有诚实说明行");
+expect(islCsv.includes(ISL_EXPORT_SCOPE_NOTE) && islCsv.includes("SAT-REQ-007: not_satisfied") && islCsv.includes("Stage F: not_met"), "星间视线 CSV 没有诚实说明行");
+expect(islCsv.includes(",simulated,unverified,not_satisfied,not_met"), "星间视线 CSV 没有诚实列");
+expect(islCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === ISL_EXPORT_CSV_HEADER.length), "星间视线 CSV 有行列数与表头不一致");
+expect(formatISLExportMarkdown(islPublished) === islMarkdown, "同一份星间视线 Markdown 两次格式化结果不一致");
+expect(formatISLExportCsv(islPublished) === islCsv, "同一份星间视线 CSV 两次格式化结果不一致");
+expect(formatISLExportMarkdown({ text: islPublished }) === islMarkdown, "星间视线 Markdown 没有从已发表原文转写");
+
+const emptyISLMarkdown = formatISLExportMarkdown(null);
+const emptyISLCsv = formatISLExportCsv({});
+expect(emptyISLMarkdown.includes(`## ${ISL_EXPORT_MISSING}`) && emptyISLMarkdown.includes(`- scheme_id: ${ISL_EXPORT_MISSING}`) && emptyISLMarkdown.includes(`| \`range_m\` | ${ISL_EXPORT_MISSING} |`) && emptyISLMarkdown.includes(`| \`place_name\` | ${ISL_EXPORT_MISSING} |`) && emptyISLMarkdown.includes(`| \`epoch\` | ${ISL_EXPORT_MISSING} |`), "空星间视线 Markdown 没有把缺值保持 missing");
+expect(emptyISLMarkdown.includes(ISL_EXPORT_HONESTY) && emptyISLMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyISLMarkdown.includes("Stage F: not_met"), "空星间视线 Markdown 丢掉了诚实边界");
+expect(!emptyISLMarkdown.includes("scheme-a") && !emptyISLMarkdown.includes("8903637.954640") && !emptyISLMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "空星间视线 Markdown 编造了未发表方案标识、距离或冻结身份");
+expect(emptyISLCsv.startsWith(`${ISL_EXPORT_CSV_HEADER.join(",")}\n`) && emptyISLCsv.includes("honesty,只读摘要,"), "空星间视线 CSV 没有保留表头或诚实说明");
+expect(emptyISLCsv.includes(`spacecraft,${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},`) && emptyISLCsv.includes(`link,${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},${ISL_EXPORT_MISSING},`), "空星间视线 CSV 没有把未发表身份保持 missing");
+expect(emptyISLCsv.includes("simulated") && emptyISLCsv.includes("unverified") && emptyISLCsv.includes("not_satisfied") && emptyISLCsv.includes("not_met"), "空星间视线 CSV 丢掉了诚实列");
+expect(emptyISLCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === ISL_EXPORT_CSV_HEADER.length), "空星间视线 CSV 行列数与表头不一致");
+
+const missingISL = {
+  place_name: "缺失",
+  epoch: "缺失",
+  catalog: "not_ingested",
+  next_pass: "not_predicted",
+  sample: "orbit_noon",
+  psi_source: "assumed",
+  craft: [{ scheme_id: "scheme-gap", altitude_m: "缺失", ltan_h: "6.000000" }],
+  links: [{ from_scheme_id: "scheme-gap", to_scheme_id: "scheme-b", range_m: "缺失", earth_occulted: "true", geometric_los: "occulted" }],
+};
+const missingISLMarkdown = formatISLExportMarkdown(missingISL);
+const missingISLCsv = formatISLExportCsv(missingISL);
+expect(missingISLMarkdown.includes("- scheme_id: scheme-gap") && missingISLMarkdown.includes("- 冻结身份: missing") && missingISLMarkdown.includes("- 源 SHA-256: missing") && missingISLMarkdown.includes("| `altitude_m` | missing | missing | missing |") && missingISLMarkdown.includes("| `ltan_h` | 6.000000 | missing | missing |") && missingISLMarkdown.includes("| `place_name` | missing |") && missingISLMarkdown.includes("| `epoch` | missing |") && missingISLMarkdown.includes("| `range_m` | missing |"), "缺值星间视线 Markdown 没有保持 missing 或抄下已发表 LTAN");
+expect(missingISLCsv.includes("spacecraft,scheme-gap,missing,missing,") && missingISLCsv.includes("link,missing,missing,missing,scheme-gap,scheme-b,") && missingISLCsv.includes(",missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,true,occulted,missing,"), "缺值星间视线 CSV 没有保持 missing 或抄下已发表遮挡结论");
+expect(!missingISLMarkdown.includes("500000") && !missingISLCsv.includes("8903637.954640") && !missingISLMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "缺值星间视线导出编造了未发表高度、距离或冻结身份");
+
+const pipeISLMarkdown = formatISLExportMarkdown({
+  craft: [{ scheme_id: "scheme|gap", altitude_m: "500|m" }],
+  links: [{ from_scheme_id: "scheme|gap", to_scheme_id: "scheme-b", geometric_los: "occulted|maybe" }],
+});
+expect(pipeISLMarkdown.includes("scheme\\|gap") && pipeISLMarkdown.includes("500\\|m") && pipeISLMarkdown.includes("occulted\\|maybe"), "星间视线 Markdown 没有转义管道符");
+expect(!pipeISLMarkdown.includes("| `geometric_los` | occulted|maybe |"), "星间视线 Markdown 管道符把表格列拆开了");
+
+const escapedISLCsv = formatISLExportCsv({
+  craft: [{ scheme_id: "scheme,gap", frozen_identity: "sha256:gap,\"id\"\n第二行" }],
+  links: [{ from_scheme_id: "scheme,gap", to_scheme_id: "scheme-b", range_m: "1,2" }],
+});
+expect(escapedISLCsv.includes("\"scheme,gap\"") && escapedISLCsv.includes("\"1,2\""), "星间视线 CSV 没有按 RFC 4180 转义逗号");
+expect(escapedISLCsv.includes("\"sha256:gap,\"\"id\"\"\n第二行\""), "星间视线 CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedISLCsv.includes("honesty,只读摘要,"), "星间视线 CSV 转义后没有保留诚实说明行");
+expect(splitCsvLine(escapedISLCsv.split("\n")[0] ?? "").length === ISL_EXPORT_CSV_HEADER.length, "星间视线 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -2025,4 +2110,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

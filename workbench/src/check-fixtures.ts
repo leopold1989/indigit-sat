@@ -1326,7 +1326,8 @@ for (const phrase of [
 expect(!islText.includes("power_margin") && !islText.includes("period_s") && !islText.includes("tle"), "星间视线写进了功率、轨道周期或星历目录");
 const islReport = parseISLReport(islText);
 expect(islReport.linkCount === "1" && islReport.epoch === "missing" && islReport.craft.length === 2 && islReport.links.length === 1, "星间视线没有按原文读出");
-expect(islReport.craft[0]?.schemeId === "scheme-a" && islReport.craft[0].altitudeM === "500000.000000" && islReport.craft[0].frozenIdentity.includes("ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "方案 A 的轨道没有按原文读出");
+expect(islReport.craft[0]?.schemeId === "scheme-a" && islReport.craft[0].altitudeM === "500000.000000" && islReport.craft[0].frozenIdentity.includes("ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && islReport.craft[0].sourceSha256.includes("f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47"), "方案 A 的轨道没有按原文读出");
+expect(islReport.craft[1]?.schemeId === "scheme-b" && islReport.craft[1].sourceSha256.includes("4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73"), "方案 B 的源 SHA-256 没有按原文读出");
 expect(islReport.links[0]?.geometricLos === "occulted" && islReport.links[0].rangeM === "8903637.954640" && islReport.links[0].earthOcculted === "true", "视线结论没有按原文读出");
 const swappedISL = islText.replace("geometric_los: occulted", "geometric_los: clear");
 expect(parseISLReport(swappedISL).links[0]?.geometricLos === "clear", "解析器改写了已发表的视线词");
@@ -1699,6 +1700,17 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('tree === "coverage"') && mainSource.includes("bindCoverageExport"), "覆盖与重访摘要没有在覆盖视图按需加载");
   expect(!coverageExportBarSource.includes("three") && !coverageExportBarSource.includes("gltf-view") && !coverageExportSource.includes("three"), "覆盖与重访摘要导出把三维库拉进了业务模块");
   expect(!coverageExportSource.includes("period_s") && !coverageExportSource.includes("parseFloat") && !coverageExportSource.includes("Number("), "覆盖与重访摘要从轨道周期推算了重访，或把原文再解析成了浮点数");
+  const islExportSource = readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8");
+  const islExportBarSource = readFileSync(join(workbench, "src/ui/isl-export-bar.ts"), "utf8");
+  expect(islExportBarSource.includes("复制摘要 Markdown") && islExportBarSource.includes("下载 Markdown") && islExportBarSource.includes("下载 CSV") && islExportBarSource.includes("formatISLExportMarkdown") && islExportBarSource.includes("formatISLExportCsv") && islExportBarSource.includes("downloadFixtureFile") && islExportBarSource.includes("bindCopyButton"), "星间视线没有只读摘要复制或 Markdown / CSV 下载");
+  expect(islExportBarSource.includes('"aria-label": "复制星间视线摘要 Markdown"') && islExportBarSource.includes('"aria-label": "下载星间视线 Markdown 摘要"') && islExportBarSource.includes('"aria-label": "下载星间视线 CSV 摘要"') && islExportBarSource.includes('role: "status"') && islExportBarSource.includes('"aria-live": "polite"'), "星间视线导出按钮没有可访问名称或状态反馈");
+  expect(islExportSource.includes("formatISLExportMarkdown") && islExportSource.includes("formatISLExportCsv") && islExportSource.includes("csvField") && islExportSource.includes("parseISLReport") && islExportSource.includes("SAT-REQ-007: not_satisfied") && islExportSource.includes("视线不进入能量账") && islExportSource.includes("不是授权因素") && islExportSource.includes("不是星座运行台") && islExportSource.includes("不是路由或调度") && islExportSource.includes("浏览器不求解距离或地球遮挡") && !islExportSource.includes("document."), "星间视线摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  expect(cssSource.includes(".isl-export") && cssSource.includes(".isl-export-actions") && cssSource.includes("@media print") && cssSource.includes(".isl-export-status"), "星间视线摘要导出没有换行样式或打印隐藏");
+  expect(renderSource.includes('id: "isl-export"') && renderSource.includes("islExportHost") && renderSource.includes('id: "isl"'), "星间视线没有导出操作栏挂载点");
+  expect(mainSource.includes('import("./ui/isl-export-bar.ts")') && !mainSource.includes('from "./ui/isl-export-bar.ts"') && !mainSource.includes('from "./ui/isl-export.ts"'), "星间视线摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('tree === "isl"') && mainSource.includes("bindISLExport"), "星间视线摘要没有在星间视线视图按需加载");
+  expect(!islExportBarSource.includes("three") && !islExportBarSource.includes("gltf-view") && !islExportSource.includes("three"), "星间视线摘要导出把三维库拉进了业务模块");
+  expect(!islExportSource.includes("parseFloat") && !islExportSource.includes("Number(") && !islExportSource.includes("Math."), "星间视线摘要把原文再解析成了浮点数");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
   expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");

@@ -43,6 +43,7 @@ let sweepGridJob: Promise<void> | undefined;
 let compareLeadModule: Promise<CompareLeadModule> | undefined;
 let remountLaunchExport = (): void => undefined;
 let remountCoverageExport = (): void => undefined;
+let remountISLExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -66,17 +67,21 @@ try {
   remountLaunchExport = () => syncLaunchExport("launch");
   const syncCoverageExport = bindCoverageExport(view);
   remountCoverageExport = () => syncCoverageExport("coverage");
+  const syncISLExport = bindISLExport(view);
+  remountISLExport = () => syncISLExport("isl");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
     syncLaunchExport(tree);
     syncCoverageExport(tree);
+    syncISLExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
   syncProvenanceExport(initialTree);
   syncLaunchExport(initialTree);
   syncCoverageExport(initialTree);
+  syncISLExport(initialTree);
   openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -329,6 +334,33 @@ function bindCoverageExport(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
+function bindISLExport(view: WorkbenchView): (tree: TreeView) => void {
+  let islExportModule: Promise<typeof import("./ui/isl-export-bar.ts")> | undefined;
+  const loadISLExportModule = (): Promise<typeof import("./ui/isl-export-bar.ts")> => {
+    islExportModule ??= import("./ui/isl-export-bar.ts").catch((error: unknown) => {
+      islExportModule = undefined;
+      throw error;
+    });
+    return islExportModule;
+  };
+  const ensureISLExport = async (): Promise<void> => {
+    const host = view.islExportHost();
+    const text = view.loaded.islText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadISLExportModule();
+      const current = view.islExportHost();
+      if (current !== host || view.loaded.islText !== text) return;
+      mod.mountISLExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "isl") void ensureISLExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -530,7 +562,10 @@ async function loadCoverageInto(view: WorkbenchView): Promise<void> {
 }
 
 async function loadISLInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.islText !== undefined) return;
+  if (view.loaded.islText !== undefined) {
+    remountISLExport();
+    return;
+  }
   if (islJob !== undefined) return islJob;
   view.armISL();
   islJob = fetchFixtureText("fixtures/isl.txt")
@@ -538,6 +573,7 @@ async function loadISLInto(view: WorkbenchView): Promise<void> {
       view.loaded.islText = text;
       view.fillISL(text);
       view.syncExport();
+      remountISLExport();
     })
     .catch((error: unknown) => {
       islJob = undefined;

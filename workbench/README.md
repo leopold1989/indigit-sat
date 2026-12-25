@@ -150,7 +150,7 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 
 ## 星间视线
 
-`public/fixtures/isl.txt` 是 `sat isl` 对方案 A 与方案 B 的原文。页面锚点是 `#isl`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取，也不是第五张根卡。浏览器不求解视线、距离或遮挡。示例距离是 8903637.954640 m，`geometric_los` 是 occulted。ψ 来源是 assumed。历元和地名是 missing。距离和遮挡标记 simulated，科学状态 unverified。
+`public/fixtures/isl.txt` 是 `sat isl` 对方案 A 与方案 B 的原文。页面锚点是 `#isl`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取，也不是第五张根卡。浏览器不求解视线、距离或遮挡。示例距离是 8903637.954640 m，`geometric_los` 是 occulted。ψ 来源是 assumed。历元和地名是 missing。距离和遮挡标记 simulated，科学状态 unverified。星间视线可复制只读摘要 Markdown，或下载 `indigit-sat-isl.md` / `indigit-sat-isl.csv`，只转写已发表的方案冻结身份、源 SHA-256、高度、LTAN、半长轴、倾角，以及链路距离、地球遮挡与几何视线，未发表地名和历元保持 `missing`，并写明 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。高度和 LTAN 仍是方案输入，视线不进入能量账，也不是授权因素。这不是星座运行台，也不是路由或调度。浏览器不求解距离或地球遮挡。
 
 ## 验证清单
 
@@ -179,4 +179,4 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 
 可以只用键盘到达并切换：侧栏「对照」、五组单因素按钮、三份命名工况、「成像过境」、「地影参考」、「发射约束」、「覆盖与重访」、「导热网络」、「星间视线」、「验证清单」，以及顶栏导出。单因素和工况各自是一组标签。组内用左/右或上/下方向键、Home 和 End 切换，选中状态是 `aria-selected`。侧栏当前项是 `aria-current`。成像过境的拍按钮是 `aria-pressed`。焦点用 `:focus-visible` 可见。导出按钮的可访问名称写明将下载哪一份已加载原文。夹具还没载入时按钮仍可聚焦，状态行写明不会写出替代内容。五组的顺序不改。
 
-交互状态见 [docs/WORKBENCH.md](../docs/WORKBENCH.md) 的「交互」一节。根卡和下一层入口是带「打开」的按钮。面包屑的当前项是位置。悬停、按下、选中和不可用各有差别。`#validation` 与发射约束、覆盖与重访、导热网络、星间视线使用同一套阅读：数字一行，缺失、未验证和仿真保持警告色。加载写「正在读取」，尚未读取写「待读取」，二者用强调色。失败写「读取失败」，用警告色。`?` 或 Shift+/ 打开已经接上的快捷键帮助；输入框聚焦时不触发。方案几何的视口标题是方案前缀，左侧节点来自已发表 glTF。方案几何可复制只读摘要 Markdown，或下载 `indigit-sat-geometry.md` / `indigit-sat-geometry.csv`。来源账本可复制只读摘要 Markdown，或下载 `indigit-sat-provenance.md` / `indigit-sat-provenance.csv`。发射约束可复制只读摘要 Markdown，或下载 `indigit-sat-launch-constraint.md` / `indigit-sat-launch-constraint.csv`。覆盖与重访可复制只读摘要 Markdown，或下载 `indigit-sat-coverage.md` / `indigit-sat-coverage.csv`。`prefers-reduced-motion: reduce` 时过渡是 0 s。
+交互状态见 [docs/WORKBENCH.md](../docs/WORKBENCH.md) 的「交互」一节。根卡和下一层入口是带「打开」的按钮。面包屑的当前项是位置。悬停、按下、选中和不可用各有差别。`#validation` 与发射约束、覆盖与重访、导热网络、星间视线使用同一套阅读：数字一行，缺失、未验证和仿真保持警告色。加载写「正在读取」，尚未读取写「待读取」，二者用强调色。失败写「读取失败」，用警告色。`?` 或 Shift+/ 打开已经接上的快捷键帮助；输入框聚焦时不触发。方案几何的视口标题是方案前缀，左侧节点来自已发表 glTF。方案几何可复制只读摘要 Markdown，或下载 `indigit-sat-geometry.md` / `indigit-sat-geometry.csv`。来源账本可复制只读摘要 Markdown，或下载 `indigit-sat-provenance.md` / `indigit-sat-provenance.csv`。发射约束可复制只读摘要 Markdown，或下载 `indigit-sat-launch-constraint.md` / `indigit-sat-launch-constraint.csv`。覆盖与重访可复制只读摘要 Markdown，或下载 `indigit-sat-coverage.md` / `indigit-sat-coverage.csv`。星间视线可复制只读摘要 Markdown，或下载 `indigit-sat-isl.md` / `indigit-sat-isl.csv`。`prefers-reduced-motion: reduce` 时过渡是 0 s。

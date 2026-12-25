@@ -5,6 +5,7 @@
 export interface ISLCraft {
   schemeId: string;
   frozenIdentity: string;
+  sourceSha256: string;
   altitudeM: string;
   altitudeUnit: string;
   altitudeSource: string;
@@ -122,6 +123,7 @@ function craftFromFields(fields: Record<string, string>): ISLCraft {
   return {
     schemeId: read("scheme_id"),
     frozenIdentity: read("frozen_identity"),
+    sourceSha256: read("source_sha256"),
     altitudeM: read("altitude_m"),
     altitudeUnit: read("altitude_unit"),
     altitudeSource: read("altitude_source"),
