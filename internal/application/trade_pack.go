@@ -1,0 +1,542 @@
+package application
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
+	"github.com/leopold1989/indigit-sat/internal/core"
+)
+
+const (
+	MaxTradePackSweeps     = 10
+	tradePackHeadline      = "indigit-sat trade-pack"
+	tradePackReadmeName    = "README.md"
+	tradePackManifestName  = "manifest.json"
+	tradePackCompareMD     = "compare.md"
+	tradePackCompareJSON   = "compare.json"
+	tradePackBatchMD       = "batch-compare.md"
+	tradePackBatchJSON     = "batch-compare.json"
+	tradePackBatchCSV      = "batch-compare.csv"
+	tradePackSweepFilePref = "sweep-"
+)
+
+var tradePackSweepIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
+
+// TradePackSpec 是声明式权衡资料包清单。
+// 未知字段拒绝。相对方案路径按 --root 或清单所在目录解析。
+type TradePackSpec struct {
+	Title        string            `json:"title"`
+	Compare      *TradePackCompare `json:"compare,omitempty"`
+	BatchCompare []string          `json:"batch_compare,omitempty"`
+	Sweeps       []TradePackSweep  `json:"sweeps,omitempty"`
+}
+
+// TradePackCompare 是资料包里的两方案对照。
+type TradePackCompare struct {
+	A string `json:"a"`
+	B string `json:"b"`
+}
+
+// TradePackSweep 是资料包里的一组一维扫频。
+// from、to、step 用指针，缺字段时拒绝，而不是当成 0。
+type TradePackSweep struct {
+	ID     string   `json:"id"`
+	Scheme string   `json:"scheme"`
+	Param  string   `json:"param"`
+	From   *float64 `json:"from"`
+	To     *float64 `json:"to"`
+	Step   *float64 `json:"step"`
+}
+
+// TradePackScheme 是资料包里一份参与方案的冻结身份。
+type TradePackScheme struct {
+	SchemeID       string `json:"scheme_id"`
+	FrozenIdentity string `json:"frozen_identity"`
+	SourceSHA256   string `json:"source_sha256"`
+}
+
+// TradePackArtifact 是一份已经算完的产物及其字节数和 SHA-256。
+type TradePackArtifact struct {
+	Name   string `json:"name"`
+	Bytes  int    `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+// TradePackManifest 是资料包的机器可读清单。
+// 不含时间戳或机器绝对路径。
+type TradePackManifest struct {
+	Title      string              `json:"title"`
+	SpecSHA256 string              `json:"spec_sha256"`
+	Schemes    []TradePackScheme   `json:"schemes"`
+	Artifacts  []TradePackArtifact `json:"artifacts"`
+	Honesty    ReportHonesty       `json:"honesty"`
+}
+
+// TradePackFile 是一份待写出的资料包文件。Name 只含安全文件名。
+type TradePackFile struct {
+	Name  string
+	Bytes []byte
+}
+
+// TradePack 是已经在内存里算完的资料包。写出前全部产物都已校验。
+type TradePack struct {
+	Title    string
+	Manifest TradePackManifest
+	Files    []TradePackFile
+	Readme   string
+	Honesty  ReportHonesty
+}
+
+type loadedTradePackScheme struct {
+	scheme   core.Scheme
+	hash     string
+	identity string
+}
+
+// ParseTradePackSpec 严格解析清单 JSON。未知字段、多余内容和缺项都拒绝。
+func ParseTradePackSpec(raw []byte) (TradePackSpec, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var spec TradePackSpec
+	if err := dec.Decode(&spec); err != nil {
+		return TradePackSpec{}, &core.InputError{Path: "spec", Reason: "JSON 无法解析: " + err.Error()}
+	}
+	var extra struct{}
+	if err := dec.Decode(&extra); err != io.EOF {
+		return TradePackSpec{}, &core.InputError{Path: "spec", Reason: "JSON 含有多余内容"}
+	}
+	if err := validateTradePackSpec(spec); err != nil {
+		return TradePackSpec{}, err
+	}
+	spec.Title = strings.TrimSpace(spec.Title)
+	return spec, nil
+}
+
+// BuildTradePack 读取清单并在内存中生成全部产物。失败时不写输出目录。
+// root 非空时，方案相对路径相对 root 解析；否则相对清单文件所在目录解析。
+func BuildTradePack(specPath, root string) (TradePack, error) {
+	if strings.TrimSpace(specPath) == "" {
+		return TradePack{}, &core.InputError{Path: "spec", Reason: "不能为空"}
+	}
+	raw, err := os.ReadFile(specPath)
+	if err != nil {
+		return TradePack{}, err
+	}
+	spec, err := ParseTradePackSpec(raw)
+	if err != nil {
+		return TradePack{}, err
+	}
+	base, err := tradePackBaseDir(specPath, root)
+	if err != nil {
+		return TradePack{}, err
+	}
+	return buildTradePackFromSpec(spec, raw, base)
+}
+
+// WriteTradePack 在全部产物已经算完后创建输出目录并写出文件。
+// 任一写出失败时删除本次新建的输出目录，不留下半成品。
+func WriteTradePack(outDir string, pack TradePack) error {
+	if strings.TrimSpace(outDir) == "" {
+		return &core.InputError{Path: "out-dir", Reason: "不能为空"}
+	}
+	if len(pack.Files) == 0 {
+		return fmt.Errorf("资料包没有可写出的产物")
+	}
+	info, err := os.Stat(outDir)
+	created := false
+	switch {
+	case err == nil && !info.IsDir():
+		return fmt.Errorf("输出路径已存在且不是目录: %s", outDir)
+	case err == nil && info.IsDir():
+		entries, readErr := os.ReadDir(outDir)
+		if readErr != nil {
+			return readErr
+		}
+		if len(entries) > 0 {
+			return fmt.Errorf("输出目录已存在且非空: %s", outDir)
+		}
+	case os.IsNotExist(err):
+		if mkErr := os.MkdirAll(outDir, 0o755); mkErr != nil {
+			return mkErr
+		}
+		created = true
+	default:
+		return err
+	}
+
+	written := make([]string, 0, len(pack.Files))
+	cleanup := func() {
+		for _, path := range written {
+			_ = os.Remove(path)
+		}
+		if created {
+			_ = os.Remove(outDir)
+		}
+	}
+	for _, file := range pack.Files {
+		if err := validateTradePackFileName(file.Name); err != nil {
+			cleanup()
+			return err
+		}
+		path := filepath.Join(outDir, file.Name)
+		if err := os.WriteFile(path, file.Bytes, 0o644); err != nil {
+			cleanup()
+			return err
+		}
+		written = append(written, path)
+	}
+	return nil
+}
+
+// RunTradePack 先完整计算资料包，成功后再写出输出目录。
+func RunTradePack(specPath, root, outDir string) (TradePack, error) {
+	pack, err := BuildTradePack(specPath, root)
+	if err != nil {
+		return TradePack{}, err
+	}
+	if err := WriteTradePack(outDir, pack); err != nil {
+		return TradePack{}, err
+	}
+	return pack, nil
+}
+
+func validateTradePackSpec(spec TradePackSpec) error {
+	if strings.TrimSpace(spec.Title) == "" {
+		return &core.InputError{Path: "title", Reason: "必填，去空白后不能为空"}
+	}
+	hasCompare := spec.Compare != nil
+	hasBatch := spec.BatchCompare != nil
+	hasSweeps := spec.Sweeps != nil
+	if !hasCompare && !hasBatch && !hasSweeps {
+		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare 或 sweeps 之一"}
+	}
+	if hasCompare {
+		if strings.TrimSpace(spec.Compare.A) == "" {
+			return &core.InputError{Path: "compare.a", Reason: "不能为空"}
+		}
+		if strings.TrimSpace(spec.Compare.B) == "" {
+			return &core.InputError{Path: "compare.b", Reason: "不能为空"}
+		}
+	}
+	if hasBatch {
+		if len(spec.BatchCompare) < 2 {
+			return &core.InputError{Path: "batch_compare", Reason: "至少需要两份方案"}
+		}
+		if len(spec.BatchCompare) > MaxBatchCompareSchemes {
+			return &core.InputError{Path: "batch_compare", Reason: fmt.Sprintf("方案数 %d 超过上限 %d", len(spec.BatchCompare), MaxBatchCompareSchemes)}
+		}
+		for i, path := range spec.BatchCompare {
+			if strings.TrimSpace(path) == "" {
+				return &core.InputError{Path: fmt.Sprintf("batch_compare[%d]", i), Reason: "不能为空"}
+			}
+		}
+	}
+	if hasSweeps {
+		if len(spec.Sweeps) == 0 {
+			return &core.InputError{Path: "sweeps", Reason: "不能是空数组"}
+		}
+		if len(spec.Sweeps) > MaxTradePackSweeps {
+			return &core.InputError{Path: "sweeps", Reason: fmt.Sprintf("扫频组数 %d 超过上限 %d", len(spec.Sweeps), MaxTradePackSweeps)}
+		}
+		seen := make(map[string]bool, len(spec.Sweeps))
+		for i, sweep := range spec.Sweeps {
+			if err := validateTradePackSweep(i, sweep, seen); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func validateTradePackSweep(index int, sweep TradePackSweep, seen map[string]bool) error {
+	prefix := fmt.Sprintf("sweeps[%d]", index)
+	if sweep.ID == "" {
+		return &core.InputError{Path: prefix + ".id", Reason: "不能为空"}
+	}
+	if !tradePackSweepIDPattern.MatchString(sweep.ID) {
+		return &core.InputError{Path: prefix + ".id", Reason: "必须匹配 ^[a-z0-9][a-z0-9_-]{0,47}$"}
+	}
+	if seen[sweep.ID] {
+		return &core.InputError{Path: prefix + ".id", Reason: "同一清单内不得重复"}
+	}
+	seen[sweep.ID] = true
+	if strings.TrimSpace(sweep.Scheme) == "" {
+		return &core.InputError{Path: prefix + ".scheme", Reason: "不能为空"}
+	}
+	if strings.TrimSpace(sweep.Param) == "" {
+		return &core.InputError{Path: prefix + ".param", Reason: "不能为空"}
+	}
+	if !supportedSweepParam(sweep.Param) {
+		return &core.InputError{Path: prefix + ".param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	}
+	if sweep.From == nil {
+		return &core.InputError{Path: prefix + ".from", Reason: "必填"}
+	}
+	if sweep.To == nil {
+		return &core.InputError{Path: prefix + ".to", Reason: "必填"}
+	}
+	if sweep.Step == nil {
+		return &core.InputError{Path: prefix + ".step", Reason: "必填"}
+	}
+	return validateSweepParams(SweepParams{
+		Param: sweep.Param,
+		From:  *sweep.From,
+		To:    *sweep.To,
+		Step:  *sweep.Step,
+	})
+}
+
+func tradePackBaseDir(specPath, root string) (string, error) {
+	if strings.TrimSpace(root) != "" {
+		return root, nil
+	}
+	abs, err := filepath.Abs(specPath)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Dir(abs), nil
+}
+
+func resolveTradePackPath(base, rel string) string {
+	if filepath.IsAbs(rel) {
+		return filepath.Clean(rel)
+	}
+	return filepath.Clean(filepath.Join(base, rel))
+}
+
+func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string) (TradePack, error) {
+	cache := map[string]loadedTradePackScheme{}
+	schemes := make([]TradePackScheme, 0)
+	seenIdentity := map[string]bool{}
+	subFiles := make([]TradePackFile, 0)
+
+	addScheme := func(loaded loadedTradePackScheme) {
+		if seenIdentity[loaded.identity] {
+			return
+		}
+		seenIdentity[loaded.identity] = true
+		schemes = append(schemes, TradePackScheme{
+			SchemeID:       loaded.scheme.ID,
+			FrozenIdentity: "sha256:" + loaded.identity,
+			SourceSHA256:   "sha256:" + loaded.hash,
+		})
+	}
+
+	if spec.Compare != nil {
+		left, err := loadTradePackScheme(cache, resolveTradePackPath(base, spec.Compare.A))
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare.a: %w", err)
+		}
+		right, err := loadTradePackScheme(cache, resolveTradePackPath(base, spec.Compare.B))
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare.b: %w", err)
+		}
+		leftRun, err := Run(left.scheme, left.hash)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare.a 估算未完成: %w", err)
+		}
+		rightRun, err := Run(right.scheme, right.hash)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare.b 估算未完成: %w", err)
+		}
+		cmp, err := Compare(left.scheme, leftRun, right.scheme, rightRun)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare 估算未完成: %w", err)
+		}
+		report, err := BuildCompareReport(left.scheme, right.scheme, cmp)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("compare 估算未完成: %w", err)
+		}
+		md, err := FormatCompareReport(report, ReportFormatMarkdown)
+		if err != nil {
+			return TradePack{}, err
+		}
+		js, err := FormatCompareReport(report, ReportFormatJSON)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles,
+			TradePackFile{Name: tradePackCompareMD, Bytes: []byte(md)},
+			TradePackFile{Name: tradePackCompareJSON, Bytes: []byte(js)},
+		)
+		addScheme(left)
+		addScheme(right)
+	}
+
+	if spec.BatchCompare != nil {
+		inputs := make([]BatchSchemeInput, 0, len(spec.BatchCompare))
+		loadedBatch := make([]loadedTradePackScheme, 0, len(spec.BatchCompare))
+		for i, rel := range spec.BatchCompare {
+			loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, rel))
+			if err != nil {
+				return TradePack{}, fmt.Errorf("batch_compare[%d]: %w", i, err)
+			}
+			inputs = append(inputs, BatchSchemeInput{
+				Scheme:       loaded.scheme,
+				SourceSHA256: loaded.hash,
+				Label:        loaded.scheme.ID,
+			})
+			loadedBatch = append(loadedBatch, loaded)
+		}
+		report, err := RunBatchCompare(inputs)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("batch_compare 估算未完成: %w", err)
+		}
+		md, err := FormatBatchCompareReport(report, ReportFormatMarkdown)
+		if err != nil {
+			return TradePack{}, err
+		}
+		js, err := FormatBatchCompareReport(report, ReportFormatJSON)
+		if err != nil {
+			return TradePack{}, err
+		}
+		csvText, err := FormatBatchCompareReport(report, ReportFormatCSV)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles,
+			TradePackFile{Name: tradePackBatchMD, Bytes: []byte(md)},
+			TradePackFile{Name: tradePackBatchJSON, Bytes: []byte(js)},
+			TradePackFile{Name: tradePackBatchCSV, Bytes: []byte(csvText)},
+		)
+		for _, loaded := range loadedBatch {
+			addScheme(loaded)
+		}
+	}
+
+	for i, sweep := range spec.Sweeps {
+		loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, sweep.Scheme))
+		if err != nil {
+			return TradePack{}, fmt.Errorf("sweeps[%d].scheme: %w", i, err)
+		}
+		report, err := RunSweep(SweepParams{
+			Scheme:       loaded.scheme,
+			SourceSHA256: loaded.hash,
+			Param:        sweep.Param,
+			From:         *sweep.From,
+			To:           *sweep.To,
+			Step:         *sweep.Step,
+		})
+		if err != nil {
+			return TradePack{}, fmt.Errorf("sweeps[%d] 估算未完成: %w", i, err)
+		}
+		md, err := FormatSweepReport(report, ReportFormatMarkdown)
+		if err != nil {
+			return TradePack{}, err
+		}
+		js, err := FormatSweepReport(report, ReportFormatJSON)
+		if err != nil {
+			return TradePack{}, err
+		}
+		csvText, err := FormatSweepReport(report, ReportFormatCSV)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles,
+			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".md", Bytes: []byte(md)},
+			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".json", Bytes: []byte(js)},
+			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".csv", Bytes: []byte(csvText)},
+		)
+		addScheme(loaded)
+	}
+
+	honesty := defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。")
+	subArtifacts := artifactsFromFiles(subFiles)
+	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
+	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}
+	manifestArtifacts := append(append([]TradePackArtifact{}, subArtifacts...), artifactFromFile(readmeFile))
+	manifest := TradePackManifest{
+		Title:      spec.Title,
+		SpecSHA256: "sha256:" + core.HashBytes(raw),
+		Schemes:    schemes,
+		Artifacts:  manifestArtifacts,
+		Honesty:    honesty,
+	}
+	manifestJSON, err := encodeReportJSON(manifest)
+	if err != nil {
+		return TradePack{}, err
+	}
+	files := append(append([]TradePackFile{}, subFiles...), readmeFile, TradePackFile{
+		Name:  tradePackManifestName,
+		Bytes: []byte(manifestJSON),
+	})
+	return TradePack{
+		Title:    spec.Title,
+		Manifest: manifest,
+		Files:    files,
+		Readme:   readme,
+		Honesty:  honesty,
+	}, nil
+}
+
+func loadTradePackScheme(cache map[string]loadedTradePackScheme, path string) (loadedTradePackScheme, error) {
+	if loaded, ok := cache[path]; ok {
+		return loaded, nil
+	}
+	scheme, hash, err := schemejson.Load(path)
+	if err != nil {
+		return loadedTradePackScheme{}, err
+	}
+	if err := CheckRecordedBusLoad(scheme); err != nil {
+		return loadedTradePackScheme{}, err
+	}
+	identity, _, err := core.Identity(scheme)
+	if err != nil {
+		return loadedTradePackScheme{}, err
+	}
+	loaded := loadedTradePackScheme{scheme: scheme, hash: hash, identity: identity}
+	cache[path] = loaded
+	return loaded, nil
+}
+
+func artifactsFromFiles(files []TradePackFile) []TradePackArtifact {
+	out := make([]TradePackArtifact, 0, len(files))
+	for _, file := range files {
+		out = append(out, artifactFromFile(file))
+	}
+	return out
+}
+
+func artifactFromFile(file TradePackFile) TradePackArtifact {
+	return TradePackArtifact{
+		Name:   file.Name,
+		Bytes:  len(file.Bytes),
+		SHA256: "sha256:" + core.HashBytes(file.Bytes),
+	}
+}
+
+func formatTradePackReadme(title string, schemes []TradePackScheme, artifacts []TradePackArtifact, honesty ReportHonesty) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", title)
+	fmt.Fprintf(&b, "- 命令: `%s`\n", tradePackHeadline)
+	fmt.Fprintf(&b, "- 机器可读清单: `%s`\n\n", tradePackManifestName)
+	writeHonestyMarkdown(&b, honesty)
+	fmt.Fprintf(&b, "\n## 参与方案冻结身份\n\n")
+	fmt.Fprintf(&b, "| 方案编号 | 冻结身份 | 源 SHA-256 |\n")
+	fmt.Fprintf(&b, "|---|---|---|\n")
+	for _, scheme := range schemes {
+		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` |\n", scheme.SchemeID, scheme.FrozenIdentity, scheme.SourceSHA256)
+	}
+	fmt.Fprintf(&b, "\n## 产物清单\n\n")
+	fmt.Fprintf(&b, "| 文件名 | 字节数 | SHA-256 |\n")
+	fmt.Fprintf(&b, "|---|---|---|\n")
+	for _, artifact := range artifacts {
+		fmt.Fprintf(&b, "| `%s` | %d | `%s` |\n", artifact.Name, artifact.Bytes, artifact.SHA256)
+	}
+	fmt.Fprintf(&b, "\n`%s` 记录同一份产物清单，并带上 `%s` 自身的字节数与 SHA-256。清单不含时间戳或机器绝对路径。\n", tradePackManifestName, tradePackReadmeName)
+	return b.String()
+}
+
+func validateTradePackFileName(name string) error {
+	if name == "" || name != filepath.Base(name) || strings.Contains(name, "..") {
+		return fmt.Errorf("产物文件名不合法: %s", name)
+	}
+	return nil
+}
