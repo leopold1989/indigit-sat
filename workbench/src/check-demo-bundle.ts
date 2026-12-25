@@ -91,10 +91,40 @@ expect(jsAssets.some((name) => name.startsWith("three-vendor")), "dist/assets �
 expect(jsAssets.length >= 2, "dist/assets 没有把 three 与业务代码拆开");
 
 const CHUNK_LIMIT_BYTES = 800 * 1000;
+const ENTRY_JS_BUDGET_BYTES = 200 * 1024;
+const MAIN_CSS_BUDGET_BYTES = 45 * 1024;
+const THREE_VENDOR_BUDGET_BYTES = 700 * 1024;
+
+function assetSize(name: string): number {
+  return statSync(join(assetsDir, name)).size;
+}
+
+function expectBudget(kind: string, name: string | undefined, actual: number, budget: number): void {
+  expect(name !== undefined, `dist/assets 没有${kind}`);
+  if (name === undefined) return;
+  expect(actual <= budget, `dist/assets/${name} 是 ${String(actual)} 字节，超过${kind}预算 ${String(budget)} 字节`);
+}
+
+function budgetPart(label: string, name: string | undefined, actual: number, budget: number): string {
+  const file = name ?? "missing";
+  const remain = budget - actual;
+  return `${label} ${file} ${String(actual)} / ${String(budget)} 余量 ${String(remain)}`;
+}
+
 for (const name of [...jsAssets, ...cssAssets]) {
-  const size = statSync(join(assetsDir, name)).size;
+  const size = assetSize(name);
   expect(size < CHUNK_LIMIT_BYTES, `dist/assets/${name} 是 ${String(size)} 字节，达到或超过 800 kB`);
 }
+
+const budgetEntryName = jsAssets.find((name) => name.startsWith("index-") && name.endsWith(".js") && !name.startsWith("three-vendor"));
+const budgetCssName = cssAssets.find((name) => name.startsWith("index-") && name.endsWith(".css"));
+const budgetVendorName = jsAssets.find((name) => name.startsWith("three-vendor-") && name.endsWith(".js"));
+const budgetEntryBytes = budgetEntryName === undefined ? 0 : assetSize(budgetEntryName);
+const budgetCssBytes = budgetCssName === undefined ? 0 : assetSize(budgetCssName);
+const budgetVendorBytes = budgetVendorName === undefined ? 0 : assetSize(budgetVendorName);
+expectBudget("主入口 JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES);
+expectBudget("主 CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES);
+expectBudget("懒加载 three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES);
 
 if (existsSync(dist) && statSync(dist).isDirectory()) {
   for (const rel of listFiles(dist)) {
@@ -312,3 +342,6 @@ const sizeLine = jsAssets
   .join(", ");
 console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${String(jsAssets.length)} js, ${String(cssAssets.length)} css`);
 console.log(`js chunks: ${sizeLine}`);
+console.log(
+  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}`,
+);

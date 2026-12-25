@@ -41,8 +41,12 @@ func defaultReportHonesty(note string) ReportHonesty {
 }
 
 func encodeReportJSONBytes(v any) ([]byte, error) {
+	return encodeReportJSONBytesCap(v, 8192)
+}
+
+func encodeReportJSONBytesCap(v any, capacity int) ([]byte, error) {
 	var buf bytes.Buffer
-	buf.Grow(8192)
+	buf.Grow(capacity)
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
@@ -60,32 +64,59 @@ func encodeReportJSON(v any) (string, error) {
 	return string(body), nil
 }
 
+func encodeReportJSONCap(v any, capacity int) (string, error) {
+	body, err := encodeReportJSONBytesCap(v, capacity)
+	if err != nil {
+		return "", err
+	}
+	return string(body), nil
+}
+
 func writeHonestyMarkdown(b *strings.Builder, honesty ReportHonesty) {
-	fmt.Fprintf(b, "## 诚实与边界\n\n")
-	fmt.Fprintf(b, "- output_marking: %s\n", honesty.OutputMarking)
-	fmt.Fprintf(b, "- scientific_status: %s\n", honesty.ScientificStatus)
-	fmt.Fprintf(b, "- SAT-REQ-007: %s\n", honesty.SatReq007)
-	fmt.Fprintf(b, "- Stage F: %s\n", honesty.StageF)
-	fmt.Fprintf(b, "- %s\n", honesty.Note)
+	b.WriteString("## 诚实与边界\n\n- output_marking: ")
+	b.WriteString(honesty.OutputMarking)
+	b.WriteString("\n- scientific_status: ")
+	b.WriteString(honesty.ScientificStatus)
+	b.WriteString("\n- SAT-REQ-007: ")
+	b.WriteString(honesty.SatReq007)
+	b.WriteString("\n- Stage F: ")
+	b.WriteString(honesty.StageF)
+	b.WriteString("\n- ")
+	b.WriteString(honesty.Note)
+	b.WriteString("\n")
 }
 
 func writeNotesMarkdown(b *strings.Builder, heading string, notes []string) {
 	if len(notes) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "\n## %s\n\n", heading)
+	b.WriteString("\n## ")
+	b.WriteString(heading)
+	b.WriteString("\n\n")
 	for _, note := range notes {
-		fmt.Fprintf(b, "- %s\n", note)
+		b.WriteString("- ")
+		b.WriteString(note)
+		b.WriteString("\n")
 	}
 }
 
-func writeReportCSV(header []string, rows [][]string) (string, error) {
+func writeMarkdownQuotedField(b *strings.Builder, prefix, value string) {
+	b.WriteString(prefix)
+	b.WriteString("`")
+	b.WriteString(value)
+	b.WriteString("`\n")
+}
+
+func writeReportCSVRows(header []string, n int, fill func(i int, row []string)) (string, error) {
 	var buf bytes.Buffer
+	buf.Grow(48 * (len(header) + 1) * (n + 1))
 	w := csv.NewWriter(&buf)
 	if err := w.Write(header); err != nil {
 		return "", err
 	}
-	for _, row := range rows {
+	row := make([]string, len(header))
+	for i := 0; i < n; i++ {
+		fill(i, row)
 		if err := w.Write(row); err != nil {
 			return "", err
 		}

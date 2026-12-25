@@ -338,10 +338,22 @@ func resolveTradePackPath(base, rel string) string {
 }
 
 func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports Ports) (TradePack, error) {
-	cache := map[string]loadedTradePackScheme{}
-	schemes := make([]TradePackScheme, 0)
-	seenIdentity := map[string]bool{}
-	subFiles := make([]TradePackFile, 0)
+	schemeCap := 0
+	fileCap := 0
+	if spec.Compare != nil {
+		schemeCap += 2
+		fileCap += 2
+	}
+	if spec.BatchCompare != nil {
+		schemeCap += len(spec.BatchCompare)
+		fileCap += 3
+	}
+	schemeCap += len(spec.Sweeps)
+	fileCap += 3 * len(spec.Sweeps)
+	cache := make(map[string]loadedTradePackScheme, schemeCap)
+	schemes := make([]TradePackScheme, 0, schemeCap)
+	seenIdentity := make(map[string]bool, schemeCap)
+	subFiles := make([]TradePackFile, 0, fileCap)
 
 	addScheme := func(loaded loadedTradePackScheme) {
 		if seenIdentity[loaded.identity] {
@@ -477,7 +489,9 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
 	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}
-	manifestArtifacts := append(append([]TradePackArtifact{}, subArtifacts...), artifactFromFile(readmeFile))
+	manifestArtifacts := make([]TradePackArtifact, 0, len(subArtifacts)+1)
+	manifestArtifacts = append(manifestArtifacts, subArtifacts...)
+	manifestArtifacts = append(manifestArtifacts, artifactFromFile(readmeFile))
 	manifest := TradePackManifest{
 		Title:      spec.Title,
 		SpecSHA256: prefixedSHA256(core.HashBytes(raw)),
@@ -489,7 +503,9 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	if err != nil {
 		return TradePack{}, err
 	}
-	files := append(append([]TradePackFile{}, subFiles...), readmeFile, TradePackFile{
+	files := make([]TradePackFile, 0, len(subFiles)+2)
+	files = append(files, subFiles...)
+	files = append(files, readmeFile, TradePackFile{
 		Name:  tradePackManifestName,
 		Bytes: []byte(manifestJSON),
 	})
@@ -540,6 +556,7 @@ func artifactFromFile(file TradePackFile) TradePackArtifact {
 
 func formatTradePackReadme(title string, schemes []TradePackScheme, artifacts []TradePackArtifact, honesty ReportHonesty) string {
 	var b strings.Builder
+	b.Grow(512 + 96*len(schemes) + 128*len(artifacts) + len(honesty.Note) + len(title))
 	fmt.Fprintf(&b, "# %s\n\n", title)
 	fmt.Fprintf(&b, "- 命令: `%s`\n", tradePackHeadline)
 	fmt.Fprintf(&b, "- 机器可读清单: `%s`\n\n", tradePackManifestName)

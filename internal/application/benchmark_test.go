@@ -14,6 +14,8 @@ var (
 	benchSweepSink        SweepReport
 	benchBatchCompareSink BatchCompareReport
 	benchCSVSink          string
+	benchJSONSink         string
+	benchMarkdownSink     string
 	benchTradePackSink    TradePack
 )
 
@@ -70,6 +72,42 @@ func BenchmarkRunSweep(b *testing.B) {
 	}
 }
 
+func BenchmarkRunSweepAltitude21(b *testing.B) {
+	benchmarkRunSweepFormats(b, SweepParams{
+		Param: SweepParamAltitudeM,
+		From:  500000,
+		To:    600000,
+		Step:  5000,
+	})
+}
+
+func BenchmarkRunSweepLTAN21(b *testing.B) {
+	benchmarkRunSweepFormats(b, SweepParams{
+		Param: SweepParamLTANHours,
+		From:  6,
+		To:    12,
+		Step:  0.3,
+	})
+}
+
+func BenchmarkFormatSweepAltitude21(b *testing.B) {
+	benchmarkFormatSweep(b, SweepParams{
+		Param: SweepParamAltitudeM,
+		From:  500000,
+		To:    600000,
+		Step:  5000,
+	})
+}
+
+func BenchmarkFormatSweepLTAN21(b *testing.B) {
+	benchmarkFormatSweep(b, SweepParams{
+		Param: SweepParamLTANHours,
+		From:  6,
+		To:    12,
+		Step:  0.3,
+	})
+}
+
 func BenchmarkRunBatchCompare(b *testing.B) {
 	inputs := loadBenchBatchInputs(b,
 		"../../configs/schemes/scheme-a.json",
@@ -110,6 +148,7 @@ func BenchmarkFormatBatchCompareCSV(b *testing.B) {
 
 func BenchmarkBuildTradePack(b *testing.B) {
 	specPath := "../../configs/packs/default-sso-trade-pack.json"
+	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		pack, err := BuildTradePack(specPath, "")
@@ -118,6 +157,64 @@ func BenchmarkBuildTradePack(b *testing.B) {
 		}
 		benchTradePackSink = pack
 	}
+}
+
+func benchmarkRunSweepFormats(b *testing.B, params SweepParams) {
+	b.Helper()
+	scheme, hash := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	params.Scheme = scheme
+	params.SourceSHA256 = hash
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := RunSweep(params)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.PointCount != 21 {
+			b.Fatalf("采样点数 = %d，期望 21", report.PointCount)
+		}
+		formatSweepAll(b, report)
+		benchSweepSink = report
+	}
+}
+
+func benchmarkFormatSweep(b *testing.B, params SweepParams) {
+	b.Helper()
+	scheme, hash := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	params.Scheme = scheme
+	params.SourceSHA256 = hash
+	report, err := RunSweep(params)
+	if err != nil {
+		b.Fatal(err)
+	}
+	if report.PointCount != 21 {
+		b.Fatalf("采样点数 = %d，期望 21", report.PointCount)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		formatSweepAll(b, report)
+	}
+}
+
+func formatSweepAll(b *testing.B, report SweepReport) {
+	b.Helper()
+	md, err := FormatSweepReport(report, ReportFormatMarkdown)
+	if err != nil {
+		b.Fatal(err)
+	}
+	js, err := FormatSweepReport(report, ReportFormatJSON)
+	if err != nil {
+		b.Fatal(err)
+	}
+	csvText, err := FormatSweepReport(report, ReportFormatCSV)
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchMarkdownSink = md
+	benchJSONSink = js
+	benchCSVSink = csvText
 }
 
 func loadBenchScheme(b *testing.B, path string) (core.Scheme, string) {

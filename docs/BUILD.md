@@ -288,7 +288,7 @@ npm run build:demo
 
 `npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`，生产构建不写出 sourcemap。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
 
-`npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。通过时打印 `demo bundle ok: … public files, … js, … css`。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
+`npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；主入口 `index-*.js` 原始字节不超过 200 KiB，主 CSS `index-*.css` 不超过 45 KiB，懒加载 `three-vendor-*.js` 不超过 700 KiB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。通过时打印 `demo bundle ok: … public files, … js, … css`，并另起一行打印 entry JS、CSS 与 `three-vendor` 的实际字节、预算上限和余量。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
 
 人工构建与议题核对时，在 `workbench/` 执行 `npm run build:demo`，`node --version` 应为 `v26.13.1`。退出码 0 只表示工程打包护栏通过，不表示科学验收。
 
