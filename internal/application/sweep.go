@@ -48,21 +48,9 @@ type SweepParams struct {
 // 格子是六位小数或 missing。开尔文包络只抄已发表值。
 // temp_min_c 与 temp_max_c 由已发表的开尔文包络换算为摄氏度。
 type SweepPoint struct {
-	Index                         int    `json:"index"`
-	ParamValue                    string `json:"param_value"`
-	FrozenIdentity                string `json:"frozen_identity"`
-	IlluminationSunlitFraction    string `json:"illumination_sunlit_fraction"`
-	EclipseDurationS              string `json:"eclipse_duration_s"`
-	ArrayGenerationW              string `json:"array_generation_w"`
-	BusLoadW                      string `json:"bus_load_w"`
-	PowerMarginW                  string `json:"power_margin_w"`
-	TempMinC                      string `json:"temp_min_c"`
-	TempMaxC                      string `json:"temp_max_c"`
-	BodyTemperatureEnvelopeLowK   string `json:"body_temperature_envelope_low_k"`
-	BodyTemperatureEnvelopeHighK  string `json:"body_temperature_envelope_high_k"`
-	ArrayTemperatureEnvelopeLowK  string `json:"array_temperature_envelope_low_k"`
-	ArrayTemperatureEnvelopeHighK string `json:"array_temperature_envelope_high_k"`
-	EclipseEnergyVerdict          string `json:"eclipse_energy_verdict"`
+	Index      int    `json:"index"`
+	ParamValue string `json:"param_value"`
+	sweepPublishedMetrics
 }
 
 // SweepReport 是一维参数扫频的可存档报告。
@@ -100,19 +88,9 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 // RunSweepWithPorts 用调用方给出的内核端口做一维扫频。
 // 每个采样点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
-	if err := requireSourceSHA256(params.SourceSHA256); err != nil {
-		return SweepReport{}, err
-	}
-	if err := requirePorts(ports); err != nil {
-		return SweepReport{}, err
-	}
-	if err := validateSweepParams(params); err != nil {
-		return SweepReport{}, err
-	}
-	if err := core.Validate(params.Scheme); err != nil {
-		return SweepReport{}, err
-	}
-	baseline, err := RunWithPorts(params.Scheme, params.SourceSHA256, ports)
+	baseline, err := beginSweepBaseline(params.Scheme, params.SourceSHA256, ports, func() error {
+		return validateSweepParams(params)
+	})
 	if err != nil {
 		return SweepReport{}, err
 	}
@@ -122,20 +100,12 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 	}
 	points := make([]SweepPoint, 0, len(values))
 	for i, value := range values {
-		derived := cloneScheme(params.Scheme)
-		if err := applySweepValue(&derived, params.Param, value); err != nil {
-			return SweepReport{}, err
-		}
-		if err := core.Validate(derived); err != nil {
-			return SweepReport{}, fmt.Errorf("采样点 %s=%s 未通过方案校验: %w", params.Param, cell(true, value), err)
-		}
-		hash, err := CanonicalSource(derived)
+		label := params.Param + "=" + cell(true, value)
+		result, err := runDerivedSweepPoint(params.Scheme, ports, func(derived *core.Scheme) error {
+			return applySweepValue(derived, params.Param, value)
+		}, "采样点 "+label+" 未通过方案校验", "采样点 "+label+" 估算未完成")
 		if err != nil {
 			return SweepReport{}, err
-		}
-		result, err := runAccepted(derived, hash, ports)
-		if err != nil {
-			return SweepReport{}, fmt.Errorf("采样点 %s=%s 估算未完成: %w", params.Param, cell(true, value), err)
 		}
 		point, err := sweepPointFromResult(i, value, result)
 		if err != nil {
@@ -170,16 +140,16 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 
 func validateSweepParams(params SweepParams) error {
 	if !supportedSweepParam(params.Param) {
-		return &core.InputError{Path: "param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+		return unsupportedSweepParam("param")
 	}
-	if !umath.Finite(params.From) {
-		return &core.InputError{Path: "from", Reason: "必须是有限数"}
+	if err := requireFiniteInput("from", params.From); err != nil {
+		return err
 	}
-	if !umath.Finite(params.To) {
-		return &core.InputError{Path: "to", Reason: "必须是有限数"}
+	if err := requireFiniteInput("to", params.To); err != nil {
+		return err
 	}
-	if !umath.Finite(params.Step) {
-		return &core.InputError{Path: "step", Reason: "必须是有限数"}
+	if err := requireFiniteInput("step", params.Step); err != nil {
+		return err
 	}
 	if params.Step <= 0 {
 		return &core.InputError{Path: "step", Reason: "必须大于 0"}
@@ -227,19 +197,16 @@ func supportedSweepParam(param string) bool {
 }
 
 func applySweepValue(s *core.Scheme, param string, value float64) error {
-	if !umath.Finite(value) {
-		return &core.InputError{Path: param, Reason: "必须是有限数"}
+	if err := requireFiniteInput(param, value); err != nil {
+		return err
 	}
 	switch param {
 	case SweepParamAltitudeM:
 		s.Orbit.AltitudeM.Value = value
-		return nil
 	case SweepParamLTANHours:
 		s.Orbit.NodalLocalTimeH.Value = value
-		return nil
 	case SweepParamBatteryCapacityJ:
 		s.Assumptions.Battery.EnergyCapacityJ.Value = value
-		return nil
 	case SweepParamArrayCellEfficiency:
 		if len(s.SolarArrays) == 0 {
 			return &core.InputError{Path: "solar_arrays", Reason: "没有发电表面，不能改共同电池效率"}
@@ -247,67 +214,39 @@ func applySweepValue(s *core.Scheme, param string, value float64) error {
 		for i := range s.SolarArrays {
 			s.SolarArrays[i].CellEfficiency = value
 		}
-		return nil
 	case SweepParamSunlitLoadW:
 		s.Assumptions.SunlitLoadW.Value = value
-		return nil
 	case SweepParamEclipseLoadW:
 		s.Assumptions.EclipseLoadW.Value = value
-		return nil
 	default:
-		return &core.InputError{Path: "param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+		return unsupportedSweepParam("param")
 	}
+	return nil
 }
 
 func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPoint, error) {
-	published, err := extractSweepPublishedCells(result)
+	published, err := extractSweepPublishedMetrics(result)
 	if err != nil {
 		return SweepPoint{}, err
 	}
-	return SweepPoint{
-		Index:                         index,
-		ParamValue:                    cell(true, paramValue),
-		FrozenIdentity:                published.FrozenIdentity,
-		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
-		EclipseDurationS:              published.EclipseDurationS,
-		ArrayGenerationW:              published.ArrayGenerationW,
-		BusLoadW:                      published.BusLoadW,
-		PowerMarginW:                  published.PowerMarginW,
-		TempMinC:                      published.TempMinC,
-		TempMaxC:                      published.TempMaxC,
-		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
-		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
-		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
-		ArrayTemperatureEnvelopeHighK: published.ArrayTemperatureEnvelopeHighK,
-		EclipseEnergyVerdict:          published.EclipseVerdict,
-	}, nil
+	return SweepPoint{Index: index, ParamValue: cell(true, paramValue), sweepPublishedMetrics: published}, nil
 }
 
 // envelopeCelsius 把已发表的开尔文包络换成摄氏度。
 // 任一低值缺失时 temp_min_c 保持 missing；任一高值缺失时 temp_max_c 保持 missing。
 func envelopeCelsius(result Result) (string, string) {
-	var lows [3]string
-	var highs [3]string
-	lows[0] = ledger.NameBodyTemperatureLow
-	lows[1] = ledger.NameArrayTemperatureLow
-	highs[0] = ledger.NameBodyTemperatureHigh
-	highs[1] = ledger.NameArrayTemperatureHigh
-	n := 2
+	lows := []string{ledger.NameBodyTemperatureLow, ledger.NameArrayTemperatureLow}
+	highs := []string{ledger.NameBodyTemperatureHigh, ledger.NameArrayTemperatureHigh}
 	if hasMarked(result.Values, ledger.NameRadiatorTemperatureLow) || hasMarked(result.Values, ledger.NameRadiatorTemperatureHigh) {
-		lows[2] = ledger.NameRadiatorTemperatureLow
-		highs[2] = ledger.NameRadiatorTemperatureHigh
-		n = 3
+		lows = append(lows, ledger.NameRadiatorTemperatureLow)
+		highs = append(highs, ledger.NameRadiatorTemperatureHigh)
 	}
-	return boundCelsius(result.Values, lows[:n], true), boundCelsius(result.Values, highs[:n], false)
+	return boundCelsius(result.Values, lows, true), boundCelsius(result.Values, highs, false)
 }
 
 func hasMarked(rows []Marked, name string) bool {
-	for _, row := range rows {
-		if row.Name == name {
-			return true
-		}
-	}
-	return false
+	_, _, found := sweepMarkedValue(rows, name)
+	return found
 }
 
 func boundCelsius(rows []Marked, names []string, takeMin bool) string {
@@ -322,16 +261,9 @@ func boundCelsius(rows []Marked, names []string, takeMin bool) string {
 		if !umath.Finite(celsius) {
 			return reportMissing
 		}
-		if !seen {
+		if !seen || (takeMin && celsius < chosen) || (!takeMin && celsius > chosen) {
 			chosen = celsius
 			seen = true
-			continue
-		}
-		if takeMin && celsius < chosen {
-			chosen = celsius
-		}
-		if !takeMin && celsius > chosen {
-			chosen = celsius
 		}
 	}
 	if !seen {
@@ -383,21 +315,7 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 		b.WriteString(strconv.Itoa(point.Index))
 		b.WriteString(" | ")
 		b.WriteString(point.ParamValue)
-		b.WriteString(" | ")
-		b.WriteString(point.IlluminationSunlitFraction)
-		b.WriteString(" | ")
-		b.WriteString(point.EclipseDurationS)
-		b.WriteString(" | ")
-		b.WriteString(point.ArrayGenerationW)
-		b.WriteString(" | ")
-		b.WriteString(point.PowerMarginW)
-		b.WriteString(" | ")
-		b.WriteString(point.TempMinC)
-		b.WriteString(" | ")
-		b.WriteString(point.TempMaxC)
-		b.WriteString(" | ")
-		b.WriteString(point.EclipseEnergyVerdict)
-		b.WriteString(" |\n")
+		writeSweepMarkdownMetricCells(&b, point.sweepPublishedMetrics)
 	}
 	b.WriteString("\n")
 
@@ -409,41 +327,11 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 // FormatSweepReportCSV 用标准库 encoding/csv 写出扫频表。
 // 每一行都带诚实列，缺值保持 missing。
 func FormatSweepReportCSV(report SweepReport) (string, error) {
-	header := []string{
-		"param_name",
-		"param_value",
-		"frozen_identity",
-		"illumination_sunlit_fraction",
-		"eclipse_duration_s",
-		"array_generation_w",
-		"bus_load_w",
-		"power_margin_w",
-		"eclipse_verdict",
-		"body_temperature_envelope_low_k",
-		"body_temperature_envelope_high_k",
-		"array_temperature_envelope_low_k",
-		"array_temperature_envelope_high_k",
-		"output_marking",
-		"scientific_status",
-		"sat_req_007",
-		"stage_f",
-	}
-	return writeReportCSVRows(header, len(report.Points), func(i int, row []string) {
+	return writeReportCSVRows(appendCSVHeader([]string{"param_name", "param_value"}), len(report.Points), func(i int, row []string) {
 		point := report.Points[i]
 		row[0] = report.Param
 		row[1] = point.ParamValue
-		row[2] = point.FrozenIdentity
-		row[3] = point.IlluminationSunlitFraction
-		row[4] = point.EclipseDurationS
-		row[5] = point.ArrayGenerationW
-		row[6] = point.BusLoadW
-		row[7] = point.PowerMarginW
-		row[8] = point.EclipseEnergyVerdict
-		row[9] = point.BodyTemperatureEnvelopeLowK
-		row[10] = point.BodyTemperatureEnvelopeHighK
-		row[11] = point.ArrayTemperatureEnvelopeLowK
-		row[12] = point.ArrayTemperatureEnvelopeHighK
-		writeHonestyCSV(row, 13, report.Honesty)
+		fillSweepPublishedCSV(row, 2, point.sweepPublishedMetrics, report.Honesty)
 	})
 }
 

@@ -391,47 +391,38 @@ func domains() ([]DomainLine, error) {
 	return lines, nil
 }
 
+type refineSpec struct {
+	name, unit               string
+	base, fine               float64
+	basePresent, finePresent bool
+}
+
 func refinementRows(baseN, fineN int, baseEclipse, fineEclipse, generated, fineGenerated, margin, fineMargin float64, nodes, fine thermal.Nodes) ([]RefinementRow, error) {
-	rows := make([]RefinementRow, 0, 5)
-	add := func(name, unit string, base, fine float64, basePresent, finePresent bool) error {
-		row, err := refine(name, unit, baseN, fineN, base, fine, basePresent, finePresent)
-		if err != nil {
-			return err
-		}
-		rows = append(rows, row)
-		return nil
-	}
-	if err := add("sampled_eclipse_fraction", "1", baseEclipse, fineEclipse, true, true); err != nil {
-		return nil, err
-	}
-	if err := add("array_generation_w", "W", generated, fineGenerated, true, true); err != nil {
-		return nil, err
-	}
-	if err := add("power_margin_w", "W", margin, fineMargin, true, true); err != nil {
-		return nil, err
-	}
-	if err := add(ledger.NameBodyTemperatureLow, "K", nodes.Body.LowK, fine.Body.LowK, nodes.Body.LowPresent, fine.Body.LowPresent); err != nil {
-		return nil, err
-	}
-	if err := add(ledger.NameBodyTemperatureHigh, "K", nodes.Body.HighK, fine.Body.HighK, nodes.Body.HighPresent, fine.Body.HighPresent); err != nil {
-		return nil, err
-	}
-	if err := add(ledger.NameArrayTemperatureLow, "K", nodes.Array.LowK, fine.Array.LowK, nodes.Array.LowPresent, fine.Array.LowPresent); err != nil {
-		return nil, err
-	}
-	if err := add(ledger.NameArrayTemperatureHigh, "K", nodes.Array.HighK, fine.Array.HighK, nodes.Array.HighPresent, fine.Array.HighPresent); err != nil {
-		return nil, err
+	specs := []refineSpec{
+		{"sampled_eclipse_fraction", "1", baseEclipse, fineEclipse, true, true},
+		{"array_generation_w", "W", generated, fineGenerated, true, true},
+		{"power_margin_w", "W", margin, fineMargin, true, true},
+		{ledger.NameBodyTemperatureLow, "K", nodes.Body.LowK, fine.Body.LowK, nodes.Body.LowPresent, fine.Body.LowPresent},
+		{ledger.NameBodyTemperatureHigh, "K", nodes.Body.HighK, fine.Body.HighK, nodes.Body.HighPresent, fine.Body.HighPresent},
+		{ledger.NameArrayTemperatureLow, "K", nodes.Array.LowK, fine.Array.LowK, nodes.Array.LowPresent, fine.Array.LowPresent},
+		{ledger.NameArrayTemperatureHigh, "K", nodes.Array.HighK, fine.Array.HighK, nodes.Array.HighPresent, fine.Array.HighPresent},
 	}
 	if nodes.RadiatorNode || fine.RadiatorNode {
 		if nodes.RadiatorNode != fine.RadiatorNode {
 			return nil, fmt.Errorf("粗样本和细样本的散热节点开关不一致")
 		}
-		if err := add(ledger.NameRadiatorTemperatureLow, "K", nodes.Radiator.LowK, fine.Radiator.LowK, nodes.Radiator.LowPresent, fine.Radiator.LowPresent); err != nil {
+		specs = append(specs,
+			refineSpec{ledger.NameRadiatorTemperatureLow, "K", nodes.Radiator.LowK, fine.Radiator.LowK, nodes.Radiator.LowPresent, fine.Radiator.LowPresent},
+			refineSpec{ledger.NameRadiatorTemperatureHigh, "K", nodes.Radiator.HighK, fine.Radiator.HighK, nodes.Radiator.HighPresent, fine.Radiator.HighPresent},
+		)
+	}
+	rows := make([]RefinementRow, 0, len(specs))
+	for _, spec := range specs {
+		row, err := refine(spec.name, spec.unit, baseN, fineN, spec.base, spec.fine, spec.basePresent, spec.finePresent)
+		if err != nil {
 			return nil, err
 		}
-		if err := add(ledger.NameRadiatorTemperatureHigh, "K", nodes.Radiator.HighK, fine.Radiator.HighK, nodes.Radiator.HighPresent, fine.Radiator.HighPresent); err != nil {
-			return nil, err
-		}
+		rows = append(rows, row)
 	}
 	return rows, nil
 }

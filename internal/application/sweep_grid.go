@@ -36,24 +36,12 @@ type SweepGridParams struct {
 // 格子是六位小数或 missing。开尔文包络只抄已发表值。
 // temp_min_c 与 temp_max_c 由已发表的开尔文包络换算为摄氏度。
 type SweepGridPoint struct {
-	Index                         int    `json:"index"`
-	XIndex                        int    `json:"x_index"`
-	YIndex                        int    `json:"y_index"`
-	XValue                        string `json:"x_value"`
-	YValue                        string `json:"y_value"`
-	FrozenIdentity                string `json:"frozen_identity"`
-	IlluminationSunlitFraction    string `json:"illumination_sunlit_fraction"`
-	EclipseDurationS              string `json:"eclipse_duration_s"`
-	ArrayGenerationW              string `json:"array_generation_w"`
-	BusLoadW                      string `json:"bus_load_w"`
-	PowerMarginW                  string `json:"power_margin_w"`
-	TempMinC                      string `json:"temp_min_c"`
-	TempMaxC                      string `json:"temp_max_c"`
-	BodyTemperatureEnvelopeLowK   string `json:"body_temperature_envelope_low_k"`
-	BodyTemperatureEnvelopeHighK  string `json:"body_temperature_envelope_high_k"`
-	ArrayTemperatureEnvelopeLowK  string `json:"array_temperature_envelope_low_k"`
-	ArrayTemperatureEnvelopeHighK string `json:"array_temperature_envelope_high_k"`
-	EclipseEnergyVerdict          string `json:"eclipse_energy_verdict"`
+	Index  int    `json:"index"`
+	XIndex int    `json:"x_index"`
+	YIndex int    `json:"y_index"`
+	XValue string `json:"x_value"`
+	YValue string `json:"y_value"`
+	sweepPublishedMetrics
 }
 
 // SweepGridReport 是二维参数权衡网格的可存档报告。
@@ -97,19 +85,9 @@ func RunSweepGrid(params SweepGridParams) (SweepGridReport, error) {
 // RunSweepGridWithPorts 用调用方给出的内核端口做二维参数网格。
 // 每个网格点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepGridWithPorts(params SweepGridParams, ports Ports) (SweepGridReport, error) {
-	if err := requireSourceSHA256(params.SourceSHA256); err != nil {
-		return SweepGridReport{}, err
-	}
-	if err := requirePorts(ports); err != nil {
-		return SweepGridReport{}, err
-	}
-	if err := validateSweepGridParams(params); err != nil {
-		return SweepGridReport{}, err
-	}
-	if err := core.Validate(params.Scheme); err != nil {
-		return SweepGridReport{}, err
-	}
-	baseline, err := RunWithPorts(params.Scheme, params.SourceSHA256, ports)
+	baseline, err := beginSweepBaseline(params.Scheme, params.SourceSHA256, ports, func() error {
+		return validateSweepGridParams(params)
+	})
 	if err != nil {
 		return SweepGridReport{}, err
 	}
@@ -125,23 +103,15 @@ func RunSweepGridWithPorts(params SweepGridParams, ports Ports) (SweepGridReport
 	index := 0
 	for yIndex, yValue := range yValues {
 		for xIndex, xValue := range xValues {
-			derived := cloneScheme(params.Scheme)
-			if err := applySweepValue(&derived, params.XParam, xValue); err != nil {
-				return SweepGridReport{}, err
-			}
-			if err := applySweepValue(&derived, params.YParam, yValue); err != nil {
-				return SweepGridReport{}, err
-			}
-			if err := core.Validate(derived); err != nil {
-				return SweepGridReport{}, fmt.Errorf("网格点 %s=%s %s=%s 未通过方案校验: %w", params.XParam, cell(true, xValue), params.YParam, cell(true, yValue), err)
-			}
-			hash, err := CanonicalSource(derived)
+			label := params.XParam + "=" + cell(true, xValue) + " " + params.YParam + "=" + cell(true, yValue)
+			result, err := runDerivedSweepPoint(params.Scheme, ports, func(derived *core.Scheme) error {
+				if err := applySweepValue(derived, params.XParam, xValue); err != nil {
+					return err
+				}
+				return applySweepValue(derived, params.YParam, yValue)
+			}, "网格点 "+label+" 未通过方案校验", "网格点 "+label+" 估算未完成")
 			if err != nil {
 				return SweepGridReport{}, err
-			}
-			result, err := runAccepted(derived, hash, ports)
-			if err != nil {
-				return SweepGridReport{}, fmt.Errorf("网格点 %s=%s %s=%s 估算未完成: %w", params.XParam, cell(true, xValue), params.YParam, cell(true, yValue), err)
 			}
 			point, err := sweepGridPointFromResult(index, xIndex, yIndex, xValue, yValue, result)
 			if err != nil {
@@ -184,10 +154,10 @@ func RunSweepGridWithPorts(params SweepGridParams, ports Ports) (SweepGridReport
 
 func validateSweepGridParams(params SweepGridParams) error {
 	if !supportedSweepParam(params.XParam) {
-		return &core.InputError{Path: "x-param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+		return unsupportedSweepParam("x-param")
 	}
 	if !supportedSweepParam(params.YParam) {
-		return &core.InputError{Path: "y-param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+		return unsupportedSweepParam("y-param")
 	}
 	if params.XParam == params.YParam {
 		return &core.InputError{Path: "y-param", Reason: "两轴参数不能同名"}
@@ -202,27 +172,29 @@ func validateSweepGridParams(params SweepGridParams) error {
 	if total > MaxSweepGridPoints {
 		return &core.InputError{Path: "x-steps", Reason: fmt.Sprintf("网格点数 %d 超过上限 %d", total, MaxSweepGridPoints)}
 	}
-	if err := validateSweepGridAxisBound(params.Scheme, params.XParam, params.XMin, "x-min"); err != nil {
-		return err
-	}
-	if err := validateSweepGridAxisBound(params.Scheme, params.XParam, params.XMax, "x-max"); err != nil {
-		return err
-	}
-	if err := validateSweepGridAxisBound(params.Scheme, params.YParam, params.YMin, "y-min"); err != nil {
-		return err
-	}
-	if err := validateSweepGridAxisBound(params.Scheme, params.YParam, params.YMax, "y-max"); err != nil {
-		return err
+	for _, bound := range []struct {
+		param string
+		value float64
+		path  string
+	}{
+		{params.XParam, params.XMin, "x-min"},
+		{params.XParam, params.XMax, "x-max"},
+		{params.YParam, params.YMin, "y-min"},
+		{params.YParam, params.YMax, "y-max"},
+	} {
+		if err := validateSweepGridAxisBound(params.Scheme, bound.param, bound.value, bound.path); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func validateSweepGridAxis(axis string, min, max float64, steps int) error {
-	if !umath.Finite(min) {
-		return &core.InputError{Path: axis + "-min", Reason: "必须是有限数"}
+	if err := requireFiniteInput(axis+"-min", min); err != nil {
+		return err
 	}
-	if !umath.Finite(max) {
-		return &core.InputError{Path: axis + "-max", Reason: "必须是有限数"}
+	if err := requireFiniteInput(axis+"-max", max); err != nil {
+		return err
 	}
 	if min > max {
 		return &core.InputError{Path: axis + "-min", Reason: "必须小于或等于 " + axis + "-max"}
@@ -282,29 +254,17 @@ func formatSweepGridAxis(values []float64) []string {
 }
 
 func sweepGridPointFromResult(index, xIndex, yIndex int, xValue, yValue float64, result Result) (SweepGridPoint, error) {
-	published, err := extractSweepPublishedCells(result)
+	published, err := extractSweepPublishedMetrics(result)
 	if err != nil {
 		return SweepGridPoint{}, err
 	}
 	return SweepGridPoint{
-		Index:                         index,
-		XIndex:                        xIndex,
-		YIndex:                        yIndex,
-		XValue:                        cell(true, xValue),
-		YValue:                        cell(true, yValue),
-		FrozenIdentity:                published.FrozenIdentity,
-		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
-		EclipseDurationS:              published.EclipseDurationS,
-		ArrayGenerationW:              published.ArrayGenerationW,
-		BusLoadW:                      published.BusLoadW,
-		PowerMarginW:                  published.PowerMarginW,
-		TempMinC:                      published.TempMinC,
-		TempMaxC:                      published.TempMaxC,
-		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
-		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
-		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
-		ArrayTemperatureEnvelopeHighK: published.ArrayTemperatureEnvelopeHighK,
-		EclipseEnergyVerdict:          published.EclipseVerdict,
+		Index:                 index,
+		XIndex:                xIndex,
+		YIndex:                yIndex,
+		XValue:                cell(true, xValue),
+		YValue:                cell(true, yValue),
+		sweepPublishedMetrics: published,
 	}, nil
 }
 
@@ -364,21 +324,7 @@ func FormatSweepGridReportMarkdown(report SweepGridReport) string {
 		b.WriteString(point.XValue)
 		b.WriteString(" | ")
 		b.WriteString(point.YValue)
-		b.WriteString(" | ")
-		b.WriteString(point.IlluminationSunlitFraction)
-		b.WriteString(" | ")
-		b.WriteString(point.EclipseDurationS)
-		b.WriteString(" | ")
-		b.WriteString(point.ArrayGenerationW)
-		b.WriteString(" | ")
-		b.WriteString(point.PowerMarginW)
-		b.WriteString(" | ")
-		b.WriteString(point.TempMinC)
-		b.WriteString(" | ")
-		b.WriteString(point.TempMaxC)
-		b.WriteString(" | ")
-		b.WriteString(point.EclipseEnergyVerdict)
-		b.WriteString(" |\n")
+		writeSweepMarkdownMetricCells(&b, point.sweepPublishedMetrics)
 	}
 	b.WriteString("\n")
 
@@ -424,45 +370,13 @@ func writeSweepGridMarkdownMatrix(b *strings.Builder, report SweepGridReport, ti
 // FormatSweepGridReportCSV 用标准库 encoding/csv 写出网格表。
 // 每一行是一个 (x, y) 网格点，并带诚实列，缺值保持 missing。
 func FormatSweepGridReportCSV(report SweepGridReport) (string, error) {
-	header := []string{
-		"x_param",
-		"x_value",
-		"y_param",
-		"y_value",
-		"frozen_identity",
-		"illumination_sunlit_fraction",
-		"eclipse_duration_s",
-		"array_generation_w",
-		"bus_load_w",
-		"power_margin_w",
-		"eclipse_verdict",
-		"body_temperature_envelope_low_k",
-		"body_temperature_envelope_high_k",
-		"array_temperature_envelope_low_k",
-		"array_temperature_envelope_high_k",
-		"output_marking",
-		"scientific_status",
-		"sat_req_007",
-		"stage_f",
-	}
-	return writeReportCSVRows(header, len(report.Points), func(i int, row []string) {
+	return writeReportCSVRows(appendCSVHeader([]string{"x_param", "x_value", "y_param", "y_value"}), len(report.Points), func(i int, row []string) {
 		point := report.Points[i]
 		row[0] = report.XParam
 		row[1] = point.XValue
 		row[2] = report.YParam
 		row[3] = point.YValue
-		row[4] = point.FrozenIdentity
-		row[5] = point.IlluminationSunlitFraction
-		row[6] = point.EclipseDurationS
-		row[7] = point.ArrayGenerationW
-		row[8] = point.BusLoadW
-		row[9] = point.PowerMarginW
-		row[10] = point.EclipseEnergyVerdict
-		row[11] = point.BodyTemperatureEnvelopeLowK
-		row[12] = point.BodyTemperatureEnvelopeHighK
-		row[13] = point.ArrayTemperatureEnvelopeLowK
-		row[14] = point.ArrayTemperatureEnvelopeHighK
-		writeHonestyCSV(row, 15, report.Honesty)
+		fillSweepPublishedCSV(row, 4, point.sweepPublishedMetrics, report.Honesty)
 	})
 }
 

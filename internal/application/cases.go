@@ -288,73 +288,71 @@ func applyCaseFactor(s *core.Scheme, factor CaseFactorRecord) error {
 	case FactorRadiatorSolarAbsorptance:
 		return setRadiatorFloat(s, factor, func(r core.Radiator) float64 { return r.SolarAbsorptance }, func(r *core.Radiator, v float64) { r.SolarAbsorptance = v })
 	case FactorArrayArea:
-		if factor.Unit != "m" || factor.Path != ArrayWidthPath {
-			return inputErr(factor.Factor, "路径或单位与授权的帆板宽度不一致")
-		}
-		return setSharedArray(s, factor, func(a core.SolarArray) float64 { return a.WidthM }, func(a *core.SolarArray, v float64) { a.WidthM = v })
+		return applySharedArrayFactor(s, factor, "m", ArrayWidthPath, "路径或单位与授权的帆板宽度不一致", func(a core.SolarArray) float64 { return a.WidthM }, func(a *core.SolarArray, v float64) { a.WidthM = v })
 	case FactorArrayCellEfficiency:
-		if factor.Unit != "1" || factor.Path != ArrayCellEfficiencyPath {
-			return inputErr(factor.Factor, "路径或单位与授权的电池效率不一致")
-		}
-		return setSharedArray(s, factor, func(a core.SolarArray) float64 { return a.CellEfficiency }, func(a *core.SolarArray, v float64) { a.CellEfficiency = v })
+		return applySharedArrayFactor(s, factor, "1", ArrayCellEfficiencyPath, "路径或单位与授权的电池效率不一致", func(a core.SolarArray) float64 { return a.CellEfficiency }, func(a *core.SolarArray, v float64) { a.CellEfficiency = v })
 	case FactorArrayPackingFactor:
-		if factor.Unit != "1" || factor.Path != ArrayPackingFactorPath {
-			return inputErr(factor.Factor, "路径或单位与授权的装填因子不一致")
-		}
-		return setSharedArray(s, factor, func(a core.SolarArray) float64 { return a.PackingFactor }, func(a *core.SolarArray, v float64) { a.PackingFactor = v })
+		return applySharedArrayFactor(s, factor, "1", ArrayPackingFactorPath, "路径或单位与授权的装填因子不一致", func(a core.SolarArray) float64 { return a.PackingFactor }, func(a *core.SolarArray, v float64) { a.PackingFactor = v })
 	case FactorArraySolarAbsorptance:
-		if factor.Unit != "1" || factor.Path != ArraySolarAbsorptancePath {
-			return inputErr(factor.Factor, "路径或单位与授权的帆板太阳吸收率不一致")
-		}
-		return setSharedArray(s, factor, func(a core.SolarArray) float64 { return a.SolarAbsorptance }, func(a *core.SolarArray, v float64) { a.SolarAbsorptance = v })
+		return applySharedArrayFactor(s, factor, "1", ArraySolarAbsorptancePath, "路径或单位与授权的帆板太阳吸收率不一致", func(a core.SolarArray) float64 { return a.SolarAbsorptance }, func(a *core.SolarArray, v float64) { a.SolarAbsorptance = v })
 	case FactorArraySubstrateSolarAbsorptance:
-		if factor.Unit != "1" || factor.Path != ArraySubstrateSolarAbsorptancePath {
-			return inputErr(factor.Factor, "路径或单位与授权的基板太阳吸收率不一致")
-		}
-		return setSharedArray(s, factor, func(a core.SolarArray) float64 { return a.SubstrateSolarAbsorptance }, func(a *core.SolarArray, v float64) { a.SubstrateSolarAbsorptance = v })
+		return applySharedArrayFactor(s, factor, "1", ArraySubstrateSolarAbsorptancePath, "路径或单位与授权的基板太阳吸收率不一致", func(a core.SolarArray) float64 { return a.SubstrateSolarAbsorptance }, func(a *core.SolarArray, v float64) { a.SubstrateSolarAbsorptance = v })
 	case FactorAlbedo:
-		if factor.Path != AlbedoPath {
-			return inputErr(factor.Factor, "路径与授权的反照率不一致")
-		}
-		return setAssumedQuantity(factor.Path, &s.Assumptions.Albedo, factor)
+		return applyAssumedQuantityFactor(factor, AlbedoPath, "路径与授权的反照率不一致", &s.Assumptions.Albedo)
 	case FactorEarthIR:
-		if factor.Path != EarthIRPath {
-			return inputErr(factor.Factor, "路径与授权的地球红外不一致")
-		}
-		return setAssumedQuantity(factor.Path, &s.Assumptions.EarthIRWM2, factor)
+		return applyAssumedQuantityFactor(factor, EarthIRPath, "路径与授权的地球红外不一致", &s.Assumptions.EarthIRWM2)
 	case FactorSunlitLoad:
-		if factor.Path != SunlitLoadPath || factor.Unit != "W" {
-			return inputErr(factor.Factor, "路径或单位与授权的日照负载不一致")
-		}
-		if err := setAssumedLoad(factor.Path, &s.Assumptions.SunlitLoadW.Value, s.Assumptions.SunlitLoadW.Unit, s.Assumptions.SunlitLoadW.Source, factor); err != nil {
-			return err
-		}
-		s.Assumptions.SunlitLoadW.Note = "命名工况写入的日照区间负载，单位 W，来源 assumed。它与地影负载按已发表的日照分数合成轨道平均 bus_load_w。说明不参与分类。不是工作模式库。"
-		return nil
+		return applyAssumedLoadFactor(factor, SunlitLoadPath, "路径或单位与授权的日照负载不一致", &s.Assumptions.SunlitLoadW.Value, s.Assumptions.SunlitLoadW.Unit, s.Assumptions.SunlitLoadW.Source, &s.Assumptions.SunlitLoadW.Note, "命名工况写入的日照区间负载，单位 W，来源 assumed。它与地影负载按已发表的日照分数合成轨道平均 bus_load_w。说明不参与分类。不是工作模式库。")
 	case FactorEclipseLoad:
-		if factor.Path != EclipseLoadPath || factor.Unit != "W" {
-			return inputErr(factor.Factor, "路径或单位与授权的地影负载不一致")
-		}
-		if err := setAssumedLoad(factor.Path, &s.Assumptions.EclipseLoadW.Value, s.Assumptions.EclipseLoadW.Unit, s.Assumptions.EclipseLoadW.Source, factor); err != nil {
-			return err
-		}
-		s.Assumptions.EclipseLoadW.Note = "命名工况写入的地影区间负载，单位 W，来源 assumed。地影焦耳只使用它。它通过合成后的 bus_load_w 影响瓦特账。说明不参与分类。不是关机序列。"
-		return nil
+		return applyAssumedLoadFactor(factor, EclipseLoadPath, "路径或单位与授权的地影负载不一致", &s.Assumptions.EclipseLoadW.Value, s.Assumptions.EclipseLoadW.Unit, s.Assumptions.EclipseLoadW.Source, &s.Assumptions.EclipseLoadW.Note, "命名工况写入的地影区间负载，单位 W，来源 assumed。地影焦耳只使用它。它通过合成后的 bus_load_w 影响瓦特账。说明不参与分类。不是关机序列。")
 	default:
 		return inputErr(factor.Factor, "不是已授权因素，不能写入命名工况")
 	}
+}
+
+func applySharedArrayFactor(s *core.Scheme, factor CaseFactorRecord, unit, path, mismatch string, get func(core.SolarArray) float64, set func(*core.SolarArray, float64)) error {
+	if factor.Unit != unit || factor.Path != path {
+		return inputErr(factor.Factor, mismatch)
+	}
+	return setSharedArray(s, factor, get, set)
+}
+
+func applyAssumedQuantityFactor(factor CaseFactorRecord, path, mismatch string, q *core.Quantity) error {
+	if factor.Path != path {
+		return inputErr(factor.Factor, mismatch)
+	}
+	return setAssumedQuantity(factor.Path, q, factor)
+}
+
+func applyAssumedLoadFactor(factor CaseFactorRecord, path, mismatch string, value *float64, unit, source string, note *string, noteText string) error {
+	if factor.Path != path || factor.Unit != "W" {
+		return inputErr(factor.Factor, mismatch)
+	}
+	if err := setAssumedLoad(factor.Path, value, unit, source, factor); err != nil {
+		return err
+	}
+	*note = noteText
+	return nil
+}
+
+func firstAssumedRadiator(s *core.Scheme) (*core.Radiator, error) {
+	if len(s.Radiators) == 0 {
+		return nil, inputErr("radiators", "没有散热面")
+	}
+	rad := &s.Radiators[0]
+	if rad.Source != core.SourceAssumed {
+		return nil, inputErr("radiators[0].source", "不是 assumed，不能写入工况假定值")
+	}
+	return rad, nil
 }
 
 func setRadiatorWidth(s *core.Scheme, factor CaseFactorRecord) error {
 	if factor.Unit != "m" || factor.Path != "radiators[0].width_m" {
 		return inputErr(factor.Factor, "路径或单位与授权的散热面宽度不一致")
 	}
-	if len(s.Radiators) == 0 {
-		return inputErr("radiators", "没有散热面")
-	}
-	rad := &s.Radiators[0]
-	if rad.Source != core.SourceAssumed {
-		return inputErr("radiators[0].source", "不是 assumed，不能写入工况假定值")
+	rad, err := firstAssumedRadiator(s)
+	if err != nil {
+		return err
 	}
 	if rad.LengthUnit != "m" {
 		return inputErr("radiators[0].length_unit", "必须是 m")
@@ -370,12 +368,9 @@ func setRadiatorFloat(s *core.Scheme, factor CaseFactorRecord, get func(core.Rad
 	if factor.Unit != "1" {
 		return inputErr(factor.Factor, "单位必须是 1")
 	}
-	if len(s.Radiators) == 0 {
-		return inputErr("radiators", "没有散热面")
-	}
-	rad := &s.Radiators[0]
-	if rad.Source != core.SourceAssumed {
-		return inputErr("radiators[0].source", "不是 assumed，不能写入工况假定值")
+	rad, err := firstAssumedRadiator(s)
+	if err != nil {
+		return err
 	}
 	if get(*rad) == factor.Value {
 		return inputErr(factor.Path, "与初态相同")
@@ -447,51 +442,37 @@ const (
 	unpoweredNote = "命名工况 unpowered（整轨断电，亦即整轨未上电）。初态必须是 scheme-b。方案 A 在当前圆柱本影里地影时长为 0，整轨里的地影段看不见，所以不用它做初态，也不改高度或 LTAN 去制造地影。只把日照负载和地影负载都设为假定的 0 W。没有授权因素可以关掉帆板发电，所以发电仍按入射计算，这一差值应为 0。合成的 bus_load_w 因此为 0，标记 simulated。电热残差仍把这一合成负载加进每个样本的热流，温度包络会跟着下降；这不是新的热项。这不是单因素结论，也不是关机序列，也不是工作模式库，也不是新的功率求解器。地影焦耳仍只使用地影负载。输出标记 simulated，科学状态 unverified。"
 )
 
+func assumedCaseFactor(factor, path string, value float64, unit string) CaseFactorRecord {
+	return CaseFactorRecord{Factor: factor, Path: path, Value: value, Unit: unit, Source: core.SourceAssumed}
+}
+
 var builtinCases = []AnalysisCase{
-	{
-		ID:     CaseHottest,
-		Label:  "最热",
-		BaseID: "scheme-a",
-		Note:   hottestNote,
-		Factors: []CaseFactorRecord{
-			{Factor: FactorRadiatorEmissivity, Path: RadiatorEmissivityPath, Value: 0.5, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorRadiatorArea, Path: "radiators[0].width_m", Value: 0.25, Unit: "m", Source: core.SourceAssumed},
-			{Factor: FactorRadiatorSolarAbsorptance, Path: RadiatorSolarAbsorptancePath, Value: 0.6, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArrayArea, Path: ArrayWidthPath, Value: 0.8, Unit: "m", Source: core.SourceAssumed},
-			{Factor: FactorArrayCellEfficiency, Path: ArrayCellEfficiencyPath, Value: 0.2, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArraySolarAbsorptance, Path: ArraySolarAbsorptancePath, Value: 1, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArraySubstrateSolarAbsorptance, Path: ArraySubstrateSolarAbsorptancePath, Value: 0.9, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorAlbedo, Path: AlbedoPath, Value: 0.5, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorEarthIR, Path: EarthIRPath, Value: 300, Unit: "W/m2", Source: core.SourceAssumed},
-			{Factor: FactorSunlitLoad, Path: SunlitLoadPath, Value: 60, Unit: "W", Source: core.SourceAssumed},
-		},
-	},
-	{
-		ID:     CaseColdest,
-		Label:  "最冷",
-		BaseID: "scheme-a",
-		Note:   coldestNote,
-		Factors: []CaseFactorRecord{
-			{Factor: FactorRadiatorEmissivity, Path: RadiatorEmissivityPath, Value: 0.95, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorRadiatorArea, Path: "radiators[0].width_m", Value: 1, Unit: "m", Source: core.SourceAssumed},
-			{Factor: FactorRadiatorSolarAbsorptance, Path: RadiatorSolarAbsorptancePath, Value: 0.05, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArrayArea, Path: ArrayWidthPath, Value: 0.2, Unit: "m", Source: core.SourceAssumed},
-			{Factor: FactorArrayCellEfficiency, Path: ArrayCellEfficiencyPath, Value: 0.4, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArrayPackingFactor, Path: ArrayPackingFactorPath, Value: 0.7, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArraySolarAbsorptance, Path: ArraySolarAbsorptancePath, Value: 0.6, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorArraySubstrateSolarAbsorptance, Path: ArraySubstrateSolarAbsorptancePath, Value: 0.2, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorAlbedo, Path: AlbedoPath, Value: 0.1, Unit: "1", Source: core.SourceAssumed},
-			{Factor: FactorEarthIR, Path: EarthIRPath, Value: 100, Unit: "W/m2", Source: core.SourceAssumed},
-		},
-	},
-	{
-		ID:     CaseUnpowered,
-		Label:  "整轨断电",
-		BaseID: "scheme-b",
-		Note:   unpoweredNote,
-		Factors: []CaseFactorRecord{
-			{Factor: FactorSunlitLoad, Path: SunlitLoadPath, Value: 0, Unit: "W", Source: core.SourceAssumed},
-			{Factor: FactorEclipseLoad, Path: EclipseLoadPath, Value: 0, Unit: "W", Source: core.SourceAssumed},
-		},
-	},
+	{ID: CaseHottest, Label: "最热", BaseID: "scheme-a", Note: hottestNote, Factors: []CaseFactorRecord{
+		assumedCaseFactor(FactorRadiatorEmissivity, RadiatorEmissivityPath, 0.5, "1"),
+		assumedCaseFactor(FactorRadiatorArea, "radiators[0].width_m", 0.25, "m"),
+		assumedCaseFactor(FactorRadiatorSolarAbsorptance, RadiatorSolarAbsorptancePath, 0.6, "1"),
+		assumedCaseFactor(FactorArrayArea, ArrayWidthPath, 0.8, "m"),
+		assumedCaseFactor(FactorArrayCellEfficiency, ArrayCellEfficiencyPath, 0.2, "1"),
+		assumedCaseFactor(FactorArraySolarAbsorptance, ArraySolarAbsorptancePath, 1, "1"),
+		assumedCaseFactor(FactorArraySubstrateSolarAbsorptance, ArraySubstrateSolarAbsorptancePath, 0.9, "1"),
+		assumedCaseFactor(FactorAlbedo, AlbedoPath, 0.5, "1"),
+		assumedCaseFactor(FactorEarthIR, EarthIRPath, 300, "W/m2"),
+		assumedCaseFactor(FactorSunlitLoad, SunlitLoadPath, 60, "W"),
+	}},
+	{ID: CaseColdest, Label: "最冷", BaseID: "scheme-a", Note: coldestNote, Factors: []CaseFactorRecord{
+		assumedCaseFactor(FactorRadiatorEmissivity, RadiatorEmissivityPath, 0.95, "1"),
+		assumedCaseFactor(FactorRadiatorArea, "radiators[0].width_m", 1, "m"),
+		assumedCaseFactor(FactorRadiatorSolarAbsorptance, RadiatorSolarAbsorptancePath, 0.05, "1"),
+		assumedCaseFactor(FactorArrayArea, ArrayWidthPath, 0.2, "m"),
+		assumedCaseFactor(FactorArrayCellEfficiency, ArrayCellEfficiencyPath, 0.4, "1"),
+		assumedCaseFactor(FactorArrayPackingFactor, ArrayPackingFactorPath, 0.7, "1"),
+		assumedCaseFactor(FactorArraySolarAbsorptance, ArraySolarAbsorptancePath, 0.6, "1"),
+		assumedCaseFactor(FactorArraySubstrateSolarAbsorptance, ArraySubstrateSolarAbsorptancePath, 0.2, "1"),
+		assumedCaseFactor(FactorAlbedo, AlbedoPath, 0.1, "1"),
+		assumedCaseFactor(FactorEarthIR, EarthIRPath, 100, "W/m2"),
+	}},
+	{ID: CaseUnpowered, Label: "整轨断电", BaseID: "scheme-b", Note: unpoweredNote, Factors: []CaseFactorRecord{
+		assumedCaseFactor(FactorSunlitLoad, SunlitLoadPath, 0, "W"),
+		assumedCaseFactor(FactorEclipseLoad, EclipseLoadPath, 0, "W"),
+	}},
 }
