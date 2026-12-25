@@ -3566,6 +3566,194 @@ func TestAccessCLIRejectsWrongScheme(t *testing.T) {
 	}
 }
 
+func TestAccessCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	cases := []struct {
+		preset string
+		access string
+		ok     bool
+	}{
+		{"scheme-a", "../../configs/access/imaging-access-a.json", true},
+		{"scheme-b", "../../configs/access/imaging-access-b.json", true},
+		{"scheme-6u-dd", "../../configs/access/imaging-access-a.json", false},
+		{"scheme-6u-am", "../../configs/access/imaging-access-b.json", false},
+	}
+	for _, tc := range cases {
+		path := "../../configs/schemes/" + tc.preset + ".json"
+		var fileOut, fileErr bytes.Buffer
+		fileCode := Execute([]string{"access", "--scheme", path, "--access", tc.access}, &fileOut, &fileErr)
+		var presetOut, presetErr bytes.Buffer
+		presetCode := Execute([]string{"access", "--preset", tc.preset, "--access", tc.access}, &presetOut, &presetErr)
+		if fileCode != presetCode {
+			t.Fatalf("%s --preset 退出码 %d 应与 --scheme 的 %d 一致", tc.preset, presetCode, fileCode)
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s --preset stdout 应与 --scheme 磁盘文件逐字节一致", tc.preset)
+		}
+		if fileErr.String() != presetErr.String() {
+			t.Fatalf("%s --preset stderr 应与 --scheme 逐字节一致\nfile=%q\npreset=%q", tc.preset, fileErr.String(), presetErr.String())
+		}
+		if tc.ok {
+			if fileCode != 0 || fileErr.Len() != 0 {
+				t.Fatalf("%s 应成功 exit %d\n%s", tc.preset, fileCode, fileErr.String())
+			}
+			for _, want := range []string{`"scientific_status": "unverified"`, `"output_marking": "simulated"`, `"scheme_id": "` + tc.preset + `"`} {
+				if !strings.Contains(fileOut.String(), want) {
+					t.Fatalf("%s 缺少 %q\n%s", tc.preset, want, fileOut.String())
+				}
+			}
+		} else {
+			if fileCode != 1 || fileOut.Len() != 0 || !strings.Contains(fileErr.String(), "拒绝输入: scheme_id: 与方案 id 不一致") {
+				t.Fatalf("%s 拒绝输出不对 stdout=%q stderr=%q code=%d", tc.preset, fileOut.String(), fileErr.String(), fileCode)
+			}
+		}
+	}
+
+	schemeAPath, err := filepath.Abs("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemeBPath, err := filepath.Abs("../../configs/schemes/scheme-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessAPath, err := filepath.Abs("../../configs/access/imaging-access-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessBPath, err := filepath.Abs("../../configs/access/imaging-access-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var baselineAOut, baselineAErr bytes.Buffer
+	if code := Execute([]string{"access", "--scheme", schemeAPath, "--access", accessAPath}, &baselineAOut, &baselineAErr); code != 0 {
+		t.Fatalf("方案 A 基线 exit %d\n%s", code, baselineAErr.String())
+	}
+	var baselineBOut, baselineBErr bytes.Buffer
+	if code := Execute([]string{"access", "--scheme", schemeBPath, "--access", accessBPath}, &baselineBOut, &baselineBErr); code != 0 {
+		t.Fatalf("方案 B 基线 exit %d\n%s", code, baselineBErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"access", "--preset", "scheme-a", "--access", accessAPath}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("跨目录 --preset scheme-a exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineAOut.String() {
+		t.Fatal("跨目录 --preset scheme-a 输出应与 --scheme 方案 A 基线逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"access", "--preset", "scheme-b", "--access", accessBPath}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("跨目录 --preset scheme-b exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineBOut.String() {
+		t.Fatal("跨目录 --preset scheme-b 输出应与 --scheme 方案 B 基线逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"access", "--preset", "scheme-6u-dd", "--access", accessAPath}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "拒绝输入: scheme_id: 与方案 id 不一致") {
+		t.Fatalf("跨目录 6U 预设应保持 scheme_id 拒绝，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.json")
+	kept := filepath.Join(dir, "kept.json")
+	if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"access", "--preset", "scheme-6u-dd", "--access", accessAPath, "--out", out}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("6U 拒绝应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("6U 拒绝时不应创建 --out")
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"access", "--preset", "scheme-6u-am", "--access", accessBPath, "--out", kept}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("6U 拒绝应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	body, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "kept" {
+		t.Fatal("6U 拒绝改写了已有 --out")
+	}
+}
+
+func TestAccessCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.json")
+	access := "../../configs/access/imaging-access-b.json"
+	cases := [][]string{
+		{"access", "--scheme", "../../configs/schemes/scheme-b.json", "--preset", "scheme-b", "--access", access, "--out", out},
+		{"access", "--access", access, "--out", out},
+		{"access", "--preset", "scheme-unknown", "--access", access, "--out", out},
+		{"access", "--preset", "a", "--access", access, "--out", out},
+		{"access", "--preset", "", "--access", access, "--out", out},
+		{"access", "--preset", "scheme-b", "--out", out},
+		{"access", "--scheme", "../../configs/schemes/scheme-b.json", "--out", out},
+		{"access", "--preset", "scheme-b", "--access", access, "extra", "--out", out},
+		{"access", "--scheme", "../../configs/schemes/scheme-b.json", "--access", access, "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	kept := filepath.Join(dir, "kept.json")
+	if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"access", "--preset", "scheme-unknown", "--access", access, "--out", kept}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("未知预设应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	body, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "kept" {
+		t.Fatal("未知预设改写了已有 --out")
+	}
+
+	var unknownOut, unknownErr bytes.Buffer
+	if code := Execute([]string{"access", "--preset", "scheme-unknown", "--access", access}, &unknownOut, &unknownErr); code != 2 {
+		t.Fatalf("未知预设应退出 2，code=%d", code)
+	}
+	for _, want := range []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"} {
+		if !strings.Contains(unknownErr.String(), want) {
+			t.Fatalf("未知预设错误应列出 %s\n%s", want, unknownErr.String())
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code = Execute([]string{"access", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("access --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("access --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
 func TestEclipseLoadFactorRejectsZeroEclipse(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{
@@ -6234,6 +6422,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf",
 		"sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]",
 		"sat reference-eclipse (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --reference 地影参考.json [--out 参考.txt]",
+		"sat access (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --access 访问.json [--out 访问.json]",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -6263,6 +6452,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"export-gltf --preset scheme-a",
 			"launch-constraint --preset scheme-a",
 			"reference-eclipse --preset scheme-a",
+			"access --preset scheme-b",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
