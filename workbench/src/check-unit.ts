@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { COMPARE_BRIEF_FILENAME, COMPARE_BRIEF_KEY_NAMES, formatCompareBrief } from "./compare-export.ts";
+import { parseBatchCompare } from "./parse-batch-compare.ts";
 import {
   FACTOR_FILTER_ALL,
   FACTOR_FILTER_TOTAL,
@@ -96,9 +98,54 @@ const catalogAfter = factorFilterCatalog();
 expect(catalogAfter.map((item) => item.key).join(",") === catalog.map((item) => item.key).join(","), "筛选改写了目录顺序");
 expect(FACTOR_VIEWS.length === 30, "筛选改写了授权因素登记");
 
+const batchText = readFileSync(join(fixtures, "batch-compare.json"), "utf8");
+const batch = parseBatchCompare(batchText);
+const batchMarkdown = formatBatchCompareMarkdown(batch);
+const batchCsv = formatBatchCompareCsv(batch);
+
+expect(BATCH_COMPARE_CSV_FILENAME === "indigit-sat-batch-compare.csv", "多方案 CSV 文件名不是 indigit-sat-batch-compare.csv");
+expect(batch.scheme_count === 4 && batch.rows.length === 4, "多方案权衡不是四套预设");
+expect(batch.rows.map((row) => row.scheme_id).join(",") === "scheme-a,scheme-b,scheme-6u-dd,scheme-6u-am", "多方案权衡没有按固定顺序保留四套预设");
+expect(batch.rows[0]?.frozen_identity === SCHEME_A_ID && batch.rows[1]?.frozen_identity === SCHEME_B_ID, "多方案权衡丢掉了方案 A 或方案 B 的冻结身份");
+expect(batch.rows[0]?.array_generation_w === "43.728951" && batch.rows[0]?.power_margin_w === "13.728951", "多方案权衡没有抄下方案 A 已发表发电或功率裕度");
+expect(batch.rows[1]?.array_temperature_envelope_low_k === "missing", "方案 B 帆板温度低值没有保持 missing");
+expect(batch.honesty.output_marking === "simulated" && batch.honesty.scientific_status === "unverified", "多方案权衡丢掉了 simulated 或 unverified");
+expect(batch.honesty.sat_req_007 === "not_satisfied" && batch.honesty.stage_f === "not_met", "多方案权衡改写了 SAT-REQ-007 或 Stage F");
+
+expect(batchMarkdown.startsWith("# 多方案权衡汇总\n"), "多方案 Markdown 标题不对");
+expect(batchMarkdown.includes(SCHEME_A_ID) && batchMarkdown.includes(SCHEME_B_ID), "多方案 Markdown 丢掉了方案 A 或方案 B 的冻结身份");
+expect(batchMarkdown.includes("43.728951") && batchMarkdown.includes("13.728951") && batchMarkdown.includes("2062.580341"), "多方案 Markdown 没有抄下已发表数值");
+expect(batchMarkdown.includes("| missing | 239.983356 |"), "多方案 Markdown 没有把方案 B 帆板低值保持为 missing");
+expect(batchMarkdown.includes("output_marking: simulated") && batchMarkdown.includes("scientific_status: unverified"), "多方案 Markdown 丢掉了 simulated 或 unverified");
+expect(batchMarkdown.includes("SAT-REQ-007: not_satisfied") && batchMarkdown.includes("Stage F: not_met"), "多方案 Markdown 没有写下阶段边界");
+expect(batchMarkdown.includes("不排名") && !batchMarkdown.includes("最佳方案") && !batchMarkdown.includes("评分"), "多方案 Markdown 写成了主观排名");
+expect(!batchMarkdown.includes("go run") && !batchMarkdown.includes("batch-compare --scheme"), "多方案 Markdown 路径调用了 sat");
+
+const csvLines = batchCsv.trimEnd().split("\n");
+expect(csvLines.length === 5, "多方案 CSV 行数不是表头加四行");
+expect(csvLines[0] === "index,label,scheme_id,scheme_name,source_sha256,frozen_identity,altitude_m,ltan_hours,illumination_sunlit_fraction,eclipse_duration_s,array_generation_w,bus_load_w,power_margin_w,eclipse_verdict,body_temperature_envelope_low_k,body_temperature_envelope_high_k,array_temperature_envelope_low_k,array_temperature_envelope_high_k,output_marking,scientific_status,sat_req_007,stage_f", "多方案 CSV 表头与 sat batch-compare --format csv 不一致");
+expect(csvLines[1]?.includes("scheme-a") === true && csvLines[1]?.includes(SCHEME_A_ID) === true, "多方案 CSV 没有方案 A");
+expect(csvLines[2]?.includes(",missing,239.983356,simulated,unverified,not_satisfied,not_met") === true, "多方案 CSV 没有把方案 B 帆板低值保持为 missing，或丢掉了诚实列");
+expect(csvLines.slice(1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "多方案 CSV 没有在每一行写下诚实列");
+expect(!batchCsv.includes("go run"), "多方案 CSV 路径调用了 sat");
+
+const missingReport = parseBatchCompare(JSON.stringify({
+  ...JSON.parse(batchText) as Record<string, unknown>,
+  rows: batch.rows.map((row, index) => index === 0 ? { ...row, power_margin_w: "missing" } : row),
+}));
+const missingMarkdown = formatBatchCompareMarkdown(missingReport);
+const missingCsv = formatBatchCompareCsv(missingReport);
+expect(missingMarkdown.includes("| 43.728951 | 30.000000 | missing | carries |"), "Markdown 没有把缺失功率裕度保持为 missing");
+expect(!missingMarkdown.includes("| 43.728951 | 30.000000 | 0.000000 |"), "缺失功率裕度被填成了 0");
+expect(missingCsv.split("\n")[1]?.includes(",missing,carries,") === true, "CSV 没有把缺失功率裕度保持为 missing");
+
+const againMarkdown = formatBatchCompareMarkdown(batch);
+const againCsv = formatBatchCompareCsv(batch);
+expect(againMarkdown === batchMarkdown && againCsv === batchCsv, "同一份多方案权衡两次格式化结果不一致");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief and factor filter");
+console.log("unit checks ok: compare brief, factor filter and batch-compare export");

@@ -1,3 +1,4 @@
+import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
@@ -58,7 +59,7 @@ import { buildProvenance, geometryRelation } from "./provenance.ts";
 import { mountShortcutMap } from "./shortcuts.ts";
 import { stateLine } from "./state-line.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
-import type { CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
+import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
   "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不解已发表的线性导热网络，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
@@ -97,6 +98,9 @@ export interface WorkbenchView {
   armValidation: () => void;
   fillValidation: (text: string) => void;
   failValidation: (message: string) => void;
+  armBatchCompare: () => void;
+  fillBatchCompare: (report: BatchCompareReport) => void;
+  failBatchCompare: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
 }
 
@@ -187,6 +191,7 @@ export function renderWorkbench(
     h("p", { text: "已发表线性导热网络在方案对照的下一层，锚点是 #conductance-network。页面只显示 Go 已经写出的方案对照。它不是第三十一个授权因素。浏览器不解这个网络，也不把样本瓦特写入轨道账。" }),
     h("p", { text: "星间视线在方案对照的下一层，锚点是 #isl。页面只显示已经发表的轨道正午距离和地球遮挡。浏览器不求解视线、距离或遮挡，也不根据星历目录预测下一次建链。" }),
     h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
+    h("p", { text: "多方案权衡汇总在 #compare 里，读取 Go 预计算的 batch-compare.json。页面只显示四套冻结预设方案已经发表的高度、升交点地方时 LTAN、日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -432,6 +437,9 @@ export function renderWorkbench(
     h("span", { text: "SI · 第一切片 · prototype/ 仍是交互原型" }),
   ]);
 
+  let batchCompareNode = batchComparePending();
+  batchCompareNode.classList.remove("card-span-3");
+  batchCompareNode.classList.add("card-span-6");
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
@@ -504,7 +512,7 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
+    compare: [leadTrades(compare, batchCompareNode), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
@@ -775,6 +783,19 @@ export function renderWorkbench(
       validationNode.replaceWith(built);
       validationNode = built;
       if (index >= 0) views.validation[index] = built;
+    },
+    armBatchCompare: () => {
+      setShellStatus(batchCompareNode, "batch-compare-status", "正在读取多方案权衡汇总…");
+    },
+    fillBatchCompare: (report) => {
+      const built = batchCompareLoaded(report);
+      batchCompareNode.replaceWith(built);
+      batchCompareNode = built;
+    },
+    failBatchCompare: (message) => {
+      const built = batchCompareFailed(message);
+      batchCompareNode.replaceWith(built);
+      batchCompareNode = built;
     },
     accessPlayback,
   };
@@ -1480,7 +1501,7 @@ function publishedBool(value: boolean): string {
   return value ? "true" : "false";
 }
 
-function leadTrades(compare: ParsedCompare): HTMLElement {
+function leadTrades(compare: ParsedCompare, batchCompare: HTMLElement): HTMLElement {
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
     compareBriefBar(compare),
     keyDeltaCard(compare),
@@ -1489,6 +1510,130 @@ function leadTrades(compare: ParsedCompare): HTMLElement {
       leadEclipseCard(compare),
       leadTemperatureCard(compare),
     ]),
+    batchCompare,
+  ]);
+}
+
+function batchComparePending(): HTMLElement {
+  return deferredShell(
+    "batch-compare",
+    "多方案权衡汇总",
+    "打开方案对照时读取 Go 预计算的多方案权衡 JSON。",
+    "batch-compare-status",
+  );
+}
+
+function batchCompareFailed(message: string): HTMLElement {
+  return failedShell("batch-compare", "多方案权衡汇总", message, "card-span-6");
+}
+
+/** 只呈现已经发表的多方案权衡 JSON。不排名，不涂通过或失败，缺值保持 missing。 */
+function batchCompareLoaded(report: BatchCompareReport): HTMLElement {
+  const details = h("details", { className: "card-fold batch-compare-fold", attrs: { open: "open" } }, [
+    h("summary", { text: "多方案权衡汇总" }),
+    h("p", {
+      className: "card-note",
+      text: "四套冻结预设方案的已发表轨道、光照、地影、发电、母线负载、功率裕度和温度包络。数字来自 Go 的 sat batch-compare。浏览器不重算，不排名，也不把地影结论涂成通过或失败。缺值保持 missing。",
+    }),
+    h("p", {
+      className: "card-note",
+      text: `output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status} · SAT-REQ-007: ${report.honesty.sat_req_007} · Stage F: ${report.honesty.stage_f}`,
+    }),
+    batchCompareActions(report),
+    h("div", { className: "sheet-scroll" }, [batchCompareTable(report)]),
+    h("p", { className: "card-note", text: report.honesty.note }),
+  ]);
+  const section = h("section", {
+    className: "card card-span-6 reading batch-compare",
+    attrs: { id: "batch-compare" },
+  }, [
+    h("h2", { text: "多方案权衡汇总" }),
+    details,
+  ]);
+  return section;
+}
+
+function batchCompareActions(report: BatchCompareReport): HTMLElement {
+  const status = h("p", {
+    className: "compare-brief-status",
+    attrs: { "aria-live": "polite" },
+  });
+  const copy = h("button", {
+    text: "复制多方案权衡表（Markdown）",
+    attrs: { type: "button", id: "batch-compare-copy-markdown" },
+  });
+  const download = h("button", {
+    text: "下载多方案 CSV",
+    attrs: { type: "button", id: "batch-compare-download-csv" },
+  });
+  copy.addEventListener("click", () => {
+    const markdown = formatBatchCompareMarkdown(report);
+    void copyText(markdown).then((result) => {
+      status.textContent = result.ok ? "已复制" : result.reason;
+      status.classList.toggle("mark-gap", !result.ok);
+    });
+  });
+  download.addEventListener("click", () => {
+    downloadFixtureFile(BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv(report), "text/csv");
+    status.textContent = `已下载 ${BATCH_COMPARE_CSV_FILENAME}`;
+    status.classList.remove("mark-gap");
+  });
+  return h("div", { className: "compare-brief" }, [
+    h("div", { className: "compare-brief-actions" }, [copy, download]),
+    status,
+  ]);
+}
+
+function batchCompareTable(report: BatchCompareReport): HTMLElement {
+  const header = h("tr", {}, [
+    h("th", { text: "方案" }),
+    h("th", { text: "高度 m" }),
+    h("th", { text: "LTAN h" }),
+    h("th", { text: "日照分数" }),
+    h("th", { text: "地影时长 s" }),
+    h("th", { text: "发电 W" }),
+    h("th", { text: "母线负载 W" }),
+    h("th", { text: "功率裕度 W" }),
+    h("th", { text: "地影结论" }),
+    h("th", { text: "本体低 K" }),
+    h("th", { text: "本体高 K" }),
+    h("th", { text: "帆板低 K" }),
+    h("th", { text: "帆板高 K" }),
+  ]);
+  return h("table", { className: "batch-compare-table" }, [
+    h("thead", {}, [header]),
+    h("tbody", {}, report.rows.map((row) => batchCompareTableRow(row))),
+  ]);
+}
+
+function batchCompareTableRow(row: BatchCompareRow): HTMLElement {
+  return h("tr", {}, [
+    h("th", { className: "batch-compare-scheme" }, [
+      h("span", { className: "batch-compare-name", text: `${row.scheme_name} · ${row.scheme_id}` }),
+      h("span", { className: "hash", text: row.frozen_identity }),
+    ]),
+    batchCompareCell(row.altitude_m),
+    batchCompareCell(row.ltan_hours),
+    batchCompareCell(row.illumination_sunlit_fraction),
+    batchCompareCell(row.eclipse_duration_s),
+    batchCompareCell(row.array_generation_w),
+    batchCompareCell(row.bus_load_w),
+    batchCompareCell(row.power_margin_w),
+    batchCompareCell(row.eclipse_verdict),
+    batchCompareCell(row.body_temperature_envelope_low_k),
+    batchCompareCell(row.body_temperature_envelope_high_k),
+    batchCompareCell(row.array_temperature_envelope_low_k),
+    batchCompareCell(row.array_temperature_envelope_high_k),
+  ]);
+}
+
+function batchCompareCell(value: string): HTMLElement {
+  const shown = value.length === 0 || value === "missing" ? "missing" : value;
+  return h("td", {}, [
+    h("span", {
+      className: shown === "missing" ? "num mark-gap" : "num",
+      text: shown,
+    }),
   ]);
 }
 

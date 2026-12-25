@@ -519,6 +519,42 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 }
 .compare-brief-status.mark-gap { color: var(--warn); }
 
+.batch-compare { min-width: 0; max-width: 100%; }
+.batch-compare-fold { margin-top: 8px; }
+.batch-compare-table {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+.batch-compare-table th,
+.batch-compare-table td { padding: 6px 6px; }
+.batch-compare-table .num { font-size: 13px; white-space: nowrap; }
+.batch-compare-table td.mark-gap,
+.batch-compare-table .num.mark-gap { color: var(--warn); }
+.batch-compare-table th.batch-compare-scheme,
+.batch-compare-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 15.5rem;
+  max-width: 17rem;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--border);
+}
+.batch-compare-table .hash {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.batch-compare-name {
+  display: block;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .factor-filter {
   display: flex;
   flex-wrap: wrap;

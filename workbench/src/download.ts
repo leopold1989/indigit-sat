@@ -2,7 +2,7 @@
 export function downloadFixtureFile(
   filename: string,
   body: string,
-  mediaType: "text/plain" | "application/json" | "text/markdown",
+  mediaType: "text/plain" | "application/json" | "text/markdown" | "text/csv",
 ): void {
   const blob = new Blob([body], { type: mediaType });
   const url = URL.createObjectURL(blob);

@@ -117,6 +117,7 @@ const extraFixtures = [
   "compare-conductance-network.txt",
   "isl.txt",
   "validation-record.txt",
+  "batch-compare.json",
 ];
 for (const file of extraFixtures) {
   expect(existsSync(join(dist, "fixtures", file)), `dist/fixtures 缺少 ${file}`);
@@ -142,6 +143,12 @@ if (existsSync(join(dist, "fixtures/imaging-access.json"))) {
   expect(access.includes("simulated") && access.includes("unverified"), "打包后的 imaging-access.json 丢掉了 simulated 或 unverified");
 }
 
+if (existsSync(join(dist, "fixtures/batch-compare.json"))) {
+  const batch = readFileSync(join(dist, "fixtures/batch-compare.json"), "utf8");
+  expect(batch.includes("\"scheme_count\": 4") && batch.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && batch.includes("sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"), "打包后的 batch-compare.json 丢掉了方案数或冻结身份");
+  expect(batch.includes("\"sat_req_007\": \"not_satisfied\"") && batch.includes("\"stage_f\": \"not_met\"") && batch.includes("missing"), "打包后的 batch-compare.json 丢掉了阶段边界或 missing");
+}
+
 for (const name of cssAssets) {
   const css = readFileSync(join(assetsDir, name), "utf8");
   expect(!/url\(\s*['"]?\//.test(css), `dist/assets/${name} 仍有以 / 开头的 url()`);
@@ -161,6 +168,7 @@ for (const name of jsAssets) {
   expect(js.includes("复制 Markdown 简报") && js.includes("下载 .md 文件") && js.includes("indigit-sat-compare.md"), `dist/assets/${name} 没有方案对照 Markdown 简报`);
   expect(js.includes("SAT-REQ-007: not_satisfied") && js.includes("Stage F: not_met"), `dist/assets/${name} 没有简报诚实边界`);
   expect(js.includes("清空筛选") && js.includes("显示 ") && js.includes("检索单因素"), `dist/assets/${name} 没有单因素筛选或命中计数`);
+  expect(js.includes("复制多方案权衡表（Markdown）") && js.includes("下载多方案 CSV") && js.includes("indigit-sat-batch-compare.csv") && js.includes("fixtures/batch-compare.json"), `dist/assets/${name} 没有多方案权衡表或预计算夹具`);
 }
 
 const viteConfig = readFileSync(join(workbench, "vite.config.js"), "utf8");
