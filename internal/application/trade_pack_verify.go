@@ -214,11 +214,7 @@ func FormatTradePackVerifyJSON(report *TradePackVerifyReport) ([]byte, error) {
 	if report == nil {
 		return nil, fmt.Errorf("核验报告为空")
 	}
-	text, err := encodeReportJSON(report)
-	if err != nil {
-		return nil, err
-	}
-	return []byte(text), nil
+	return encodeReportJSONBytes(report)
 }
 
 func verifyTradePackManifestHonesty(manifest TradePackManifest) []TradePackVerifyCheck {
@@ -246,7 +242,7 @@ func verifyTradePackArtifact(dir, rel string, artifact TradePackArtifact) []Trad
 	}
 
 	gotBytes := len(body)
-	gotSHA := "sha256:" + core.HashBytes(body)
+	gotSHA := prefixedSHA256(core.HashBytes(body))
 	bytesOK := artifact.Bytes >= 0 && gotBytes == artifact.Bytes
 	hashOK := strings.TrimSpace(artifact.SHA256) != "" && gotSHA == artifact.SHA256
 	if bytesOK {

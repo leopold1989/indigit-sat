@@ -11,6 +11,8 @@ import {
   WEBGL_CONTEXT_LOST_TEXT,
   WEBGL_UNAVAILABLE_TEXT,
   clearViewportFallback,
+  idleViewportHandle,
+  messageOf,
   mountStillCurrent,
   replaceCanvas,
   showViewportFallback,
@@ -391,12 +393,7 @@ function showWebGLUnavailable(mount: AccessMount, host: HTMLElement | null): voi
 }
 
 function idleHandle(mount: AccessMount): ViewportHandle {
-  return {
-    dispose() {
-      const host = viewportHost(mount.canvas);
-      if (host) clearViewportFallback(host);
-    },
-  };
+  return idleViewportHandle(mount.canvas);
 }
 
 function arcLines(doc: AccessDocument, eclipse: boolean, color: number): THREE.Line[] {
@@ -691,6 +688,3 @@ function frameToThree(v: Triple): THREE.Vector3 {
   return new THREE.Vector3(v[0], v[2], -v[1]);
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "未知错误";
-}

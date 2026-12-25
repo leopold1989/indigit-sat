@@ -149,11 +149,7 @@ func FormatTradePackDiffMarkdown(diff TradePackDiff) string {
 
 // FormatTradePackDiffJSON 写出确定性 JSON。字段顺序由结构体决定，末尾保留换行。
 func FormatTradePackDiffJSON(diff TradePackDiff) ([]byte, error) {
-	text, err := encodeReportJSON(diff)
-	if err != nil {
-		return nil, err
-	}
-	return []byte(text), nil
+	return encodeReportJSONBytes(diff)
 }
 
 func writeTradePackDiffSummaryMarkdown(b *strings.Builder, summary TradePackDiffSummary) {
@@ -209,7 +205,7 @@ func loadTradePackSide(label, dir string) (loadedTradePackSide, error) {
 	}
 
 	files := make(map[string]verifiedTradePackFile, len(manifest.Artifacts)+1)
-	manifestFile, err := verifyTradePackDiskFile(label, dir, tradePackManifestName, len(raw), "sha256:"+core.HashBytes(raw), false)
+	manifestFile, err := verifyTradePackDiskFile(label, dir, tradePackManifestName, len(raw), prefixedSHA256(core.HashBytes(raw)), false)
 	if err != nil {
 		return loadedTradePackSide{}, err
 	}
@@ -337,7 +333,7 @@ func verifyTradePackDiskFile(label, dir, rel string, wantBytes int, wantSHA stri
 		}
 		return verifiedTradePackFile{}, &core.InputError{Path: label, Reason: "无法读取文件: " + rel}
 	}
-	gotSHA := "sha256:" + core.HashBytes(body)
+	gotSHA := prefixedSHA256(core.HashBytes(body))
 	if checkDeclared {
 		if len(body) != wantBytes {
 			return verifiedTradePackFile{}, &core.InputError{

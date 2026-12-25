@@ -1,5 +1,7 @@
-import { isRecord } from "./json.ts";
-import type { BatchCompareHonesty, BatchCompareReport, BatchCompareRow } from "./types.ts";
+import { isRecord, parseHonestyFields, parseJsonObject, parseStringNotes, requiredString } from "./json.ts";
+import type { BatchCompareReport, BatchCompareRow } from "./types.ts";
+
+const FIXTURE = "多方案权衡夹具";
 
 const ROW_STRING_KEYS = [
   "label",
@@ -26,30 +28,24 @@ const ROW_STRING_KEYS = [
  * 格子保持原文。missing 仍是 missing。这里不把字符串再解析成浮点结果。
  */
 export function parseBatchCompare(text: string): BatchCompareReport {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text) as unknown;
-  } catch {
-    throw new Error("多方案权衡夹具不是 JSON");
-  }
-  if (!isRecord(parsed)) throw new Error("多方案权衡夹具不是对象");
+  const parsed = parseJsonObject(text, `${FIXTURE}不是 JSON`, `${FIXTURE}不是对象`);
   const rowsRaw = parsed.rows;
   if (!Array.isArray(rowsRaw) || rowsRaw.length === 0) {
-    throw new Error("多方案权衡夹具没有方案行");
+    throw new Error(`${FIXTURE}没有方案行`);
   }
   const rows = rowsRaw.map((row, index) => parseRow(row, index));
-  const honesty = parseHonesty(parsed.honesty);
-  const notes = parseNotes(parsed.notes);
+  const honesty = parseHonestyFields(parsed.honesty, FIXTURE);
+  const notes = parseStringNotes(parsed.notes, FIXTURE);
   const schemeCount = parsed.scheme_count;
   if (typeof schemeCount !== "number" || !Number.isInteger(schemeCount) || schemeCount !== rows.length) {
-    throw new Error("多方案权衡夹具的方案数与行数不一致");
+    throw new Error(`${FIXTURE}的方案数与行数不一致`);
   }
   return {
-    headline: requiredString(parsed, "headline"),
-    model_id: requiredString(parsed, "model_id"),
-    scientific_status: requiredString(parsed, "scientific_status"),
-    output_marking: requiredString(parsed, "output_marking"),
-    node_kind: requiredString(parsed, "node_kind"),
+    headline: requiredString(parsed, "headline", FIXTURE),
+    model_id: requiredString(parsed, "model_id", FIXTURE),
+    scientific_status: requiredString(parsed, "scientific_status", FIXTURE),
+    output_marking: requiredString(parsed, "output_marking", FIXTURE),
+    node_kind: requiredString(parsed, "node_kind", FIXTURE),
     scheme_count: schemeCount,
     rows,
     honesty,
@@ -59,39 +55,14 @@ export function parseBatchCompare(text: string): BatchCompareReport {
 
 function parseRow(value: unknown, fallbackIndex: number): BatchCompareRow {
   if (!isRecord(value)) throw new Error(`多方案权衡第 ${String(fallbackIndex)} 行不是对象`);
-  const index = value.index;
+  const record = value;
+  const index = record.index;
   if (typeof index !== "number" || !Number.isInteger(index)) {
     throw new Error(`多方案权衡第 ${String(fallbackIndex)} 行缺少 index`);
   }
-  const strings = Object.fromEntries(ROW_STRING_KEYS.map((key) => [key, requiredString(value, key)])) as Record<
+  const strings = Object.fromEntries(ROW_STRING_KEYS.map((key) => [key, requiredString(record, key, FIXTURE)])) as Record<
     (typeof ROW_STRING_KEYS)[number],
     string
   >;
   return { index, ...strings };
-}
-
-function parseHonesty(value: unknown): BatchCompareHonesty {
-  if (!isRecord(value)) throw new Error("多方案权衡夹具缺少诚实字段");
-  return {
-    output_marking: requiredString(value, "output_marking"),
-    scientific_status: requiredString(value, "scientific_status"),
-    sat_req_007: requiredString(value, "sat_req_007"),
-    stage_f: requiredString(value, "stage_f"),
-    note: requiredString(value, "note"),
-  };
-}
-
-function parseNotes(value: unknown): string[] {
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
-    throw new Error("多方案权衡夹具的说明不是字符串列表");
-  }
-  return value;
-}
-
-function requiredString(record: Record<string, unknown>, key: string): string {
-  const value = record[key];
-  if (typeof value !== "string" || value.length === 0) {
-    throw new Error(`多方案权衡夹具缺少 ${key}`);
-  }
-  return value;
 }

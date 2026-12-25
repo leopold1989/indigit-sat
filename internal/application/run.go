@@ -90,8 +90,8 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 // 它与 Run 走同一条路径。任一步失败都不返回可发布的结果。
 // 这不是插件加载器。发表入口 Run 仍只使用第一方权威内核。
 func RunWithPorts(s core.Scheme, sourceSHA256 string, ports Ports) (Result, error) {
-	if len(sourceSHA256) != 64 {
-		return Result{}, fmt.Errorf("缺少源文件 SHA-256")
+	if err := requireSourceSHA256(sourceSHA256); err != nil {
+		return Result{}, err
 	}
 	if err := requirePorts(ports); err != nil {
 		return Result{}, err

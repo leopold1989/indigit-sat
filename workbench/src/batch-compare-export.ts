@@ -1,4 +1,8 @@
+import { csvField } from "./csv.ts";
+import { publishedCell } from "./published.ts";
 import type { BatchCompareReport, BatchCompareRow } from "./types.ts";
+
+export { publishedCell };
 
 export const BATCH_COMPARE_CSV_FILENAME = "indigit-sat-batch-compare.csv";
 
@@ -112,13 +116,3 @@ function csvRow(report: BatchCompareReport, row: BatchCompareRow): string[] {
   ];
 }
 
-/** 已发表格子保持原文。空串写成 missing，不填 0。 */
-export function publishedCell(value: string): string {
-  if (value.length === 0 || value === "missing") return "missing";
-  return value;
-}
-
-function csvField(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replaceAll("\"", "\"\"")}"`;
-  return value;
-}

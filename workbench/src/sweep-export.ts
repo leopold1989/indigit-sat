@@ -1,3 +1,5 @@
+import { csvField } from "./csv.ts";
+import { publishedCell } from "./published.ts";
 import type { SweepPoint, SweepReport } from "./types.ts";
 
 export const SWEEP_ALTITUDE_CSV_FILENAME = "indigit-sat-sweep-altitude.csv";
@@ -108,15 +110,5 @@ function csvRow(report: SweepReport, point: SweepPoint): string[] {
 
 /** 已发表格子保持原文。空串写成 missing，不填 0。 */
 export function publishedSweepCell(value: string): string {
-  if (value.length === 0 || value === "missing") return "missing";
-  return value;
-}
-
-function publishedCell(value: string): string {
-  return publishedSweepCell(value);
-}
-
-function csvField(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replaceAll("\"", "\"\"")}"`;
-  return value;
+  return publishedCell(value);
 }

@@ -1,8 +1,6 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 
 	"github.com/leopold1989/indigit-sat/internal/adapters/accessjson"
@@ -14,8 +12,8 @@ import (
 // PublishImagingAccess 用冻结方案和假定访问输入生成采样序列。
 // 失败时不返回可发表的 JSON。方案的轨道平均账本不在这里重写。
 func PublishImagingAccess(s core.Scheme, sourceSHA256 string, access accessjson.File) ([]byte, error) {
-	if len(sourceSHA256) != 64 {
-		return nil, fmt.Errorf("缺少源文件 SHA-256")
+	if err := requireSourceSHA256(sourceSHA256); err != nil {
+		return nil, err
 	}
 	if err := core.Validate(s); err != nil {
 		return nil, err
@@ -36,8 +34,8 @@ func PublishImagingAccess(s core.Scheme, sourceSHA256 string, access accessjson.
 	}
 	doc, err := imaging.Build(imaging.Request{
 		SchemeID:         s.ID,
-		FrozenIdentity:   "sha256:" + identity,
-		SourceSHA256:     "sha256:" + sourceSHA256,
+		FrozenIdentity:   prefixedSHA256(identity),
+		SourceSHA256:     prefixedSHA256(sourceSHA256),
 		AttitudeMode:     s.Assumptions.AttitudeMode.Mode,
 		ArrayPointing:    s.Assumptions.ArrayPointing.Mode,
 		AltitudeM:        s.Orbit.AltitudeM.Value,
@@ -56,12 +54,5 @@ func PublishImagingAccess(s core.Scheme, sourceSHA256 string, access accessjson.
 	if err != nil {
 		return nil, err
 	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(doc); err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
+	return encodeReportJSONBytes(doc)
 }

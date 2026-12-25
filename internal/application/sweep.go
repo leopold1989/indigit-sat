@@ -99,8 +99,8 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 // RunSweepWithPorts 用调用方给出的内核端口做一维扫频。
 // 每个采样点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
-	if len(params.SourceSHA256) != 64 {
-		return SweepReport{}, fmt.Errorf("缺少源文件 SHA-256")
+	if err := requireSourceSHA256(params.SourceSHA256); err != nil {
+		return SweepReport{}, err
 	}
 	if err := requirePorts(ports); err != nil {
 		return SweepReport{}, err
@@ -150,8 +150,8 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 		NodeKind:               baseline.NodeKind,
 		BaselineName:           params.Scheme.Name,
 		BaselineID:             params.Scheme.ID,
-		BaselineFrozenIdentity: "sha256:" + baseline.FrozenIdentity,
-		BaselineSourceSHA256:   "sha256:" + params.SourceSHA256,
+		BaselineFrozenIdentity: prefixedSHA256(baseline.FrozenIdentity),
+		BaselineSourceSHA256:   prefixedSHA256(params.SourceSHA256),
 		Param:                  params.Param,
 		From:                   cell(true, params.From),
 		To:                     cell(true, params.To),
@@ -267,7 +267,7 @@ func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPo
 	return SweepPoint{
 		Index:                         index,
 		ParamValue:                    cell(true, paramValue),
-		FrozenIdentity:                "sha256:" + result.FrozenIdentity,
+		FrozenIdentity:                prefixedSHA256(result.FrozenIdentity),
 		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
 		EclipseDurationS:              published.EclipseDurationS,
 		ArrayGenerationW:              published.ArrayGenerationW,

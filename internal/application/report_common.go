@@ -40,16 +40,24 @@ func defaultReportHonesty(note string) ReportHonesty {
 	}
 }
 
-func encodeReportJSON(v any) (string, error) {
+func encodeReportJSONBytes(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.Grow(8192)
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func encodeReportJSON(v any) (string, error) {
+	body, err := encodeReportJSONBytes(v)
+	if err != nil {
 		return "", err
 	}
-	return buf.String(), nil
+	return string(body), nil
 }
 
 func writeHonestyMarkdown(b *strings.Builder, honesty ReportHonesty) {
@@ -95,6 +103,22 @@ func validSourceSHA256(hash string) bool {
 	}
 	_, err := hex.DecodeString(hash)
 	return err == nil
+}
+
+func requireSourceSHA256(hash string) error {
+	if len(hash) != 64 {
+		return fmt.Errorf("缺少源文件 SHA-256")
+	}
+	return nil
+}
+
+func prefixedSHA256(hash string) string {
+	return "sha256:" + hash
+}
+
+func writeCLIHonestyHeader(b *strings.Builder) {
+	fmt.Fprintf(b, "scientific_status: %s\n", core.ScientificStatusUnverified)
+	fmt.Fprintf(b, "output_marking: %s\n", core.OutputMarkingSimulated)
 }
 
 func publishedMarked(rows []Marked, name string) (string, error) {

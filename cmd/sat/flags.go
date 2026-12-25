@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 
+	"github.com/leopold1989/indigit-sat/internal/adapters/accessjson"
 	"github.com/leopold1989/indigit-sat/internal/application"
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -67,6 +69,44 @@ func rejectMissingFlags(stderr io.Writer, missing bool) int {
 	return 0
 }
 
+func prepareCommand(fs *flag.FlagSet, args []string, command string, stdout, stderr io.Writer) (int, bool) {
+	if code, stop := stopAfterFlagParse(parseCommandFlags(fs, args, stdout)); stop {
+		return code, true
+	}
+	if code := rejectUnexpectedArgs(fs, command, stderr); code != 0 {
+		return code, true
+	}
+	return 0, false
+}
+
+func failEstimate(err error, stderr io.Writer) int {
+	fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+	return 1
+}
+
+func rejectFormat(stderr io.Writer, allowed string) int {
+	fmt.Fprintf(stderr, "拒绝输入: --format 只能是 %s\n", allowed)
+	return 2
+}
+
+func failLoad(err error, stderr io.Writer) {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		fmt.Fprintf(stderr, "读取失败: %s\n", err)
+		return
+	}
+	fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+}
+
+func loadAccessFile(path string, stderr io.Writer) (accessjson.File, error) {
+	access, err := accessjson.Load(path)
+	if err != nil {
+		failLoad(err, stderr)
+		return accessjson.File{}, err
+	}
+	return access, nil
+}
+
 func loadSchemePair(aPath, bPath string, stderr io.Writer) (core.Scheme, string, core.Scheme, string, int) {
 	as, aHash, err := loadScheme(aPath, stderr)
 	if err != nil {
@@ -94,8 +134,7 @@ func runPublishedCompare(aPath, bPath string, stderr io.Writer) (core.Scheme, co
 	}
 	cmp, err := application.Compare(as, ar, bs, br)
 	if err != nil {
-		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
-		return core.Scheme{}, core.Scheme{}, application.Comparison{}, 1
+		return core.Scheme{}, core.Scheme{}, application.Comparison{}, failEstimate(err, stderr)
 	}
 	return as, bs, cmp, 0
 }

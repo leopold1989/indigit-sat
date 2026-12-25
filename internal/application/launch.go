@@ -10,8 +10,8 @@ import (
 // FormatLaunchConstraint 打印方案已经携带的发射约束，以及入轨假定相对方案轨道的一致性结论。
 // 它不调用能量账，不改写轨道高度或 LTAN，也不新增授权因素。
 func FormatLaunchConstraint(s core.Scheme, sourceSHA256 string) (string, error) {
-	if len(sourceSHA256) != 64 {
-		return "", fmt.Errorf("缺少源文件 SHA-256")
+	if err := requireSourceSHA256(sourceSHA256); err != nil {
+		return "", err
 	}
 	if err := core.Validate(s); err != nil {
 		return "", err
