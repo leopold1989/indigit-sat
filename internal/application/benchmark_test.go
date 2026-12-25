@@ -144,6 +144,36 @@ func BenchmarkRunFromSourcePreset(b *testing.B) {
 	}
 }
 
+func BenchmarkApplyCaseFromSourcePreset(b *testing.B) {
+	combos := []struct {
+		preset string
+		caseID string
+	}{
+		{schemes.PresetSchemeA, CaseHottest},
+		{schemes.PresetSchemeA, CaseColdest},
+		{schemes.PresetSchemeB, CaseUnpowered},
+	}
+	for _, combo := range combos {
+		b.Run(combo.preset+"_"+combo.caseID, func(b *testing.B) {
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				cmp, err := ApplyCaseFromSource(SchemeSource{Preset: combo.preset}, combo.caseID)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if cmp.Class != ClassNamedCase {
+					b.Fatalf("difference_class = %s", cmp.Class)
+				}
+				if cmp.A.OutputMarking != "simulated" || cmp.A.ScientificStatus != "unverified" {
+					b.Fatalf("诚实标记 = %s / %s", cmp.A.OutputMarking, cmp.A.ScientificStatus)
+				}
+				benchCompareSink = cmp
+			}
+		})
+	}
+}
+
 func BenchmarkExportGLTFFromSourcePreset(b *testing.B) {
 	presets := []string{
 		schemes.PresetSchemeA,
