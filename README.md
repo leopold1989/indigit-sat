@@ -4,6 +4,18 @@
 
 当前处于 **原型和总体架构设计阶段**，开发工具链已经锁定。第一切片已有未验证的方案命令行和 glTF 导出。TypeScript 工作台在 [workbench/](workbench/README.md)，只呈现这一对照。第一技术切片是太阳同步轨道（SSO）小卫星的能量–轨道–热权衡：轨道高度和升交点地方时 LTAN 对光照、地影、功率裕度和温度包络的早期对照。单位、坐标与时间见 [数据合同](docs/DATA_CONTRACT.md)。阶段划分见 [阶段路线图](docs/ROADMAP.md)。
 
+命令行和工作台打印的光照、地影、功率裕度、温度、能量账和 glTF 标记为 simulated，科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些输出不是测量，也不是独立验证参考。
+
+## 从这里开始
+
+单人维护或外部审阅先走这一节。下面的命令、路径和标记与当前 `main` 一致。更长的因素清单仍在「第一切片命令」。
+
+1. 方案对照：`go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。方案 A 冻结身份是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。授权因素仍是三十项。
+2. 可存档报告：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json` 默认写出中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+3. 6U 立方星 SSO 预设对照：`configs/schemes/scheme-6u-dd.json`（520000 m，LTAN 6 h）与 `configs/schemes/scheme-6u-am.json`（同一高度，LTAN 10.5 h）。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。来源全部是 assumed。这不是飞行遥测。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。
+4. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
+5. 低配构建路径见 [人工构建](docs/BUILD.md) 的「低配机器上的精简路径」。能力与边界见 [能力与边界说明（草案）](docs/CAPABILITIES.md)。
+
 ## 当前交付
 
 - [交互原型](prototype/index.html)：浏览器打开即可，可切换系统/子系统/实验/证据，编辑假设参数及预演运行状态。
@@ -12,9 +24,9 @@
 - [阶段路线图](docs/ROADMAP.md)；[论文与数据登记](docs/REFERENCES.md)；[证据登记](docs/evidence/README.md)。公开来源的可再分发文件和 SHA-256 清单在 [docs/references/](docs/references/README.md)。这些登记尚未用作科学验证。
 - [第一切片工作台信息架构](docs/WORKBENCH.md)：操作台分区、对照、追溯，以及未验证和仿真数据的标记。界面在 [workbench/](workbench/README.md)，只呈现命令行结果。
 - [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
-- [人工构建](docs/BUILD.md)：从取得私有仓库到核对 Go 与 Node、测试并构建命令行、检查工作台、开发服务器和生产预览。
+- [人工构建](docs/BUILD.md)：从取得私有仓库到核对 Go 与 Node、测试并构建命令行、检查工作台、开发服务器、生产预览，以及低配机器上的精简路径。
 - [能力与边界说明（草案）](docs/CAPABILITIES.md)：试用前可读的能力与限制，供人工审阅，不对外分发承诺。
-- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并导出 glTF。用法见下文。
+- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并用 `compare-report` 写出 Markdown 或 JSON 报告，再导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 
@@ -113,12 +125,14 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 ```bash
 npm ci
+npm run versions
 npm run tsc
 npm run eslint
 npm run check-fixtures
 npm run dev
+npm run build:demo
 ```
 
-`npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。
+`npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。`npm run build:demo` 先执行 `vite build`，再执行 `npm run check-demo-bundle`，写出可用相对路径打开的 `workbench/dist/`。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。
 
 工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。从取得仓库到这些检查、以及开发服务器和生产预览的顺序见 [人工构建](docs/BUILD.md)。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。

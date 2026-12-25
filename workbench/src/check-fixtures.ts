@@ -1657,6 +1657,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
   expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
   expect(renderSource.includes("关键差值") && renderSource.includes("illumination_sunlit_fraction") && renderSource.includes("eclipse_duration_s") && renderSource.includes("array_generation_w") && renderSource.includes("publishedDeltaCue"), "方案对照没有列出已发表关键差值");
+  expect(auditSource.includes('className: "card card-span-6", attrs: { id: "factors" }') && auditSource.includes('className: "card card-span-6", attrs: { id: "cases" }'), "只改一项或工况没有铺满对照层，窄列会挤破长标识符");
+  expect(!auditSource.includes('className: "card card-span-4", attrs: { id: "factors" }') && !auditSource.includes('className: "card card-span-2", attrs: { id: "cases" }'), "只改一项或工况仍停在四列加两列的窄排布");
+  expect(cssSource.includes(".case-factor-table { width: max-content; min-width: 100%; table-layout: auto; }") && cssSource.includes("white-space: nowrap") && !cssSource.includes(".case-factor-table th, .case-factor-table td { overflow-wrap: anywhere; }"), "工况因素表仍会把长标识符从中间折断");
+  expect(cssSource.includes(".factor-panel p { overflow-wrap: break-word; }") && !cssSource.includes(".factor-panel p { overflow-wrap: anywhere; }"), "因素或工况说明仍用 anywhere 折断标识符");
   const accessViewSource = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
   const gltfViewSource = readFileSync(join(workbench, "src/gltf-view.ts"), "utf8");
   const loadGltfSource = readFileSync(join(workbench, "src/load-gltf.ts"), "utf8");
@@ -1844,6 +1848,12 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(cssSource.includes(".trade-inspect-panel") && cssSource.includes("transition: opacity 150ms linear") && cssSource.includes("prefers-reduced-motion"), "悬停浮层没有 150 ms 透明度过渡");
   expect(workbenchDoc.includes("还没写出来的已发表字段") && workbenchDoc.includes("不把 carries 或 deficit 涂成通过或失败") && workbenchDoc.includes("SAT-REQ-007 仍未满足"), "工作台文档没有写明悬停边界，或改写了 SAT-REQ-007");
   expect(readme.includes("不把已发表的 carries 或 deficit 涂成通过或失败"), "工作台说明没有写明悬停不评分");
+  const rootReadme = readFileSync(join(repo, "README.md"), "utf8");
+  expect(rootReadme.includes("go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json"), "根 README 没有主对照命令");
+  expect(rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json") && rootReadme.includes("--format json"), "根 README 没有 compare-report 的 Markdown 或 JSON 入口");
+  expect(rootReadme.includes("configs/schemes/scheme-6u-dd.json") && rootReadme.includes("configs/schemes/scheme-6u-am.json") && rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json"), "根 README 没有 6U 预设对照入口");
+  expect(rootReadme.includes("npm run build:demo") && rootReadme.includes("docs/BUILD.md") && rootReadme.includes("docs/CAPABILITIES.md"), "根 README 没有演示包、低配构建或能力边界入口");
+  expect(rootReadme.includes("simulated") && rootReadme.includes("unverified") && rootReadme.includes("SAT-REQ-007: not_satisfied") && rootReadme.includes("Stage F: not_met"), "根 README 丢掉了 simulated、unverified 或阶段 F 未退出的声明");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {

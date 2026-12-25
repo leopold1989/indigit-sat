@@ -223,7 +223,7 @@ export function caseSection(request: (key: CaseKey) => void): {
     if (first) first.tabIndex = 0;
   }
 
-  const section = h("section", { className: "card card-span-2", attrs: { id: "cases" } }, [
+  const section = h("section", { className: "card card-span-6", attrs: { id: "cases" } }, [
     h("h2", { text: "工况" }),
     tablist,
     waiting,
@@ -341,7 +341,7 @@ export function factorSection(request: (key: FactorKey) => void): {
     }
   }
 
-  const section = h("section", { className: "card card-span-4", attrs: { id: "factors" } }, [
+  const section = h("section", { className: "card card-span-6", attrs: { id: "factors" } }, [
     h("h2", { text: "只改一项" }),
     h("div", { className: "factor-groups" }, groupNodes),
     waiting,

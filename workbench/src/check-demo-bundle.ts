@@ -146,6 +146,7 @@ for (const name of cssAssets) {
   const css = readFileSync(join(assetsDir, name), "utf8");
   expect(!/url\(\s*['"]?\//.test(css), `dist/assets/${name} 仍有以 / 开头的 url()`);
   expect(css.includes("../fonts/noto-sans-sc-400.woff2") && css.includes("../fonts/ibm-plex-mono-400.woff2"), `dist/assets/${name} 没有相对路径字体`);
+  expect(css.includes("case-factor-table") && css.includes("white-space:nowrap") && css.includes("table-layout:auto"), `dist/assets/${name} 没有保住工况因素表的长标识符`);
 }
 
 for (const name of jsAssets) {
