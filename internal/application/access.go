@@ -9,6 +9,17 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/models/imaging"
 )
 
+// PublishImagingAccessFromSource 从路径或内置预设加载方案，再发表一次成像访问的采样序列。
+// Path 与 Preset 必须二选一。预设从仓库嵌入字节加载，不依赖当前工作目录。
+// 访问输入仍由调用方给出。失败时不返回可发表的 JSON。方案的轨道平均账本不在这里重写。
+func PublishImagingAccessFromSource(source SchemeSource, access accessjson.File) ([]byte, error) {
+	scheme, hash, err := loadCheckedSchemeFromPathOrPreset("scheme", source.Path, source.Preset)
+	if err != nil {
+		return nil, err
+	}
+	return PublishImagingAccess(scheme, hash, access)
+}
+
 // PublishImagingAccess 用冻结方案和假定访问输入生成采样序列。
 // 失败时不返回可发表的 JSON。方案的轨道平均账本不在这里重写。
 func PublishImagingAccess(s core.Scheme, sourceSHA256 string, access accessjson.File) ([]byte, error) {
