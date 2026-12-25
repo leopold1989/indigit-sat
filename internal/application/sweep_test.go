@@ -1,0 +1,318 @@
+package application
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/leopold1989/indigit-sat/internal/core"
+)
+
+func TestRunSweepLTANCopiesPublishedRun(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	before, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := RunSweep(SweepParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		Param:        SweepParamLTANHours,
+		From:         6,
+		To:           12,
+		Step:         1.5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("扫频改写了源方案文件")
+	}
+	if scheme.Orbit.NodalLocalTimeH.Value != 6 || scheme.Orbit.AltitudeM.Value != 500000 {
+		t.Fatal("扫频改写了输入方案")
+	}
+	if report.BaselineFrozenIdentity != "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("基线冻结身份 = %s", report.BaselineFrozenIdentity)
+	}
+	if report.BaselineName != "方案 A" || report.BaselineID != "scheme-a" {
+		t.Fatalf("基线名称 = %s %s", report.BaselineName, report.BaselineID)
+	}
+	if report.PointCount != 5 || len(report.Points) != 5 {
+		t.Fatalf("点数 = %d", report.PointCount)
+	}
+	if report.Points[0].ParamValue != "6.000000" || report.Points[4].ParamValue != "12.000000" {
+		t.Fatalf("端点 = %s %s", report.Points[0].ParamValue, report.Points[4].ParamValue)
+	}
+
+	base, err := Run(scheme, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSweepMatchesRun(t, report.Points[0], base)
+	if report.Points[0].TempMinC == "missing" || report.Points[0].TempMaxC == "missing" {
+		t.Fatalf("方案 A 温度应齐全: %#v", report.Points[0])
+	}
+	if report.Honesty.OutputMarking != "simulated" || report.Honesty.ScientificStatus != "unverified" {
+		t.Fatalf("诚实标记 = %#v", report.Honesty)
+	}
+	if report.Honesty.SatReq007 != "not_satisfied" || report.Honesty.StageF != "not_met" {
+		t.Fatalf("阶段边界 = %#v", report.Honesty)
+	}
+
+	identity, _, err := core.Identity(scheme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if identity != "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("扫频后方案 A 身份 = %s", identity)
+	}
+}
+
+func TestRunSweepAltitudeMatchesPublishedRun(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	report, err := RunSweep(SweepParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		Param:        SweepParamAltitudeM,
+		From:         500000,
+		To:           600000,
+		Step:         50000,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.PointCount != 3 {
+		t.Fatalf("点数 = %d", report.PointCount)
+	}
+	base, err := Run(scheme, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSweepMatchesRun(t, report.Points[0], base)
+
+	other, otherHash := load(t, "../../configs/schemes/scheme-b.json")
+	derived := cloneScheme(scheme)
+	derived.Orbit.AltitudeM.Value = 600000
+	derivedHash, err := CanonicalSource(derived)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Run(derived, derivedHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSweepMatchesRun(t, report.Points[2], got)
+	if other.Orbit.AltitudeM.Value != 600000 || otherHash == "" {
+		t.Fatal("方案 B 高度应保持 600000 m")
+	}
+	if report.BaselineFrozenIdentity != "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("基线冻结身份 = %s", report.BaselineFrozenIdentity)
+	}
+}
+
+func TestSweepReportMarkdownAndJSON(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	report, err := RunSweep(SweepParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		Param:        SweepParamLTANHours,
+		From:         6,
+		To:           12,
+		Step:         1.5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	md, err := FormatSweepReport(report, ReportFormatMarkdown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"# 参数扫频报告",
+		"方案 A",
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"`ltan_hours`",
+		"6.000000",
+		"12.000000",
+		"1.500000",
+		"1.000000",
+		"0.000000",
+		"43.728951",
+		"13.728951",
+		"output_marking: simulated",
+		"scientific_status: unverified",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("Markdown 缺少 %q\n%s", want, md)
+		}
+	}
+
+	js, err := FormatSweepReport(report, ReportFormatJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := FormatSweepReport(report, ReportFormatJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if js != again {
+		t.Fatal("JSON 两次输出不一致")
+	}
+	var decoded SweepReport
+	if err := json.Unmarshal([]byte(js), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Honesty.SatReq007 != "not_satisfied" || decoded.Honesty.StageF != "not_met" {
+		t.Fatalf("JSON 边界 = %#v", decoded.Honesty)
+	}
+	if decoded.Points[0].ArrayGenerationW != "43.728951" || decoded.Points[0].PowerMarginW != "13.728951" {
+		t.Fatalf("JSON 首点 = %#v", decoded.Points[0])
+	}
+	if !strings.Contains(js, `"output_marking": "simulated"`) || !strings.Contains(js, `"scientific_status": "unverified"`) {
+		t.Fatalf("JSON 缺少 simulated/unverified\n%s", js)
+	}
+	if !strings.Contains(js, `"sat_req_007": "not_satisfied"`) || !strings.Contains(js, `"stage_f": "not_met"`) {
+		t.Fatalf("JSON 缺少阶段边界\n%s", js)
+	}
+}
+
+func TestSweepKeepsMissingTemperature(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-b.json")
+	report, err := RunSweep(SweepParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		Param:        SweepParamLTANHours,
+		From:         10.5,
+		To:           10.5,
+		Step:         1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.BaselineFrozenIdentity != "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f" {
+		t.Fatalf("方案 B 冻结身份 = %s", report.BaselineFrozenIdentity)
+	}
+	if report.Points[0].TempMinC != "missing" {
+		t.Fatalf("方案 B 帆板低值缺失时 temp_min_c 应是 missing，得到 %s", report.Points[0].TempMinC)
+	}
+	if report.Points[0].TempMaxC == "missing" {
+		t.Fatal("方案 B 高值齐全时 temp_max_c 不应缺失")
+	}
+	base, err := Run(scheme, hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSweepMatchesRun(t, report.Points[0], base)
+}
+
+func TestRunSweepRejectsInvalidInputs(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	cases := []struct {
+		name   string
+		params SweepParams
+		want   string
+	}{
+		{
+			name:   "bad param",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: "albedo", From: 1, To: 2, Step: 1},
+			want:   "altitude_m 或 ltan_hours",
+		},
+		{
+			name:   "step zero",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamLTANHours, From: 6, To: 12, Step: 0},
+			want:   "必须大于 0",
+		},
+		{
+			name:   "step negative",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamLTANHours, From: 6, To: 12, Step: -1},
+			want:   "必须大于 0",
+		},
+		{
+			name:   "from greater than to",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamLTANHours, From: 12, To: 6, Step: 1},
+			want:   "必须小于或等于 to",
+		},
+		{
+			name:   "too many points",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamAltitudeM, From: 500000, To: 550000, Step: 1000},
+			want:   "超过上限",
+		},
+		{
+			name:   "invalid altitude",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamAltitudeM, From: -1, To: 1, Step: 1},
+			want:   "必须大于 0",
+		},
+		{
+			name:   "invalid ltan",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamLTANHours, From: 23, To: 24, Step: 1},
+			want:   "[0, 24)",
+		},
+		{
+			name:   "nan from",
+			params: SweepParams{Scheme: scheme, SourceSHA256: hash, Param: SweepParamLTANHours, From: math.NaN(), To: 12, Step: 1},
+			want:   "必须是有限数",
+		},
+	}
+	for _, item := range cases {
+		_, err := RunSweep(item.params)
+		if err == nil {
+			t.Fatalf("%s 应拒绝", item.name)
+		}
+		if !strings.Contains(err.Error(), item.want) {
+			t.Fatalf("%s 错误 = %v，期望含 %q", item.name, err, item.want)
+		}
+	}
+}
+
+func TestFormatSweepReportRejectsUnknownFormat(t *testing.T) {
+	_, err := FormatSweepReport(SweepReport{}, "xml")
+	if err == nil {
+		t.Fatal("未知格式应拒绝")
+	}
+	var input *core.InputError
+	if !asInputError(err, &input) {
+		t.Fatalf("错误类型 = %T %v", err, err)
+	}
+}
+
+func assertSweepMatchesRun(t *testing.T, point SweepPoint, result Result) {
+	t.Helper()
+	if point.IlluminationSunlitFraction != publishedOrMissing(result.Values, "illumination_sunlit_fraction") {
+		t.Fatalf("日照分数 %s 与 Run 不一致", point.IlluminationSunlitFraction)
+	}
+	if point.EclipseDurationS != publishedOrMissing(result.Values, "eclipse_duration_s") {
+		t.Fatalf("地影时长 %s 与 Run 不一致", point.EclipseDurationS)
+	}
+	if point.PowerMarginW != publishedOrMissing(result.Values, "power_margin_w") {
+		t.Fatalf("功率裕度 %s 与 Run 不一致", point.PowerMarginW)
+	}
+	gen := ""
+	for _, term := range result.Ledger.Terms {
+		if term.Name == "array_generation_w" {
+			gen = cell(term.Present, term.Value)
+		}
+	}
+	if point.ArrayGenerationW != gen {
+		t.Fatalf("发电 %s 与账本 %s 不一致", point.ArrayGenerationW, gen)
+	}
+	if point.EclipseEnergyVerdict != result.Eclipse.Verdict {
+		t.Fatalf("地影结论 %s 与 Run %s 不一致", point.EclipseEnergyVerdict, result.Eclipse.Verdict)
+	}
+}
+
+func publishedOrMissing(rows []Marked, name string) string {
+	for _, row := range rows {
+		if row.Name == name {
+			return cell(row.Present, row.Value)
+		}
+	}
+	return "missing"
+}
