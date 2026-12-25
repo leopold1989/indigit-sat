@@ -44,6 +44,15 @@ import {
   sweepCsvFilename,
 } from "./sweep-export.ts";
 import {
+  formatSweepFocusMarkdown,
+  formatSweepPointDetail,
+  isSweepPointNavKey,
+  moveSweepPointSelection,
+  sweepPointShownValue,
+  SWEEP_POINT_DETAIL_HONESTY,
+  SWEEP_POINT_DETAIL_IDLE,
+} from "./ui/sweep-point-focus.ts";
+import {
   FACTOR_FILTER_ALL,
   FACTOR_FILTER_TOTAL,
   factorFilterCatalog,
@@ -360,6 +369,32 @@ expect(altitudeMarkdown.includes("SAT-REQ-007: not_satisfied") && ltanMarkdown.i
 expect(!altitudeMarkdown.includes("go run") && !ltanMarkdown.includes("go run"), "扫频 Markdown 路径调用了 sat");
 expect(formatSweepMarkdown(altitudeSweep) === altitudeMarkdown && formatSweepMarkdown(ltanSweep) === ltanMarkdown, "同一份扫频两次 Markdown 格式化结果不一致");
 
+expect(sweepPointShownValue("missing") === "缺失" && sweepPointShownValue("") === "缺失" && sweepPointShownValue("13.728951") === "13.728951", "扫频详情没有把 missing 显示为缺失");
+expect(moveSweepPointSelection(null, "ArrowRight", 9) === 0 && moveSweepPointSelection(null, "Home", 9) === 0, "尚未选中时右方向键或 Home 没有落到首点");
+expect(moveSweepPointSelection(null, "ArrowLeft", 9) === 8 && moveSweepPointSelection(null, "End", 7) === 6, "尚未选中时左方向键或 End 没有落到末点");
+expect(moveSweepPointSelection(0, "ArrowLeft", 9) === 0 && moveSweepPointSelection(8, "ArrowRight", 9) === 8, "扫频方向键在边缘没有停住");
+expect(moveSweepPointSelection(2, "ArrowRight", 9) === 3 && moveSweepPointSelection(2, "ArrowLeft", 9) === 1, "扫频方向键没有切换选中点");
+expect(moveSweepPointSelection(4, "Home", 9) === 0 && moveSweepPointSelection(4, "End", 9) === 8, "扫频 Home 或 End 没有落到首末点");
+expect(moveSweepPointSelection(3, "Escape", 9) === null && moveSweepPointSelection(null, "Escape", 9) === null, "Escape 没有清除扫频选中");
+expect(moveSweepPointSelection(0, "ArrowRight", 0) === null && moveSweepPointSelection(1, "Home", -1) === null, "空扫频仍给出了选中索引");
+expect(isSweepPointNavKey("ArrowLeft") && isSweepPointNavKey("Home") && isSweepPointNavKey("Escape") && !isSweepPointNavKey("Enter"), "扫频导航键判定不对");
+const altitudeDetail = formatSweepPointDetail(altitudeSweep, 2);
+expect(altitudeDetail.includes("轨道高度 500000.000000 m") && altitudeDetail.includes("功率裕度 W 13.728951") && altitudeDetail.includes("发电 W 43.728951"), "高度扫频详情没有抄下方案 A 已发表工况");
+expect(altitudeDetail.includes("simulated") && altitudeDetail.includes("unverified") && altitudeDetail.includes("SAT-REQ-007: not_satisfied") && altitudeDetail.includes("Stage F: not_met"), "扫频详情没有写下诚实边界");
+expect(altitudeDetail.includes(SWEEP_POINT_DETAIL_HONESTY) && !altitudeDetail.includes("最优") && !altitudeDetail.includes("推荐") && !altitudeDetail.includes("最佳"), "扫频详情丢掉了诚实说明或写成了主观排名");
+const ltanMissingDetail = formatSweepPointDetail(ltanSweep, 2);
+expect(ltanMissingDetail.includes("升交点地方时 LTAN 8.000000 h") && ltanMissingDetail.includes("帆板低 K 缺失") && ltanMissingDetail.includes("温度低值 °C 缺失"), "LTAN 扫频详情没有把缺失帆板低值或温度低值显示为缺失");
+expect(!ltanMissingDetail.includes("帆板低 K 0") && !ltanMissingDetail.includes("missing"), "缺失点被填成了 0，或详情条没有把 missing 写成缺失");
+expect(formatSweepPointDetail(altitudeSweep, null) === SWEEP_POINT_DETAIL_IDLE, "未选中时详情条没有给出只读说明");
+expect(formatSweepPointDetail(altitudeSweep, 99).includes("缺失"), "越界选中点没有保持缺失");
+expect(formatSweepPointDetail(altitudeSweep, -1).includes("缺失"), "负索引选中点没有保持缺失");
+const altitudeFocusMarkdown = formatSweepFocusMarkdown(altitudeSweep);
+const ltanFocusMarkdown = formatSweepFocusMarkdown(ltanSweep);
+expect(altitudeFocusMarkdown === altitudeMarkdown && ltanFocusMarkdown === ltanMarkdown, "扫频聚焦 Markdown 没有复用已发表扫频摘要");
+expect(ltanFocusMarkdown.includes("| missing |") && ltanFocusMarkdown.includes("missing"), "扫频聚焦 Markdown 没有把缺失格子保持为 missing");
+expect(altitudeFocusMarkdown.includes("simulated") && altitudeFocusMarkdown.includes("unverified") && altitudeFocusMarkdown.includes("SAT-REQ-007: not_satisfied") && altitudeFocusMarkdown.includes("Stage F: not_met"), "扫频聚焦 Markdown 没有写下诚实声明");
+expect(formatSweepFocusMarkdown(altitudeSweep) === altitudeFocusMarkdown, "同一份扫频两次聚焦 Markdown 格式化结果不一致");
+
 const gridText = readFileSync(join(fixtures, "sweep-grid-altitude-ltan.json"), "utf8");
 const grid = parseSweepGrid(gridText);
 const gridCsv = formatSweepGridCsv(grid);
@@ -605,6 +640,12 @@ expect(ltanHtml.includes("sweep-trend-series-dash") && ltanHtml.includes("8.0000
 expect(ltanHtml.includes("折线断开") && ltanHtml.includes("Wh") && ltanHtml.includes("missing") && altitudeHtml.includes("SAT-REQ-007: not_satisfied"), "趋势图丢掉了断线说明或未发表量的 missing 边界");
 expect(!svgHasNonFinite(altitudeHtml) && !svgHasNonFinite(ltanHtml), "已发表扫频趋势图输出含有 NaN 或 Infinity");
 expect(altitudeHtml.includes("<polyline") && (ltanHtml.match(/<polyline /g) ?? []).length >= 3, "趋势图没有按段写出折线");
+const selectedAltitudeHtml = renderSweepTrendCharts(altitudeSweep, 2);
+expect(selectedAltitudeHtml.includes("sweep-trend-guide") && selectedAltitudeHtml.includes("is-selected") && selectedAltitudeHtml.includes("sweep-trend-dot-ring"), "选中工况点后趋势图没有辅助线或加粗描边圆环");
+expect(selectedAltitudeHtml.includes('data-sweep-index="2"') && !svgHasNonFinite(selectedAltitudeHtml), "选中工况点后趋势图丢掉了点位索引或写出了非有限坐标");
+const selectedLtanHtml = renderSweepTrendCharts(ltanSweep, 2);
+expect(selectedLtanHtml.includes("sweep-trend-guide") && selectedLtanHtml.includes('data-sweep-index="2"'), "LTAN 缺失点选中后趋势图没有保留辅助线");
+expect(!selectedLtanHtml.includes(">missing<"), "选中缺失点后趋势图把 missing 写进了可见 SVG 文本");
 
 const equalModel = buildSweepTrendChartModel({
   id: "equal",
@@ -979,4 +1020,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");

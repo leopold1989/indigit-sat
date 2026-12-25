@@ -709,6 +709,32 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   font-weight: 700;
   white-space: nowrap;
 }
+.sweep-preview-table tbody tr {
+  cursor: pointer;
+}
+.sweep-preview-table tbody tr:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sweep-preview-table tbody tr.sweep-preview-row-selected th,
+.sweep-preview-table tbody tr.sweep-preview-row-selected td {
+  background: var(--soft);
+}
+.sweep-preview-table tbody tr.sweep-preview-row-selected th.sweep-preview-param {
+  background: var(--soft);
+  box-shadow: inset 3px 0 0 var(--accent), 1px 0 0 var(--border);
+}
+.sweep-preview-detail {
+  margin: 8px 0 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.sweep-trend-host:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 .sweep-grid-table .num { font-size: 13px; white-space: nowrap; }
 .sweep-grid-caption {
@@ -855,9 +881,25 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   fill: var(--accent);
   stroke: var(--panel);
   stroke-width: 1;
+  cursor: pointer;
 }
 .sweep-trend-dot-dash {
   fill: var(--text);
+}
+.sweep-trend-guide {
+  stroke: var(--accent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.sweep-trend-dot.is-selected {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.sweep-trend-dot-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
 }
 .sweep-trend-tick,
 .sweep-trend-axis-label,
@@ -1954,8 +1996,17 @@ summary {
   }
 
   .sweep-grid-extrema,
-  .sweep-grid-detail {
+  .sweep-grid-detail,
+  .sweep-preview-detail {
     color: #111827 !important;
+  }
+
+  .sweep-preview-table tbody tr.sweep-preview-row-selected th,
+  .sweep-preview-table tbody tr.sweep-preview-row-selected td,
+  .sweep-preview-table tbody tr.sweep-preview-row-selected th.sweep-preview-param {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    box-shadow: inset 3px 0 0 #111827;
   }
 
   .metric-copy-status { display: none !important; }
@@ -1997,6 +2048,9 @@ summary {
   .sweep-trend-zero { stroke: #374151; }
   .sweep-trend-dot,
   .sweep-trend-dot-dash { fill: #111827; stroke: #ffffff; }
+  .sweep-trend-guide,
+  .sweep-trend-dot.is-selected,
+  .sweep-trend-dot-ring { stroke: #111827; }
   .sweep-trend-tick,
   .sweep-trend-axis-label,
   .sweep-trend-point-label,

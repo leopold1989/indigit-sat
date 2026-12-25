@@ -276,7 +276,7 @@ export function sweepTrendChartsFromReport(report: SweepReport): SweepTrendChart
   ];
 }
 
-export function renderSweepTrendSvg(model: SweepTrendChartModel): string {
+export function renderSweepTrendSvg(model: SweepTrendChartModel, selectedIndex: number | null = null): string {
   if (model.empty) {
     return `<p class="sweep-trend-empty mark-gap">${escapeXml(model.emptyText)}</p>`;
   }
@@ -319,6 +319,12 @@ export function renderSweepTrendSvg(model: SweepTrendChartModel): string {
     `<text class="sweep-trend-axis-label" x="12" y="${formatSvgNumber((model.plotTop + model.plotBottom) / 2)}" text-anchor="middle" transform="rotate(-90 12 ${formatSvgNumber((model.plotTop + model.plotBottom) / 2)})">${escapeXml(model.yLabel)}</text>`,
   );
 
+  const selectedSx = selectedIndex === null ? null : selectedSweepTrendX(model, selectedIndex);
+  if (selectedSx !== null) {
+    parts.push(
+      `<line class="sweep-trend-guide" x1="${formatSvgNumber(selectedSx)}" y1="${formatSvgNumber(model.plotTop)}" x2="${formatSvgNumber(selectedSx)}" y2="${formatSvgNumber(model.plotBottom)}"></line>`,
+    );
+  }
   model.series.forEach((series) => {
     const seriesClass = series.dash ? "sweep-trend-series sweep-trend-series-dash" : "sweep-trend-series";
     for (const segment of series.segments) {
@@ -327,9 +333,16 @@ export function renderSweepTrendSvg(model: SweepTrendChartModel): string {
       }
     }
     series.points.forEach((point) => {
+      const selected = selectedIndex !== null && point.index === selectedIndex;
+      const dotClass = `sweep-trend-dot${series.dash ? " sweep-trend-dot-dash" : ""}${selected ? " is-selected" : ""}`;
       parts.push(
-        `<circle class="sweep-trend-dot${series.dash ? " sweep-trend-dot-dash" : ""}" cx="${formatSvgNumber(point.sx)}" cy="${formatSvgNumber(point.sy)}" r="3"><title>${escapeXml(point.title)}</title></circle>`,
+        `<circle class="${dotClass}" data-sweep-index="${String(point.index)}" cx="${formatSvgNumber(point.sx)}" cy="${formatSvgNumber(point.sy)}" r="3"><title>${escapeXml(point.title)}</title></circle>`,
       );
+      if (selected) {
+        parts.push(
+          `<circle class="sweep-trend-dot-ring" data-sweep-index="${String(point.index)}" cx="${formatSvgNumber(point.sx)}" cy="${formatSvgNumber(point.sy)}" r="5.5"></circle>`,
+        );
+      }
     });
   });
   parts.push("</svg>");
@@ -340,13 +353,13 @@ export function renderSweepTrendSvg(model: SweepTrendChartModel): string {
   return svg;
 }
 
-export function renderSweepTrendCharts(report: SweepReport): string {
+export function renderSweepTrendCharts(report: SweepReport, selectedIndex: number | null = null): string {
   const charts = sweepTrendChartsFromReport(report);
   const cards = charts.map((chart) => {
     const legend = chart.series
       .map((series) => `<span class="sweep-trend-legend-item${series.dash ? " is-dash" : ""}">${escapeXml(series.label)} ${escapeXml(series.unit)}</span>`)
       .join("");
-    return `<article class="sweep-trend-card" id="${escapeXml(chart.id)}"><h3>${escapeXml(chart.title)}</h3><p class="sweep-trend-legend">${legend}</p>${renderSweepTrendSvg(chart)}${renderSweepTrendValues(chart)}</article>`;
+    return `<article class="sweep-trend-card" id="${escapeXml(chart.id)}"><h3>${escapeXml(chart.title)}</h3><p class="sweep-trend-legend">${legend}</p>${renderSweepTrendSvg(chart, selectedIndex)}${renderSweepTrendValues(chart)}</article>`;
   });
   const html = `<div class="sweep-trend-grid">${cards.join("")}</div><p class="card-note sweep-trend-honesty">${escapeXml(SWEEP_TREND_HONESTY)}</p>`;
   if (svgHasNonFinite(html)) {
@@ -378,6 +391,14 @@ function inputPointFromSweep(point: SweepPoint): SweepTrendInputPoint {
       temp_max_c: point.temp_max_c,
     },
   };
+}
+
+function selectedSweepTrendX(model: SweepTrendChartModel, selectedIndex: number): number | null {
+  for (const series of model.series) {
+    const point = series.points.find((item) => item.index === selectedIndex);
+    if (point !== undefined && Number.isFinite(point.sx)) return point.sx;
+  }
+  return null;
 }
 
 function publishedCell(value: string | undefined): string {
