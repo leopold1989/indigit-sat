@@ -159,13 +159,6 @@ func writeTradePackDiffSummaryMarkdown(b *strings.Builder, summary TradePackDiff
 	fmt.Fprintf(b, "- removed: %d\n", summary.Removed)
 }
 
-func emptyAsMissing(value string) string {
-	if value == "" {
-		return reportMissing
-	}
-	return value
-}
-
 func bytesCell(status string, n int, baseSide bool) string {
 	if baseSide && status == TradePackDiffAdded {
 		return reportMissing
@@ -385,7 +378,7 @@ func buildTradePackDiff(base, head loadedTradePackSide) TradePackDiff {
 		FileSummary:      summarizeFileDiffs(files),
 		Schemes:          schemes,
 		Files:            files,
-		Honesty:          defaultReportHonesty("本报告只反映离线仿真资料包的字节与清单差异。计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些差异不是测量，也不是独立验证参考。这不是科学验收。"),
+		Honesty:          defaultReportHonesty("本报告只反映离线仿真资料包的字节与清单差异。" + reportHonestyLead + "这些差异不是测量，也不是独立验证参考。这不是科学验收。"),
 	}
 }
 

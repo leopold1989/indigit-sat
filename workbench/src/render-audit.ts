@@ -34,7 +34,7 @@ import {
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { bindTradeInspect, clearTradeInspect, READING_KICKER, refinementInspectFacts, SWEEP_KICKER, sweepInspectFacts, visibleRowInspectFacts, readingInspectFacts } from "./trade-inspect.ts";
 import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
-import { copyText } from "./clipboard.ts";
+import { bindCopyButton } from "./clipboard.ts";
 import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
 import {
@@ -452,17 +452,13 @@ export function factorSection(request: (key: FactorKey) => void): {
     applyFilter();
     search.focus();
   });
-  copySummary.addEventListener("click", () => {
+  bindCopyButton(copySummary, copyStatus, () => {
     const hits = filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword });
-    const markdown = formatFactorFilterSummaryMarkdown({
+    return formatFactorFilterSummaryMarkdown({
       query: { domain: filterDomain, keyword: filterKeyword },
       hits,
     });
-    void copyText(markdown).then((result) => {
-      copyStatus.textContent = result.ok ? "已复制当前筛选摘要" : result.reason;
-      copyStatus.classList.toggle("mark-gap", !result.ok);
-    });
-  });
+  }, "已复制当前筛选摘要");
 
   const fill = (key: FactorKey, fixture: FactorFixture): void => {
     const panel = panels.find((item) => item.dataset.factor === key);

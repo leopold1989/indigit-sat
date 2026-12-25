@@ -485,7 +485,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		addScheme(loaded)
 	}
 
-	honesty := defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。")
+	honesty := defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。")
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
 	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}

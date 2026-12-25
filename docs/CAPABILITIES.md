@@ -34,12 +34,14 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 
 在 **未验证模型** 的前提下，团队仍可在本仓库内做下列 **早期权衡与工程对照**（输出一律视为 simulated，科学状态 unverified）：
 
-- 冻结两份或多份 **方案 JSON**，运行 `compare` 看方案级差值，或用 `compare-report` 把同一对照写成可存档的中文 Markdown 或 JSON 报告，或用 `compare-factor` 在共享初态上 **只改一项授权参数** 做单因素对照（授权因素集合以命令行与 [WORKBENCH.md](WORKBENCH.md) 为准，当前为三十项级规模，不含任意扩展承诺）。
+- 冻结两份或多份 **方案 JSON**，运行 `compare` 看方案级差值，或用 `compare-report` 把同一对照写成可存档的中文 Markdown 或 JSON 报告。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告，按传入顺序附到同一份简报；不传 `--sweep` 时输出与原先逐字节一致。也可用 `compare-factor` 在共享初态上 **只改一项授权参数** 做单因素对照（授权因素集合以命令行与 [WORKBENCH.md](WORKBENCH.md) 为准，当前为三十项级规模，不含任意扩展承诺）。
+- 用 `sat validate --scheme <方案.json>` 只读校验一份方案 JSON 的结构、参数边界、源 SHA-256 与冻结身份预览。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
+- 用 `sat doctor` 对仓库根做只读自检。可选 `--dist <dir>` 再只读核验离线静态演示包的入口、资源目录、体积预算与关键夹具。不传 `--dist` 时输出与原先逐字节一致。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。这不是科学验收。
 - 使用公开教材量级的 **6U 立方星 SSO 预设**：`configs/schemes/scheme-6u-dd.json`（晨昏轨 LTAN 06:00）与 `scheme-6u-am.json`（上午轨 LTAN 10:30）。示例命令是 `sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。参数来源全部是 `assumed`，输出标记 **simulated**，科学状态 **unverified**。这不是飞行遥测，也不是已验收科学输入。
 - 查看 **能量/功率账本**：日照分数、地影时长、轨道平均发电、合成母线负载、功率裕度，以及账本旁的地影焦耳收支与 `eclipse_verdict`。
 - 查看 **温度包络**（稳态节点包络，非瞬态飞行预测）。
 - 使用 **命名工况**（`sat cases` / `sat apply-case`）组合已授权因素，理解多参数同时变化时的示意结果；其 `difference_class` 为 `named_case`，不是单因素结论。
-- 在浏览器中浏览 **方案对照、单因素、工况、glTF 几何**；按 [WORKBENCH.md](WORKBENCH.md) 分区查看成像过境演示、发射约束、覆盖与重访、星间几何视线、可选地影参考等 **已发表夹具**。
+- 在浏览器中浏览 **方案对照、单因素、工况、glTF 几何**；按 [WORKBENCH.md](WORKBENCH.md) 分区查看成像过境演示、发射约束、覆盖与重访、星间几何视线、可选地影参考等 **已发表夹具**。`#factors` 可按领域和关键词筛选，可复制当前筛选摘要，并把检索词与分组写入只读 hash 查询。方案几何与 `#access` 视口提供「重置视角」，视口容器聚焦后按 `R` 做同一件事。浏览器不重算。
 - 用 `export-gltf` 从带单位的参数化方案导出 glTF；**几何权威是方案参数**，不是网格文件或 Three.js 场景图。
 - 用 `sat trade-pack` 按声明式清单一次写出可归档的离线工程资料包，再用 `sat diff-pack --base <dirA> --head <dirB>` 只读对比两份资料包的清单身份、方案集合与逐文件字节差异。默认 Markdown，JSON 用 `--format json`。它不改资料包目录，失败时不写出 `--out`。报告只反映离线仿真资料包的字节与清单差异，标记 **simulated**，科学状态 **unverified**，并写明 SAT-REQ-007 未满足、阶段 F 未退出。这不是科学验收。
 

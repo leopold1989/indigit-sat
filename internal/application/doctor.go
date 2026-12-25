@@ -117,7 +117,7 @@ func runDoctorReport(root string, ports Ports, portsErr error, opts DoctorOption
 		Root:      root,
 		GoVersion: runtime.Version(),
 		Platform:  runtime.GOOS + "/" + runtime.GOARCH,
-		Honesty:   defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。自检通过只说明这次工程核对成立，不是科学验收。"),
+		Honesty:   defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。自检通过只说明这次工程核对成立，不是科学验收。"),
 	}
 	report.Checks = []DoctorCheck{
 		checkDoctorGoRuntime(),
@@ -378,7 +378,7 @@ func FormatDoctorReportMarkdown(report DoctorReport) string {
 	fmt.Fprintf(&b, "- 根目录: `%s`\n", report.Root)
 	fmt.Fprintf(&b, "- Go 版本: `%s`\n", report.GoVersion)
 	fmt.Fprintf(&b, "- 平台: `%s`\n", report.Platform)
-	fmt.Fprintf(&b, "- 总体: %s\n", doctorOverallWord(report.OK))
+	fmt.Fprintf(&b, "- 总体: %s\n", reportOverallWord(report.OK))
 	fmt.Fprintf(&b, "- 通过: %d\n", report.Passed)
 	fmt.Fprintf(&b, "- 失败: %d\n", report.Failed)
 	fmt.Fprintf(&b, "- 合计: %d\n\n", report.Total)
@@ -398,13 +398,6 @@ func FormatDoctorReportMarkdown(report DoctorReport) string {
 // FormatDoctorReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatDoctorReportJSON(report DoctorReport) (string, error) {
 	return encodeReportJSON(report)
-}
-
-func doctorOverallWord(ok bool) string {
-	if ok {
-		return "通过"
-	}
-	return "未通过"
 }
 
 func doctorCheckWord(ok bool) string {

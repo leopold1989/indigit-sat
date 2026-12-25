@@ -107,7 +107,7 @@ func RunBatchCompareWithPorts(inputs []BatchSchemeInput, ports Ports) (BatchComp
 		NodeKind:         nodeKind,
 		SchemeCount:      len(rows),
 		Rows:             rows,
-		Honesty:          defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。这是中立工程权衡表，不排名，不写推荐方案，也不另作判定。"),
+		Honesty:          defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。缺失保持缺失。这是中立工程权衡表，不排名，不写推荐方案，也不另作判定。"),
 		Notes: []string{
 			"这是多方案横向权衡表，不是单因素对照，也不是方案差值。",
 			"输入顺序按调用方给出的顺序原样保留。每份方案走现有 Run，不改源文件。",

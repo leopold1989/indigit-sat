@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat batch-compare`、`sat doctor` 与 `sat trade-pack` 的入口也在根 README。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate` 与 `sat compare-report` 的入口也在根 README。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -163,11 +163,15 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
+方案校验可用 `./build/sat validate --scheme configs/schemes/scheme-a.json`。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
+
+可存档对照可用 `./build/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告。不传 `--sweep` 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
 leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各包耗时没有记下来。`go build -o build/sat ./cmd/sat` 写出 `build\sat`，没有 `.exe` 后缀。文件开头是 PE（MZ），大小 5933056 字节。根目录 `.gitignore` 的 `build*/` 忽略这个产物；2026-12-01 的 `git check-ignore -v build/sat` 对上的是 `.gitignore:1:build*/`。leiwu 上没有记下 `git check-ignore` 的原文。不要把这个二进制提交进仓库。5933056 字节和 PE 只属于这次 Windows 构建。
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat batch-compare`、`sat doctor` 与 `sat trade-pack` 也在那一节。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate --format json --out` 与 `sat compare-report --sweep` 也在那一节。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 

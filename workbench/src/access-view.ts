@@ -11,7 +11,7 @@ import {
   resetAccessCameraPreset,
   shouldResetViewportOnKey,
 } from "./viewport-camera.ts";
-import { isEditableShortcutTarget } from "./ui/shortcut-help.ts";
+import { isEditableShortcutTarget, shortcutDialogOpen, shortcutTargetFromEvent } from "./ui/shortcut-help.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import {
   WEBGL_CONTEXT_LOST_TEXT,
@@ -297,18 +297,11 @@ export async function mountAccess(
   mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"), { signal: abort.signal });
   mount.cameraReset.addEventListener("click", resetCamera, { signal: abort.signal });
   const keysRoot = mount.playbackKeys;
-  const shortcutTarget = (event: KeyboardEvent) => {
-    const node = event.target;
-    if (!(node instanceof HTMLElement)) return null;
-    return {
-      tagName: node.tagName,
-      isContentEditable: node.isContentEditable || node.closest("[contenteditable=''], [contenteditable='true']") !== null,
-    };
-  };
   const onAccessKey = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (shortcutDialogOpen()) return;
-    if (isTypingTarget(event.target) || isEditableShortcutTarget(shortcutTarget(event))) return;
+    const target = shortcutTargetFromEvent(event);
+    if (isEditableShortcutTarget(target)) return;
     const active = document.activeElement;
     const viewportFocused = active === mount.viewport || mount.viewport.contains(active);
     if (shouldResetViewportOnKey({
@@ -316,7 +309,7 @@ export async function mountAccess(
       ctrlKey: event.ctrlKey,
       metaKey: event.metaKey,
       altKey: event.altKey,
-      target: shortcutTarget(event),
+      target,
       viewportFocused,
       shortcutDialogOpen: shortcutDialogOpen(),
       interactive: interactive && !paused && !disposed,
@@ -699,15 +692,6 @@ function stepSample(doc: AccessDocument, clock: { beat: number; elapsed: number 
   if (next === current) return false;
   seekSample(doc, clock, next);
   return true;
-}
-
-function shortcutDialogOpen(): boolean {
-  const layer = document.querySelector(".shortcut-layer");
-  return layer instanceof HTMLElement && layer.hidden === false;
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
 function readoutLines(sample: AccessSample): string[] {

@@ -14,7 +14,7 @@ import (
 
 const schemeValidationHeadline = "indigit-sat validate"
 
-const schemeValidationHonestyNote = "校验通过只代表输入格式与工程约束成立，不是科学验收。计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些核对不是测量，也不是独立验证参考。本命令不执行完整仿真。"
+const schemeValidationHonestyNote = "校验通过只代表输入格式与工程约束成立，不是科学验收。" + reportHonestyLead + "这些核对不是测量，也不是独立验证参考。本命令不执行完整仿真。"
 
 // SchemeValidationIssue 是一条结构或字段诊断。Path 与 Reason 来自既有解析或 Validate。
 type SchemeValidationIssue struct {
@@ -120,7 +120,7 @@ func FormatSchemeValidationText(report *SchemeValidationReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 方案校验\n\n")
 	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Command)
-	fmt.Fprintf(&b, "- 总体: %s\n", schemeValidationOverallWord(report.OK))
+	fmt.Fprintf(&b, "- 总体: %s\n", reportOverallWord(report.OK))
 	fmt.Fprintf(&b, "- source_sha256: `%s`\n", emptyAsMissing(report.SourceSHA256))
 	if report.OK && report.Summary != nil {
 		s := report.Summary
@@ -290,13 +290,6 @@ func schemeValidationIssueFromError(err error) SchemeValidationIssue {
 	default:
 		return SchemeValidationIssue{Path: "json", Reason: msg}
 	}
-}
-
-func schemeValidationOverallWord(ok bool) string {
-	if ok {
-		return "通过"
-	}
-	return "未通过"
 }
 
 func formatSchemeNumber(v float64) string {

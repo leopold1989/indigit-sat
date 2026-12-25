@@ -172,18 +172,9 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 		return failEstimate(err, stderr)
 	}
 	if len(sweeps) > 0 {
-		loaded := make([]application.SweepReport, 0, len(sweeps))
-		for _, path := range sweeps {
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				failLoad(err, stderr)
-				return 1
-			}
-			sweep, err := application.ParseSweepReportJSON(raw)
-			if err != nil {
-				return failRun(err, stderr)
-			}
-			loaded = append(loaded, sweep)
+		loaded, code := loadSweepReports(sweeps, stderr)
+		if code != 0 {
+			return code
 		}
 		report, err = application.AttachCompareReportSweeps(report, loaded)
 		if err != nil {
@@ -299,9 +290,9 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	if code, stop := prepareCommand(fs, args, "doctor", stdout, stderr); stop {
 		return code
 	}
-	textFormat, ok := doctorOutputFormat(*format)
+	textFormat, ok := requireNamedFormat(*format, doctorOutputFormat, "md 或 json", stderr)
 	if !ok {
-		return rejectFormat(stderr, "md 或 json")
+		return 2
 	}
 	if strings.TrimSpace(*root) == "" {
 		fmt.Fprintf(stderr, "拒绝输入: --root 不能为空\n")
@@ -313,16 +304,13 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{DistDir: distDir})
-	var text string
-	var err error
-	switch textFormat {
-	case "json":
-		text, err = application.FormatDoctorReportJSON(report)
-	default:
-		text = application.FormatDoctorReportMarkdown(report)
-	}
-	if err != nil {
-		return failEstimate(err, stderr)
+	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
+		return application.FormatDoctorReportJSON(report)
+	}, func() string {
+		return application.FormatDoctorReportMarkdown(report)
+	}, stderr)
+	if code != 0 {
+		return code
 	}
 	if code := publish(text, *out, stdout, stderr); code != 0 {
 		return code
@@ -371,24 +359,22 @@ func cmdDiffPack(args []string, stdout, stderr io.Writer) int {
 	if code := rejectMissingFlags(stderr, strings.TrimSpace(*base) == "" || strings.TrimSpace(*head) == ""); code != 0 {
 		return code
 	}
-	textFormat, ok := doctorOutputFormat(*format)
+	textFormat, ok := requireNamedFormat(*format, doctorOutputFormat, "md 或 json", stderr)
 	if !ok {
-		return rejectFormat(stderr, "md 或 json")
+		return 2
 	}
 	diff, err := application.DiffTradePacks(*base, *head)
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	var text string
-	switch textFormat {
-	case "json":
+	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
 		body, formatErr := application.FormatTradePackDiffJSON(diff)
-		if formatErr != nil {
-			return failEstimate(formatErr, stderr)
-		}
-		text = string(body)
-	default:
-		text = application.FormatTradePackDiffMarkdown(diff)
+		return string(body), formatErr
+	}, func() string {
+		return application.FormatTradePackDiffMarkdown(diff)
+	}, stderr)
+	if code != 0 {
+		return code
 	}
 	return publish(text, *out, stdout, stderr)
 }
@@ -403,24 +389,22 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dir) == ""); code != 0 {
 		return code
 	}
-	textFormat, ok := verifyPackOutputFormat(*format)
+	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
 	if !ok {
-		return rejectFormat(stderr, "text 或 json")
+		return 2
 	}
 	report, err := application.VerifyTradePack(*dir)
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	var text string
-	switch textFormat {
-	case "json":
+	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
 		body, formatErr := application.FormatTradePackVerifyJSON(report)
-		if formatErr != nil {
-			return failEstimate(formatErr, stderr)
-		}
-		text = string(body)
-	default:
-		text = application.FormatTradePackVerifyText(report)
+		return string(body), formatErr
+	}, func() string {
+		return application.FormatTradePackVerifyText(report)
+	}, stderr)
+	if code != 0 {
+		return code
 	}
 	fmt.Fprint(stdout, text)
 	if !report.OK {
@@ -470,9 +454,9 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	if code := rejectMissingFlags(stderr, strings.TrimSpace(*schemePath) == ""); code != 0 {
 		return code
 	}
-	textFormat, ok := verifyPackOutputFormat(*format)
+	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
 	if !ok {
-		return rejectFormat(stderr, "text 或 json")
+		return 2
 	}
 	if textFormat == "json" {
 		diag := application.DiagnoseSchemeFile(*schemePath)
@@ -650,6 +634,23 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		return failRun(err, stderr)
 	}
 	return publish(application.FormatRun(result), *out, stdout, stderr)
+}
+
+func loadSweepReports(paths []string, stderr io.Writer) ([]application.SweepReport, int) {
+	loaded := make([]application.SweepReport, 0, len(paths))
+	for _, path := range paths {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			failLoad(err, stderr)
+			return nil, 1
+		}
+		sweep, err := application.ParseSweepReportJSON(raw)
+		if err != nil {
+			return nil, failRun(err, stderr)
+		}
+		loaded = append(loaded, sweep)
+	}
+	return loaded, 0
 }
 
 func publish(text, outPath string, stdout, stderr io.Writer) int {
