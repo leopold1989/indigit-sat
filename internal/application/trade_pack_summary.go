@@ -59,14 +59,7 @@ type TradePackSummary struct {
 // 严格拒绝缺失目录、畸形 JSON、绝对路径、路径穿越与空字段。
 // 不核验磁盘产物哈希，不写入、修改或删除 dir 下的任何文件。
 func BuildTradePackSummary(dir string) (TradePackSummary, error) {
-	if err := requireExistingTradePackDir(dir, "dir"); err != nil {
-		return TradePackSummary{}, err
-	}
-	raw, err := readTradePackManifestBytes(dir, "manifest.json")
-	if err != nil {
-		return TradePackSummary{}, err
-	}
-	manifest, err := parseTradePackManifestInput(raw, "manifest.json")
+	raw, manifest, err := loadTradePackManifest(dir, "dir", "manifest.json", "manifest.json")
 	if err != nil {
 		return TradePackSummary{}, err
 	}

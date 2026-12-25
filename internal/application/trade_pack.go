@@ -277,16 +277,10 @@ func validateTradePackSpec(spec TradePackSpec) error {
 	if strings.TrimSpace(spec.Title) == "" {
 		return &core.InputError{Path: "title", Reason: "必填，去空白后不能为空"}
 	}
-	hasCompare := spec.Compare != nil
-	hasBatch := spec.BatchCompare != nil
-	hasSweeps := spec.Sweeps != nil
-	hasSweepGrids := spec.SweepGrids != nil
-	hasSchemeSummaries := spec.SchemeSummaries != nil
-	hasSchemeDiffs := spec.SchemeDiffs != nil
-	if !hasCompare && !hasBatch && !hasSweeps && !hasSweepGrids && !hasSchemeSummaries && !hasSchemeDiffs {
+	if spec.Compare == nil && spec.BatchCompare == nil && spec.Sweeps == nil && spec.SweepGrids == nil && spec.SchemeSummaries == nil && spec.SchemeDiffs == nil {
 		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare、sweeps、sweep_grids、scheme_summaries 或 scheme_diffs 之一"}
 	}
-	if hasCompare {
+	if spec.Compare != nil {
 		if err := validateTradePackSchemePath("compare.a", spec.Compare.A); err != nil {
 			return err
 		}
@@ -294,12 +288,9 @@ func validateTradePackSpec(spec TradePackSpec) error {
 			return err
 		}
 	}
-	if hasBatch {
-		if len(spec.BatchCompare) < 2 {
-			return &core.InputError{Path: "batch_compare", Reason: "至少需要两份方案"}
-		}
-		if len(spec.BatchCompare) > MaxBatchCompareSchemes {
-			return &core.InputError{Path: "batch_compare", Reason: fmt.Sprintf("方案数 %d 超过上限 %d", len(spec.BatchCompare), MaxBatchCompareSchemes)}
+	if spec.BatchCompare != nil {
+		if err := validateTradePackCountedList("batch_compare", "至少需要两份方案", "方案数", len(spec.BatchCompare), 2, MaxBatchCompareSchemes); err != nil {
+			return err
 		}
 		for i, path := range spec.BatchCompare {
 			if err := validateTradePackSchemePath(fmt.Sprintf("batch_compare[%d]", i), path); err != nil {
@@ -307,64 +298,56 @@ func validateTradePackSpec(spec TradePackSpec) error {
 			}
 		}
 	}
-	if hasSweeps {
-		if len(spec.Sweeps) == 0 {
-			return &core.InputError{Path: "sweeps", Reason: "不能是空数组"}
-		}
-		if len(spec.Sweeps) > MaxTradePackSweeps {
-			return &core.InputError{Path: "sweeps", Reason: fmt.Sprintf("扫频组数 %d 超过上限 %d", len(spec.Sweeps), MaxTradePackSweeps)}
-		}
-		seen := make(map[string]bool, len(spec.Sweeps))
-		for i, sweep := range spec.Sweeps {
-			if err := validateTradePackSweep(i, sweep, seen); err != nil {
-				return err
-			}
+	if spec.Sweeps != nil {
+		if err := validateTradePackIDList("sweeps", "扫频组数", spec.Sweeps, MaxTradePackSweeps, func(i int, item TradePackSweep, seen map[string]bool) error {
+			return validateTradePackSweep(i, item, seen)
+		}); err != nil {
+			return err
 		}
 	}
-	if hasSweepGrids {
-		if len(spec.SweepGrids) == 0 {
-			return &core.InputError{Path: "sweep_grids", Reason: "不能是空数组"}
-		}
-		if len(spec.SweepGrids) > MaxTradePackSweepGrids {
-			return &core.InputError{Path: "sweep_grids", Reason: fmt.Sprintf("网格组数 %d 超过上限 %d", len(spec.SweepGrids), MaxTradePackSweepGrids)}
-		}
-		seen := make(map[string]bool, len(spec.SweepGrids))
-		for i, grid := range spec.SweepGrids {
-			if err := validateTradePackSweepGrid(i, grid, seen); err != nil {
-				return err
-			}
+	if spec.SweepGrids != nil {
+		if err := validateTradePackIDList("sweep_grids", "网格组数", spec.SweepGrids, MaxTradePackSweepGrids, func(i int, item TradePackSweepGrid, seen map[string]bool) error {
+			return validateTradePackSweepGrid(i, item, seen)
+		}); err != nil {
+			return err
 		}
 	}
-	if hasSchemeSummaries {
-		if len(spec.SchemeSummaries) == 0 {
-			return &core.InputError{Path: "scheme_summaries", Reason: "不能是空数组"}
-		}
-		if len(spec.SchemeSummaries) > MaxTradePackSchemeSummaries {
-			return &core.InputError{Path: "scheme_summaries", Reason: fmt.Sprintf("方案摘要组数 %d 超过上限 %d", len(spec.SchemeSummaries), MaxTradePackSchemeSummaries)}
-		}
-		seen := make(map[string]bool, len(spec.SchemeSummaries))
-		for i, item := range spec.SchemeSummaries {
-			if err := validateTradePackSchemeSummary(i, item, seen); err != nil {
-				return err
-			}
+	if spec.SchemeSummaries != nil {
+		if err := validateTradePackIDList("scheme_summaries", "方案摘要组数", spec.SchemeSummaries, MaxTradePackSchemeSummaries, func(i int, item TradePackSchemeSummary, seen map[string]bool) error {
+			return validateTradePackSchemeSummary(i, item, seen)
+		}); err != nil {
+			return err
 		}
 	}
-	if hasSchemeDiffs {
-		if len(spec.SchemeDiffs) == 0 {
-			return &core.InputError{Path: "scheme_diffs", Reason: "不能是空数组"}
-		}
-		if len(spec.SchemeDiffs) > MaxTradePackSchemeDiffs {
-			return &core.InputError{Path: "scheme_diffs", Reason: fmt.Sprintf("方案差异组数 %d 超过上限 %d", len(spec.SchemeDiffs), MaxTradePackSchemeDiffs)}
-		}
-		seen := make(map[string]bool, len(spec.SchemeDiffs))
-		for i, item := range spec.SchemeDiffs {
-			if err := validateTradePackSchemeDiffItem(i, item, seen); err != nil {
-				return err
-			}
+	if spec.SchemeDiffs != nil {
+		if err := validateTradePackIDList("scheme_diffs", "方案差异组数", spec.SchemeDiffs, MaxTradePackSchemeDiffs, func(i int, item TradePackSchemeDiffItem, seen map[string]bool) error {
+			return validateTradePackSchemeDiffItem(i, item, seen)
+		}); err != nil {
+			return err
 		}
 	}
-	if err := validateTradePackArtifactNames(spec); err != nil {
+	return validateTradePackArtifactNames(spec)
+}
+
+func validateTradePackIDList[T any](path, countWord string, items []T, max int, validate func(int, T, map[string]bool) error) error {
+	if err := validateTradePackCountedList(path, "不能是空数组", countWord, len(items), 1, max); err != nil {
 		return err
+	}
+	seen := make(map[string]bool, len(items))
+	for i, item := range items {
+		if err := validate(i, item, seen); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateTradePackCountedList(path, tooFewReason, countWord string, n, min, max int) error {
+	if n < min {
+		return &core.InputError{Path: path, Reason: tooFewReason}
+	}
+	if n > max {
+		return &core.InputError{Path: path, Reason: fmt.Sprintf("%s %d 超过上限 %d", countWord, n, max)}
 	}
 	return nil
 }
@@ -377,20 +360,17 @@ func validateTradePackSweep(index int, sweep TradePackSweep, seen map[string]boo
 	if err := validateTradePackSchemePath(prefix+".scheme", sweep.Scheme); err != nil {
 		return err
 	}
-	if strings.TrimSpace(sweep.Param) == "" {
-		return &core.InputError{Path: prefix + ".param", Reason: "不能为空"}
+	if err := validateTradePackSweepParam(prefix+".param", sweep.Param); err != nil {
+		return err
 	}
-	if !supportedSweepParam(sweep.Param) {
-		return &core.InputError{Path: prefix + ".param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	if err := requireTradePackValue(prefix+".from", sweep.From); err != nil {
+		return err
 	}
-	if sweep.From == nil {
-		return &core.InputError{Path: prefix + ".from", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".to", sweep.To); err != nil {
+		return err
 	}
-	if sweep.To == nil {
-		return &core.InputError{Path: prefix + ".to", Reason: "必填"}
-	}
-	if sweep.Step == nil {
-		return &core.InputError{Path: prefix + ".step", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".step", sweep.Step); err != nil {
+		return err
 	}
 	return validateSweepParams(SweepParams{
 		Param: sweep.Param,
@@ -408,38 +388,32 @@ func validateTradePackSweepGrid(index int, grid TradePackSweepGrid, seen map[str
 	if err := validateTradePackSchemePath(prefix+".scheme", grid.Scheme); err != nil {
 		return err
 	}
-	if strings.TrimSpace(grid.XParam) == "" {
-		return &core.InputError{Path: prefix + ".x_param", Reason: "不能为空"}
+	if err := validateTradePackSweepParam(prefix+".x_param", grid.XParam); err != nil {
+		return err
 	}
-	if !supportedSweepParam(grid.XParam) {
-		return &core.InputError{Path: prefix + ".x_param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
-	}
-	if strings.TrimSpace(grid.YParam) == "" {
-		return &core.InputError{Path: prefix + ".y_param", Reason: "不能为空"}
-	}
-	if !supportedSweepParam(grid.YParam) {
-		return &core.InputError{Path: prefix + ".y_param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	if err := validateTradePackSweepParam(prefix+".y_param", grid.YParam); err != nil {
+		return err
 	}
 	if grid.XParam == grid.YParam {
 		return &core.InputError{Path: prefix + ".y_param", Reason: "两轴参数不能同名"}
 	}
-	if grid.XMin == nil {
-		return &core.InputError{Path: prefix + ".x_min", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".x_min", grid.XMin); err != nil {
+		return err
 	}
-	if grid.XMax == nil {
-		return &core.InputError{Path: prefix + ".x_max", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".x_max", grid.XMax); err != nil {
+		return err
 	}
-	if grid.XSteps == nil {
-		return &core.InputError{Path: prefix + ".x_steps", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".x_steps", grid.XSteps); err != nil {
+		return err
 	}
-	if grid.YMin == nil {
-		return &core.InputError{Path: prefix + ".y_min", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".y_min", grid.YMin); err != nil {
+		return err
 	}
-	if grid.YMax == nil {
-		return &core.InputError{Path: prefix + ".y_max", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".y_max", grid.YMax); err != nil {
+		return err
 	}
-	if grid.YSteps == nil {
-		return &core.InputError{Path: prefix + ".y_steps", Reason: "必填"}
+	if err := requireTradePackValue(prefix+".y_steps", grid.YSteps); err != nil {
+		return err
 	}
 	if err := validateSweepGridAxis("x", *grid.XMin, *grid.XMax, *grid.XSteps); err != nil {
 		return err
@@ -501,69 +475,76 @@ func validateTradePackSchemePath(path, value string) error {
 	return nil
 }
 
+func validateTradePackSweepParam(path, param string) error {
+	if strings.TrimSpace(param) == "" {
+		return &core.InputError{Path: path, Reason: "不能为空"}
+	}
+	if !supportedSweepParam(param) {
+		return &core.InputError{Path: path, Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	}
+	return nil
+}
+
+func requireTradePackValue[T any](path string, value *T) error {
+	if value == nil {
+		return &core.InputError{Path: path, Reason: "必填"}
+	}
+	return nil
+}
+
 func validateTradePackArtifactNames(spec TradePackSpec) error {
 	seen := make(map[string]bool, 8+3*len(spec.Sweeps)+3*len(spec.SweepGrids)+2*len(spec.SchemeSummaries)+2*len(spec.SchemeDiffs))
-	add := func(name string) error {
-		if err := validateTradePackFileName(name); err != nil {
-			return err
+	add := func(names ...string) error {
+		for _, name := range names {
+			if err := validateTradePackFileName(name); err != nil {
+				return err
+			}
+			if seen[name] {
+				return &core.InputError{Path: "spec", Reason: "产物文件名不得重复: " + name}
+			}
+			seen[name] = true
 		}
-		if seen[name] {
-			return &core.InputError{Path: "spec", Reason: "产物文件名不得重复: " + name}
-		}
-		seen[name] = true
 		return nil
 	}
 	if spec.Compare != nil {
-		if err := add(tradePackCompareMD); err != nil {
-			return err
-		}
-		if err := add(tradePackCompareJSON); err != nil {
+		if err := add(tradePackCompareMD, tradePackCompareJSON); err != nil {
 			return err
 		}
 	}
 	if spec.BatchCompare != nil {
-		if err := add(tradePackBatchMD); err != nil {
-			return err
-		}
-		if err := add(tradePackBatchJSON); err != nil {
-			return err
-		}
-		if err := add(tradePackBatchCSV); err != nil {
+		if err := add(tradePackBatchMD, tradePackBatchJSON, tradePackBatchCSV); err != nil {
 			return err
 		}
 	}
 	for _, sweep := range spec.Sweeps {
-		for _, ext := range []string{".md", ".json", ".csv"} {
-			if err := add(tradePackSweepFilePref + sweep.ID + ext); err != nil {
-				return err
-			}
+		if err := add(tradePackPrefixedNames(tradePackSweepFilePref, sweep.ID, ".md", ".json", ".csv")...); err != nil {
+			return err
 		}
 	}
 	for _, grid := range spec.SweepGrids {
-		for _, ext := range []string{".md", ".json", ".csv"} {
-			if err := add(tradePackSweepGridFilePref + grid.ID + ext); err != nil {
-				return err
-			}
+		if err := add(tradePackPrefixedNames(tradePackSweepGridFilePref, grid.ID, ".md", ".json", ".csv")...); err != nil {
+			return err
 		}
 	}
 	for _, item := range spec.SchemeSummaries {
-		for _, ext := range []string{".md", ".json"} {
-			if err := add(tradePackSchemeSummaryPref + item.ID + ext); err != nil {
-				return err
-			}
+		if err := add(tradePackPrefixedNames(tradePackSchemeSummaryPref, item.ID, ".md", ".json")...); err != nil {
+			return err
 		}
 	}
 	for _, item := range spec.SchemeDiffs {
-		for _, ext := range []string{".md", ".json"} {
-			if err := add(tradePackSchemeDiffPref + item.ID + ext); err != nil {
-				return err
-			}
+		if err := add(tradePackPrefixedNames(tradePackSchemeDiffPref, item.ID, ".md", ".json")...); err != nil {
+			return err
 		}
 	}
-	if err := add(tradePackReadmeName); err != nil {
-		return err
+	return add(tradePackReadmeName, tradePackManifestName)
+}
+
+func tradePackPrefixedNames(prefix, id string, exts ...string) []string {
+	names := make([]string, 0, len(exts))
+	for _, ext := range exts {
+		names = append(names, prefix+id+ext)
 	}
-	return add(tradePackManifestName)
+	return names
 }
 
 func tradePackBaseDir(specPath, root string) (string, error) {
@@ -652,18 +633,15 @@ func tradePackDiffSource(base, ref string) (SchemeDiffSource, error) {
 }
 
 func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSchemeAccess, ports Ports) (TradePack, error) {
-	schemeCap := 0
-	fileCap := 0
+	schemeCap := len(spec.BatchCompare) + len(spec.Sweeps) + len(spec.SweepGrids) + len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
+	fileCap := 3*len(spec.Sweeps) + 3*len(spec.SweepGrids) + 2*len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
 	if spec.Compare != nil {
 		schemeCap += 2
 		fileCap += 2
 	}
 	if spec.BatchCompare != nil {
-		schemeCap += len(spec.BatchCompare)
 		fileCap += 3
 	}
-	schemeCap += len(spec.Sweeps) + len(spec.SweepGrids) + len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
-	fileCap += 3*len(spec.Sweeps) + 3*len(spec.SweepGrids) + 2*len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
 	schemes := make([]TradePackScheme, 0, schemeCap)
 	seenIdentity := make(map[string]bool, schemeCap)
 	subFiles := make([]TradePackFile, 0, fileCap)
@@ -681,13 +659,13 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSche
 	}
 
 	if spec.Compare != nil {
-		left, err := access.load(spec.Compare.A)
+		left, err := loadTradePackAccessScheme(access, spec.Compare.A, "compare.a")
 		if err != nil {
-			return TradePack{}, fmt.Errorf("compare.a: %w", err)
+			return TradePack{}, err
 		}
-		right, err := access.load(spec.Compare.B)
+		right, err := loadTradePackAccessScheme(access, spec.Compare.B, "compare.b")
 		if err != nil {
-			return TradePack{}, fmt.Errorf("compare.b: %w", err)
+			return TradePack{}, err
 		}
 		leftRun, err := RunWithPorts(left.scheme, left.hash, ports)
 		if err != nil {
@@ -705,13 +683,11 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSche
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare 估算未完成: %w", err)
 		}
-		formatted, err := tradePackMarkdownJSON(tradePackCompareMD, tradePackCompareJSON, func(format string) (string, error) {
+		if err := appendTradePackMarkdownJSON(&subFiles, tradePackCompareMD, tradePackCompareJSON, func(format string) (string, error) {
 			return FormatCompareReport(report, format)
-		})
-		if err != nil {
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		addScheme(left)
 		addScheme(right)
 	}
@@ -720,182 +696,136 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSche
 		inputs := make([]BatchSchemeInput, 0, len(spec.BatchCompare))
 		loadedBatch := make([]loadedTradePackScheme, 0, len(spec.BatchCompare))
 		for i, rel := range spec.BatchCompare {
-			loaded, err := access.load(rel)
+			loaded, err := loadTradePackAccessScheme(access, rel, fmt.Sprintf("batch_compare[%d]", i))
 			if err != nil {
-				return TradePack{}, fmt.Errorf("batch_compare[%d]: %w", i, err)
+				return TradePack{}, err
 			}
-			inputs = append(inputs, BatchSchemeInput{
-				Scheme:       loaded.scheme,
-				SourceSHA256: loaded.hash,
-				Label:        loaded.scheme.ID,
-			})
+			inputs = append(inputs, BatchSchemeInput{Scheme: loaded.scheme, SourceSHA256: loaded.hash, Label: loaded.scheme.ID})
 			loadedBatch = append(loadedBatch, loaded)
 		}
 		report, err := RunBatchCompareWithPorts(inputs, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("batch_compare 估算未完成: %w", err)
 		}
-		formatted, err := tradePackMarkdownJSONCSV(tradePackBatchMD, tradePackBatchJSON, tradePackBatchCSV, func(format string) (string, error) {
+		if err := appendTradePackMarkdownJSONCSV(&subFiles, tradePackBatchMD, tradePackBatchJSON, tradePackBatchCSV, func(format string) (string, error) {
 			return FormatBatchCompareReport(report, format)
-		})
-		if err != nil {
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		for _, loaded := range loadedBatch {
 			addScheme(loaded)
 		}
 	}
 
 	for i, sweep := range spec.Sweeps {
-		loaded, err := access.load(sweep.Scheme)
+		loaded, err := loadTradePackAccessScheme(access, sweep.Scheme, fmt.Sprintf("sweeps[%d].scheme", i))
 		if err != nil {
-			return TradePack{}, fmt.Errorf("sweeps[%d].scheme: %w", i, err)
+			return TradePack{}, err
 		}
 		report, err := RunSweepWithPorts(SweepParams{
-			Scheme:       loaded.scheme,
-			SourceSHA256: loaded.hash,
-			Param:        sweep.Param,
-			From:         *sweep.From,
-			To:           *sweep.To,
-			Step:         *sweep.Step,
+			Scheme: loaded.scheme, SourceSHA256: loaded.hash, Param: sweep.Param,
+			From: *sweep.From, To: *sweep.To, Step: *sweep.Step,
 		}, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d] 估算未完成: %w", i, err)
 		}
-		formatted, err := tradePackMarkdownJSONCSV(
-			tradePackSweepFilePref+sweep.ID+".md",
-			tradePackSweepFilePref+sweep.ID+".json",
-			tradePackSweepFilePref+sweep.ID+".csv",
-			func(format string) (string, error) {
-				return FormatSweepReport(report, format)
-			},
-		)
-		if err != nil {
+		if err := appendTradePackPrefixedCSV(&subFiles, tradePackSweepFilePref, sweep.ID, func(format string) (string, error) {
+			return FormatSweepReport(report, format)
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		addScheme(loaded)
 	}
 
 	for i, grid := range spec.SweepGrids {
-		loaded, err := access.load(grid.Scheme)
+		loaded, err := loadTradePackAccessScheme(access, grid.Scheme, fmt.Sprintf("sweep_grids[%d].scheme", i))
 		if err != nil {
-			return TradePack{}, fmt.Errorf("sweep_grids[%d].scheme: %w", i, err)
+			return TradePack{}, err
 		}
 		report, err := RunSweepGridWithPorts(SweepGridParams{
-			Scheme:       loaded.scheme,
-			SourceSHA256: loaded.hash,
-			XParam:       grid.XParam,
-			XMin:         *grid.XMin,
-			XMax:         *grid.XMax,
-			XSteps:       *grid.XSteps,
-			YParam:       grid.YParam,
-			YMin:         *grid.YMin,
-			YMax:         *grid.YMax,
-			YSteps:       *grid.YSteps,
+			Scheme: loaded.scheme, SourceSHA256: loaded.hash,
+			XParam: grid.XParam, XMin: *grid.XMin, XMax: *grid.XMax, XSteps: *grid.XSteps,
+			YParam: grid.YParam, YMin: *grid.YMin, YMax: *grid.YMax, YSteps: *grid.YSteps,
 		}, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweep_grids[%d] 估算未完成: %w", i, err)
 		}
-		formatted, err := tradePackMarkdownJSONCSV(
-			tradePackSweepGridFilePref+grid.ID+".md",
-			tradePackSweepGridFilePref+grid.ID+".json",
-			tradePackSweepGridFilePref+grid.ID+".csv",
-			func(format string) (string, error) {
-				return FormatSweepGridReport(report, format)
-			},
-		)
-		if err != nil {
+		if err := appendTradePackPrefixedCSV(&subFiles, tradePackSweepGridFilePref, grid.ID, func(format string) (string, error) {
+			return FormatSweepGridReport(report, format)
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		addScheme(loaded)
 	}
 
 	for i, item := range spec.SchemeSummaries {
-		loaded, err := access.load(item.Scheme)
+		loaded, err := loadTradePackAccessScheme(access, item.Scheme, fmt.Sprintf("scheme_summaries[%d].scheme", i))
 		if err != nil {
-			return TradePack{}, fmt.Errorf("scheme_summaries[%d].scheme: %w", i, err)
+			return TradePack{}, err
 		}
 		report, err := access.summarize(item.Scheme)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_summaries[%d] 摘要未完成: %w", i, err)
 		}
-		formatted, err := tradePackMarkdownJSON(
-			tradePackSchemeSummaryPref+item.ID+".md",
-			tradePackSchemeSummaryPref+item.ID+".json",
-			func(format string) (string, error) {
-				return FormatSchemeSummaryReport(report, format)
-			},
-		)
-		if err != nil {
+		if err := appendTradePackPrefixedJSON(&subFiles, tradePackSchemeSummaryPref, item.ID, func(format string) (string, error) {
+			return FormatSchemeSummaryReport(report, format)
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		addScheme(loaded)
 	}
 
 	for i, item := range spec.SchemeDiffs {
-		loadedBase, err := access.load(item.Base)
+		loadedBase, err := loadTradePackAccessScheme(access, item.Base, fmt.Sprintf("scheme_diffs[%d].base", i))
 		if err != nil {
-			return TradePack{}, fmt.Errorf("scheme_diffs[%d].base: %w", i, err)
+			return TradePack{}, err
 		}
-		loadedHead, err := access.load(item.Head)
+		loadedHead, err := loadTradePackAccessScheme(access, item.Head, fmt.Sprintf("scheme_diffs[%d].head", i))
 		if err != nil {
-			return TradePack{}, fmt.Errorf("scheme_diffs[%d].head: %w", i, err)
+			return TradePack{}, err
 		}
 		report, err := access.diff(item.Base, item.Head)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_diffs[%d] 差异未完成: %w", i, err)
 		}
-		formatted, err := tradePackMarkdownJSON(
-			tradePackSchemeDiffPref+item.ID+".md",
-			tradePackSchemeDiffPref+item.ID+".json",
-			func(format string) (string, error) {
-				return FormatSchemeDiffReport(report, format)
-			},
-		)
-		if err != nil {
+		if err := appendTradePackPrefixedJSON(&subFiles, tradePackSchemeDiffPref, item.ID, func(format string) (string, error) {
+			return FormatSchemeDiffReport(report, format)
+		}); err != nil {
 			return TradePack{}, err
 		}
-		subFiles = append(subFiles, formatted...)
 		addScheme(loadedBase)
 		addScheme(loadedHead)
 	}
 
-	honestyNote := reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的" + tradePackHonestyReuse(spec) + "，不另写求解器。这不是科学验收。"
-	honesty := defaultReportHonesty(honestyNote)
+	return assembleTradePack(spec, raw, schemes, subFiles)
+}
+
+func loadTradePackAccessScheme(access tradePackSchemeAccess, ref, prefix string) (loadedTradePackScheme, error) {
+	loaded, err := access.load(ref)
+	if err != nil {
+		return loadedTradePackScheme{}, fmt.Errorf("%s: %w", prefix, err)
+	}
+	return loaded, nil
+}
+
+func assembleTradePack(spec TradePackSpec, raw []byte, schemes []TradePackScheme, subFiles []TradePackFile) (TradePack, error) {
+	honesty := defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的" + tradePackHonestyReuse(spec) + "，不另写求解器。这不是科学验收。")
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
 	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}
-	manifestArtifacts := make([]TradePackArtifact, 0, len(subArtifacts)+1)
-	manifestArtifacts = append(manifestArtifacts, subArtifacts...)
-	manifestArtifacts = append(manifestArtifacts, artifactFromFile(readmeFile))
 	manifest := TradePackManifest{
 		Title:      spec.Title,
 		SpecSHA256: prefixedSHA256(core.HashBytes(raw)),
 		Schemes:    schemes,
-		Artifacts:  manifestArtifacts,
+		Artifacts:  append(append([]TradePackArtifact{}, subArtifacts...), artifactFromFile(readmeFile)),
 		Honesty:    honesty,
 	}
 	manifestJSON, err := encodeReportJSON(manifest)
 	if err != nil {
 		return TradePack{}, err
 	}
-	files := make([]TradePackFile, 0, len(subFiles)+2)
-	files = append(files, subFiles...)
-	files = append(files, readmeFile, TradePackFile{
-		Name:  tradePackManifestName,
-		Bytes: []byte(manifestJSON),
-	})
-	return TradePack{
-		Title:    spec.Title,
-		Manifest: manifest,
-		Files:    files,
-		Readme:   readme,
-		Honesty:  honesty,
-	}, nil
+	files := append(append([]TradePackFile{}, subFiles...), readmeFile, TradePackFile{Name: tradePackManifestName, Bytes: []byte(manifestJSON)})
+	return TradePack{Title: spec.Title, Manifest: manifest, Files: files, Readme: readme, Honesty: honesty}, nil
 }
 
 func tradePackHonestyReuse(spec TradePackSpec) string {
@@ -965,6 +895,32 @@ func tradePackMarkdownJSONCSV(mdName, jsonName, csvName string, format func(stri
 		return nil, err
 	}
 	return append(files, TradePackFile{Name: csvName, Bytes: []byte(csvText)}), nil
+}
+
+func appendTradePackMarkdownJSON(files *[]TradePackFile, mdName, jsonName string, format func(string) (string, error)) error {
+	formatted, err := tradePackMarkdownJSON(mdName, jsonName, format)
+	if err != nil {
+		return err
+	}
+	*files = append(*files, formatted...)
+	return nil
+}
+
+func appendTradePackMarkdownJSONCSV(files *[]TradePackFile, mdName, jsonName, csvName string, format func(string) (string, error)) error {
+	formatted, err := tradePackMarkdownJSONCSV(mdName, jsonName, csvName, format)
+	if err != nil {
+		return err
+	}
+	*files = append(*files, formatted...)
+	return nil
+}
+
+func appendTradePackPrefixedJSON(files *[]TradePackFile, prefix, id string, format func(string) (string, error)) error {
+	return appendTradePackMarkdownJSON(files, prefix+id+".md", prefix+id+".json", format)
+}
+
+func appendTradePackPrefixedCSV(files *[]TradePackFile, prefix, id string, format func(string) (string, error)) error {
+	return appendTradePackMarkdownJSONCSV(files, prefix+id+".md", prefix+id+".json", prefix+id+".csv", format)
 }
 
 func loadTradePackScheme(cache map[string]loadedTradePackScheme, path string) (loadedTradePackScheme, error) {
