@@ -277,6 +277,18 @@ import {
   islExportMarkdownFilename,
 } from "./ui/isl-export.ts";
 import {
+  REFERENCE_ECLIPSE_EXPORT_CSV_FILENAME,
+  REFERENCE_ECLIPSE_EXPORT_CSV_HEADER,
+  REFERENCE_ECLIPSE_EXPORT_HONESTY,
+  REFERENCE_ECLIPSE_EXPORT_MARKDOWN_FILENAME,
+  REFERENCE_ECLIPSE_EXPORT_MISSING,
+  REFERENCE_ECLIPSE_EXPORT_SCOPE_NOTE,
+  formatReferenceEclipseExportCsv,
+  formatReferenceEclipseExportMarkdown,
+  referenceEclipseExportCsvFilename,
+  referenceEclipseExportMarkdownFilename,
+} from "./ui/reference-eclipse-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -1803,6 +1815,73 @@ expect(escapedISLCsv.includes("\"sha256:gap,\"\"id\"\"\n第二行\""), "星间�
 expect(escapedISLCsv.includes("honesty,只读摘要,"), "星间视线 CSV 转义后没有保留诚实说明行");
 expect(splitCsvLine(escapedISLCsv.split("\n")[0] ?? "").length === ISL_EXPORT_CSV_HEADER.length, "星间视线 CSV 转义表头列数不对");
 
+const referenceEclipsePublished = readFileSync(join(fixtures, "reference-eclipse.txt"), "utf8");
+expect(referenceEclipseExportMarkdownFilename() === REFERENCE_ECLIPSE_EXPORT_MARKDOWN_FILENAME && REFERENCE_ECLIPSE_EXPORT_MARKDOWN_FILENAME === "indigit-sat-reference-eclipse.md", "地影参考 Markdown 下载文件名不是 indigit-sat-reference-eclipse.md");
+expect(referenceEclipseExportCsvFilename() === REFERENCE_ECLIPSE_EXPORT_CSV_FILENAME && REFERENCE_ECLIPSE_EXPORT_CSV_FILENAME === "indigit-sat-reference-eclipse.csv", "地影参考 CSV 下载文件名不是 indigit-sat-reference-eclipse.csv");
+const referenceEclipseMarkdown = formatReferenceEclipseExportMarkdown(referenceEclipsePublished);
+const referenceEclipseCsv = formatReferenceEclipseExportCsv(referenceEclipsePublished);
+expect(referenceEclipseMarkdown.startsWith("# 地影参考只读摘要\n"), "地影参考 Markdown 标题不对");
+expect(referenceEclipseMarkdown.includes("## scheme-a") && referenceEclipseMarkdown.includes("## scheme-b"), "地影参考 Markdown 没有抄下已发表方案标识");
+expect(!referenceEclipseMarkdown.includes("scheme-6u") && !referenceEclipseCsv.includes("scheme-6u"), "地影参考摘要补造了未发表的 6U 记录");
+expect(referenceEclipseMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && referenceEclipseMarkdown.includes("sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"), "地影参考 Markdown 没有抄下已发表冻结身份");
+expect(referenceEclipseMarkdown.includes("sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47") && referenceEclipseMarkdown.includes("sha256:4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73"), "地影参考 Markdown 没有抄下已发表源 SHA-256");
+expect(referenceEclipseMarkdown.includes("sha256:5d80fcdb72c9518023d700be350b50e47d1b46728c1d341f3fc971653d13be64"), "地影参考 Markdown 没有抄下已发表参考夹具 SHA-256");
+expect(referenceEclipseMarkdown.includes("| `published_eclipse_duration_s` | 0.000000 |") && referenceEclipseMarkdown.includes("| `reference_eclipse_duration_s` | 0.000000 |") && referenceEclipseMarkdown.includes("| `difference_reference_minus_published_s` | 0.000000 |") && referenceEclipseMarkdown.includes("| `reference_events` | 0 |"), "地影参考 Markdown 没有抄下方案 A 已发表时长、差值或事件数");
+expect(referenceEclipseMarkdown.includes("| `published_eclipse_duration_s` | 2062.580341 |") && referenceEclipseMarkdown.includes("| `reference_eclipse_duration_s` | 2053.227009 |") && referenceEclipseMarkdown.includes("| `difference_reference_minus_published_s` | -9.353332 |") && referenceEclipseMarkdown.includes("| `reference_events` | 2 |"), "地影参考 Markdown 没有抄下方案 B 已发表时长、差值或事件数");
+expect(referenceEclipseMarkdown.includes("| `setup_check_cylindrical_detector_s` | 0.000000 |") && referenceEclipseMarkdown.includes("| `setup_check_cylindrical_detector_s` | 2062.580341 |") && referenceEclipseMarkdown.includes("| `setup_check_role` | not_published |"), "地影参考 Markdown 没有抄下已发表 setup_check");
+expect(referenceEclipseMarkdown.includes("| `role` |") === false && referenceEclipseMarkdown.includes("- 角色: reference_only") && referenceEclipseMarkdown.includes("- 权威: published_cylindrical_umbra") && referenceEclipseMarkdown.includes("| `replaces_published_output` | false |"), "地影参考 Markdown 没有抄下已发表角色、权威或写回标记");
+expect(referenceEclipseMarkdown.includes("| `tool` | orekit |") && referenceEclipseMarkdown.includes("| `tool_version` | 13.1.10 |") && referenceEclipseMarkdown.includes("| `detector` | org.orekit.propagation.events.EclipseDetector |") && referenceEclipseMarkdown.includes("| `detector_mode` | withUmbra |") && referenceEclipseMarkdown.includes("| `reference_shadow` | conical_umbra |") && referenceEclipseMarkdown.includes("| `published_model` | cylindrical_umbra |"), "地影参考 Markdown 没有抄下已发表工具或影子模型");
+expect(referenceEclipseMarkdown.includes("| `unchanged_quantities` | none |") && referenceEclipseMarkdown.includes("| `illumination_sunlit_fraction` | not_rewritten |") && referenceEclipseMarkdown.includes("| `orbit_altitude_m` | not_rewritten |") && referenceEclipseMarkdown.includes("| `bus_load_w` | not_rewritten |") && referenceEclipseMarkdown.includes("| `energy_ledger` | not_rewritten |") && referenceEclipseMarkdown.includes("| `temperature` | not_in_this_report |"), "地影参考 Markdown 没有保持 unchanged_quantities、not_rewritten 或温度缺席");
+expect(!referenceEclipseMarkdown.includes("| `temperature` | 0 K |") && !referenceEclipseMarkdown.includes("temperature: 0") && !referenceEclipseCsv.includes(",0 K,"), "地影参考摘要把缺失温度写成了 0 K");
+expect(referenceEclipseMarkdown.includes("`simulated`") && referenceEclipseMarkdown.includes("`unverified`") && referenceEclipseMarkdown.includes("SAT-REQ-007: not_satisfied") && referenceEclipseMarkdown.includes("Stage F: not_met"), "地影参考 Markdown 丢掉了诚实边界");
+expect(referenceEclipseMarkdown.includes(REFERENCE_ECLIPSE_EXPORT_SCOPE_NOTE) && referenceEclipseMarkdown.includes(REFERENCE_ECLIPSE_EXPORT_HONESTY) && referenceEclipseMarkdown.includes("权威地影时长仍是已发表的圆柱本影") && referenceEclipseMarkdown.includes("参考圆锥本影单独标记") && referenceEclipseMarkdown.includes("不写回光照、地影或能量账") && referenceEclipseMarkdown.includes("这不是阶段 F") && referenceEclipseMarkdown.includes("也不是飞行预测") && referenceEclipseMarkdown.includes("浏览器不重算"), "地影参考 Markdown 丢掉了范围说明");
+expect(!referenceEclipseMarkdown.includes("measured") && !referenceEclipseMarkdown.includes("已验证") && !referenceEclipseMarkdown.includes("SAT-REQ-007: satisfied") && !referenceEclipseMarkdown.includes("Stage F: met"), "地影参考 Markdown 写成了测量、已验证或阶段通过");
+expect(!/\d{4}-\d{2}-\d{2}/.test(referenceEclipseMarkdown) && !referenceEclipseMarkdown.includes("/agent") && !referenceEclipseMarkdown.includes("workbench/public"), "地影参考 Markdown 写入了时间戳或绝对路径");
+expect(referenceEclipseCsv.startsWith(`${REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.join(",")}\n`), "地影参考 CSV 表头不对");
+expect(referenceEclipseCsv.includes("scheme,scheme-a,sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92,sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47,sha256:5d80fcdb72c9518023d700be350b50e47d1b46728c1d341f3fc971653d13be64,scheme-a,reference_only,published_cylindrical_umbra,false,orekit,13.1.10,") && referenceEclipseCsv.includes(",0.000000,0.000000,0.000000,0,0.000000,not_published,none,not_rewritten,not_rewritten,not_rewritten,not_rewritten,not_in_this_report,"), "地影参考 CSV 没有抄下方案 A 已发表身份、时长或温度缺席");
+expect(referenceEclipseCsv.includes("scheme,scheme-b,sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f,sha256:4e5c0a7a09aa48d6632bb6b0e312519d7f2c2028baf05913d6f791354fe19d73,sha256:5d80fcdb72c9518023d700be350b50e47d1b46728c1d341f3fc971653d13be64,scheme-b,reference_only,published_cylindrical_umbra,false,orekit,13.1.10,") && referenceEclipseCsv.includes(",2062.580341,2053.227009,-9.353332,2,2062.580341,not_published,none,not_rewritten,not_rewritten,not_rewritten,not_rewritten,not_in_this_report,"), "地影参考 CSV 没有抄下方案 B 已发表身份、时长或温度缺席");
+expect(referenceEclipseCsv.includes("honesty,只读摘要,"), "地影参考 CSV 没有诚实说明行");
+expect(referenceEclipseCsv.includes(REFERENCE_ECLIPSE_EXPORT_SCOPE_NOTE) && referenceEclipseCsv.includes("SAT-REQ-007: not_satisfied") && referenceEclipseCsv.includes("Stage F: not_met"), "地影参考 CSV 没有诚实说明行");
+expect(referenceEclipseCsv.includes(",simulated,unverified,not_satisfied,not_met"), "地影参考 CSV 没有诚实列");
+expect(referenceEclipseCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.length), "地影参考 CSV 有行列数与表头不一致");
+expect(formatReferenceEclipseExportMarkdown(referenceEclipsePublished) === referenceEclipseMarkdown, "同一份地影参考 Markdown 两次格式化结果不一致");
+expect(formatReferenceEclipseExportCsv(referenceEclipsePublished) === referenceEclipseCsv, "同一份地影参考 CSV 两次格式化结果不一致");
+expect(formatReferenceEclipseExportMarkdown({ text: referenceEclipsePublished }) === referenceEclipseMarkdown, "地影参考 Markdown 没有从已发表原文转写");
+
+const emptyReferenceEclipseMarkdown = formatReferenceEclipseExportMarkdown(null);
+const emptyReferenceEclipseCsv = formatReferenceEclipseExportCsv({});
+expect(emptyReferenceEclipseMarkdown.includes(`## ${REFERENCE_ECLIPSE_EXPORT_MISSING}`) && emptyReferenceEclipseMarkdown.includes(`- scheme_id: ${REFERENCE_ECLIPSE_EXPORT_MISSING}`) && emptyReferenceEclipseMarkdown.includes(`| \`published_eclipse_duration_s\` | ${REFERENCE_ECLIPSE_EXPORT_MISSING} |`) && emptyReferenceEclipseMarkdown.includes(`| \`temperature\` | ${REFERENCE_ECLIPSE_EXPORT_MISSING} |`), "空地影参考 Markdown 没有把缺值保持 missing");
+expect(emptyReferenceEclipseMarkdown.includes(REFERENCE_ECLIPSE_EXPORT_HONESTY) && emptyReferenceEclipseMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyReferenceEclipseMarkdown.includes("Stage F: not_met"), "空地影参考 Markdown 丢掉了诚实边界");
+expect(!emptyReferenceEclipseMarkdown.includes("scheme-a") && !emptyReferenceEclipseMarkdown.includes("2062.580341") && !emptyReferenceEclipseMarkdown.includes("2053.227009") && !emptyReferenceEclipseMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && !emptyReferenceEclipseMarkdown.includes("scheme-6u"), "空地影参考 Markdown 编造了未发表方案标识、时长或冻结身份");
+expect(emptyReferenceEclipseCsv.startsWith(`${REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.join(",")}\n`) && emptyReferenceEclipseCsv.includes("honesty,只读摘要,"), "空地影参考 CSV 没有保留表头或诚实说明");
+expect(emptyReferenceEclipseCsv.includes(`scheme,${REFERENCE_ECLIPSE_EXPORT_MISSING},${REFERENCE_ECLIPSE_EXPORT_MISSING},${REFERENCE_ECLIPSE_EXPORT_MISSING},`), "空地影参考 CSV 没有把未发表身份保持 missing");
+expect(emptyReferenceEclipseCsv.includes("simulated") && emptyReferenceEclipseCsv.includes("unverified") && emptyReferenceEclipseCsv.includes("not_satisfied") && emptyReferenceEclipseCsv.includes("not_met"), "空地影参考 CSV 丢掉了诚实列");
+expect(emptyReferenceEclipseCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.length), "空地影参考 CSV 行列数与表头不一致");
+expect(!emptyReferenceEclipseCsv.includes("2062.580341") && !emptyReferenceEclipseCsv.includes("scheme-a") && !emptyReferenceEclipseCsv.includes("scheme-6u"), "空地影参考 CSV 编造了未发表方案或时长");
+
+const missingReferenceEclipse = {
+  reports: [{ scheme_id: "scheme-gap", published_eclipse_duration_s: "缺失", temperature: "缺失", unchanged_quantities: "none" }],
+};
+const missingReferenceEclipseMarkdown = formatReferenceEclipseExportMarkdown(missingReferenceEclipse);
+const missingReferenceEclipseCsv = formatReferenceEclipseExportCsv(missingReferenceEclipse);
+expect(missingReferenceEclipseMarkdown.includes("- scheme_id: scheme-gap") && missingReferenceEclipseMarkdown.includes("- 冻结身份: missing") && missingReferenceEclipseMarkdown.includes("| `published_eclipse_duration_s` | missing |") && missingReferenceEclipseMarkdown.includes("| `temperature` | missing |") && missingReferenceEclipseMarkdown.includes("| `unchanged_quantities` | none |"), "缺值地影参考 Markdown 没有保持 missing 或抄下已发表不变标记");
+expect(missingReferenceEclipseCsv.includes("scheme,scheme-gap,missing,missing,") && missingReferenceEclipseCsv.includes(",missing,") && missingReferenceEclipseCsv.includes(",none,"), "缺值地影参考 CSV 没有保持 missing 或抄下已发表不变标记");
+expect(!missingReferenceEclipseMarkdown.includes("2062.580341") && !missingReferenceEclipseCsv.includes("2053.227009") && !missingReferenceEclipseMarkdown.includes("| `temperature` | 0 K |") && !missingReferenceEclipseMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "缺值地影参考导出编造了未发表时长、0 K 或冻结身份");
+
+const pipeReferenceEclipseMarkdown = formatReferenceEclipseExportMarkdown({
+  reports: [{ scheme_id: "scheme|gap", published_eclipse_duration_s: "0|000000", note: "参考|非权威" }],
+});
+expect(pipeReferenceEclipseMarkdown.includes("scheme\\|gap") && pipeReferenceEclipseMarkdown.includes("0\\|000000") && pipeReferenceEclipseMarkdown.includes("参考\\|非权威"), "地影参考 Markdown 没有转义管道符");
+expect(!pipeReferenceEclipseMarkdown.includes("| `note` | 参考|非权威 |"), "地影参考 Markdown 管道符把表格列拆开了");
+
+const escapedReferenceEclipseCsv = formatReferenceEclipseExportCsv({
+  reports: [{ scheme_id: "scheme,gap", frozen_identity: "sha256:gap,\"id\"\n第二行", note: "参考,非权威" }],
+});
+expect(escapedReferenceEclipseCsv.includes("\"scheme,gap\"") && escapedReferenceEclipseCsv.includes("\"参考,非权威\""), "地影参考 CSV 没有按 RFC 4180 转义逗号");
+expect(escapedReferenceEclipseCsv.includes("\"sha256:gap,\"\"id\"\"\n第二行\""), "地影参考 CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedReferenceEclipseCsv.includes("honesty,只读摘要,"), "地影参考 CSV 转义后没有保留诚实说明行");
+expect(splitCsvLine(escapedReferenceEclipseCsv.split("\n")[0] ?? "").length === REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.length, "地影参考 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -2110,4 +2189,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

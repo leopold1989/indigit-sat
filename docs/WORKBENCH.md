@@ -136,7 +136,7 @@
 
 ## 地影参考
 
-工作台在成像过境之后有一节地影参考，锚点是 `#reference-eclipse`。它显示 `sat reference-eclipse` 对方案 A 和方案 B 的原文。标记是未验证、仿真 / simulated、参考 / 非权威。这一节不是二十八个单因素按钮之一，也不是三个命名工况之一。浏览器不重算光照、地影、发电或温度。权威地影时长仍是已发表的圆柱本影。参考圆锥本影单独标记，不写回能量账。夹具读不到时，这一节显示错误，其余分区仍在。写进这里只表示议题 [#62](https://github.com/leopold1989/indigit-sat/issues/62) 的第一切片已经显示。议题 #62 已经关闭。可选地影参考仍在。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+工作台在成像过境之后有一节地影参考，锚点是 `#reference-eclipse`。它显示 `sat reference-eclipse` 对方案 A 和方案 B 的原文。标记是未验证、仿真 / simulated、参考 / 非权威。这一节不是二十八个单因素按钮之一，也不是三个命名工况之一。浏览器不重算光照、地影、发电或温度。权威地影时长仍是已发表的圆柱本影。参考圆锥本影单独标记，不写回能量账。夹具读不到时，这一节显示错误，其余分区仍在。`#reference-eclipse` 还可复制地影参考只读摘要 Markdown，或下载 `indigit-sat-reference-eclipse.md` / `indigit-sat-reference-eclipse.csv`，只转写已发表的方案冻结身份、源 SHA-256、圆柱本影时长、参考圆锥本影时长与已发表差值，缺值保持 `missing`，并写明 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。权威地影时长仍是已发表的圆柱本影，参考圆锥本影单独标记，不写回光照、地影或能量账。这不是阶段 F，也不是飞行预测。浏览器不重算。写进这里只表示议题 [#62](https://github.com/leopold1989/indigit-sat/issues/62) 的第一切片已经显示。议题 #62 已经关闭。可选地影参考仍在。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
 工作台在方案对照下有一节发射约束，锚点是 `#launch`。它显示 `sat launch-constraint` 对两份示例方案的原文：已发表的质量、矩形包络、入轨假定，以及 Go 写出的一致性结论。标记是未验证、仿真 / simulated，数值来源是 assumed。这一节不是三十个单因素按钮之一，也不是三个命名工况之一，也不进入首屏读取。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。夹具读不到时，这一节显示错误，其余分区仍在。这不是火箭飞行，也不是运载选型。写进这里表示议题 [#104](https://github.com/leopold1989/indigit-sat/issues/104) 的第一刀已经显示。不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
