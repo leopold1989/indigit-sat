@@ -10,8 +10,8 @@ import (
 
 // authoritativeKernels 返回发表路径上的三份第一方内核。
 // 具体类型写在这里。发表入口 Run 与 RunSweep 不接收外部实现，也不扫描目录。
-// compare、compare-factor 和 apply-case 都经 Run 走到这里。
-// 契约测试经 RunWithPorts 注入实现，不改变这条发表门。
+// compare、compare-factor、apply-case 和 validation-record 都经 Run 走到这里。
+// 契约测试经 *WithPorts 注入实现，不改变这条发表门。
 func authoritativeKernels() (environment.Illumination, thermal.NodeEnvelope, ledger.PowerLedger, error) {
 	light := environment.CylindricalUmbra{}
 	heat := thermal.SteadyNodesEnvelope{}

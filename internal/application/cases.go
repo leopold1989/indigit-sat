@@ -69,7 +69,21 @@ func FormatCaseList() string {
 
 // CompareAnalysisCase 把命名工况套到初态上，并与初态对照。
 // 方案 A 是初态，方案 B 是套用后的派生方案。difference_class 是 named_case。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func CompareAnalysisCase(base core.Scheme, baseHash, id string) (Comparison, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return Comparison{}, err
+	}
+	return CompareAnalysisCaseWithPorts(base, baseHash, id, ports)
+}
+
+// CompareAnalysisCaseWithPorts 用调用方给出的内核端口套用命名工况并对照。
+// 空端口字段按既有契约立刻拒绝。失败时不返回半份对照。
+func CompareAnalysisCaseWithPorts(base core.Scheme, baseHash, id string, ports Ports) (Comparison, error) {
+	if err := requirePorts(ports); err != nil {
+		return Comparison{}, err
+	}
 	derived, spec, err := ApplyAnalysisCase(base, id)
 	if err != nil {
 		return Comparison{}, err
@@ -78,11 +92,11 @@ func CompareAnalysisCase(base core.Scheme, baseHash, id string) (Comparison, err
 	if err != nil {
 		return Comparison{}, err
 	}
-	baseResult, err := Run(base, baseHash)
+	baseResult, err := RunWithPorts(base, baseHash, ports)
 	if err != nil {
 		return Comparison{}, err
 	}
-	derivedResult, err := Run(derived, derivedHash)
+	derivedResult, err := RunWithPorts(derived, derivedHash, ports)
 	if err != nil {
 		return Comparison{}, err
 	}

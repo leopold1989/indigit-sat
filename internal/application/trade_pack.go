@@ -211,8 +211,19 @@ func WriteTradePack(outDir string, pack TradePack) error {
 }
 
 // RunTradePack 先完整计算资料包，成功后再写出输出目录。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func RunTradePack(specPath, root, outDir string) (TradePack, error) {
-	pack, err := BuildTradePack(specPath, root)
+	ports, err := DefaultPorts()
+	if err != nil {
+		return TradePack{}, err
+	}
+	return RunTradePackWithPorts(specPath, root, outDir, ports)
+}
+
+// RunTradePackWithPorts 用调用方给出的内核端口计算并写出资料包。
+// 空端口字段按既有契约立刻拒绝。失败时不留下半成品。
+func RunTradePackWithPorts(specPath, root, outDir string, ports Ports) (TradePack, error) {
+	pack, err := BuildTradePackWithPorts(specPath, root, ports)
 	if err != nil {
 		return TradePack{}, err
 	}

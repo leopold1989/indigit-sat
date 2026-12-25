@@ -425,6 +425,42 @@ func DeriveSingleFactor(base, other core.Scheme, factor string) (core.Scheme, er
 	return derived, nil
 }
 
+// CompareFactor 从两份方案派生单因素对照。
+// 发表路径使用 DefaultPorts 的三份第一方内核。失败时不返回半份对照。
+func CompareFactor(base, other core.Scheme, baseHash, factor string) (Comparison, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return Comparison{}, err
+	}
+	return CompareFactorWithPorts(base, other, baseHash, factor, ports)
+}
+
+// CompareFactorWithPorts 用调用方给出的内核端口做单因素对照。
+// 它先派生方案，再对初态和派生方案走 RunWithPorts，最后走 CompareDerived。
+// 空端口字段按既有契约立刻拒绝。失败时不返回半份对照。
+func CompareFactorWithPorts(base, other core.Scheme, baseHash, factor string, ports Ports) (Comparison, error) {
+	if err := requirePorts(ports); err != nil {
+		return Comparison{}, err
+	}
+	derived, err := DeriveSingleFactor(base, other, factor)
+	if err != nil {
+		return Comparison{}, err
+	}
+	derivedHash, err := CanonicalSource(derived)
+	if err != nil {
+		return Comparison{}, err
+	}
+	baseResult, err := RunWithPorts(base, baseHash, ports)
+	if err != nil {
+		return Comparison{}, err
+	}
+	derivedResult, err := RunWithPorts(derived, derivedHash, ports)
+	if err != nil {
+		return Comparison{}, err
+	}
+	return CompareDerived(base, other, derived, baseResult, derivedResult, factor)
+}
+
 // CompareDerived 只在结果确实是单因素时返回对照。
 // 分类不对时返回零值，不带回已经拼了一半的差值。
 func CompareDerived(baseScheme, otherScheme, derivedScheme core.Scheme, base, derived Result, factor string) (Comparison, error) {

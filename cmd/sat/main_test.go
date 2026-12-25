@@ -3216,6 +3216,122 @@ func TestTradePackCLIRejectsBadInputs(t *testing.T) {
 	}
 }
 
+func TestCLIExitCodeAndStreamContract(t *testing.T) {
+	schemeA := "../../configs/schemes/scheme-a.json"
+	schemeB := "../../configs/schemes/scheme-b.json"
+	packSpec := "../../configs/packs/default-sso-trade-pack.json"
+
+	type contractCase struct {
+		name     string
+		args     []string
+		wantCode int
+		help     bool
+		outPath  string
+		outDir   string
+	}
+
+	dir := t.TempDir()
+	outFile := func(name string) string {
+		return filepath.Join(dir, name)
+	}
+
+	cases := []contractCase{
+		{name: "unknown-subcommand", args: []string{"not-a-command"}, wantCode: 2},
+		{name: "top-level-help", args: []string{"help"}, wantCode: 0, help: true},
+		{name: "top-level-dash-help", args: []string{"--help"}, wantCode: 0, help: true},
+		{name: "empty-args", args: []string{}, wantCode: 2},
+
+		{name: "run-help", args: []string{"run", "--help"}, wantCode: 0, help: true},
+		{name: "run-unknown-flag", args: []string{"run", "--unknown"}, wantCode: 2},
+		{name: "run-missing", args: []string{"run"}, wantCode: 2},
+		{name: "run-extra", args: []string{"run", "--scheme", schemeA, "extra", "--out", outFile("run-extra.txt")}, wantCode: 2, outPath: outFile("run-extra.txt")},
+
+		{name: "compare-help", args: []string{"compare", "-h"}, wantCode: 0, help: true},
+		{name: "compare-unknown-flag", args: []string{"compare", "--bogus"}, wantCode: 2},
+		{name: "compare-missing", args: []string{"compare"}, wantCode: 2},
+		{name: "compare-extra", args: []string{"compare", "--a", schemeA, "--b", schemeB, "extra", "--out", outFile("compare-extra.txt")}, wantCode: 2, outPath: outFile("compare-extra.txt")},
+
+		{name: "compare-report-help", args: []string{"compare-report", "--help"}, wantCode: 0, help: true},
+		{name: "compare-report-unknown-flag", args: []string{"compare-report", "--nope"}, wantCode: 2},
+		{name: "compare-report-missing", args: []string{"compare-report"}, wantCode: 2},
+		{name: "compare-report-extra", args: []string{"compare-report", "--a", schemeA, "--b", schemeB, "extra", "--out", outFile("compare-report-extra.md")}, wantCode: 2, outPath: outFile("compare-report-extra.md")},
+		{name: "compare-report-bad-format", args: []string{"compare-report", "--a", schemeA, "--b", schemeB, "--format", "xml", "--out", outFile("compare-report-format.md")}, wantCode: 2, outPath: outFile("compare-report-format.md")},
+
+		{name: "batch-compare-help", args: []string{"batch-compare", "--help"}, wantCode: 0, help: true},
+		{name: "batch-compare-unknown-flag", args: []string{"batch-compare", "--nope"}, wantCode: 2},
+		{name: "batch-compare-missing", args: []string{"batch-compare"}, wantCode: 2},
+		{name: "batch-compare-extra", args: []string{"batch-compare", "--scheme", schemeA, "--scheme", schemeB, "extra", "--out", outFile("batch-extra.md")}, wantCode: 2, outPath: outFile("batch-extra.md")},
+		{name: "batch-compare-bad-format", args: []string{"batch-compare", "--scheme", schemeA, "--scheme", schemeB, "--format", "xml", "--out", outFile("batch-format.md")}, wantCode: 2, outPath: outFile("batch-format.md")},
+
+		{name: "sweep-help", args: []string{"sweep", "--help"}, wantCode: 0, help: true},
+		{name: "sweep-unknown-flag", args: []string{"sweep", "--nope"}, wantCode: 2},
+		{name: "sweep-missing", args: []string{"sweep"}, wantCode: 2},
+		{name: "sweep-extra", args: []string{"sweep", "--scheme", schemeA, "--param", "ltan_hours", "--from", "6", "--to", "7.5", "--step", "1.5", "extra", "--out", outFile("sweep-extra.md")}, wantCode: 2, outPath: outFile("sweep-extra.md")},
+		{name: "sweep-bad-format", args: []string{"sweep", "--scheme", schemeA, "--param", "ltan_hours", "--from", "6", "--to", "7.5", "--step", "1.5", "--format", "xml", "--out", outFile("sweep-format.md")}, wantCode: 2, outPath: outFile("sweep-format.md")},
+
+		{name: "trade-pack-help", args: []string{"trade-pack", "--help"}, wantCode: 0, help: true},
+		{name: "trade-pack-unknown-flag", args: []string{"trade-pack", "--nope"}, wantCode: 2},
+		{name: "trade-pack-missing", args: []string{"trade-pack"}, wantCode: 2},
+		{name: "trade-pack-extra", args: []string{"trade-pack", "--spec", packSpec, "--out-dir", filepath.Join(dir, "trade-extra"), "extra"}, wantCode: 2, outDir: filepath.Join(dir, "trade-extra")},
+
+		{name: "diff-pack-help", args: []string{"diff-pack", "--help"}, wantCode: 0, help: true},
+		{name: "diff-pack-unknown-flag", args: []string{"diff-pack", "--nope"}, wantCode: 2},
+		{name: "diff-pack-missing", args: []string{"diff-pack"}, wantCode: 2},
+		{name: "diff-pack-extra", args: []string{"diff-pack", "--base", dir, "--head", dir, "extra", "--out", outFile("diff-extra.md")}, wantCode: 2, outPath: outFile("diff-extra.md")},
+		{name: "diff-pack-bad-format", args: []string{"diff-pack", "--base", dir, "--head", dir, "--format", "xml", "--out", outFile("diff-format.md")}, wantCode: 2, outPath: outFile("diff-format.md")},
+
+		{name: "verify-pack-help", args: []string{"verify-pack", "--help"}, wantCode: 0, help: true},
+		{name: "verify-pack-unknown-flag", args: []string{"verify-pack", "--nope"}, wantCode: 2},
+		{name: "verify-pack-missing", args: []string{"verify-pack"}, wantCode: 2},
+		{name: "verify-pack-extra", args: []string{"verify-pack", "--dir", dir, "extra"}, wantCode: 2},
+		{name: "verify-pack-bad-format", args: []string{"verify-pack", "--dir", dir, "--format", "xml"}, wantCode: 2},
+
+		{name: "doctor-help", args: []string{"doctor", "--help"}, wantCode: 0, help: true},
+		{name: "doctor-unknown-flag", args: []string{"doctor", "--nope"}, wantCode: 2},
+		{name: "doctor-extra", args: []string{"doctor", "extra", "--out", outFile("doctor-extra.md")}, wantCode: 2, outPath: outFile("doctor-extra.md")},
+		{name: "doctor-bad-format", args: []string{"doctor", "--format", "xml", "--out", outFile("doctor-format.md")}, wantCode: 2, outPath: outFile("doctor-format.md")},
+
+		{name: "cases-help", args: []string{"cases", "--help"}, wantCode: 0, help: true},
+		{name: "cases-unknown-flag", args: []string{"cases", "--unknown"}, wantCode: 2},
+		{name: "cases-extra", args: []string{"cases", "extra"}, wantCode: 2},
+	}
+
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Execute(item.args, &stdout, &stderr)
+			if code != item.wantCode {
+				t.Fatalf("exit %d, want %d\nstdout=%q\nstderr=%q", code, item.wantCode, stdout.String(), stderr.String())
+			}
+			if item.help {
+				if !strings.HasPrefix(stdout.String(), "用法:") {
+					t.Fatalf("帮助应以 用法: 开头\nstdout=%q\nstderr=%q", stdout.String(), stderr.String())
+				}
+				if stderr.Len() != 0 {
+					t.Fatalf("帮助不应写 stderr: %q", stderr.String())
+				}
+				return
+			}
+			if stdout.Len() != 0 {
+				t.Fatalf("失败路径污染了 stdout: %q", stdout.String())
+			}
+			if stderr.Len() == 0 {
+				t.Fatal("失败路径应把错误写到 stderr")
+			}
+			if item.outPath != "" {
+				if _, err := os.Stat(item.outPath); !os.IsNotExist(err) {
+					t.Fatalf("失败时不应写出 %s", item.outPath)
+				}
+			}
+			if item.outDir != "" {
+				if _, err := os.Stat(item.outDir); !os.IsNotExist(err) {
+					t.Fatalf("失败时不应留下输出目录 %s", item.outDir)
+				}
+			}
+		})
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))

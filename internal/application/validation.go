@@ -17,7 +17,21 @@ type ValidationInput struct {
 // FormatValidationRecord 发表 SAT-REQ-007 的台账。
 // 它不计算残差，不把仿真写成测量，也不把已登记文献升成校准集或独立验证集。
 // 科学状态保持 unverified。sat_req_007 写成 not_satisfied，阶段 F 退出条件写成 not_met。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func FormatValidationRecord(inputs []ValidationInput) (string, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return "", err
+	}
+	return FormatValidationRecordWithPorts(inputs, ports)
+}
+
+// FormatValidationRecordWithPorts 用调用方给出的内核端口发表验证台账。
+// 空端口字段按既有契约立刻拒绝。失败时不返回半份台账。
+func FormatValidationRecordWithPorts(inputs []ValidationInput, ports Ports) (string, error) {
+	if err := requirePorts(ports); err != nil {
+		return "", err
+	}
 	if len(inputs) == 0 {
 		return "", &core.InputError{Path: "scheme", Reason: "至少需要一份已经写下的方案"}
 	}
@@ -28,7 +42,7 @@ func FormatValidationRecord(inputs []ValidationInput) (string, error) {
 			return "", &core.InputError{Path: "scheme_id", Reason: "同一份验证清单里方案不能重复"}
 		}
 		seen[input.Scheme.ID] = struct{}{}
-		result, err := Run(input.Scheme, input.SourceSHA256)
+		result, err := RunWithPorts(input.Scheme, input.SourceSHA256, ports)
 		if err != nil {
 			return "", err
 		}
