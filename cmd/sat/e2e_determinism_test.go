@@ -128,6 +128,24 @@ func TestShowSchemeJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestListPresetsTextDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{"list-presets"})
+}
+
+func TestListPresetsMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"list-presets",
+		"--format", "markdown",
+	})
+}
+
+func TestListPresetsJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"list-presets",
+		"--format", "json",
+	})
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",
