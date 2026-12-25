@@ -38,6 +38,8 @@ const request: DeferredRequest = {
 try {
   const reportFirstPaint = mountFirstPaintProgress(root);
   const first = await loadFirstScreen(reportFirstPaint);
+  markFirstPaintDrawn(root);
+  await paintFrame();
   const view = renderWorkbench(root, first.screen, request, first.access);
   mountTradeInspect();
   openDeferred(view, window.location.hash);
@@ -274,5 +276,20 @@ function mountFirstPaintProgress(root: HTMLElement): (done: number, total: numbe
     meter.max = total;
     meter.value = done;
     count.textContent = `${String(done)}/${String(total)}`;
+    meter.setAttribute("aria-valuetext", `已读完 ${String(done)} / ${String(total)} 份`);
   };
+}
+
+/** 六份都读完后才改口。进度仍是已完成份数，不按时间填充。 */
+function markFirstPaintDrawn(root: HTMLElement): void {
+  const boot = root.querySelector(".boot");
+  if (!(boot instanceof HTMLElement)) return;
+  const label = boot.querySelector(".boot-label");
+  if (label instanceof HTMLElement) label.textContent = "首屏夹具已读完，正在绘制工作台…";
+}
+
+function paintFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
 }

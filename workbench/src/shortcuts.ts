@@ -67,6 +67,9 @@ export function mountShortcutMap(): ShortcutMap {
   ]);
   let returnFocus: HTMLElement | null = null;
   let closeToken = 0;
+  let closeTimer = 0;
+  let closing = false;
+  let closeOnEnd: ((event: TransitionEvent) => void) | null = null;
 
   const applyFilter = (): void => {
     const query = search.value.trim().toLowerCase();
@@ -88,7 +91,7 @@ export function mountShortcutMap(): ShortcutMap {
   };
 
   const trapTab = (event: KeyboardEvent): void => {
-    if (layer.hidden || event.key !== "Tab") return;
+    if (layer.hidden || closing || event.key !== "Tab") return;
     const items = focusablesIn(dialog);
     if (items.length === 0) {
       event.preventDefault();
@@ -112,15 +115,27 @@ export function mountShortcutMap(): ShortcutMap {
   };
 
   const keepFocusInside = (event: FocusEvent): void => {
-    if (layer.hidden) return;
+    if (layer.hidden || closing) return;
     if (event.target instanceof HTMLElement && dialog.contains(event.target)) return;
     const items = focusablesIn(dialog);
     items[0]?.focus();
   };
 
+  const clearCloseWait = (): void => {
+    if (closeTimer !== 0) {
+      window.clearTimeout(closeTimer);
+      closeTimer = 0;
+    }
+    if (closeOnEnd !== null) {
+      dialog.removeEventListener("transitionend", closeOnEnd);
+      closeOnEnd = null;
+    }
+  };
   const finishClose = (token: number): void => {
     if (token !== closeToken) return;
     closeToken += 1;
+    closing = false;
+    clearCloseWait();
     layer.hidden = true;
     delete layer.dataset.open;
     search.value = "";
@@ -128,31 +143,38 @@ export function mountShortcutMap(): ShortcutMap {
     restoreOpenerFocus();
   };
   const close = (): void => {
-    if (layer.hidden || layer.dataset.open !== "true") return;
+    if (layer.hidden) return;
+    if (closing) {
+      finishClose(closeToken);
+      return;
+    }
+    if (layer.dataset.open !== "true") return;
     const token = ++closeToken;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
       finishClose(token);
       return;
     }
+    closing = true;
     delete layer.dataset.open;
     const onEnd = (event: TransitionEvent): void => {
       if (event.target !== dialog) return;
-      dialog.removeEventListener("transitionend", onEnd);
       finishClose(token);
     };
+    closeOnEnd = onEnd;
     dialog.addEventListener("transitionend", onEnd);
-    window.setTimeout(() => {
-      dialog.removeEventListener("transitionend", onEnd);
+    closeTimer = window.setTimeout(() => {
       finishClose(token);
     }, 180);
   };
   const open = (): void => {
-    if (layer.dataset.open === "true") {
+    if (!closing && layer.dataset.open === "true") {
       close();
       return;
     }
     closeToken += 1;
+    closing = false;
+    clearCloseWait();
     if (returnFocus === null) {
       returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }

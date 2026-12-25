@@ -1477,12 +1477,126 @@ function publishedBool(value: boolean): string {
   return value ? "true" : "false";
 }
 
+const KEY_DELTA_NAMES = [
+  "illumination_sunlit_fraction",
+  "eclipse_duration_s",
+  "array_generation_w",
+  "power_margin_w",
+  "body_temperature_envelope_low_k",
+  "body_temperature_envelope_high_k",
+  "array_temperature_envelope_low_k",
+  "array_temperature_envelope_high_k",
+] as const;
+
 function leadTrades(compare: ParsedCompare): HTMLElement {
-  return h("div", { className: "lead-trades", attrs: { id: "compare" } }, [
-    leadQuantityCard("功率裕度", compare, "power_margin_w"),
-    leadEclipseCard(compare),
-    leadTemperatureCard(compare),
+  return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
+    keyDeltaCard(compare),
+    h("div", { className: "lead-trades" }, [
+      leadQuantityCard("功率裕度", compare, "power_margin_w"),
+      leadEclipseCard(compare),
+      leadTemperatureCard(compare),
+    ]),
   ]);
+}
+
+/** 只读命令行已经发表的两侧和差值。方向只看差值原文的正负，不重算。 */
+function keyDeltaCard(compare: ParsedCompare): HTMLElement {
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const sideA = schemeSideLabel(compare.differenceClass, "a");
+  const sideB = schemeSideLabel(compare.differenceClass, "b");
+  const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  return h("article", { className: "card key-deltas" }, [
+    h("h2", { text: "关键差值" }),
+    h("p", {
+      className: "card-note",
+      text: "日照分数、地影时长、发电、功率裕度和温度包络。数字是命令行原文。方向只读已发表差值的正负，不重算，也不把结论涂成通过或失败。",
+    }),
+    h(
+      "div",
+      { className: "key-delta-list" },
+      KEY_DELTA_NAMES.map((name) => keyDeltaRow(compare, name, unchanged, sideA, sideB, differenceLabel)),
+    ),
+  ]);
+}
+
+function keyDeltaRow(
+  compare: ParsedCompare,
+  name: string,
+  unchanged: readonly string[],
+  sideA: string,
+  sideB: string,
+  differenceLabel: string,
+): HTMLElement {
+  const row = findQuantity(compare, name);
+  if (row === undefined) {
+    return h("p", { className: "key-delta-row" }, [
+      h("span", { className: "key-delta-name", text: quantityLabel(name) }),
+      h("span", { className: "mark-gap", text: "缺失" }),
+    ]);
+  }
+  const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
+  const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
+  const shownDifference = differenceText(unchanged, name, row.difference);
+  const cue = publishedDeltaCue(compare, name, row.difference, unchanged);
+  const line = h("p", { className: "key-delta-row" }, [
+    h("span", { className: "key-delta-name", text: quantityLabel(name) }),
+    keyDeltaValue(sideA, shownA, row.unit),
+    keyDeltaValue(sideB, shownB, row.unit),
+    keyDeltaValue(differenceLabel, shownDifference, row.unit),
+    h("span", {
+      className: cue === "缺失" ? "key-delta-cue mark-gap" : "key-delta-cue",
+      text: cue,
+    }),
+  ]);
+  bindTradeInspect(line, READING_KICKER, readingInspectFacts({
+    sideA,
+    sideB,
+    differenceLabel,
+    schemeA: row.schemeA,
+    schemeB: row.schemeB,
+    difference: row.difference,
+    unit: row.unit,
+    shownA,
+    shownB,
+    shownDifference,
+    ...quantityMeta(compare, name),
+    ownerVisible: false,
+  }));
+  return line;
+}
+
+function keyDeltaValue(label: string, value: string, unit: string): HTMLElement {
+  return h("span", { className: "key-delta-value" }, [
+    h("span", { className: "lead-side", text: label }),
+    h("strong", { className: value.includes("缺失") ? "mark-gap" : undefined, text: scanValue(value, unit) }),
+  ]);
+}
+
+/** 扫描行里，缺失和不变不跟单位。无量纲单位 1 不重复写在数字后面。 */
+function scanValue(value: string, unit: string): string {
+  if (value === "缺失" || value === "不变" || unit.length === 0 || unit === "1") return value;
+  return `${value} ${unit}`;
+}
+
+/**
+ * 方向只读已发表差值原文。点名不变的量写成不变。
+ * 原文为 0 但没有被点名时仍显示数字，方向写成两侧数字相同。
+ */
+function publishedDeltaCue(
+  compare: ParsedCompare,
+  name: string,
+  cell: { raw: string; present: boolean },
+  unchanged: readonly string[],
+): string {
+  if (unchanged.includes(name)) return "不变";
+  if (!cell.present || cell.raw === "missing") return "缺失";
+  const raw = cell.raw;
+  const negative = raw.startsWith("-");
+  const digits = (negative ? raw.slice(1) : raw).replace(".", "");
+  if (digits.length > 0 && /^0+$/.test(digits)) return "两侧数字相同";
+  const higher = schemeSideLabel(compare.differenceClass, "b");
+  const lower = schemeSideLabel(compare.differenceClass, "a");
+  return negative ? `${higher} 低于 ${lower}` : `${higher} 高于 ${lower}`;
 }
 
 function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
@@ -1529,11 +1643,14 @@ function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof 
   const unit = row.unit;
   const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
-  const shownDifference = displayCliNumber(row.difference.raw, row.difference.present);
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const shownDifference = differenceText(unchanged, name, row.difference);
+  const cue = publishedDeltaCue(compare, name, row.difference, unchanged);
   const lines = [
     leadLine(schemeSideLabel(compare.differenceClass, "a"), shownA, unit, false),
     leadLine(schemeSideLabel(compare.differenceClass, "b"), shownB, unit, false),
     leadLine(differenceColumnLabel(compare.differenceClass), shownDifference, unit, true),
+    leadLine("方向", cue, "", false),
   ];
   const facts = readingInspectFacts({
     sideA: schemeSideLabel(compare.differenceClass, "a"),
@@ -1554,9 +1671,14 @@ function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof 
 }
 
 function temperatureLeadLine(compare: ParsedCompare, row: ReturnType<typeof temperatureLedgerRows>[number]): HTMLElement {
+  const unchanged = unchangedNames(compare.unchangedQuantities);
+  const shownDifference = differenceText(unchanged, row.name, row.difference);
+  const cue = publishedDeltaCue(compare, row.name, row.difference, unchanged);
+  const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
+  const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
   const line = scanLine(
     quantityLabel(row.name),
-    `${displayCliNumber(row.schemeA.raw, row.schemeA.present)} / ${displayCliNumber(row.schemeB.raw, row.schemeB.present)} ${row.unit}`,
+    `${scanValue(shownA, row.unit)} / ${scanValue(shownB, row.unit)} · ${differenceColumnLabel(compare.differenceClass)} ${scanValue(shownDifference, row.unit)} · ${cue}`,
   );
   bindTradeInspect(line, READING_KICKER, readingInspectFacts({
     sideA: schemeSideLabel(compare.differenceClass, "a"),
@@ -1589,7 +1711,7 @@ function leadLine(label: string, value: string, unit: string, primary: boolean):
   if (value.includes("缺失")) names.push("mark-gap");
   return h("p", { className: "scan-line" }, [
     h("span", { className: "lead-side", text: label }),
-    h("strong", { className: names.length > 0 ? names.join(" ") : undefined, text: `${value} ${unit}` }),
+    h("strong", { className: names.length > 0 ? names.join(" ") : undefined, text: scanValue(value, unit) }),
   ]);
 }
 

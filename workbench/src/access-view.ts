@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createAtmosphereMaterial, createEarthMaterial, EARTH_TEXTURE_PATH, loadEarthTexture } from "./earth-texture.ts";
+import { loadGltf } from "./load-gltf.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
@@ -445,20 +445,6 @@ function liftSurface(point: Triple, lift: number): Triple {
 
 function frameToThree(v: Triple): THREE.Vector3 {
   return new THREE.Vector3(v[0], v[2], -v[1]);
-}
-
-function loadGltf(url: string, onBytes: (loaded: number, total: number) => void): Promise<{ scene: THREE.Group }> {
-  const loader = new GLTFLoader();
-  return new Promise((resolve, reject) => {
-    loader.load(
-      url,
-      (gltf) => resolve(gltf),
-      (event) => {
-        if (event.lengthComputable) onBytes(event.loaded, event.total);
-      },
-      (error) => reject(error instanceof Error ? error : new Error("网格没有载入")),
-    );
-  });
 }
 
 function messageOf(error: unknown): string {

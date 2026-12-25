@@ -1647,6 +1647,15 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes("button.ghost") && cssSource.includes("background: var(--bg)") && !cssSource.includes("background: #10171c"), "浅色视口或 ghost 按钮没有修好");
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
   expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
+  expect(renderSource.includes("关键差值") && renderSource.includes("illumination_sunlit_fraction") && renderSource.includes("eclipse_duration_s") && renderSource.includes("array_generation_w") && renderSource.includes("publishedDeltaCue"), "方案对照没有列出已发表关键差值");
+  const accessViewSource = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
+  const gltfViewSource = readFileSync(join(workbench, "src/gltf-view.ts"), "utf8");
+  const loadGltfSource = readFileSync(join(workbench, "src/load-gltf.ts"), "utf8");
+  const shortcutsSource = readFileSync(join(workbench, "src/shortcuts.ts"), "utf8");
+  expect(accessViewSource.includes('from "./load-gltf.ts"') && gltfViewSource.includes('from "./load-gltf.ts"') && loadGltfSource.includes("export function loadGltf") && !accessViewSource.includes("function loadGltf") && !gltfViewSource.includes("function loadGltf"), "glTF 加载没有收成一份共享助手");
+  expect(loadGltfSource.includes("event.lengthComputable") && accessViewSource.includes("byteMeter") && gltfViewSource.includes("byteMeter"), "共享 glTF 加载丢掉了诚实字节进度");
+  expect(shortcutsSource.includes("if (closing)") && shortcutsSource.includes("finishClose(closeToken)"), "快捷键表关闭过渡期间 Escape 仍会空操作");
+  expect(readFileSync(join(repo, "docs/CAPABILITIES.md"), "utf8").endsWith("\n"), "CAPABILITIES.md 末尾没有换行");
   const rootStart = renderSource.indexOf("const rootCards = [");
   const rootEnd = renderSource.indexOf("const views", rootStart);
   const rootBlock = rootStart === -1 || rootEnd === -1 ? "" : renderSource.slice(rootStart, rootEnd);
