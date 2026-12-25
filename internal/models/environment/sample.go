@@ -4,10 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"math"
 	"strconv"
-	"strings"
 )
 
 // RefinementSamplesPerOrbit 是时间细化用的更密样本数。
@@ -41,19 +39,26 @@ func SampleGrid(n int) (Grid, error) {
 		return Grid{}, errors.New("样本数必须为正")
 	}
 	times := make([]float64, n)
-	var b strings.Builder
+	hasher := sha256.New()
+	var scratch [32]byte
+	newline := [1]byte{'\n'}
 	for i := 0; i < n; i++ {
 		psi := PsiAt(i, n)
 		times[i] = psi
-		b.WriteString(strconv.FormatFloat(psi, 'g', 17, 64))
-		b.WriteByte('\n')
+		text := strconv.AppendFloat(scratch[:0], psi, 'g', 17, 64)
+		if _, err := hasher.Write(text); err != nil {
+			return Grid{}, err
+		}
+		if _, err := hasher.Write(newline[:]); err != nil {
+			return Grid{}, err
+		}
 	}
-	sum := sha256.Sum256([]byte(b.String()))
+	sum := hasher.Sum(nil)
 	return Grid{
 		Count:   n,
 		Times:   times,
-		SHA256:  hex.EncodeToString(sum[:]),
-		Formula: fmt.Sprintf("psi=-pi+(i+0.5)*2*pi/%d", n),
+		SHA256:  hex.EncodeToString(sum),
+		Formula: "psi=-pi+(i+0.5)*2*pi/" + strconv.Itoa(n),
 		Span:    "one_nodal_orbit",
 	}, nil
 }

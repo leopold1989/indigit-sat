@@ -42,6 +42,7 @@ func defaultReportHonesty(note string) ReportHonesty {
 
 func encodeReportJSON(v any) (string, error) {
 	var buf bytes.Buffer
+	buf.Grow(8192)
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")

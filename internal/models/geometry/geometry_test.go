@@ -8,6 +8,26 @@ import (
 	umath "github.com/leopold1989/indigit-sat/internal/math"
 )
 
+func TestSurfacesMatchBuild(t *testing.T) {
+	scheme := boxScheme()
+	model, err := Build(scheme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	surfaces, err := Surfaces(scheme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(surfaces) != len(model.Surfaces) {
+		t.Fatalf("表面数 %d，Build 为 %d", len(surfaces), len(model.Surfaces))
+	}
+	for i := range surfaces {
+		if surfaces[i] != model.Surfaces[i] {
+			t.Fatalf("表面 %d 与 Build 不一致: %+v %+v", i, surfaces[i], model.Surfaces[i])
+		}
+	}
+}
+
 func TestParametricAreaIsNotMeshArea(t *testing.T) {
 	model, err := Build(boxScheme())
 	if err != nil {

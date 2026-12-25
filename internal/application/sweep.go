@@ -97,7 +97,7 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 }
 
 // RunSweepWithPorts 用调用方给出的内核端口做一维扫频。
-// 每个采样点都走 RunWithPorts。任一点失败都不返回半份报告。
+// 每个采样点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 	if len(params.SourceSHA256) != 64 {
 		return SweepReport{}, fmt.Errorf("缺少源文件 SHA-256")
@@ -132,7 +132,7 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 		if err != nil {
 			return SweepReport{}, err
 		}
-		result, err := RunWithPorts(derived, hash, ports)
+		result, err := runAccepted(derived, hash, ports)
 		if err != nil {
 			return SweepReport{}, fmt.Errorf("采样点 %s=%s 估算未完成: %w", params.Param, cell(true, value), err)
 		}

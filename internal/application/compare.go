@@ -861,36 +861,50 @@ func leaves(s core.Scheme) (map[string]string, error) {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	out := map[string]string{}
+	out := make(map[string]string, 128)
 	flatten("", value, out)
 	return out, nil
 }
 
 func flatten(prefix string, value any, out map[string]string) {
+	path := make([]byte, 0, 128)
+	path = append(path, prefix...)
+	flattenPath(path, value, out)
+}
+
+func flattenPath(path []byte, value any, out map[string]string) []byte {
 	switch typed := value.(type) {
 	case map[string]any:
 		for key, child := range typed {
-			next := key
-			if prefix != "" {
-				next = prefix + "." + key
+			n := len(path)
+			if n > 0 {
+				path = append(path, '.')
 			}
-			flatten(next, child, out)
+			path = append(path, key...)
+			path = flattenPath(path, child, out)
+			path = path[:n]
 		}
 	case []any:
 		for i, child := range typed {
-			flatten(prefix+"["+strconv.Itoa(i)+"]", child, out)
+			n := len(path)
+			path = append(path, '[')
+			path = strconv.AppendInt(path, int64(i), 10)
+			path = append(path, ']')
+			path = flattenPath(path, child, out)
+			path = path[:n]
 		}
 	case float64:
-		out[prefix] = strconv.FormatFloat(typed, 'g', -1, 64)
+		out[string(path)] = strconv.FormatFloat(typed, 'g', -1, 64)
 	case string:
-		out[prefix] = typed
+		out[string(path)] = typed
 	case bool:
-		out[prefix] = strconv.FormatBool(typed)
+		out[string(path)] = strconv.FormatBool(typed)
 	case nil:
-		out[prefix] = "null"
+		out[string(path)] = "null"
 	default:
-		out[prefix] = fmt.Sprint(typed)
+		out[string(path)] = fmt.Sprint(typed)
 	}
+	return path
 }
 
 func zipRows(a, b []Marked) ([]Row, error) {

@@ -99,11 +99,17 @@ func RunWithPorts(s core.Scheme, sourceSHA256 string, ports Ports) (Result, erro
 	if err := core.Validate(s); err != nil {
 		return Result{}, err
 	}
+	return runAccepted(s, sourceSHA256, ports)
+}
+
+// runAccepted 假定方案已经通过 core.Validate。
+// 扫频在写出「未通过方案校验」之后走这里，避免同一点再校验一次。
+func runAccepted(s core.Scheme, sourceSHA256 string, ports Ports) (Result, error) {
 	identity, _, err := core.Identity(s)
 	if err != nil {
 		return Result{}, err
 	}
-	model, err := geometry.Build(s)
+	built, err := geometry.Surfaces(s)
 	if err != nil {
 		return Result{}, err
 	}
@@ -128,7 +134,7 @@ func RunWithPorts(s core.Scheme, sourceSHA256 string, ports Ports) (Result, erro
 	}
 	eclipseLoad := s.Assumptions.EclipseLoadW.Value
 	sunlitLoad := s.Assumptions.SunlitLoadW.Value
-	surfaces, err := attitude.Express(model.Surfaces, s.Assumptions.AttitudeMode.Mode)
+	surfaces, err := attitude.Express(built, s.Assumptions.AttitudeMode.Mode)
 	if err != nil {
 		return Result{}, err
 	}
