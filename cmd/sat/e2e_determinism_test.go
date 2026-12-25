@@ -302,6 +302,100 @@ func TestTradePackSweepGridsVerifyAndDiffE2E(t *testing.T) {
 	}
 }
 
+func TestTradePackSchemeDocsVerifyAndDiffE2E(t *testing.T) {
+	dir := t.TempDir()
+	specPath := filepath.Join(dir, "scheme-docs-pack.json")
+	spec := `{
+  "title": "方案卡临时资料包",
+  "scheme_summaries": [
+    {"id": "scheme-a", "scheme": "configs/schemes/scheme-a.json"}
+  ],
+  "scheme_diffs": [
+    {"id": "a-vs-b", "base": "configs/schemes/scheme-a.json", "head": "configs/schemes/scheme-b.json"}
+  ]
+}`
+	if err := os.WriteFile(specPath, []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	baseDir := filepath.Join(dir, "pack-base")
+	headDir := filepath.Join(dir, "pack-head")
+	runPack := func(outDir string) {
+		t.Helper()
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute([]string{
+			"trade-pack",
+			"--spec", specPath,
+			"--root", "../..",
+			"--out-dir", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %s", stderr.String())
+		}
+	}
+	runPack(baseDir)
+	runPack(headDir)
+
+	for _, name := range []string{
+		"scheme-summary-scheme-a.md",
+		"scheme-summary-scheme-a.json",
+		"scheme-diff-a-vs-b.md",
+		"scheme-diff-a-vs-b.json",
+		"README.md",
+		"manifest.json",
+	} {
+		body, err := os.ReadFile(filepath.Join(baseDir, name))
+		if err != nil {
+			t.Fatalf("缺少 %s: %s", name, err)
+		}
+		if len(body) == 0 {
+			t.Fatalf("%s 是空文件", name)
+		}
+	}
+	readme, err := os.ReadFile(filepath.Join(baseDir, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "`scheme-summary-scheme-a.json`") || !strings.Contains(string(readme), "`scheme-diff-a-vs-b.json`") {
+		t.Fatalf("README 未登记方案卡或差异产物\n%s", readme)
+	}
+
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	code := Execute([]string{"verify-pack", "--dir", baseDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": true`) {
+		t.Fatalf("verify-pack json = %s", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", baseDir, "--head", headDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("diff-pack identical exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+
+	changedSpec := strings.Replace(spec, `"scheme": "configs/schemes/scheme-a.json"`, `"scheme": "configs/schemes/scheme-b.json"`, 1)
+	if err := os.WriteFile(specPath, []byte(changedSpec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changedDir := filepath.Join(dir, "pack-changed")
+	runPack(changedDir)
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", baseDir, "--head", changedDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("diff-pack changed exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "scheme-summary-scheme-a.json") || !strings.Contains(stdout.String(), `"changed"`) {
+		t.Fatalf("摘要变化后 diff-pack 应点名 changed 产物: %s", stdout.String())
+	}
+}
+
 func TestTradePackDeterministicE2E(t *testing.T) {
 	first := filepath.Join(t.TempDir(), "pack-a")
 	second := filepath.Join(t.TempDir(), "pack-b")

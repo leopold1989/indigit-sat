@@ -315,8 +315,16 @@ func verifyTradePackJSONHonesty(rel string, body []byte) []TradePackVerifyCheck 
 	}
 
 	checks := make([]TradePackVerifyCheck, 0, 8)
-	checks = append(checks, expectHonestyValue(rel, "output_marking", payload.OutputMarking, core.OutputMarkingSimulated))
-	checks = append(checks, expectHonestyValue(rel, "scientific_status", payload.ScientificStatus, core.ScientificStatusUnverified))
+	outputMarking := payload.OutputMarking
+	scientificStatus := payload.ScientificStatus
+	if strings.TrimSpace(outputMarking) == "" && payload.Honesty != nil {
+		outputMarking = payload.Honesty.OutputMarking
+	}
+	if strings.TrimSpace(scientificStatus) == "" && payload.Honesty != nil {
+		scientificStatus = payload.Honesty.ScientificStatus
+	}
+	checks = append(checks, expectHonestyValue(rel, "output_marking", outputMarking, core.OutputMarkingSimulated))
+	checks = append(checks, expectHonestyValue(rel, "scientific_status", scientificStatus, core.ScientificStatusUnverified))
 	if payload.Honesty == nil {
 		checks = append(checks, tradePackVerifyCheck(
 			"honesty."+rel+".honesty",
