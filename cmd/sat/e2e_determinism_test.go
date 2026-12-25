@@ -303,6 +303,94 @@ func TestDoctorDistAndPackMarkdownDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestLaunchConstraintSchemeDeterministicE2E(t *testing.T) {
+	assertDeterministicRunCLI(t, []string{
+		"launch-constraint",
+		"--scheme", "../../configs/schemes/scheme-launch-match.json",
+	})
+}
+
+func TestLaunchConstraintPresetFromTempDirE2E(t *testing.T) {
+	var baselineOut, baselineErr bytes.Buffer
+	baselineCode := Execute([]string{
+		"launch-constraint",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+	}, &baselineOut, &baselineErr)
+	if baselineCode == 0 {
+		t.Fatal("方案 A 没有发射约束，应拒绝")
+	}
+
+	t.Chdir("/tmp")
+	firstOut, firstErr := bytes.Buffer{}, bytes.Buffer{}
+	firstCode := Execute([]string{"launch-constraint", "--preset", "scheme-a"}, &firstOut, &firstErr)
+	secondOut, secondErr := bytes.Buffer{}, bytes.Buffer{}
+	secondCode := Execute([]string{"launch-constraint", "--preset", "scheme-a"}, &secondOut, &secondErr)
+	if firstCode != baselineCode || secondCode != baselineCode {
+		t.Fatalf("跨目录 --preset 退出码 %d / %d 应与 --scheme 的 %d 一致", firstCode, secondCode, baselineCode)
+	}
+	if firstOut.String() != baselineOut.String() || secondOut.String() != baselineOut.String() {
+		t.Fatal("跨目录 --preset stdout 应与 --scheme 逐字节一致")
+	}
+	if firstErr.String() != baselineErr.String() || secondErr.String() != firstErr.String() {
+		t.Fatal("跨目录 --preset stderr 应与 --scheme 逐字节一致，且两次运行确定")
+	}
+	if firstOut.Len() != 0 {
+		t.Fatal("没有发射约束时不应写出 stdout")
+	}
+	if !strings.Contains(firstErr.String(), "方案没有已发表的发射约束") {
+		t.Fatalf("跨目录拒绝信息缺少诚实边界\n%s", firstErr.String())
+	}
+
+	var matchOut, matchErr bytes.Buffer
+	if code := Execute([]string{
+		"launch-constraint",
+		"--scheme", filepath.Join("..", "..", "configs", "schemes", "scheme-launch-match.json"),
+	}, &matchOut, &matchErr); code == 0 {
+		t.Fatal("跨目录相对 --scheme 不应读到仓库方案")
+	}
+}
+
+func TestLaunchConstraintPresetMatchesSchemeFileE2E(t *testing.T) {
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		fileOut, fileErr := bytes.Buffer{}, bytes.Buffer{}
+		fileCode := Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/" + id + ".json"}, &fileOut, &fileErr)
+		presetOut, presetErr := bytes.Buffer{}, bytes.Buffer{}
+		presetCode := Execute([]string{"launch-constraint", "--preset", id}, &presetOut, &presetErr)
+		if fileCode != presetCode {
+			t.Fatalf("%s --preset 退出码 %d 应与 --scheme 的 %d 一致", id, presetCode, fileCode)
+		}
+		if !bytes.Equal(fileOut.Bytes(), presetOut.Bytes()) {
+			t.Fatalf("%s --preset stdout 与 --scheme 不是逐字节一致", id)
+		}
+		if !bytes.Equal(fileErr.Bytes(), presetErr.Bytes()) {
+			t.Fatalf("%s --preset stderr 与 --scheme 不是逐字节一致", id)
+		}
+	}
+}
+
+func TestLaunchConstraintPresetRejectsExit2WithoutOutE2E(t *testing.T) {
+	dir := t.TempDir()
+	cases := [][]string{
+		{"launch-constraint", "--out", filepath.Join(dir, "missing.txt")},
+		{"launch-constraint", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", filepath.Join(dir, "both.txt")},
+		{"launch-constraint", "--preset", "scheme-unknown", "--out", filepath.Join(dir, "unknown.txt")},
+		{"launch-constraint", "--preset", "scheme-a", "extra", "--out", filepath.Join(dir, "extra.txt")},
+		{"launch-constraint", "--unknown", "--out", filepath.Join(dir, "flag.txt")},
+	}
+	for _, args := range cases {
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		out := args[len(args)-1]
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+}
+
 func TestRunSchemeDeterministicE2E(t *testing.T) {
 	assertDeterministicRunCLI(t, []string{
 		"run",
