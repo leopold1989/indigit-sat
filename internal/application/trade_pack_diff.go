@@ -1,12 +1,8 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -170,14 +166,7 @@ func bytesCell(status string, n int, baseSide bool) string {
 }
 
 func loadTradePackSide(label, dir string) (loadedTradePackSide, error) {
-	if err := requireExistingTradePackDir(dir, label); err != nil {
-		return loadedTradePackSide{}, err
-	}
-	raw, err := readTradePackManifestBytes(dir, label)
-	if err != nil {
-		return loadedTradePackSide{}, err
-	}
-	manifest, err := parseTradePackManifestInput(raw, label+".manifest.json")
+	raw, manifest, err := loadTradePackManifest(dir, label, label, label+".manifest.json")
 	if err != nil {
 		return loadedTradePackSide{}, err
 	}
@@ -229,26 +218,6 @@ func loadTradePackSide(label, dir string) (loadedTradePackSide, error) {
 	return loadedTradePackSide{label: label, manifest: manifest, files: files}, nil
 }
 
-func parseTradePackManifest(raw []byte) (TradePackManifest, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	var manifest TradePackManifest
-	if err := dec.Decode(&manifest); err != nil {
-		return TradePackManifest{}, fmt.Errorf("JSON 无法解析: %s", err.Error())
-	}
-	var extra struct{}
-	if err := dec.Decode(&extra); err != io.EOF {
-		return TradePackManifest{}, fmt.Errorf("JSON 含有多余内容")
-	}
-	if strings.TrimSpace(manifest.Title) == "" {
-		return TradePackManifest{}, fmt.Errorf("title 不能为空")
-	}
-	if strings.TrimSpace(manifest.SpecSHA256) == "" {
-		return TradePackManifest{}, fmt.Errorf("spec_sha256 不能为空")
-	}
-	return manifest, nil
-}
-
 func validateTradePackSchemes(label string, schemes []TradePackScheme) error {
 	seen := map[string]bool{}
 	for i, scheme := range schemes {
@@ -271,12 +240,9 @@ func validateTradePackSchemes(label string, schemes []TradePackScheme) error {
 }
 
 func verifyTradePackDiskFile(label, dir, rel string, wantBytes int, wantSHA string, checkDeclared bool) (verifiedTradePackFile, error) {
-	if err := validateTradePackRelPath(rel); err != nil {
+	path, err := joinTradePackRelPath(dir, rel)
+	if err != nil {
 		return verifiedTradePackFile{}, &core.InputError{Path: label, Reason: err.Error()}
-	}
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	if err := ensureTradePackPathInside(dir, path); err != nil {
-		return verifiedTradePackFile{}, &core.InputError{Path: label, Reason: "拒绝路径穿越: " + rel}
 	}
 	body, err := os.ReadFile(path)
 	if err != nil {
@@ -301,25 +267,6 @@ func verifyTradePackDiskFile(label, dir, rel string, wantBytes int, wantSHA stri
 		}
 	}
 	return verifiedTradePackFile{path: rel, bytes: len(body), sha256: gotSHA}, nil
-}
-
-func ensureTradePackPathInside(dir, path string) error {
-	absDir, err := filepath.Abs(dir)
-	if err != nil {
-		return err
-	}
-	absPath, err := filepath.Abs(path)
-	if err != nil {
-		return err
-	}
-	rel, err := filepath.Rel(absDir, absPath)
-	if err != nil {
-		return err
-	}
-	if rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		return fmt.Errorf("路径越出资料包目录")
-	}
-	return nil
 }
 
 func buildTradePackDiff(base, head loadedTradePackSide) TradePackDiff {

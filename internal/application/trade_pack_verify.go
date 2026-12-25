@@ -60,14 +60,7 @@ type tradePackJSONHonesty struct {
 // 目录或 manifest.json 无法读取、或清单无法严格解码时返回错误。
 // 核验发现问题仍返回完整报告，不写入、修改或删除 dir 下的任何文件。
 func VerifyTradePack(dir string) (*TradePackVerifyReport, error) {
-	if err := requireExistingTradePackDir(dir, "dir"); err != nil {
-		return nil, err
-	}
-	raw, err := readTradePackManifestBytes(dir, "manifest.json")
-	if err != nil {
-		return nil, err
-	}
-	manifest, err := parseTradePackManifestInput(raw, "manifest.json")
+	_, manifest, err := loadTradePackManifest(dir, "dir", "manifest.json", "manifest.json")
 	if err != nil {
 		return nil, err
 	}
@@ -248,14 +241,6 @@ func resolveTradePackVerifyOutPath(absOut string) (string, error) {
 		return absOut, nil
 	}
 	return filepath.Join(realParent, filepath.Base(absOut)), nil
-}
-
-func tradePackPathInside(dir, path string) bool {
-	rel, err := filepath.Rel(dir, path)
-	if err != nil {
-		return true
-	}
-	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))
 }
 
 func verifyTradePackManifestHonesty(manifest TradePackManifest) []TradePackVerifyCheck {
@@ -486,12 +471,9 @@ func scanTradePackExtraFiles(dir string, declared map[string]bool) ([]TradePackV
 }
 
 func readTradePackVerifyFile(dir, rel string) ([]byte, error) {
-	if err := validateTradePackRelPath(rel); err != nil {
+	path, err := joinTradePackRelPath(dir, rel)
+	if err != nil {
 		return nil, err
-	}
-	path := filepath.Join(dir, filepath.FromSlash(rel))
-	if err := ensureTradePackPathInside(dir, path); err != nil {
-		return nil, fmt.Errorf("拒绝路径穿越: %s", rel)
 	}
 	if err := ensureTradePackResolvedInside(dir, path); err != nil {
 		return nil, err
@@ -514,54 +496,6 @@ func readTradePackVerifyFile(dir, rel string) ([]byte, error) {
 		return nil, fmt.Errorf("无法读取文件: %s", rel)
 	}
 	return body, nil
-}
-
-func canonicalTradePackRel(rel string) string {
-	cleaned := filepath.ToSlash(filepath.Clean(rel))
-	if cleaned == "." {
-		return ""
-	}
-	return cleaned
-}
-
-func ensureTradePackResolvedInside(dir, path string) error {
-	realDir, err := resolveTradePackExisting(dir)
-	if err != nil {
-		return fmt.Errorf("无法解析资料包目录")
-	}
-	realPath, err := resolveTradePackExisting(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			parent := filepath.Dir(path)
-			realParent, parentErr := resolveTradePackExisting(parent)
-			if parentErr != nil {
-				return fmt.Errorf("拒绝路径穿越: %s", filepath.Base(path))
-			}
-			realPath = filepath.Join(realParent, filepath.Base(path))
-		} else {
-			return fmt.Errorf("无法解析路径")
-		}
-	}
-	rel, err := filepath.Rel(realDir, realPath)
-	if err != nil {
-		return fmt.Errorf("路径越出资料包目录")
-	}
-	if rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		return fmt.Errorf("拒绝逃逸出资料包目录的符号链接或路径")
-	}
-	return nil
-}
-
-func resolveTradePackExisting(path string) (string, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
-	}
-	resolved, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		return "", err
-	}
-	return resolved, nil
 }
 
 func tradePackVerifyCheck(id, kind, path, field string, ok bool, detail string) TradePackVerifyCheck {
