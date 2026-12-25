@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/leopold1989/indigit-sat/configs/schemes"
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -71,6 +72,18 @@ type SchemeValidationDiagnostic struct {
 // 文件不存在或无法读取时返回 error。解析或 Validate 失败时仍返回 OK: false 的完整报告。
 func ValidateSchemeFile(path string) (*SchemeValidationReport, error) {
 	raw, err := readSchemeJSONFile(path, "scheme")
+	if err != nil {
+		return nil, err
+	}
+	return ValidateSchemeBytes(raw), nil
+}
+
+// ValidateSchemePreset 只读校验一套内置嵌入预设。
+// 预设名必须是 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am。
+// 未知预设返回可读 *core.InputError。从嵌入字节校验，不依赖当前工作目录。
+// 复用 ValidateSchemeBytes：解码、core.Validate、源 SHA-256、冻结身份与诚实边界。
+func ValidateSchemePreset(preset string) (*SchemeValidationReport, error) {
+	_, raw, err := loadValidatePresetBytes(preset)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +172,16 @@ func FormatSchemeValidationJSON(report *SchemeValidationReport) ([]byte, error) 
 	return encodeReportJSONBytes(report)
 }
 
+// DiagnoseSchemePreset 只读校验一套内置嵌入预设，并给出 --format json 诊断。
+// scheme_path 写成 preset:<规范名>。未知预设返回可读 *core.InputError。
+func DiagnoseSchemePreset(preset string) (SchemeValidationDiagnostic, error) {
+	id, raw, err := loadValidatePresetBytes(preset)
+	if err != nil {
+		return SchemeValidationDiagnostic{}, err
+	}
+	return diagnoseSchemeBytes(SchemeDiffPresetPath(id), raw), nil
+}
+
 // DiagnoseSchemeFile 只读校验一份方案，并给出 --format json 诊断。
 // 文件不存在或无法读取时仍返回完整诊断，不返回 error。
 func DiagnoseSchemeFile(path string) SchemeValidationDiagnostic {
@@ -184,6 +207,18 @@ func DiagnoseSchemeFile(path string) SchemeValidationDiagnostic {
 // FormatSchemeValidationDiagnosticJSON 写出确定性缩进 JSON。末尾保留换行。
 func FormatSchemeValidationDiagnosticJSON(diag SchemeValidationDiagnostic) ([]byte, error) {
 	return encodeReportJSONBytes(diag)
+}
+
+func loadValidatePresetBytes(preset string) (string, []byte, error) {
+	id, err := ResolveShowSchemePreset(preset)
+	if err != nil {
+		return "", nil, err
+	}
+	raw, err := schemes.PresetBytes(id)
+	if err != nil {
+		return "", nil, err
+	}
+	return id, raw, nil
 }
 
 func newSchemeValidationDiagnostic(path string) SchemeValidationDiagnostic {

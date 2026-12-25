@@ -4801,6 +4801,10 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "validate-extra", args: []string{"validate", "--scheme", schemeA, "extra"}, wantCode: 2},
 		{name: "validate-bad-format", args: []string{"validate", "--scheme", schemeA, "--format", "xml"}, wantCode: 2},
 		{name: "validate-missing-file", args: []string{"validate", "--scheme", filepath.Join(dir, "missing-scheme.json")}, wantCode: 2},
+		{name: "validate-both-scheme-preset", args: []string{"validate", "--scheme", schemeA, "--preset", "scheme-a", "--out", outFile("validate-both.txt")}, wantCode: 2, outPath: outFile("validate-both.txt")},
+		{name: "validate-unknown-preset", args: []string{"validate", "--preset", "scheme-unknown", "--out", outFile("validate-unknown.txt")}, wantCode: 2, outPath: outFile("validate-unknown.txt")},
+		{name: "validate-preset-bad-format", args: []string{"validate", "--preset", "scheme-a", "--format", "xml", "--out", outFile("validate-preset-format.txt")}, wantCode: 2, outPath: outFile("validate-preset-format.txt")},
+		{name: "validate-preset-extra", args: []string{"validate", "--preset", "scheme-a", "extra", "--out", outFile("validate-preset-extra.txt")}, wantCode: 2, outPath: outFile("validate-preset-extra.txt")},
 
 		{name: "init-scheme-help", args: []string{"init-scheme", "--help"}, wantCode: 0, help: true},
 		{name: "init-scheme-unknown-flag", args: []string{"init-scheme", "--nope"}, wantCode: 2},
@@ -5060,6 +5064,65 @@ func TestValidateCLIDefaultTextByteStableAndFormatOut(t *testing.T) {
 	if string(written) != wantSuccess || stdout.String() != wantSuccess {
 		t.Fatal("text --out 应写出与默认 text 相同的报告，且 stdout 仍打印同一份报告")
 	}
+}
+
+func TestValidateCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		var fileOut, fileErr bytes.Buffer
+		if code := Execute([]string{"validate", "--scheme", path}, &fileOut, &fileErr); code != 0 {
+			t.Fatalf("%s --scheme exit %d\n%s", id, code, fileErr.String())
+		}
+		var presetOut, presetErr bytes.Buffer
+		if code := Execute([]string{"validate", "--preset", id}, &presetOut, &presetErr); code != 0 {
+			t.Fatalf("%s --preset exit %d\n%s", id, code, presetErr.String())
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s --preset 文本应与 --scheme 磁盘文件逐字节一致", id)
+		}
+
+		var fileJSON, fileJSONErr bytes.Buffer
+		if code := Execute([]string{"validate", "--scheme", path, "--format", "json"}, &fileJSON, &fileJSONErr); code != 0 {
+			t.Fatalf("%s --scheme json exit %d\n%s", id, code, fileJSONErr.String())
+		}
+		var presetJSON, presetJSONErr bytes.Buffer
+		if code := Execute([]string{"validate", "--preset", id, "--format", "json"}, &presetJSON, &presetJSONErr); code != 0 {
+			t.Fatalf("%s --preset json exit %d\n%s", id, code, presetJSONErr.String())
+		}
+		assertValidateJSONReport(t, presetJSON.String(), true, "preset:"+id, id, "")
+		fileReport := strings.Replace(fileJSON.String(), `"scheme_path": "`+path+`"`, `"scheme_path": "preset:`+id+`"`, 1)
+		if fileReport != presetJSON.String() {
+			t.Fatalf("%s JSON 除 scheme_path 外应与磁盘文件一致\nfile=%s\npreset=%s", id, fileJSON.String(), presetJSON.String())
+		}
+	}
+
+	wantSuccess := validateSchemeASuccessText()
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"validate", "--preset", "scheme-a"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --preset exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != wantSuccess {
+		t.Fatal("跨目录 --preset 文本应与方案 A 基线逐字节一致")
+	}
+
+	out := filepath.Join(t.TempDir(), "validate-preset.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validate", "--preset", "scheme-a", "--format", "json", "--out", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 json --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("--preset --out 文件与 stdout JSON 不一致")
+	}
+	assertValidateJSONReport(t, stdout.String(), true, "preset:scheme-a", "scheme-a", "")
 }
 
 func TestValidateCLIJSONFailureWritesReportThenNonZero(t *testing.T) {
@@ -5465,7 +5528,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 	}
 
 	flagNeedles := []string{
-		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
+		"sat validate (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format text|json] [--out 报告]",
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat list-presets [--format text|markdown|json] [--out 报告]",
 		"sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]",

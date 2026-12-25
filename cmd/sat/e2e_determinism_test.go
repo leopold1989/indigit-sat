@@ -268,6 +268,84 @@ func TestValidateJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestValidatePresetTextDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--preset", "scheme-a",
+	})
+}
+
+func TestValidatePresetJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--preset", "scheme-a",
+		"--format", "json",
+	})
+}
+
+func TestValidatePresetFromTempDirE2E(t *testing.T) {
+	t.Chdir("/tmp")
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--preset", "scheme-a",
+	})
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--preset", "scheme-a",
+		"--format", "json",
+	})
+
+	dir := t.TempDir()
+	textOut := filepath.Join(dir, "validate-preset.txt")
+	jsonOut := filepath.Join(dir, "validate-preset.json")
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"validate", "--preset", "scheme-a", "--out", textOut}, &stdout, &stderr); code != 0 {
+		t.Fatalf("text --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(textOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(written, stdout.Bytes()) {
+		t.Fatal("text --out 与 stdout 不是逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Execute([]string{"validate", "--preset", "scheme-a", "--format", "json", "--out", jsonOut}, &stdout, &stderr); code != 0 {
+		t.Fatalf("json --out exit %d\n%s", code, stderr.String())
+	}
+	written, err = os.ReadFile(jsonOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(written, stdout.Bytes()) {
+		t.Fatal("json --out 与 stdout 不是逐字节一致")
+	}
+}
+
+func TestValidatePresetRejectsExit2WithoutOutE2E(t *testing.T) {
+	dir := t.TempDir()
+	cases := [][]string{
+		{"validate", "--out", filepath.Join(dir, "missing.txt")},
+		{"validate", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", filepath.Join(dir, "both.txt")},
+		{"validate", "--preset", "scheme-unknown", "--out", filepath.Join(dir, "unknown.txt")},
+		{"validate", "--preset", "scheme-a", "--format", "xml", "--out", filepath.Join(dir, "format.txt")},
+		{"validate", "--preset", "scheme-a", "extra", "--out", filepath.Join(dir, "extra.txt")},
+	}
+	for _, args := range cases {
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		out := args[len(args)-1]
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+}
+
 func TestDiffSchemeMarkdownDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"diff-scheme",
