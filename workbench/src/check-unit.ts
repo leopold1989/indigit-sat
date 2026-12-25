@@ -35,6 +35,14 @@ import {
   SWEEP_GRID_METRICS,
 } from "./sweep-grid-export.ts";
 import {
+  SWEEP_GRID_MARKDOWN_HONESTY,
+  SWEEP_GRID_MARKDOWN_MISSING,
+  buildSweepGridSelectedCellSummary,
+  formatSweepGridCopyMarkdown,
+  formatSweepGridSelectedCellDetail,
+  sweepGridBaselineRef,
+} from "./ui/sweep-grid-markdown.ts";
+import {
   formatSweepCsv,
   formatSweepMarkdown,
   publishedSweepCell,
@@ -555,6 +563,50 @@ const missingGridCsv = formatSweepGridCsv(missingGrid);
 expect(missingGridCsv.split("\n")[1]?.includes(",missing,carries,") === true, "二维网格 CSV 没有把缺失功率裕度保持为 missing");
 expect(!missingGridCsv.split("\n")[1]?.includes(",0.000000,carries,"), "缺失功率裕度被填成了 0");
 expect(formatSweepGridCsv(grid) === gridCsv && buildSweepGridMatrix(grid, "power_margin_w").cells[0]?.[0] === "13.728951", "同一份二维网格两次格式化结果不一致");
+
+const baselineRef = sweepGridBaselineRef(grid);
+expect(baselineRef.present && baselineRef.point?.x_value === "500000.000000" && baselineRef.point.y_value === "6.000000" && baselineRef.point.frozen_identity === grid.baseline_frozen_identity, "二维网格没有用夹具基线冻结身份定位方案 A 参照格");
+const baselineSummary = buildSweepGridSelectedCellSummary(grid, "power_margin_w", 0, 0);
+expect(baselineSummary.found && baselineSummary.cellValue === "13.728951" && baselineSummary.baselineValue === "13.728951" && baselineSummary.delta === "0.000000", "基线格没有给出中立的零差值");
+const otherSummary = buildSweepGridSelectedCellSummary(grid, "power_margin_w", 0, 1);
+expect(otherSummary.cellValue === "5.686917" && otherSummary.delta === "-8.042034", "选中格没有按格子 − 基线写出中立功率裕度差值");
+const missingArraySummary = buildSweepGridSelectedCellSummary(grid, "array_temperature_envelope_low_k", 0, 1);
+expect(missingArraySummary.cellValue === SWEEP_GRID_MARKDOWN_MISSING && missingArraySummary.delta === SWEEP_GRID_MARKDOWN_MISSING, "缺失帆板低值没有保持缺失，或缺失值参与了减法");
+expect(missingArraySummary.baselineValue === "305.188877", "缺失选中格没有保留方案 A 基线已发表帆板低值");
+const missingPowerSummary = buildSweepGridSelectedCellSummary(missingGrid, "power_margin_w", 0, 0);
+expect(missingPowerSummary.cellValue === SWEEP_GRID_MARKDOWN_MISSING && missingPowerSummary.delta === SWEEP_GRID_MARKDOWN_MISSING, "缺失功率裕度没有保持缺失，或缺失值参与了减法");
+const outOfRangeSummary = buildSweepGridSelectedCellSummary(grid, "power_margin_w", 9, 9);
+expect(!outOfRangeSummary.found && outOfRangeSummary.cellValue === SWEEP_GRID_MARKDOWN_MISSING && outOfRangeSummary.delta === SWEEP_GRID_MARKDOWN_MISSING, "越界选中格没有保持缺失");
+
+const selectedDetail = formatSweepGridSelectedCellDetail(grid, "power_margin_w", 0, 1);
+expect(selectedDetail.includes("轨道高度 500000.000000 m") && selectedDetail.includes("升交点地方时 LTAN 7.500000 h"), "选中格详情没有抄下高度或 LTAN");
+expect(selectedDetail.includes("功率裕度 W 5.686917") && selectedDetail.includes("格子 − 基线 -8.042034"), "选中格详情没有列出已发表功率裕度或中立基线差值");
+expect(selectedDetail.includes("simulated") && selectedDetail.includes("unverified") && selectedDetail.includes("SAT-REQ-007: not_satisfied") && selectedDetail.includes("Stage F: not_met"), "选中格详情没有写下诚实声明");
+expect(!selectedDetail.includes("最优") && !selectedDetail.includes("推荐") && !selectedDetail.includes("最佳") && !selectedDetail.includes("评分"), "选中格详情写成了主观排名");
+const missingArrayDetailCopy = formatSweepGridSelectedCellDetail(grid, "array_temperature_envelope_low_k", 0, 1);
+expect(missingArrayDetailCopy.includes("帆板低 K missing") && missingArrayDetailCopy.includes("格子 − 基线 缺失"), "选中格详情没有把缺失帆板低值保持为 missing，或缺失差值没有写成缺失");
+expect(!missingArrayDetailCopy.includes("格子 − 基线 0"), "缺失帆板低值被减成了 0");
+expect(formatSweepGridSelectedCellDetail(grid, "power_margin_w", 9, 9).includes("missing"), "越界选中格详情没有保持 missing");
+
+const copyMarkdown = formatSweepGridCopyMarkdown(grid, "illumination_sunlit_fraction", 4, 4);
+expect(copyMarkdown.startsWith("# 二维权衡矩阵 · 日照分数\n"), "矩阵复制 Markdown 标题不对");
+expect(copyMarkdown.includes("源夹具: `sweep-grid-altitude-ltan.json`") && copyMarkdown.includes("单位: 1"), "矩阵复制 Markdown 没有写下源标识或单位");
+expect(copyMarkdown.includes(grid.baseline_frozen_identity) && copyMarkdown.includes(grid.baseline_source_sha256), "矩阵复制 Markdown 丢掉了基线冻结身份或源 SHA-256");
+expect(copyMarkdown.includes("| `ltan_hours` \\ `altitude_m` | 500000.000000 | 525000.000000 | 550000.000000 | 575000.000000 | 600000.000000 |"), "矩阵复制 Markdown 没有写下高度列坐标");
+expect(copyMarkdown.includes("1.000000（最大）") || copyMarkdown.includes("1.000000（最小）") || copyMarkdown.includes("0.632964（最小）") || copyMarkdown.includes("0.632964（最大）"), "矩阵复制 Markdown 没有标出中立极值");
+expect(copyMarkdown.includes("## 当前选中格") && copyMarkdown.includes("轨道高度: 600000.000000 m") && copyMarkdown.includes("升交点地方时 LTAN: 12.000000 h") && copyMarkdown.includes("0.632964"), "矩阵复制 Markdown 没有写下当前选中格摘要");
+expect(copyMarkdown.includes("## 相对方案 A 冻结基线") && copyMarkdown.includes("差值: 格子 − 基线"), "矩阵复制 Markdown 没有写下相对方案 A 基线的中立差值");
+expect(copyMarkdown.includes("simulated") && copyMarkdown.includes("unverified") && copyMarkdown.includes("SAT-REQ-007: not_satisfied") && copyMarkdown.includes("Stage F: not_met") && copyMarkdown.includes(SWEEP_GRID_MARKDOWN_HONESTY), "矩阵复制 Markdown 没有写下诚实声明");
+expect(copyMarkdown.includes("不重算") && copyMarkdown.includes("不排名") && copyMarkdown.includes("不打分") && !copyMarkdown.includes("最佳方案") && !copyMarkdown.includes("评分"), "矩阵复制 Markdown 写成了主观排名或重算");
+expect(!copyMarkdown.includes("go run"), "矩阵复制 Markdown 路径调用了 sat");
+const missingCopyMarkdown = formatSweepGridCopyMarkdown(grid, "array_temperature_envelope_low_k", 0, 1);
+expect(missingCopyMarkdown.includes("| 7.500000 | missing |") && missingCopyMarkdown.includes("格子 − 基线: 缺失"), "矩阵复制 Markdown 没有把缺失帆板低值保持为 missing，或缺失差值没有写成缺失");
+expect(!missingCopyMarkdown.includes("| 7.500000 | 0.000000 |") && !missingCopyMarkdown.includes("格子 − 基线: 0"), "缺失帆板低值被填成了 0，或缺失值参与了减法");
+const missingPowerCopyMarkdown = formatSweepGridCopyMarkdown(missingGrid, "power_margin_w", 0, 0);
+expect(missingPowerCopyMarkdown.includes("| 6.000000 | missing |") && missingPowerCopyMarkdown.includes("格子 − 基线: 缺失"), "矩阵复制 Markdown 没有把缺失功率裕度保持为 missing");
+expect(formatSweepGridCopyMarkdown(grid, "illumination_sunlit_fraction", 4, 4) === copyMarkdown, "同一份二维网格两次矩阵复制 Markdown 格式化结果不一致");
+expect(formatSweepGridCopyMarkdown(grid, "power_margin_w", 0, 0) !== formatSweepGridCopyMarkdown(grid, "power_margin_w", 0, 1), "切换选中格后矩阵复制 Markdown 没有同步");
+expect(formatSweepGridCopyMarkdown(grid, "power_margin_w", 0, 0) !== formatSweepGridCopyMarkdown(grid, "eclipse_duration_s", 0, 0), "切换指标后矩阵复制 Markdown 没有同步");
 
 let badGrid = false;
 try {
@@ -1217,4 +1269,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff and honesty notes");

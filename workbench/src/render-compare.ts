@@ -11,9 +11,7 @@ import {
   SWEEP_GRID_CSV_FILENAME,
   SWEEP_GRID_METRICS,
   buildSweepGridMatrix,
-  formatSweepGridCellDetail,
   formatSweepGridCsv,
-  formatSweepGridMetricMarkdown,
   isSweepGridMetricId,
   moveSweepGridSelection,
   sweepGridCrosshairKind,
@@ -23,6 +21,10 @@ import {
   type SweepGridExtremaMark,
   type SweepGridMetricId,
 } from "./sweep-grid-export.ts";
+import {
+  formatSweepGridCopyMarkdown,
+  formatSweepGridSelectedCellDetail,
+} from "./ui/sweep-grid-markdown.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { applyCopyStatus, bindCopyButton, copyText } from "./clipboard.ts";
@@ -1133,8 +1135,8 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
   }));
   const status = liveStatus();
   const copyMarkdown = h("button", {
-    text: "复制当前指标 Markdown",
-    attrs: { type: "button", id: "sweep-grid-copy-markdown", "aria-label": "复制当前指标 Markdown" },
+    text: "复制当前矩阵 Markdown",
+    attrs: { type: "button", id: "sweep-grid-copy-markdown", "aria-label": "复制当前矩阵 Markdown" },
   });
   const copy = h("button", {
     text: "复制 CSV",
@@ -1145,7 +1147,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     attrs: { type: "button", id: "sweep-grid-download-csv", "aria-label": "下载二维权衡矩阵 CSV" },
   });
   const paintDetail = (): void => {
-    detail.textContent = formatSweepGridCellDetail(report, selectedX, selectedY);
+    detail.textContent = formatSweepGridSelectedCellDetail(report, current, selectedX, selectedY);
   };
   const show = (metric: SweepGridMetricId): void => {
     current = metric;
@@ -1175,7 +1177,12 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       show(id);
     });
   }
-  bindCopyButton(copyMarkdown, status, () => formatSweepGridMetricMarkdown(report, current), "已复制当前指标 Markdown");
+  bindCopyButton(
+    copyMarkdown,
+    status,
+    () => formatSweepGridCopyMarkdown(report, current, selectedX, selectedY),
+    "已复制当前矩阵 Markdown",
+  );
   bindCopyButton(copy, status, () => formatSweepGridCsv(report), "已复制 CSV");
   bindDownload(download, status, SWEEP_GRID_CSV_FILENAME, () => formatSweepGridCsv(report), "text/csv");
   show(current);
@@ -1183,7 +1190,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     h("summary", { text: "二维权衡矩阵（Go 预计算 · 方案 A）" }),
     h("p", {
       className: "card-note",
-      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。最小与最大只标当前指标的中立极值。点选或用方向键、Enter、Space 选中格子后，对应行首、列首与同行同列给出柔和十字引导，下方详情条列出该点已发表原文。可复制当前指标的 Markdown 表。",
+      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。最小与最大只标当前指标的中立极值。点选或用方向键、Enter、Space 选中格子后，对应行首、列首与同行同列给出柔和十字引导，下方详情条列出该点已发表原文。夹具存在方案 A 基线参照时，详情条附带中立的格子 − 基线差值；缺值保持缺失，不参与减法。可复制当前矩阵 Markdown，内容随当前指标与选中格同步。",
     }),
     h("p", {
       className: "card-note",
