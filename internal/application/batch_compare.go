@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -271,7 +272,7 @@ func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
 	rows := make([][]string, 0, len(report.Rows))
 	for _, row := range report.Rows {
 		rows = append(rows, []string{
-			fmt.Sprintf("%d", row.Index),
+			strconv.Itoa(row.Index),
 			row.Label,
 			row.SchemeID,
 			row.SchemeName,

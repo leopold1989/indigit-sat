@@ -14,6 +14,7 @@ var (
 	benchSweepSink        SweepReport
 	benchBatchCompareSink BatchCompareReport
 	benchCSVSink          string
+	benchTradePackSink    TradePack
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -104,6 +105,18 @@ func BenchmarkFormatBatchCompareCSV(b *testing.B) {
 			b.Fatal(err)
 		}
 		benchCSVSink = text
+	}
+}
+
+func BenchmarkBuildTradePack(b *testing.B) {
+	specPath := "../../configs/packs/default-sso-trade-pack.json"
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		pack, err := BuildTradePack(specPath, "")
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchTradePackSink = pack
 	}
 }
 

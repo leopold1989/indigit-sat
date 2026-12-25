@@ -11,6 +11,7 @@ import (
 // 它由结构体字段顺序决定，不保留源文件的空白。
 func Canonical(s Scheme) ([]byte, error) {
 	var buf bytes.Buffer
+	buf.Grow(4096)
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(s); err != nil {

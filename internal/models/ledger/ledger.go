@@ -173,16 +173,19 @@ func (l Ledger) Audit() error {
 	if !l.PowerTotalPresent {
 		return fmt.Errorf("账本没有功率合计")
 	}
-	seen := map[string]bool{}
 	var portSum float64
 	ports := 0
 	totals := 0
 	var total Term
-	for _, item := range l.Terms {
-		if item.Name == "" || seen[item.Name] {
+	for i, item := range l.Terms {
+		if item.Name == "" {
 			return fmt.Errorf("账本项名称重复或为空")
 		}
-		seen[item.Name] = true
+		for j := 0; j < i; j++ {
+			if l.Terms[j].Name == item.Name {
+				return fmt.Errorf("账本项名称重复或为空")
+			}
+		}
 		if item.Marking != core.OutputMarkingSimulated {
 			return fmt.Errorf("%s 的标记不是 simulated", item.Name)
 		}
@@ -236,7 +239,14 @@ func (l Ledger) Audit() error {
 		NameArrayTemperatureLow,
 		NameArrayTemperatureHigh,
 	} {
-		if !seen[name] {
+		found := false
+		for _, item := range l.Terms {
+			if item.Name == name {
+				found = true
+				break
+			}
+		}
+		if !found {
 			return fmt.Errorf("账本缺少 %s", name)
 		}
 	}

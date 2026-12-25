@@ -57,12 +57,14 @@ func Validate(s Scheme) error {
 	if err := validateBody(s.Body); err != nil {
 		return err
 	}
-	names := map[string]string{}
+	names := make([]string, 0, len(s.Body.Faces)+len(s.SolarArrays)+len(s.Radiators))
 	for _, face := range s.Body.Faces {
-		if _, ok := names[face.Name]; ok {
-			return reject("body.faces", "名称重复: "+face.Name)
+		for _, existing := range names {
+			if existing == face.Name {
+				return reject("body.faces", "名称重复: "+face.Name)
+			}
 		}
-		names[face.Name] = "body"
+		names = append(names, face.Name)
 	}
 	for i, array := range s.SolarArrays {
 		path := indexPath("solar_arrays", i)
@@ -93,7 +95,7 @@ func Validate(s Scheme) error {
 		if err := requireSource(path+".source", array.Source); err != nil {
 			return err
 		}
-		if err := uniqueName(names, path+".name", array.Name); err != nil {
+		if err := uniqueName(&names, path+".name", array.Name); err != nil {
 			return err
 		}
 	}
@@ -111,7 +113,7 @@ func Validate(s Scheme) error {
 		if err := requireSource(path+".source", rad.Source); err != nil {
 			return err
 		}
-		if err := uniqueName(names, path+".name", rad.Name); err != nil {
+		if err := uniqueName(&names, path+".name", rad.Name); err != nil {
 			return err
 		}
 	}
@@ -381,7 +383,6 @@ func validateBody(b Body) error {
 	if len(b.Faces) != len(faceOrder) {
 		return reject("body.faces", "必须正好有 +X -X +Y -Y +Z -Z 六个面")
 	}
-	seen := map[string]BodyFace{}
 	for i, face := range b.Faces {
 		path := indexPath("body.faces", i)
 		ok := false
@@ -394,10 +395,11 @@ func validateBody(b Body) error {
 		if !ok {
 			return reject(path+".name", "面名必须是 +X、-X、+Y、-Y、+Z 或 -Z")
 		}
-		if _, dup := seen[face.Name]; dup {
-			return reject(path+".name", "面名重复")
+		for j := 0; j < i; j++ {
+			if b.Faces[j].Name == face.Name {
+				return reject(path+".name", "面名重复")
+			}
 		}
-		seen[face.Name] = face
 		if err := unitInterval(path+".solar_absorptance", face.SolarAbsorptance); err != nil {
 			return err
 		}
@@ -436,14 +438,16 @@ func validatePanelLengths(path, unit string, width, height, thickness float64, n
 	return nil
 }
 
-func uniqueName(names map[string]string, path, name string) error {
+func uniqueName(names *[]string, path, name string) error {
 	if strings.TrimSpace(name) == "" {
 		return reject(path, "不能为空")
 	}
-	if _, ok := names[name]; ok {
-		return reject(path, "名称与已有表面重复: "+name)
+	for _, existing := range *names {
+		if existing == name {
+			return reject(path, "名称与已有表面重复: "+name)
+		}
 	}
-	names[name] = path
+	*names = append(*names, name)
 	return nil
 }
 

@@ -74,19 +74,42 @@ type Model struct {
 
 var faceOrder = []string{"+X", "-X", "+Y", "-Y", "+Z", "-Z"}
 
+// Surfaces 读取估算用表面。方案应先通过 core.Validate。
+// 发表估算只需要表面，不构造显示网格。帆板和散热面仍检查能否由法向建立切向。
+func Surfaces(s core.Scheme) ([]Surface, error) {
+	body, err := bodySurfaces(s.Body)
+	if err != nil {
+		return nil, err
+	}
+	surfaces := make([]Surface, 0, len(body)+len(s.SolarArrays)+len(s.Radiators))
+	surfaces = append(surfaces, body...)
+	for i, array := range s.SolarArrays {
+		surface, err := panelSurface(array.Name, RoleSolarArray, array.WidthM, array.HeightM, array.NormalBody, array.SolarAbsorptance, array.IREmissivity)
+		if err != nil {
+			return nil, fmt.Errorf("solar_arrays[%d]: %w", i, err)
+		}
+		applyArraySurface(&surface, s, array)
+		surfaces = append(surfaces, surface)
+	}
+	for i, rad := range s.Radiators {
+		surface, err := panelSurface(rad.Name, RoleRadiator, rad.WidthM, rad.HeightM, rad.NormalBody, rad.SolarAbsorptance, rad.IREmissivity)
+		if err != nil {
+			return nil, fmt.Errorf("radiators[%d]: %w", i, err)
+		}
+		surfaces = append(surfaces, surface)
+	}
+	return surfaces, nil
+}
+
 // Build 读取本体、帆板和散热面。方案应先通过 core.Validate。
 func Build(s core.Scheme) (Model, error) {
-	faces := map[string]core.BodyFace{}
-	for _, face := range s.Body.Faces {
-		faces[face.Name] = face
-	}
 	var model Model
-	body, bodySurfaces, err := bodyMesh(s.Body, faces)
+	body, surfaces, err := bodyMesh(s.Body)
 	if err != nil {
 		return Model{}, err
 	}
 	model.Meshes = append(model.Meshes, body)
-	model.Surfaces = append(model.Surfaces, bodySurfaces...)
+	model.Surfaces = append(model.Surfaces, surfaces...)
 	for i, array := range s.SolarArrays {
 		mesh, surface, err := panelMesh(array.Name, RoleSolarArray, array.WidthM, array.HeightM, array.ThicknessM, array.NormalBody, array.CenterBodyM, array.SolarAbsorptance, array.IREmissivity)
 		if err != nil {
@@ -95,15 +118,7 @@ func Build(s core.Scheme) (Model, error) {
 		mesh.CellEfficiency = array.CellEfficiency
 		mesh.PackingFactor = array.PackingFactor
 		mesh.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
-		surface.CellEfficiency = array.CellEfficiency
-		surface.EfficiencyTemperatureCoeffPerK = array.EfficiencyTemperatureCoeffPerK
-		surface.IamB0 = s.Assumptions.IamB0
-		surface.LineLossFraction = s.Assumptions.LineLossFraction
-		surface.EOLDegradation = s.Assumptions.EOLDegradation
-		surface.DesignMarginFraction = s.Assumptions.DesignMarginFraction
-		surface.PackingFactor = array.PackingFactor
-		surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
-		surface.GeneratesPower = true
+		applyArraySurface(&surface, s, array)
 		model.Meshes = append(model.Meshes, mesh)
 		model.Surfaces = append(model.Surfaces, surface)
 	}
@@ -118,32 +133,26 @@ func Build(s core.Scheme) (Model, error) {
 	return model, nil
 }
 
-func bodyMesh(body core.Body, faces map[string]core.BodyFace) (Mesh, []Surface, error) {
-	mesh := Mesh{
-		Name: "body",
-		Role: RoleBody,
+func faceByName(faces []core.BodyFace, name string) (core.BodyFace, bool) {
+	var found core.BodyFace
+	ok := false
+	for _, face := range faces {
+		if face.Name == name {
+			found = face
+			ok = true
+		}
 	}
-	var surfaces []Surface
-	hx, hy, hz := body.SizeM.X/2, body.SizeM.Y/2, body.SizeM.Z/2
-	box := orientedBox(umath.Vec3{}, umath.Vec3{X: 1}, umath.Vec3{Y: 1}, umath.Vec3{Z: 1}, hx, hy, hz)
-	mesh.Positions = box.pos
-	mesh.Normals = box.nrm
-	mesh.Indices = box.idx
+	return found, ok
+}
+
+func bodySurfaces(body core.Body) ([]Surface, error) {
+	surfaces := make([]Surface, 0, len(faceOrder))
 	for _, name := range faceOrder {
-		face, ok := faces[name]
+		face, ok := faceByName(body.Faces, name)
 		if !ok {
-			return Mesh{}, nil, fmt.Errorf("body.faces 缺少 %s", name)
+			return nil, fmt.Errorf("body.faces 缺少 %s", name)
 		}
 		normal, area := bodyFace(name, body.SizeM)
-		mesh.Area += area
-		mesh.Faces = append(mesh.Faces, FaceRecord{
-			Name:             name,
-			Area:             area,
-			Normal:           normal,
-			SolarAbsorptance: face.SolarAbsorptance,
-			IREmissivity:     face.IREmissivity,
-			ThermalRole:      face.ThermalRole,
-		})
 		surfaces = append(surfaces, Surface{
 			Name:             name,
 			Role:             RoleBody,
@@ -154,7 +163,64 @@ func bodyMesh(body core.Body, faces map[string]core.BodyFace) (Mesh, []Surface, 
 			ThermalRole:      face.ThermalRole,
 		})
 	}
+	return surfaces, nil
+}
+
+func bodyMesh(body core.Body) (Mesh, []Surface, error) {
+	surfaces, err := bodySurfaces(body)
+	if err != nil {
+		return Mesh{}, nil, err
+	}
+	mesh := Mesh{
+		Name:  "body",
+		Role:  RoleBody,
+		Faces: make([]FaceRecord, 0, len(surfaces)),
+	}
+	hx, hy, hz := body.SizeM.X/2, body.SizeM.Y/2, body.SizeM.Z/2
+	box := orientedBox(umath.Vec3{}, umath.Vec3{X: 1}, umath.Vec3{Y: 1}, umath.Vec3{Z: 1}, hx, hy, hz)
+	mesh.Positions = box.pos
+	mesh.Normals = box.nrm
+	mesh.Indices = box.idx
+	for _, surface := range surfaces {
+		mesh.Area += surface.Area
+		mesh.Faces = append(mesh.Faces, FaceRecord{
+			Name:             surface.Name,
+			Area:             surface.Area,
+			Normal:           surface.Normal,
+			SolarAbsorptance: surface.SolarAbsorptance,
+			IREmissivity:     surface.IREmissivity,
+			ThermalRole:      surface.ThermalRole,
+		})
+	}
 	return mesh, surfaces, nil
+}
+
+func applyArraySurface(surface *Surface, s core.Scheme, array core.SolarArray) {
+	surface.CellEfficiency = array.CellEfficiency
+	surface.EfficiencyTemperatureCoeffPerK = array.EfficiencyTemperatureCoeffPerK
+	surface.IamB0 = s.Assumptions.IamB0
+	surface.LineLossFraction = s.Assumptions.LineLossFraction
+	surface.EOLDegradation = s.Assumptions.EOLDegradation
+	surface.DesignMarginFraction = s.Assumptions.DesignMarginFraction
+	surface.PackingFactor = array.PackingFactor
+	surface.SubstrateSolarAbsorptance = array.SubstrateSolarAbsorptance
+	surface.GeneratesPower = true
+}
+
+func panelSurface(name, role string, width, height float64, normal [3]float64, absorptance, emissivity float64) (Surface, error) {
+	n := umath.Vec3{X: normal[0], Y: normal[1], Z: normal[2]}
+	if _, _, err := panelAxes(n); err != nil {
+		return Surface{}, err
+	}
+	return Surface{
+		Name:             name,
+		Role:             role,
+		Area:             width * height,
+		Normal:           n,
+		SolarAbsorptance: absorptance,
+		IREmissivity:     emissivity,
+		ThermalRole:      core.ThermalExposed,
+	}, nil
 }
 
 func bodyFace(name string, size core.SizeM) (umath.Vec3, float64) {
@@ -175,33 +241,27 @@ func bodyFace(name string, size core.SizeM) (umath.Vec3, float64) {
 }
 
 func panelMesh(name, role string, width, height, thickness float64, normal, center [3]float64, absorptance, emissivity float64) (Mesh, Surface, error) {
-	n := umath.Vec3{X: normal[0], Y: normal[1], Z: normal[2]}
+	surface, err := panelSurface(name, role, width, height, normal, absorptance, emissivity)
+	if err != nil {
+		return Mesh{}, Surface{}, err
+	}
+	n := surface.Normal
 	u, v, err := panelAxes(n)
 	if err != nil {
 		return Mesh{}, Surface{}, err
 	}
 	c := umath.Vec3{X: center[0], Y: center[1], Z: center[2]}
 	box := orientedBox(c, u, v, n, width/2, height/2, thickness/2)
-	area := width * height
 	mesh := Mesh{
 		Name:             name,
 		Role:             role,
 		Positions:        box.pos,
 		Normals:          box.nrm,
 		Indices:          box.idx,
-		Area:             area,
+		Area:             surface.Area,
 		Normal:           n,
 		SolarAbsorptance: absorptance,
 		IREmissivity:     emissivity,
-	}
-	surface := Surface{
-		Name:             name,
-		Role:             role,
-		Area:             area,
-		Normal:           n,
-		SolarAbsorptance: absorptance,
-		IREmissivity:     emissivity,
-		ThermalRole:      core.ThermalExposed,
 	}
 	return mesh, surface, nil
 }
