@@ -29,6 +29,34 @@ func TestSweepAltitudeCSVDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestSweepGridMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, sweepGridE2EArgs("markdown"))
+}
+
+func TestSweepGridJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, sweepGridE2EArgs("json"))
+}
+
+func TestSweepGridCSVDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, sweepGridE2EArgs("csv"))
+}
+
+func sweepGridE2EArgs(format string) []string {
+	return []string{
+		"sweep-grid",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--x-param", "altitude_m",
+		"--x-min", "500000",
+		"--x-max", "600000",
+		"--x-steps", "3",
+		"--y-param", "ltan_hours",
+		"--y-min", "6",
+		"--y-max", "10.5",
+		"--y-steps", "3",
+		"--format", format,
+	}
+}
+
 func TestDoctorMarkdownDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"doctor",
