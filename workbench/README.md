@@ -118,7 +118,7 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 | 本体太阳吸收率 | `compare-body-solar-absorptance.txt` | `--factor body_solar_absorptance`，初态方案 A。锚点 `#factor-body_solar_absorptance`。分组在「热控」 |
 | 本体红外发射率 | `compare-body-ir-emissivity.txt` | `--factor body_ir_emissivity`，初态方案 A。锚点 `#factor-body_ir_emissivity`。分组在「热控」 |
 
-命名工况另有一节，不占上面三十个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#factor-*` 和 `#access` 仍可用。
+命名工况另有一节，不占上面三十个按钮。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。`#cases` 可复制只读摘要 Markdown，或下载 `indigit-sat-cases.md` / `indigit-sat-cases.csv`，只转写已发表字段，并写明 `named_case` 与诚实边界。`#factor-*` 和 `#access` 仍可用。
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|
