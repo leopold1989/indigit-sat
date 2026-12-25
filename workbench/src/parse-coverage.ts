@@ -5,6 +5,8 @@
 export interface CoverageScheme {
   schemeId: string;
   accessId: string;
+  frozenIdentity: string;
+  sourceSha256: string;
   altitudeM: string;
   altitudeUnit: string;
   altitudeSource: string;
@@ -100,6 +102,8 @@ function schemeFromFields(fields: Record<string, string>): CoverageScheme {
   return {
     schemeId: read("scheme_id"),
     accessId: read("access_id"),
+    frozenIdentity: read("frozen_identity"),
+    sourceSha256: read("source_sha256"),
     altitudeM: read("altitude_m"),
     altitudeUnit: read("altitude_unit"),
     altitudeSource: read("altitude_source"),

@@ -152,6 +152,7 @@ export interface WorkbenchView {
     scientific_status: string;
   };
   launchExportHost: () => HTMLElement | undefined;
+  coverageExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -854,6 +855,10 @@ export function renderWorkbench(
       const host = launchNode.querySelector("#launch-export");
       return host instanceof HTMLElement ? host : undefined;
     },
+    coverageExportHost: () => {
+      const host = coverageNode.querySelector("#coverage-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1495,6 +1500,7 @@ function coverageLoaded(text: string): HTMLElement {
       honestyChip(publishedMark(report.scientificStatus)),
       honestyChip(publishedMark(report.outputMarking)),
     ]),
+    h("div", { className: "coverage-export-host", attrs: { id: "coverage-export" } }),
     h("div", { className: "lead-trades" }, [coverageSummary(report), ...report.schemes.map((scheme) => coverageSchemeCard(scheme))]),
   ]);
 }

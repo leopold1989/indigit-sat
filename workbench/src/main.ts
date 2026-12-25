@@ -42,6 +42,7 @@ let sweepJob: Promise<void> | undefined;
 let sweepGridJob: Promise<void> | undefined;
 let compareLeadModule: Promise<CompareLeadModule> | undefined;
 let remountLaunchExport = (): void => undefined;
+let remountCoverageExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -63,15 +64,19 @@ try {
   const syncProvenanceExport = bindProvenanceExport(view);
   const syncLaunchExport = bindLaunchExport(view);
   remountLaunchExport = () => syncLaunchExport("launch");
+  const syncCoverageExport = bindCoverageExport(view);
+  remountCoverageExport = () => syncCoverageExport("coverage");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
     syncLaunchExport(tree);
+    syncCoverageExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
   syncProvenanceExport(initialTree);
   syncLaunchExport(initialTree);
+  syncCoverageExport(initialTree);
   openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -297,6 +302,33 @@ function bindLaunchExport(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
+function bindCoverageExport(view: WorkbenchView): (tree: TreeView) => void {
+  let coverageExportModule: Promise<typeof import("./ui/coverage-export-bar.ts")> | undefined;
+  const loadCoverageExportModule = (): Promise<typeof import("./ui/coverage-export-bar.ts")> => {
+    coverageExportModule ??= import("./ui/coverage-export-bar.ts").catch((error: unknown) => {
+      coverageExportModule = undefined;
+      throw error;
+    });
+    return coverageExportModule;
+  };
+  const ensureCoverageExport = async (): Promise<void> => {
+    const host = view.coverageExportHost();
+    const text = view.loaded.coverageText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadCoverageExportModule();
+      const current = view.coverageExportHost();
+      if (current !== host || view.loaded.coverageText !== text) return;
+      mod.mountCoverageExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "coverage") void ensureCoverageExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -475,7 +507,10 @@ let coverageJob: Promise<void> | undefined;
 let islJob: Promise<void> | undefined;
 
 async function loadCoverageInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.coverageText !== undefined) return;
+  if (view.loaded.coverageText !== undefined) {
+    remountCoverageExport();
+    return;
+  }
   if (coverageJob !== undefined) return coverageJob;
   view.armCoverage();
   coverageJob = fetchFixtureText("fixtures/coverage.txt")
@@ -483,6 +518,7 @@ async function loadCoverageInto(view: WorkbenchView): Promise<void> {
       view.loaded.coverageText = text;
       view.fillCoverage(text);
       view.syncExport();
+      remountCoverageExport();
     })
     .catch((error: unknown) => {
       coverageJob = undefined;
