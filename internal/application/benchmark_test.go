@@ -34,6 +34,7 @@ var (
 	benchValidatePresetSink   SchemeValidationReport
 	benchDiagnosePresetSink   SchemeValidationDiagnostic
 	benchExportGLTFSink       ExportGLTFResult
+	benchLaunchConstraintSink string
 )
 
 func BenchmarkRun(b *testing.B) {
