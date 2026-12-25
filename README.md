@@ -108,7 +108,7 @@
 | `launch-constraint` | 发射约束与入轨一致性 |
 | `coverage` | 多星成像覆盖与重访（至少两份访问）。`--scheme` 与 `--preset` 可混用 |
 | `isl` | 两至三轨星间几何视线。`--scheme` 与 `--preset` 可混用 |
-| `validation-record` | 验证台账（参考测量仍为 missing） |
+| `validation-record` | 验证台账（参考测量仍为 missing）。`--scheme` 与 `--preset` 可混用 |
 
 用法与参数以 `go run ./cmd/sat help` 为准。新增子命令须同时更新 `usage()`、本表与本节示例。
 
@@ -220,6 +220,7 @@ go run ./cmd/sat coverage --preset scheme-a --access configs/access/imaging-acce
 go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 go run ./cmd/sat isl --preset scheme-a --preset scheme-b
 go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
+go run ./cmd/sat validation-record --preset scheme-a --preset scheme-b
 ```
 
 `sat compare-factor` 从两份方案派生单因素对照。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude`，或 `go run ./cmd/sat compare-factor --base-preset scheme-a --other-preset scheme-b --factor altitude`。每一侧 `--base` 与 `--base-preset`、`--other` 与 `--other-preset` 严格互斥且二选一必填。`--base-preset` 与 `--other-preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--base-preset` 与 `--other-preset` 时，既有 `--base` / `--other` 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、缺少 `--factor` 或多余位置参数返回 2，且不创建或改写 `--out`。单因素对照不满足单一因素约束或文件错误返回 1，失败时不写出 `--out`。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
@@ -266,7 +267,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat export-gltf` 把一份方案的参数化几何写成 glTF。命令是 `go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf`，或 `go run ./cmd/sat export-gltf --preset scheme-a --out /tmp/scheme-a.gltf`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 写出的 glTF 与原先逐字节一致。几何权威仍是带单位的方案参数，不是网格文件。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset`、缺少 `--out` 或多余位置参数返回 2，且不写出不完整的目标文件。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
-`sat validation-record` 把方案 A 与方案 B 已经发表的对照量、辅助量、能量账和地影焦耳抄成验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度是 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input。方案 A 的功率裕度仍是 13.728951 W。方案 B 的帆板节点低值仍是 missing。方案 A 的冻结身份不变。授权因素仍是三十项。能量账和轨道输入不改写。输出不把仿真写成测量，也不把仿真当作 SAT-REQ-007 的参考。`sat_req_007` 是 not_satisfied，`stage_f_exit` 是 not_met。精度门仍等所有者与领域评审。这是阶段 F 的第一刀，因为科学验收不再是开工条件。SAT-REQ-007 仍未满足，阶段 F 仍未退出。
+`sat validation-record` 把已经发表的对照量、辅助量、能量账和地影焦耳抄成验证台账。命令是 `go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json`，或 `go run ./cmd/sat validation-record --preset scheme-a --preset scheme-b`。`--scheme` 与 `--preset` 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列。至少一份来源。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--preset scheme-a --preset scheme-b` 时，输出与对应磁盘方案路径以及已发表的 `workbench/public/fixtures/validation-record.txt` 逐字节一致。6U 预设与对应磁盘 JSON 一样成功。同一份验证清单里方案不能重复，退出码 1，错误是 `拒绝输入: scheme_id: 同一份验证清单里方案不能重复`。未知 `--preset`、没有来源或多余位置参数返回 2，且不创建或改写 `--out`。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度是 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input。方案 A 的功率裕度仍是 13.728951 W。方案 B 的帆板节点低值仍是 missing。方案 A 的冻结身份不变。授权因素仍是三十项。能量账和轨道输入不改写。输出不把仿真写成测量，也不把仿真当作 SAT-REQ-007 的参考。`sat_req_007` 是 not_satisfied，`stage_f_exit` 是 not_met。精度门仍等所有者与领域评审。这是阶段 F 的第一刀，因为科学验收不再是开工条件。SAT-REQ-007 仍未满足，阶段 F 仍未退出。这不是科学验收。
 
 `sat cases` 列出三份命名工况。`sat apply-case` 把其中一份套到它声明的初态上，并写出每一项假定值。命令是 `go run ./cmd/sat apply-case --case hottest --base configs/schemes/scheme-a.json`，或 `go run ./cmd/sat apply-case --case hottest --preset scheme-a`。`--base` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--base` 输出与原先逐字节一致。同时传入或都未传入 `--base`/`--preset`、未知 `--preset` 或多余位置参数返回 2，且不创建或改写 `--out`。`difference_class` 是 `named_case`，不是单因素结论，也不是方案差值。最热和最冷的初态是方案 A。最热不改装填因子：所选吸收率与效率下，降低装填因子会升温，与默认系数下装填因子下降则降温的已发表对照不同号。方案 A 的地影时长为 0，所以最热也不改地影负载。整轨断电的初态是方案 B，只把日照负载和地影负载设为 0 W；没有授权因素可以关掉帆板发电。这些数字是 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这仍不是阶段 F。
 

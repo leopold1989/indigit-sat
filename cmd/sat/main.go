@@ -118,7 +118,7 @@ func usage(w io.Writer) {
   sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]
   sat coverage (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --access 访问.json [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --access 访问.json ...] [--out 覆盖.txt]
   sat isl (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am)] [--out 视线.txt]
-  sat validation-record --scheme 方案.json [--scheme 方案.json ...] [--out 清单.txt]
+  sat validation-record (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--out 清单.txt]
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
 同时改变高度和 LTAN 的对照是方案差值。compare-factor 只改一项授权参数：高度、升交点地方时 LTAN、姿态模式、帆板指向、蓄电池能量容量、蓄电池可用比例、蓄电池充放电效率、第一块散热面的宽度、第一块散热面的红外发射率、第一块散热面的太阳吸收率、各翼共同的帆板宽度、各翼共同的电池效率、各翼共同的效率温度系数、各翼共同的装填因子、可选入射角修正系数、可选寿命末期退化分数、可选线损分数、可选设计裕度分数、可选本体到散热面导热、可选帆板到本体导热、各翼共同的帆板太阳吸收率、各翼共同的基板太阳吸收率、各翼共同的帆板红外发射率、六个本体面共同的太阳吸收率、六个本体面共同的红外发射率、地影区间负载、日照区间负载、太阳赤纬，或假定地球反照率。默认温度是两个稳态节点。帆板节点拥有帆板平面，本体节点拥有暴露本体面和散热面。默认这两个节点不交换热量：可选帆板到本体导热为 0 或 JSON 缺省时没有这条路径，也不算视角系数，所以节点之间的辐射交换不写入。遮挡本体面不计入。帆板只用已有的一面平面面积。这不是多层隔热网络，也不是视角系数库，也不是飞行预测，也不是 Thermal Desktop。可选本体到散热面导热 body_radiator_conductance_w_per_k 单位 W/K，来源 assumed，范围 [0, 20]，默认 0。0 不写入 JSON，也不进入冻结身份。正数把散热面拆成第三个稳态节点 radiator_node。耦合是 Q = G (T_body - T_radiator)，单位 W。没有视角系数，也没有辐射导体。这一项为 0 时帆板节点仍不交换热量。示例 1 W/K 是假定圆整值。Selvadurai 等 2022 表 6 把散热器到结构写成 1.5 W/K，作者把它归到航天器热控手册的螺栓界面表，不是本方案的测量，也不写入求解器。1.5 W/K 在方案 A 上已经超过 1 K，所以 1 不是为了跨过门槛而故意加大的陡峭假设。这不是一般热网络，也不是光线追踪辐射交换。Totani 等 2014 只作为先做双节点再做多节点的流程参考，不是已接受的科学输入。可选帆板到本体导热 array_body_conductance_w_per_k 单位 W/K，来源 assumed，范围 [0, 20]，默认 0。0 不写入 JSON，也不进入冻结身份。0 时帆板节点仍不交换热量，本体到散热面的路径与原先相同。正数按 Q = G (T_array - T_body) 耦合，没有视角系数，也没有辐射导体。两条导热都为正时解三个节点。只有这一项为正时，散热面仍留在本体节点。示例 0.04 W/K 是偏陡的假定 what-if。Fernández-Soler 等 2023 把展开帆板铰链每处写成 0.0021 W/K，三处并列是 0.0063 W/K。0.0063 W/K 在方案 A 上四端都不到 1 K。同一文估计的导热索是展开帆板 0.2 W/K。0.2 W/K 在方案 A 上已经超过 5 K，所以 0.04 不是把示例抬到这条导热索。0.03 W/K 的本体高值差不到 1 K，所以 0.04 是四端都跨过 1 K 的最小 0.01 步。这些数不写入求解器。方案 B 上同一 0.04 会让原本缺失的帆板低值出现一个很冷的数，那是不确定度大的外推，不是可靠的冷况预测，所以不改用方案 B，也不加大示例。效率温度系数仍不写回直射残差；导热为正时，它读取的是该样本上耦合后的帆板节点温度，不是孤立帆板温度。这不是新的热电迭代，也不是 DET。这不是一般热网络，也不是 Thermal Desktop。方案还可以发表 assumptions.conductance_network，节点只允许 array、body，以及已经有散热面时的 radiator。缺省或全部为 0 时不进入冻结身份，也不改变上面的路径。正的帆板到散热面导热才由 Go 解这个网络。这不是第三十一个授权因素，也不是任意 N 节点网络。合成后的 bus_load_w 只加在本体节点上。帆板红外发射率无量纲，来源 assumed，范围 [0, 1]，默认两翼都是 0.85。本体面太阳吸收率无量纲，来源 assumed，范围 [0, 1]，默认六个面都是 0.5。本体面红外发射率无量纲，来源 assumed，范围 [0, 1]，默认六个面都是 0.8。这三个因素只改各自的共享光学值。温度包络要出现至少 1 K 的差才发表；帆板和本体的红外发射率要求两端都达到。它们不进入帆板发电。可用比例无量纲，来源 assumed，范围 (0, 1]，默认 0.8。它已经把假定容量读成一次地影的可用能量，只改 assumptions.battery.usable_fraction.value，并保持能量容量和充放电效率。它不进入瓦特账，也不进入温度包络。它不是充放电效率，也不是电池 I-V 库，也不是多圈荷电状态。充放电效率无量纲，来源 assumed，范围 (0, 1]，默认 1。现有单圈地影账只有可用能量这一处可以乘入它，所以充电与放电合成一个因素。它只改 assumptions.battery.charge_discharge_efficiency.value，并保持能量容量和可用比例。它不进入瓦特账，也不进入温度包络。发表要求可用能量和地影能量余量的绝对差都至少 1 J。面积是该宽度乘以保持不变的高度。红外发射率同时用于该散热面的热辐射和地球红外吸收。太阳吸收率只缩放该散热面的太阳直射吸收和反照吸收，不进入帆板发电或地影焦耳。电池效率无量纲，来源 assumed，两翼必须相同，进入帆板发电，直射残差的电池区含 (1-cell_efficiency)；装填因子、太阳吸收率、基板太阳吸收率、宽度、高度和帆板指向保持不变。它不是温度相关效率，也不是电池曲线库。效率温度系数单位 1/K，来源 assumed，范围 [-0.006, 0]，默认 0。0 是常效率，不读取温度。非零时发电使用 η = cell_efficiency × (1 + coeff × (T_array − 300 K))。这条线性关系是靠近 300 K 的一阶形式，不是飞行预测。T_array 是常效率残差下该样本的帆板节点温度，不是本体温度。300 K 和示例系数 -0.005 都是假定圆整值，不是数据表，也不是已接受的科学输入。-0.005 是偏陡的假定灵敏度，不是百分之 30 这一类电池的估计。修正不写回直射残差，也不再解温度。离 300 K 大约 60 K 的结果只是线性外推，不确定度大，不是可靠的冷况增益。这不是电池 I-V 库，也不是 DET 电压模型。Gomez-San-Juan 等 IEEE TAES 2020 只作为流程边界。入射角修正系数 iam_b0 无量纲，来源 assumed，范围 [0, 5]，默认 0。0 不写入 JSON，也不进入冻结身份。非零时在已有入射余弦之外再乘 1 - iam_b0 * (1/cos - 1)，式子为负时取 0。它不替换余弦。同一修正写进帆板直射热残差，帆板温度可以跟着变。反照、地球红外、本体面和散热面不乘它。线损仍不写回残差。效率温度系数的公式和范围不改。示例系数是假定圆整值，不是盖板测量，也不是讲义百分数。正入射时修正为 1。NASA MSFC 立方星电源讲义只说明入射角在损耗栈里的位置；本因素不是寿命末期，也不是设计裕度。寿命末期退化分数 eol_degradation 无量纲，来源 assumed，范围 [0, 1)，默认 0。0 不写入 JSON，也不进入冻结身份。非零时有效电池效率等于 cell_efficiency 乘 (1 − eol_degradation)。发电和帆板直射残差的电池区使用同一有效效率，帆板温度可以跟着变。基板区、反照、地球红外、本体面和散热面不乘它。它排在入射角之后、线损之前。效率温度系数的公式和范围不改，修正仍不写回残差。线损仍不写回残差。示例 0.03 是假定圆整值，不是讲义百分数。讲义算例的剩余 93 百分对应少 7 百分，在方案 A 上高于 1 W，所以 0.03 不是故意加大的陡峭假设。NASA MSFC 立方星电源讲义只说明寿命末期在损耗栈里的位置；本因素不是入射角，不是线损那一组，也不是设计裕度。线损分数 line_loss_fraction 无量纲，来源 assumed，范围 [0, 1)，默认 0。0 不写入 JSON，也不进入冻结身份。非零时送到母线的电功率再乘 (1 − line_loss_fraction)。它不写回直射热残差，也不改温度包络。示例 0.05 是假定圆整值，不是讲义百分数。NASA MSFC 立方星电源讲义只说明线损在损耗栈里的位置；本因素不是入射角，不是寿命末期，也不是设计裕度。设计裕度分数 design_margin_fraction 无量纲，来源 assumed，范围 [0, 1)，默认 0。0 不写入 JSON，也不进入冻结身份。非零时，线损已经缩放过的电功率再乘 (1 − design_margin_fraction)。它是规划降额，不写回直射热残差，也不改温度包络。示例 0.03 是假定圆整值，不是讲义百分数。讲义量级的裕度在方案 A 上高于 1 W，所以 0.03 不是故意加大的陡峭假设。NASA MSFC 立方星电源讲义只说明设计裕度在损耗栈最后；本因素不是入射角，不是寿命末期，也不是线损那一组，也不改面积或负载。装填因子无量纲，来源 assumed，范围 (0, 1]，两翼必须相同，进入帆板发电，并按电池区 F_p 与基板区 (1-F_p) 拆分直射热残差；电池效率、太阳吸收率、基板太阳吸收率、宽度、高度和帆板指向保持不变。它不是遮挡模型，也不是电池曲线库。帆板太阳吸收率无量纲，来源 assumed，默认两翼都是 0.92，两翼必须相同。它是直射残差里电池区的 α_sc，也仍缩放未拆分的整面反照，不进入帆板发电；电池效率、装填因子、基板太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。它不是视角系数，也不是多节点热网络。基板太阳吸收率 substrate_solar_absorptance 无量纲，来源 assumed，范围 (0, 1]，默认两翼都是 0.4，两翼必须相同。直射残差按电池区 solar_absorptance*(1-cell_efficiency)*packing_factor 与基板区 substrate_solar_absorptance*(1-packing_factor) 拆分，不再把负残差记 0。反照不拆分。发电不乘太阳吸收率，所以残差不是功率账瓦特的补数。它不进入帆板发电；电池效率、装填因子、太阳吸收率、红外发射率、宽度、高度和帆板指向保持不变。温度包络两端都要出现至少 1 K 的差才发表；瓦特量若同时移动，绝对差也至少 1 W。它不是视角系数，也不是夹胶因子，也不是温度相关效率，也不是多节点热网络。文献只告知残差写法，不是已接受的科学输入。电热残差仍使用合成后的轨道平均 bus_load_w，不把发电余量当作热输入。轨道平均 bus_load_w 由日照负载与地影负载按已发表的日照分数合成。地影焦耳仍只使用地影区间负载。太阳赤纬单位 rad，来源 assumed，只改 assumptions.solar_declination_rad.value。它进入已有的 LTAN β 公式，不是精密星历，不是带日期的季节模型，也不引入历元。
@@ -147,7 +147,7 @@ sat show-scheme 只读展示一份方案的静态输入参数与冻结身份卡�
 sat list-presets 只读列出仓库四套内置预设的索引与冻结身份。默认格式是 text。Markdown 用 --format markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它按固定顺序遍历嵌入的 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写任何文件。每条记录列出 preset_id、scheme_id、名称、轨道高度、升交点地方时 LTAN、总质量（未发表时为 missing）、源 SHA-256 与冻结身份。非法 --format 或多余位置参数返回 2。失败时不写出 --out。正常返回 0。报告写明仅展示内置静态预设方案元数据与冻结身份、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat run 读取一份方案并走现有 Run。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。--out 写出文件，stdout 仍打印同一份运行文本。同时传入或都未传入 --scheme/--preset、未知 --preset 或多余位置参数返回 2。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat export-gltf 把一份方案的参数化几何写成 glTF。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 写出的 glTF 与原先逐字节一致。几何权威仍是带单位的方案参数，不是网格文件。同时传入或都未传入 --scheme/--preset、未知 --preset、缺少 --out 或多余位置参数返回 2，且不写出不完整的目标文件。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
-sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
+sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。--scheme 与 --preset 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列。至少一份来源。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。--preset scheme-a --preset scheme-b 时，输出与对应磁盘方案路径以及已发表夹具逐字节一致。6U 预设与对应磁盘 JSON 一样成功。同一份验证清单里方案不能重复。未知 --preset、没有来源或多余位置参数返回 2，且不创建或改写 --out。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。这不是科学验收。
 失败时不写出半成品，也不替换已有输出。
 `)
 }
@@ -1571,14 +1571,101 @@ func runISLFromSchemePaths(schemes []string, out string, stdout, stderr io.Write
 	return publish(text, out, stdout, stderr)
 }
 
+type validationRecordSourceList []application.SchemeSource
+
+func (s validationRecordSourceList) paths() []string {
+	out := make([]string, 0, len(s))
+	for _, src := range s {
+		out = append(out, src.Path)
+	}
+	return out
+}
+
+func (s validationRecordSourceList) flagString() string {
+	parts := make([]string, 0, len(s))
+	for _, src := range s {
+		if src.Preset != "" {
+			parts = append(parts, src.Preset)
+			continue
+		}
+		parts = append(parts, src.Path)
+	}
+	return strings.Join(parts, ",")
+}
+
+type validationRecordSchemeFlag struct {
+	sources *validationRecordSourceList
+}
+
+func (f *validationRecordSchemeFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *validationRecordSchemeFlag) Set(value string) error {
+	if value == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.SchemeSource{Path: value})
+	return nil
+}
+
+type validationRecordPresetFlag struct {
+	sources *validationRecordSourceList
+}
+
+func (f *validationRecordPresetFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *validationRecordPresetFlag) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.SchemeSource{Preset: value})
+	return nil
+}
+
 func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("validation-record", stderr)
-	var schemes stringList
-	fs.Var(&schemes, "scheme", "方案 JSON，可重复。至少一份已经写下的方案")
+	var sources validationRecordSourceList
+	fs.Var(&validationRecordSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。至少一份已经写下的方案")
+	fs.Var(&validationRecordPresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的验证清单文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "validation-record", stdout, stderr); stop {
 		return code
 	}
+	if !flagPassed(fs, "preset") {
+		return runValidationRecordFromSchemePaths(sources.paths(), *out, stdout, stderr)
+	}
+	if code := rejectMissingFlags(stderr, len(sources) == 0); code != 0 {
+		return code
+	}
+	resolved := make([]application.SchemeSource, 0, len(sources))
+	for _, src := range sources {
+		if src.Preset != "" {
+			id, err := application.ResolveShowSchemePreset(src.Preset)
+			if err != nil {
+				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+				return 2
+			}
+			src.Preset = id
+		}
+		resolved = append(resolved, src)
+	}
+	text, err := application.FormatValidationRecordFromSources(resolved)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publish(text, *out, stdout, stderr)
+}
+
+func runValidationRecordFromSchemePaths(schemes []string, out string, stdout, stderr io.Writer) int {
 	if code := rejectMissingFlags(stderr, len(schemes) == 0); code != 0 {
 		return code
 	}
@@ -1594,7 +1681,7 @@ func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	return publish(text, *out, stdout, stderr)
+	return publish(text, out, stdout, stderr)
 }
 
 func cmdExport(args []string, stdout, stderr io.Writer) int {
