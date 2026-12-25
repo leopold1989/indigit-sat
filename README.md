@@ -18,7 +18,7 @@
 2. **克隆方案**：`go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。
 3. **校验输入**：`go run ./cmd/sat validate --scheme /tmp/my-scheme.json`。也可 `go run ./cmd/sat validate --preset scheme-a`。
 4. **查看方案卡**：`go run ./cmd/sat show-scheme --scheme /tmp/my-scheme.json`。也可 `go run ./cmd/sat show-scheme --preset scheme-a`。只读展示静态方案输入参数与冻结身份，不跑仿真求解。内置四套预设可用 `go run ./cmd/sat list-presets` 一次列出。
-5. **单次运行**：`go run ./cmd/sat run --scheme /tmp/my-scheme.json`。
+5. **单次运行**：`go run ./cmd/sat run --scheme /tmp/my-scheme.json`。也可 `go run ./cmd/sat run --preset scheme-a`。
 6. **方案参数差异**：`go run ./cmd/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`。也可 `go run ./cmd/sat diff-scheme --base-preset scheme-a --head-preset scheme-6u-dd`。只读对比静态方案 JSON，不跑仿真求解。
 7. **可存档对照**：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。也可 `go run ./cmd/sat compare-report --a-preset scheme-a --b-preset scheme-6u-dd`。可选、可重复传入 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告。
 8. **写出资料包**：`go run ./cmd/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。
@@ -163,6 +163,7 @@ go run ./cmd/sat list-presets --format markdown
 go run ./cmd/sat list-presets --format json
 go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案
 go run ./cmd/sat run --scheme configs/schemes/scheme-a.json
+go run ./cmd/sat run --preset scheme-a
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
@@ -245,6 +246,8 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 `sat init-scheme` 从仓库四套预设克隆一份干净的方案 JSON，不必手工拼接。命令是 `go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。`--out` 必填。默认 `--from scheme-a`。`--from` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，也接受不带 `scheme-` 前缀的 `a`、`b`、`6u-dd`、`6u-am`。模板字节与 `configs/schemes/` 下同名预设同源。`--id` 与 `--name` 若提供则只替换这两项。目标已存在且未传 `--force` 时拒绝覆盖，原文件字节不变。写出后可继续 `sat validate`、`sat run`、`sat compare-report` 与 `sat trade-pack`。不改 `--id`/`--name` 从方案 A 或方案 B 生成时，冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。成功摘要不含时间戳、主机名或绝对磁盘路径。生成文件仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
 `configs/schemes/scheme-6u-dd.json` 与 `scheme-6u-am.json` 是公开教材量级的 6U 立方星太阳同步早期权衡预设。晨昏轨是 520000 m、LTAN 6 h；上午轨是同一高度、LTAN 10.5 h。本体 0.30 m × 0.10 m × 0.20 m 是圆整示意包络。两份方案的来源词全部是 `assumed`。方案合同不接受 `literature`。这些数不是任何真实型号的飞行遥测、实测或专有航天器数据，也不是已登记文献抄进方案的数值。对照命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。上午轨在当前圆柱本影里地影时长大于 0。输出标记 simulated，科学状态 unverified。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。授权因素仍是三十项。
+
+`sat run` 读取一份方案并走现有 `Run`。命令是 `go run ./cmd/sat run --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat run --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--out` 写出文件，stdout 仍打印同一份运行文本。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset` 或多余位置参数返回 2，且不创建或改写 `--out`。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
 `sat validation-record` 把方案 A 与方案 B 已经发表的对照量、辅助量、能量账和地影焦耳抄成验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度是 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input。方案 A 的功率裕度仍是 13.728951 W。方案 B 的帆板节点低值仍是 missing。方案 A 的冻结身份不变。授权因素仍是三十项。能量账和轨道输入不改写。输出不把仿真写成测量，也不把仿真当作 SAT-REQ-007 的参考。`sat_req_007` 是 not_satisfied，`stage_f_exit` 是 not_met。精度门仍等所有者与领域评审。这是阶段 F 的第一刀，因为科学验收不再是开工条件。SAT-REQ-007 仍未满足，阶段 F 仍未退出。
 

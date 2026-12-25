@@ -253,6 +253,78 @@ func TestDoctorDistAndPackMarkdownDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestRunSchemeDeterministicE2E(t *testing.T) {
+	assertDeterministicRunCLI(t, []string{
+		"run",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+	})
+}
+
+func TestRunPresetDeterministicE2E(t *testing.T) {
+	assertDeterministicRunCLI(t, []string{
+		"run",
+		"--preset", "scheme-a",
+	})
+}
+
+func TestRunPresetFromTempDirE2E(t *testing.T) {
+	t.Chdir("/tmp")
+	assertDeterministicRunCLI(t, []string{
+		"run",
+		"--preset", "scheme-a",
+	})
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "run-preset.txt")
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"run", "--preset", "scheme-a", "--out", out}, &stdout, &stderr); code != 0 {
+		t.Fatalf("text --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(written, stdout.Bytes()) {
+		t.Fatal("text --out 与 stdout 不是逐字节一致")
+	}
+}
+
+func TestRunPresetMatchesSchemeFileE2E(t *testing.T) {
+	fileOut, fileErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"run", "--scheme", "../../configs/schemes/scheme-a.json"}, &fileOut, &fileErr); code != 0 {
+		t.Fatalf("--scheme exit %d\n%s", code, fileErr.String())
+	}
+	presetOut, presetErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"run", "--preset", "scheme-a"}, &presetOut, &presetErr); code != 0 {
+		t.Fatalf("--preset exit %d\n%s", code, presetErr.String())
+	}
+	if !bytes.Equal(fileOut.Bytes(), presetOut.Bytes()) {
+		t.Fatal("--preset 与 --scheme 不是逐字节一致")
+	}
+}
+
+func TestRunPresetRejectsExit2WithoutOutE2E(t *testing.T) {
+	dir := t.TempDir()
+	cases := [][]string{
+		{"run", "--out", filepath.Join(dir, "missing.txt")},
+		{"run", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", filepath.Join(dir, "both.txt")},
+		{"run", "--preset", "scheme-unknown", "--out", filepath.Join(dir, "unknown.txt")},
+		{"run", "--preset", "scheme-a", "extra", "--out", filepath.Join(dir, "extra.txt")},
+		{"run", "--unknown", "--out", filepath.Join(dir, "flag.txt")},
+	}
+	for _, args := range cases {
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		out := args[len(args)-1]
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+}
+
 func TestValidateTextDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"validate",
@@ -938,6 +1010,36 @@ func assertDeterministicCLI(t *testing.T, args []string) {
 
 	text := firstOut.String()
 	for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func assertDeterministicRunCLI(t *testing.T, args []string) {
+	t.Helper()
+	firstOut, firstErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute(args, &firstOut, &firstErr); code != 0 {
+		t.Fatalf("第一次 exit %d\n%s", code, firstErr.String())
+	}
+	if firstErr.Len() != 0 {
+		t.Fatalf("第一次 stderr = %s", firstErr.String())
+	}
+
+	secondOut, secondErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute(args, &secondOut, &secondErr); code != 0 {
+		t.Fatalf("第二次 exit %d\n%s", code, secondErr.String())
+	}
+	if secondErr.Len() != 0 {
+		t.Fatalf("第二次 stderr = %s", secondErr.String())
+	}
+
+	if !bytes.Equal(firstOut.Bytes(), secondOut.Bytes()) {
+		t.Fatal("两次 stdout 不是逐字节一致")
+	}
+
+	text := firstOut.String()
+	for _, want := range []string{"simulated", "unverified"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("输出缺少 %q\n%s", want, text)
 		}

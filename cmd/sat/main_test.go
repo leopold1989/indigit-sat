@@ -4746,6 +4746,8 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "run-help", args: []string{"run", "--help"}, wantCode: 0, help: true},
 		{name: "run-unknown-flag", args: []string{"run", "--unknown"}, wantCode: 2},
 		{name: "run-missing", args: []string{"run"}, wantCode: 2},
+		{name: "run-both", args: []string{"run", "--scheme", schemeA, "--preset", "scheme-a", "--out", outFile("run-both.txt")}, wantCode: 2, outPath: outFile("run-both.txt")},
+		{name: "run-unknown-preset", args: []string{"run", "--preset", "scheme-unknown", "--out", outFile("run-unknown-preset.txt")}, wantCode: 2, outPath: outFile("run-unknown-preset.txt")},
 		{name: "run-extra", args: []string{"run", "--scheme", schemeA, "extra", "--out", outFile("run-extra.txt")}, wantCode: 2, outPath: outFile("run-extra.txt")},
 
 		{name: "compare-help", args: []string{"compare", "-h"}, wantCode: 0, help: true},
@@ -5539,6 +5541,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat sweep (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]",
 		"sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
 		"sat batch-compare (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--format markdown|json|csv] [--out 报告]",
+		"sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -5560,6 +5563,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep --preset scheme-a",
 			"sweep-grid --preset scheme-a",
 			"batch-compare --preset scheme-a",
+			"run --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
@@ -5590,6 +5594,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep --preset scheme-a",
 			"sweep-grid --preset scheme-a",
 			"batch-compare --preset scheme-a",
+			"run --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
@@ -6958,6 +6963,92 @@ func TestSweepCLIRejectsPresetFlagConflicts(t *testing.T) {
 	}
 	if !strings.Contains(helpOut.String(), "--preset") {
 		t.Fatalf("sweep-grid --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
+func TestRunCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		var fileOut, fileErr bytes.Buffer
+		if code := Execute([]string{"run", "--scheme", path}, &fileOut, &fileErr); code != 0 {
+			t.Fatalf("%s --scheme exit %d\n%s", id, code, fileErr.String())
+		}
+		var presetOut, presetErr bytes.Buffer
+		if code := Execute([]string{"run", "--preset", id}, &presetOut, &presetErr); code != 0 {
+			t.Fatalf("%s --preset exit %d\n%s", id, code, presetErr.String())
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s --preset 文本应与 --scheme 磁盘文件逐字节一致", id)
+		}
+		for _, want := range []string{"simulated", "unverified"} {
+			if !strings.Contains(presetOut.String(), want) {
+				t.Fatalf("%s --preset 缺少 %q", id, want)
+			}
+		}
+	}
+
+	var baselineOut, baselineErr bytes.Buffer
+	if code := Execute([]string{"run", "--scheme", "../../configs/schemes/scheme-a.json"}, &baselineOut, &baselineErr); code != 0 {
+		t.Fatalf("方案 A 基线 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"run", "--preset", "scheme-a"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --preset exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineOut.String() {
+		t.Fatal("跨目录 --preset 文本应与方案 A 基线逐字节一致")
+	}
+
+	out := filepath.Join(t.TempDir(), "run-preset.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"run", "--preset", "scheme-a", "--out", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("--preset --out 文件与 stdout 不一致")
+	}
+}
+
+func TestRunCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	cases := [][]string{
+		{"run", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", out},
+		{"run", "--out", out},
+		{"run", "--preset", "scheme-unknown", "--out", out},
+		{"run", "--preset", "a", "--out", out},
+		{"run", "--preset", "", "--out", out},
+		{"run", "--preset", "scheme-a", "extra", "--out", out},
+		{"run", "--scheme", "../../configs/schemes/scheme-a.json", "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"run", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("run --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("run --help 未同步预设标志:\n%s", helpOut.String())
 	}
 }
 

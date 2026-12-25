@@ -169,6 +169,8 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 多方案权衡可用 `./build/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json`，或 `./build/sat batch-compare --preset scheme-a --preset scheme-b --preset scheme-6u-dd --preset scheme-6u-am`。`--scheme` 与 `--preset` 均可重复且可混用，按命令行出现的先后顺序保留。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。至少两份，最多 20 份。JSON 用 `--format json`，CSV 用 `--format csv`。`--out` 写出文件，stdout 仍打印同一份报告。不排名，不写推荐方案。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
+单次运行可用 `./build/sat run --scheme configs/schemes/scheme-a.json`，或 `./build/sat run --preset scheme-a`。`--scheme` 与 `--preset` 二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--out` 写出文件，stdout 仍打印同一份运行文本。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
+
 方案校验可用 `./build/sat validate --scheme configs/schemes/scheme-a.json`，或 `./build/sat validate --preset scheme-a`。`--scheme` 与 `--preset` 二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
 
 方案摘要可用 `./build/sat show-scheme --preset scheme-a`，或 `./build/sat show-scheme --scheme configs/schemes/scheme-a.json`。`--scheme` 与 `--preset` 二选一必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读展示静态方案输入参数与冻结身份，不跑仿真求解。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -187,7 +189,7 @@ leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各�
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack --out`、`sat show-pack`、`sat validate --preset scheme-a`、`sat validate --format json --out`、`sat show-scheme`、`sat list-presets`、`sat compare-report --sweep` 与 `sat diff-scheme` 也在那一节。`cmd/sat` 当前注册 26 个子命令。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack --out`、`sat show-pack`、`sat run --preset scheme-a`、`sat validate --preset scheme-a`、`sat validate --format json --out`、`sat show-scheme`、`sat list-presets`、`sat compare-report --sweep` 与 `sat diff-scheme` 也在那一节。`cmd/sat` 当前注册 26 个子命令。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 
