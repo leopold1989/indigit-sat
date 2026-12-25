@@ -54,6 +54,23 @@ func TestCompareReportJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestCompareReportPresetMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"compare-report",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-6u-dd",
+	})
+}
+
+func TestCompareReportPresetJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"compare-report",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+		"--format", "json",
+	})
+}
+
 func TestCompareReportJSONSweepDeterministicE2E(t *testing.T) {
 	dir := t.TempDir()
 	sweepPath := filepath.Join(dir, "sweep-ltan.json")

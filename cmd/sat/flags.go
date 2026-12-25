@@ -121,29 +121,45 @@ func formatMarkdownOrJSON(kind string, jsonText func() (string, error), markdown
 }
 
 func resolveDiffSchemeCLISide(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (application.SchemeDiffSource, int) {
+	resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, pathFlag, presetFlag, path, preset, stderr)
+	if code != 0 {
+		return application.SchemeDiffSource{}, code
+	}
+	return application.SchemeDiffSource{Path: resolvedPath, Preset: resolvedPreset}, 0
+}
+
+func resolveCompareReportCLISide(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (application.CompareReportSource, int) {
+	resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, pathFlag, presetFlag, path, preset, stderr)
+	if code != 0 {
+		return application.CompareReportSource{}, code
+	}
+	return application.CompareReportSource{Path: resolvedPath, Preset: resolvedPreset}, 0
+}
+
+func resolveExclusivePathOrPreset(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (string, string, int) {
 	pathSet := flagPassed(fs, pathFlag)
 	presetSet := flagPassed(fs, presetFlag)
 	if pathSet == presetSet {
 		usage(stderr)
-		return application.SchemeDiffSource{}, 2
+		return "", "", 2
 	}
 	if pathSet {
 		if strings.TrimSpace(path) == "" {
 			usage(stderr)
-			return application.SchemeDiffSource{}, 2
+			return "", "", 2
 		}
-		return application.SchemeDiffSource{Path: path}, 0
+		return path, "", 0
 	}
 	if strings.TrimSpace(preset) == "" {
 		usage(stderr)
-		return application.SchemeDiffSource{}, 2
+		return "", "", 2
 	}
 	id, err := application.ResolveShowSchemePreset(preset)
 	if err != nil {
 		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return application.SchemeDiffSource{}, 2
+		return "", "", 2
 	}
-	return application.SchemeDiffSource{Preset: id}, 0
+	return "", id, 0
 }
 
 func parseBaseHeadReportFlags(
