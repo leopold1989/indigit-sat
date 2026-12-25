@@ -33,6 +33,7 @@ var (
 	benchBatchPresetSink      BatchCompareReport
 	benchValidatePresetSink   SchemeValidationReport
 	benchDiagnosePresetSink   SchemeValidationDiagnostic
+	benchExportGLTFSink       ExportGLTFResult
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -140,6 +141,36 @@ func BenchmarkRunFromSourcePreset(b *testing.B) {
 			b.Fatalf("诚实标记 = %s / %s", result.OutputMarking, result.ScientificStatus)
 		}
 		benchRunSink = result
+	}
+}
+
+func BenchmarkExportGLTFFromSourcePreset(b *testing.B) {
+	presets := []string{
+		schemes.PresetSchemeA,
+		schemes.PresetSchemeB,
+		schemes.PresetScheme6UDD,
+		schemes.PresetScheme6UAM,
+	}
+	for _, preset := range presets {
+		b.Run(preset, func(b *testing.B) {
+			dir := b.TempDir()
+			out := filepath.Join(dir, preset+".gltf")
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				result, err := ExportGLTFFromSource(SchemeSource{Preset: preset}, out)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if result.SchemeID != preset {
+					b.Fatalf("scheme_id = %s", result.SchemeID)
+				}
+				if result.OutputMarking != "simulated" || result.ScientificStatus != "unverified" {
+					b.Fatalf("诚实标记 = %s / %s", result.OutputMarking, result.ScientificStatus)
+				}
+				benchExportGLTFSink = result
+			}
+		})
 	}
 }
 
