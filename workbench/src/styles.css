@@ -498,6 +498,67 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 .sheet { margin-top: 16px; }
 .domain-text { overflow-wrap: anywhere; min-width: 18rem; }
 .factor-nav-title { margin-top: 16px; }
+.compare-brief {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.compare-brief-status {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.compare-brief-status.mark-gap { color: var(--warn); }
+
+.factor-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.factor-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.factor-filter-pill {
+  min-height: 36px;
+  padding: 7px 10px;
+  font-weight: 600;
+}
+.factor-filter-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 8px 12px;
+}
+.factor-filter-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .factor-groups { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 .factor-group {
   display: flex;
@@ -1056,6 +1117,8 @@ summary {
 }
 
 @media (max-width: 720px) {
+  .factor-filter-search { flex: 1 1 100%; }
+  .compare-brief-actions { width: 100%; }
   .inventory-card .scan-facts { grid-template-columns: 1fr; }
   .compact-table thead {
     position: absolute;

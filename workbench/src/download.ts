@@ -1,5 +1,9 @@
 /** 把已经加载的原文下载成文件。不改写正文，不调用 sat。 */
-export function downloadFixtureFile(filename: string, body: string, mediaType: "text/plain" | "application/json"): void {
+export function downloadFixtureFile(
+  filename: string,
+  body: string,
+  mediaType: "text/plain" | "application/json" | "text/markdown",
+): void {
   const blob = new Blob([body], { type: mediaType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
