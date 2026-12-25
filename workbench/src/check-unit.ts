@@ -176,7 +176,7 @@ import {
   serializeFactorsViewHash,
 } from "./ui/view-hash.ts";
 import { exportViewFromHash } from "./export-view.ts";
-import { treeViewFromHash } from "./tree.ts";
+import { hashNeedsCompareLead, treeViewFromHash } from "./tree.ts";
 import { factorKeyFromHash } from "./partition.ts";
 
 /**
@@ -987,6 +987,8 @@ expect(treeViewFromHash("#validation") === "validation" && treeViewFromHash("#ac
 expect(factorKeyFromHash("#factor-altitude?q=高度") === "altitude", "带查询参数的单因素锚点没有指向轨道高度");
 expect(exportViewFromHash("#factors?q=高度").kind === "compare" && exportViewFromHash("#factor-ltan?q=LTAN").kind === "factor", "带查询参数的导出锚点不再指向主对照或单因素");
 expect(!hashNeedsThree("#compare?focus=thermal") && !hashNeedsThree("#factors?q=高度") && hashNeedsThree("#access"), "带查询参数的纯表图视图被当成需要 Three.js");
+expect(hashNeedsCompareLead("#compare") && hashNeedsCompareLead("#compare?focus=thermal") && hashNeedsCompareLead("#temperature") && hashNeedsCompareLead("#eclipse-energy"), "#compare 对照层没有标成需要对照懒块");
+expect(!hashNeedsCompareLead("") && !hashNeedsCompareLead("#factors") && !hashNeedsCompareLead("#factors?q=高度") && !hashNeedsCompareLead("#cases") && !hashNeedsCompareLead("#geometry") && !hashNeedsCompareLead("#access"), "首屏、因素或三维视图仍被当成需要对照懒块");
 expect(SHORTCUT_BINDINGS.some((item) => item.keys === "Enter" && item.label.includes("第一条命中")), "快捷键清单没有登记因素检索回车聚焦");
 
 const fitRadius = geometryFitRadius({ x: 0.4, y: 0.2, z: 0.3 });
@@ -1147,4 +1149,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff and honesty notes");

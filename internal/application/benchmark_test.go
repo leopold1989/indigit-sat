@@ -27,6 +27,7 @@ var (
 	benchSchemeDiffSink       SchemeDiffReport
 	benchSchemeSummarySink    SchemeSummaryReport
 	benchDoctorSink           DoctorReport
+	benchCompareReportSink    CompareReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -38,6 +39,45 @@ func BenchmarkRun(b *testing.B) {
 			b.Fatal(err)
 		}
 		benchRunSink = result
+	}
+}
+
+func BenchmarkBuildCompareReportJSON(b *testing.B) {
+	benchmarkBuildCompareReport(b, ReportFormatJSON)
+}
+
+func BenchmarkBuildCompareReportMarkdown(b *testing.B) {
+	benchmarkBuildCompareReport(b, ReportFormatMarkdown)
+}
+
+func benchmarkBuildCompareReport(b *testing.B, format string) {
+	b.Helper()
+	schemeA, hashA := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	schemeB, hashB := loadBenchScheme(b, "../../configs/schemes/scheme-b.json")
+	ports, err := DefaultPorts()
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := BuildCompareReportWithPorts(schemeA, hashA, schemeB, hashB, ports)
+		if err != nil {
+			b.Fatal(err)
+		}
+		text, err := FormatCompareReport(report, format)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("对照报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		benchCompareReportSink = report
+		if format == ReportFormatJSON {
+			benchJSONSink = text
+		} else {
+			benchMarkdownSink = text
+		}
 	}
 }
 

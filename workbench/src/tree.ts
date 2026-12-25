@@ -16,6 +16,12 @@ export interface TreeCrumb {
 }
 
 /** 空哈希停在四张根卡。深链接把树展到对应节点。 */
+/** `#compare` 专属对照表、参数差异与扫频。`#factors` 等对照层深链接不在此列。 */
+export function hashNeedsCompareLead(hash: string): boolean {
+  const id = hashRouteId(hash);
+  return id === "compare" || id === "eclipse-energy" || id === "temperature";
+}
+
 export function treeViewFromHash(hash: string): TreeView {
   const id = hashRouteId(hash);
   if (id === "access") return "playback";
