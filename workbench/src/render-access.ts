@@ -1,6 +1,14 @@
+import { bindCopyButton } from "./clipboard.ts";
 import { h } from "./dom.ts";
+import { downloadFixtureFile } from "./download.ts";
 import { ORBIT_VIEWPORT_HONESTY_NOTE } from "./labels.ts";
 import type { AccessDocument } from "./parse-access.ts";
+import {
+  accessExportCsvFilename,
+  accessExportMarkdownFilename,
+  formatAccessExportCsv,
+  formatAccessExportMarkdown,
+} from "./ui/access-export.ts";
 
 export interface AccessMount {
   canvas: HTMLCanvasElement;
@@ -22,7 +30,11 @@ export interface AccessMount {
   gltfUrl: string;
 }
 
-export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { section: HTMLElement; mount: AccessMount } {
+export function renderAccessSection(
+  doc: AccessDocument,
+  gltfUrl: string,
+  published: unknown = doc,
+): { section: HTMLElement; mount: AccessMount } {
   const canvas = h("canvas", {
     attrs: {
       "aria-label": "成像访问演示。轨道弧、太阳、地影、本体和视线来自 Go 采样。地球是自然色示意，明暗按已发表太阳方向，不是温度。simulated，未验证。不是谷歌地球。",
@@ -111,6 +123,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       metric("样本发电", `${fixed(summary.sample_generation_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_generation_w, 3)} W · 变化 ${fixed(summary.generation_change_w, 3)} W`),
       metric("样本功率裕度", `${fixed(summary.sample_power_margin_w, 3)} W`, `巡航同 ψ ${fixed(summary.cruise_power_margin_w, 3)} W · 变化 ${fixed(summary.power_margin_change_w, 3)} W`),
     ]),
+    accessExportBar(published),
     playbackKeys,
     status,
     readout,
@@ -192,6 +205,49 @@ function beatLabelText(id: string): string {
     default:
       return id;
   }
+}
+
+function accessExportBar(published: unknown): HTMLElement {
+  const copySummary = h("button", {
+    className: "ghost",
+    text: "复制摘要 Markdown",
+    attrs: { type: "button", id: "access-copy-markdown", "aria-label": "复制成像过境摘要 Markdown" },
+  });
+  const downloadMarkdown = h("button", {
+    className: "ghost",
+    text: "下载 Markdown",
+    attrs: { type: "button", id: "access-download-markdown", "aria-label": "下载成像过境 Markdown 摘要" },
+  });
+  const downloadCsv = h("button", {
+    className: "ghost",
+    text: "下载 CSV",
+    attrs: { type: "button", id: "access-download-csv", "aria-label": "下载成像过境 CSV 摘要" },
+  });
+  const status = h("p", {
+    className: "access-export-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+  });
+  bindCopyButton(copySummary, status, () => formatAccessExportMarkdown(published), "已复制摘要 Markdown");
+  downloadMarkdown.addEventListener("click", () => {
+    const name = accessExportMarkdownFilename();
+    downloadFixtureFile(name, formatAccessExportMarkdown(published), "text/markdown");
+    status.textContent = `已下载 ${name}`;
+    status.classList.remove("mark-gap");
+  });
+  downloadCsv.addEventListener("click", () => {
+    const name = accessExportCsvFilename();
+    downloadFixtureFile(name, formatAccessExportCsv(published), "text/csv");
+    status.textContent = `已下载 ${name}`;
+    status.classList.remove("mark-gap");
+  });
+  return h("div", { className: "access-export" }, [
+    h("div", { className: "access-export-actions", attrs: { role: "group", "aria-label": "过境只读摘要导出" } }, [
+      copySummary,
+      downloadMarkdown,
+      downloadCsv,
+    ]),
+    status,
+  ]);
 }
 
 function pair(term: string, value: string): HTMLElement {

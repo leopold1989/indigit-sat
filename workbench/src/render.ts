@@ -429,7 +429,11 @@ export function renderWorkbench(
   let accessPlayback: { mount: AccessMount; doc: AccessDocument } | null = null;
   let accessNode: HTMLElement;
   if (access.ok) {
-    const built = renderAccessSection(access.doc, publicUrl(`fixtures/${access.doc.scheme_id}.gltf`));
+    const built = renderAccessSection(
+      access.doc,
+      publicUrl(`fixtures/${access.doc.scheme_id}.gltf`),
+      JSON.parse(access.text) as unknown,
+    );
     accessNode = built.section;
     accessPlayback = { mount: built.mount, doc: access.doc };
   } else {

@@ -1181,6 +1181,30 @@ pre {
   margin: 12px 0;
 }
 .access-summary .metric-line { min-width: 12rem; flex: 1 1 12rem; }
+.access-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.access-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.access-export-status {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.access-export-status.mark-gap { color: var(--warn); }
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1729,6 +1753,14 @@ summary {
   .batch-compare-name { white-space: normal; overflow-wrap: anywhere; }
   .batch-compare-table thead th .batch-compare-sort { white-space: normal; }
   .factor-filter-search { flex: 1 1 100%; }
+  .access-export,
+  .access-export-actions { width: 100%; }
+  .access-export-actions button {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
   .inventory-card .scan-facts { grid-template-columns: 1fr; }
 }
 
@@ -1740,7 +1772,8 @@ summary {
   #compare .compare-focus button,
   #compare .scheme-input-diff-toggle button,
   #compare .batch-compare-column-view button,
-  #compare .batch-pair-diff-controls button {
+  #compare .batch-pair-diff-controls button,
+  .access-export-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -1879,6 +1912,9 @@ summary {
   .factor-groups,
   .access-tabs,
   .access-camera,
+  .access-export,
+  .access-export-actions,
+  .access-export-status,
   .side-nav,
   .gltf-bench .node-tree {
     display: none !important;
