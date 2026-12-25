@@ -34,7 +34,7 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 
 在 **未验证模型** 的前提下，团队仍可在本仓库内做下列 **早期权衡与工程对照**（输出一律视为 simulated，科学状态 unverified）：
 
-- 冻结两份或多份 **方案 JSON**，运行 `compare` 看方案级差值，或用 `compare-report` 把同一对照写成可存档的中文 Markdown 或 JSON 报告。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告，按传入顺序附到同一份简报；不传 `--sweep` 时输出与原先逐字节一致。也可用 `compare-factor` 在共享初态上 **只改一项授权参数** 做单因素对照（授权因素集合以命令行与 [WORKBENCH.md](WORKBENCH.md) 为准，当前为三十项级规模，不含任意扩展承诺）。
+- 冻结两份或多份 **方案 JSON**，运行 `compare` 看方案级差值，或用 `compare-report` 把同一对照写成可存档的中文 Markdown 或 JSON 报告。默认格式是 Markdown；`--format md` 与 `--format markdown` 与默认输出一致，JSON 用 `--format json`。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告，按传入顺序附到同一份简报；不传 `--sweep` 时输出与原先逐字节一致。也可用 `compare-factor` 在共享初态上 **只改一项授权参数** 做单因素对照（授权因素集合以命令行与 [WORKBENCH.md](WORKBENCH.md) 为准，当前为三十项级规模，不含任意扩展承诺）。
 - 用 `sat validate --scheme <方案.json>` 只读校验一份方案 JSON 的结构、参数边界、源 SHA-256 与冻结身份预览。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
 - 用 `sat show-scheme --scheme <方案.json>` 或 `sat show-scheme --preset scheme-a` 只读展示一份方案的静态输入参数与冻结身份卡。`--scheme` 与 `--preset` 二选一必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它不跑物理求解，不改写源文件。输出标记 **simulated**，科学状态 **unverified**。这不是科学验收。
 - 用 `sat list-presets` 只读列出四套内置预设的索引与冻结身份。默认格式是中文文本。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它不跑物理求解，不改写任何文件。未发表总质量时写成 missing。`cmd/sat` 当前注册 26 个子命令。输出标记 **simulated**，科学状态 **unverified**。这不是科学验收。

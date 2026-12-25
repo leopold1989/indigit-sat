@@ -10,6 +10,7 @@ import (
 
 const (
 	ReportFormatMarkdown = "markdown"
+	ReportFormatMD       = "md"
 	ReportFormatJSON     = "json"
 	ReportFormatCSV      = "csv"
 	ReportFormatText     = "text"
@@ -280,13 +281,28 @@ func leafCell(leaves map[string]string, path string) string {
 	return value
 }
 
-// FormatCompareReport 按格式写出报告。未知格式拒绝。
+// FormatCompareReport 按格式写出报告。md 与 markdown 都写出同一份中文 Markdown。未知格式拒绝。
 func FormatCompareReport(report CompareReport, format string) (string, error) {
-	return formatMarkdownJSONReport(format, func() string {
+	normalized, err := normalizeCompareReportFormat(format)
+	if err != nil {
+		return "", err
+	}
+	return formatMarkdownJSONReport(normalized, func() string {
 		return FormatCompareReportMarkdown(report)
 	}, func() (string, error) {
 		return FormatCompareReportJSON(report)
 	})
+}
+
+func normalizeCompareReportFormat(format string) (string, error) {
+	switch format {
+	case "", ReportFormatMD, ReportFormatMarkdown:
+		return ReportFormatMarkdown, nil
+	case ReportFormatJSON:
+		return ReportFormatJSON, nil
+	default:
+		return "", &core.InputError{Path: "format", Reason: "只能是 md、markdown 或 json"}
+	}
 }
 
 // FormatCompareReportMarkdown 写出中文 Markdown 报告。

@@ -2,7 +2,9 @@ package application
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -153,6 +155,83 @@ func TestCompareReportMarkdownAndJSON(t *testing.T) {
 	}
 	if !strings.Contains(js, `"output_marking": "simulated"`) || !strings.Contains(js, `"scientific_status": "unverified"`) {
 		t.Fatalf("JSON 缺少 simulated/unverified\n%s", js)
+	}
+}
+
+func TestCompareReportMDAliasMatchesMarkdown(t *testing.T) {
+	report := mustSchemeReport(t)
+	md, err := FormatCompareReport(report, ReportFormatMarkdown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias, err := FormatCompareReport(report, ReportFormatMD)
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, err := FormatCompareReport(report, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if md != alias || md != empty {
+		t.Fatal("md 与空格式必须与 markdown 逐字节一致")
+	}
+}
+
+func TestCompareReportConcurrentJSONAndMarkdown(t *testing.T) {
+	a, aHash := load(t, "../../configs/schemes/scheme-a.json")
+	b, bHash := load(t, "../../configs/schemes/scheme-b.json")
+	ports, err := DefaultPorts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline, err := BuildCompareReportWithPorts(a, aHash, b, bHash, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMD, err := FormatCompareReport(baseline, ReportFormatMarkdown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON, err := FormatCompareReport(baseline, ReportFormatJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 8
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers)
+	for worker := 0; worker < workers; worker++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			report, err := BuildCompareReportWithPorts(a, aHash, b, bHash, ports)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			md, err := FormatCompareReport(report, ReportFormatMD)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			js, err := FormatCompareReport(report, ReportFormatJSON)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if md != wantMD {
+				errCh <- fmt.Errorf("并发对照 Markdown 与基线不一致")
+				return
+			}
+			if js != wantJSON {
+				errCh <- fmt.Errorf("并发对照 JSON 与基线不一致")
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatal(err)
 	}
 }
 
