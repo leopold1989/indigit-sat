@@ -1,0 +1,127 @@
+package application
+
+import (
+	"testing"
+
+	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
+	"github.com/leopold1989/indigit-sat/internal/core"
+)
+
+// 包级汇点防止编译器把基准结果当死代码删掉。
+var (
+	benchRunSink          Result
+	benchCompareSink      Comparison
+	benchSweepSink        SweepReport
+	benchBatchCompareSink BatchCompareReport
+	benchCSVSink          string
+)
+
+func BenchmarkRun(b *testing.B) {
+	scheme, hash := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		result, err := Run(scheme, hash)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchRunSink = result
+	}
+}
+
+func BenchmarkCompare(b *testing.B) {
+	schemeA, hashA := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	schemeB, hashB := loadBenchScheme(b, "../../configs/schemes/scheme-b.json")
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		resultA, err := Run(schemeA, hashA)
+		if err != nil {
+			b.Fatal(err)
+		}
+		resultB, err := Run(schemeB, hashB)
+		if err != nil {
+			b.Fatal(err)
+		}
+		cmp, err := Compare(schemeA, resultA, schemeB, resultB)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchCompareSink = cmp
+	}
+}
+
+func BenchmarkRunSweep(b *testing.B) {
+	scheme, hash := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	params := SweepParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		Param:        SweepParamAltitudeM,
+		From:         500000,
+		To:           600000,
+		Step:         25000,
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := RunSweep(params)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchSweepSink = report
+	}
+}
+
+func BenchmarkRunBatchCompare(b *testing.B) {
+	inputs := loadBenchBatchInputs(b,
+		"../../configs/schemes/scheme-a.json",
+		"../../configs/schemes/scheme-b.json",
+		"../../configs/schemes/scheme-6u-dd.json",
+		"../../configs/schemes/scheme-6u-am.json",
+	)
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := RunBatchCompare(inputs)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchBatchCompareSink = report
+	}
+}
+
+func BenchmarkFormatBatchCompareCSV(b *testing.B) {
+	inputs := loadBenchBatchInputs(b,
+		"../../configs/schemes/scheme-a.json",
+		"../../configs/schemes/scheme-b.json",
+		"../../configs/schemes/scheme-6u-dd.json",
+		"../../configs/schemes/scheme-6u-am.json",
+	)
+	report, err := RunBatchCompare(inputs)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		text, err := FormatBatchCompareReportCSV(report)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchCSVSink = text
+	}
+}
+
+func loadBenchScheme(b *testing.B, path string) (core.Scheme, string) {
+	b.Helper()
+	scheme, hash, err := schemejson.Load(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return scheme, hash
+}
+
+func loadBenchBatchInputs(b *testing.B, paths ...string) []BatchSchemeInput {
+	b.Helper()
+	out := make([]BatchSchemeInput, 0, len(paths))
+	for _, path := range paths {
+		scheme, hash := loadBenchScheme(b, path)
+		out = append(out, BatchSchemeInput{Scheme: scheme, SourceSHA256: hash, Label: scheme.ID})
+	}
+	return out
+}
