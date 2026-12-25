@@ -12,6 +12,7 @@ var (
 	benchRunSink          Result
 	benchCompareSink      Comparison
 	benchSweepSink        SweepReport
+	benchSweepGridSink    SweepGridReport
 	benchBatchCompareSink BatchCompareReport
 	benchCSVSink          string
 	benchJSONSink         string
@@ -49,6 +50,34 @@ func BenchmarkCompare(b *testing.B) {
 			b.Fatal(err)
 		}
 		benchCompareSink = cmp
+	}
+}
+
+func BenchmarkRunSweepGrid(b *testing.B) {
+	scheme, hash := loadBenchScheme(b, "../../configs/schemes/scheme-a.json")
+	params := SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         600000,
+		XSteps:       5,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         12,
+		YSteps:       5,
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := RunSweepGrid(params)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.PointCount != 25 {
+			b.Fatalf("网格点数 = %d，期望 25", report.PointCount)
+		}
+		benchSweepGridSink = report
 	}
 }
 

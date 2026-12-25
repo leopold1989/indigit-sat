@@ -3,6 +3,7 @@ package application
 import (
 	"math"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -76,6 +77,47 @@ func FuzzParseSweepReportJSON(f *testing.F) {
 		if report.PointCount != len(report.Points) {
 			t.Fatalf("解析成功后 point_count = %d，points = %d", report.PointCount, len(report.Points))
 		}
+	})
+}
+
+func FuzzSweepGridBounds(f *testing.F) {
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 5, 6.0, 12.0, 5)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 2, 6.0, 10.5, 2)
+	f.Add(uint8(1), uint8(2), uint8(3), 54000.0, 108000.0, 3, 0.28, 0.32, 3)
+	f.Add(uint8(0), uint8(0), uint8(0), 500000.0, 600000.0, 3, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), math.NaN(), 600000.0, 3, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, math.Inf(1), 3, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 1, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 12, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 9, 6.0, 12.0, 8)
+	f.Add(uint8(0), uint8(0), uint8(1), 600000.0, 500000.0, 3, 6.0, 12.0, 3)
+	f.Add(uint8(0), uint8(0), uint8(1), -1.0, 600000.0, 2, 6.0, 12.0, 2)
+	f.Add(uint8(0), uint8(0), uint8(1), 500000.0, 600000.0, 2, 6.0, 24.0, 2)
+	f.Fuzz(func(t *testing.T, schemeIdx, xIdx, yIdx uint8, xMin, xMax float64, xSteps int, yMin, yMax float64, ySteps int) {
+		scheme := fuzzLoadPreset(t, schemeIdx)
+		params := SweepGridParams{
+			Scheme:       scheme,
+			SourceSHA256: fuzzSourceSHA256,
+			XParam:       SweepParamNames[int(xIdx)%len(SweepParamNames)],
+			XMin:         xMin,
+			XMax:         xMax,
+			XSteps:       xSteps,
+			YParam:       SweepParamNames[int(yIdx)%len(SweepParamNames)],
+			YMin:         yMin,
+			YMax:         yMax,
+			YSteps:       ySteps,
+		}
+		report, err := RunSweepGrid(params)
+		if err != nil {
+			if strings.TrimSpace(err.Error()) == "" {
+				t.Fatal("非法网格参数应返回可读错误")
+			}
+			return
+		}
+		if report.PointCount != report.XSteps*report.YSteps || report.PointCount != len(report.Points) {
+			t.Fatalf("成功后点数不一致: point_count=%d x_steps=%d y_steps=%d points=%d", report.PointCount, report.XSteps, report.YSteps, len(report.Points))
+		}
+		assertFiniteSweepGrid(t, report)
 	})
 }
 
@@ -173,6 +215,47 @@ func fuzzMutateSchemeNumeric(s *core.Scheme, field uint8, value float64) {
 		s.Assumptions.Albedo.Value = value
 	case 11:
 		s.Assumptions.EarthIRWM2.Value = value
+	}
+}
+
+func assertFiniteSweepGrid(t *testing.T, report SweepGridReport) {
+	t.Helper()
+	check := func(name, raw string) {
+		if raw == "" || raw == "missing" {
+			return
+		}
+		value, err := strconv.ParseFloat(raw, 64)
+		if err != nil {
+			return
+		}
+		if !umath.Finite(value) {
+			t.Fatalf("%s 在成功网格后不是有限数: %s", name, raw)
+		}
+	}
+	check("x_min", report.XMin)
+	check("x_max", report.XMax)
+	check("y_min", report.YMin)
+	check("y_max", report.YMax)
+	for _, value := range report.XValues {
+		check("x_value", value)
+	}
+	for _, value := range report.YValues {
+		check("y_value", value)
+	}
+	for _, point := range report.Points {
+		check("x_value", point.XValue)
+		check("y_value", point.YValue)
+		check("illumination_sunlit_fraction", point.IlluminationSunlitFraction)
+		check("eclipse_duration_s", point.EclipseDurationS)
+		check("array_generation_w", point.ArrayGenerationW)
+		check("bus_load_w", point.BusLoadW)
+		check("power_margin_w", point.PowerMarginW)
+		check("temp_min_c", point.TempMinC)
+		check("temp_max_c", point.TempMaxC)
+		check("body_temperature_envelope_low_k", point.BodyTemperatureEnvelopeLowK)
+		check("body_temperature_envelope_high_k", point.BodyTemperatureEnvelopeHighK)
+		check("array_temperature_envelope_low_k", point.ArrayTemperatureEnvelopeLowK)
+		check("array_temperature_envelope_high_k", point.ArrayTemperatureEnvelopeHighK)
 	}
 }
 

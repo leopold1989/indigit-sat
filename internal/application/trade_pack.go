@@ -15,16 +15,18 @@ import (
 )
 
 const (
-	MaxTradePackSweeps     = 10
-	tradePackHeadline      = "indigit-sat trade-pack"
-	tradePackReadmeName    = "README.md"
-	tradePackManifestName  = "manifest.json"
-	tradePackCompareMD     = "compare.md"
-	tradePackCompareJSON   = "compare.json"
-	tradePackBatchMD       = "batch-compare.md"
-	tradePackBatchJSON     = "batch-compare.json"
-	tradePackBatchCSV      = "batch-compare.csv"
-	tradePackSweepFilePref = "sweep-"
+	MaxTradePackSweeps         = 10
+	MaxTradePackSweepGrids     = 10
+	tradePackHeadline          = "indigit-sat trade-pack"
+	tradePackReadmeName        = "README.md"
+	tradePackManifestName      = "manifest.json"
+	tradePackCompareMD         = "compare.md"
+	tradePackCompareJSON       = "compare.json"
+	tradePackBatchMD           = "batch-compare.md"
+	tradePackBatchJSON         = "batch-compare.json"
+	tradePackBatchCSV          = "batch-compare.csv"
+	tradePackSweepFilePref     = "sweep-"
+	tradePackSweepGridFilePref = "sweep-grid-"
 )
 
 var tradePackSweepIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
@@ -32,10 +34,11 @@ var tradePackSweepIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
 // TradePackSpec 是声明式权衡资料包清单。
 // 未知字段拒绝。相对方案路径按 --root 或清单所在目录解析。
 type TradePackSpec struct {
-	Title        string            `json:"title"`
-	Compare      *TradePackCompare `json:"compare,omitempty"`
-	BatchCompare []string          `json:"batch_compare,omitempty"`
-	Sweeps       []TradePackSweep  `json:"sweeps,omitempty"`
+	Title        string               `json:"title"`
+	Compare      *TradePackCompare    `json:"compare,omitempty"`
+	BatchCompare []string             `json:"batch_compare,omitempty"`
+	Sweeps       []TradePackSweep     `json:"sweeps,omitempty"`
+	SweepGrids   []TradePackSweepGrid `json:"sweep_grids,omitempty"`
 }
 
 // TradePackCompare 是资料包里的两方案对照。
@@ -53,6 +56,21 @@ type TradePackSweep struct {
 	From   *float64 `json:"from"`
 	To     *float64 `json:"to"`
 	Step   *float64 `json:"step"`
+}
+
+// TradePackSweepGrid 是资料包里的一组二维权衡网格。
+// 轴范围与步数用指针，缺字段时拒绝，而不是当成 0。
+type TradePackSweepGrid struct {
+	ID     string   `json:"id"`
+	Scheme string   `json:"scheme"`
+	XParam string   `json:"x_param"`
+	XMin   *float64 `json:"x_min"`
+	XMax   *float64 `json:"x_max"`
+	XSteps *int     `json:"x_steps"`
+	YParam string   `json:"y_param"`
+	YMin   *float64 `json:"y_min"`
+	YMax   *float64 `json:"y_max"`
+	YSteps *int     `json:"y_steps"`
 }
 
 // TradePackScheme 是资料包里一份参与方案的冻结身份。
@@ -131,7 +149,7 @@ func BuildTradePack(specPath, root string) (TradePack, error) {
 }
 
 // BuildTradePackWithPorts 用调用方给出的内核端口生成资料包。
-// 空端口字段按既有契约立刻拒绝。内部对照、权衡汇总和扫频都走传入的 ports。
+// 空端口字段按既有契约立刻拒绝。内部对照、权衡汇总、扫频和二维网格都走传入的 ports。
 // 失败时不写输出目录，也不返回半份产物。
 func BuildTradePackWithPorts(specPath, root string, ports Ports) (TradePack, error) {
 	if err := requirePorts(ports); err != nil {
@@ -240,8 +258,9 @@ func validateTradePackSpec(spec TradePackSpec) error {
 	hasCompare := spec.Compare != nil
 	hasBatch := spec.BatchCompare != nil
 	hasSweeps := spec.Sweeps != nil
-	if !hasCompare && !hasBatch && !hasSweeps {
-		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare 或 sweeps 之一"}
+	hasSweepGrids := spec.SweepGrids != nil
+	if !hasCompare && !hasBatch && !hasSweeps && !hasSweepGrids {
+		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare、sweeps 或 sweep_grids 之一"}
 	}
 	if hasCompare {
 		if strings.TrimSpace(spec.Compare.A) == "" {
@@ -277,6 +296,23 @@ func validateTradePackSpec(spec TradePackSpec) error {
 				return err
 			}
 		}
+	}
+	if hasSweepGrids {
+		if len(spec.SweepGrids) == 0 {
+			return &core.InputError{Path: "sweep_grids", Reason: "不能是空数组"}
+		}
+		if len(spec.SweepGrids) > MaxTradePackSweepGrids {
+			return &core.InputError{Path: "sweep_grids", Reason: fmt.Sprintf("网格组数 %d 超过上限 %d", len(spec.SweepGrids), MaxTradePackSweepGrids)}
+		}
+		seen := make(map[string]bool, len(spec.SweepGrids))
+		for i, grid := range spec.SweepGrids {
+			if err := validateTradePackSweepGrid(i, grid, seen); err != nil {
+				return err
+			}
+		}
+	}
+	if err := validateTradePackArtifactNames(spec); err != nil {
+		return err
 	}
 	return nil
 }
@@ -319,6 +355,118 @@ func validateTradePackSweep(index int, sweep TradePackSweep, seen map[string]boo
 	})
 }
 
+func validateTradePackSweepGrid(index int, grid TradePackSweepGrid, seen map[string]bool) error {
+	prefix := fmt.Sprintf("sweep_grids[%d]", index)
+	if grid.ID == "" {
+		return &core.InputError{Path: prefix + ".id", Reason: "不能为空"}
+	}
+	if !tradePackSweepIDPattern.MatchString(grid.ID) {
+		return &core.InputError{Path: prefix + ".id", Reason: "必须匹配 ^[a-z0-9][a-z0-9_-]{0,47}$"}
+	}
+	if seen[grid.ID] {
+		return &core.InputError{Path: prefix + ".id", Reason: "同一清单内不得重复"}
+	}
+	seen[grid.ID] = true
+	if strings.TrimSpace(grid.Scheme) == "" {
+		return &core.InputError{Path: prefix + ".scheme", Reason: "不能为空"}
+	}
+	if strings.TrimSpace(grid.XParam) == "" {
+		return &core.InputError{Path: prefix + ".x_param", Reason: "不能为空"}
+	}
+	if !supportedSweepParam(grid.XParam) {
+		return &core.InputError{Path: prefix + ".x_param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	}
+	if strings.TrimSpace(grid.YParam) == "" {
+		return &core.InputError{Path: prefix + ".y_param", Reason: "不能为空"}
+	}
+	if !supportedSweepParam(grid.YParam) {
+		return &core.InputError{Path: prefix + ".y_param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
+	}
+	if grid.XParam == grid.YParam {
+		return &core.InputError{Path: prefix + ".y_param", Reason: "两轴参数不能同名"}
+	}
+	if grid.XMin == nil {
+		return &core.InputError{Path: prefix + ".x_min", Reason: "必填"}
+	}
+	if grid.XMax == nil {
+		return &core.InputError{Path: prefix + ".x_max", Reason: "必填"}
+	}
+	if grid.XSteps == nil {
+		return &core.InputError{Path: prefix + ".x_steps", Reason: "必填"}
+	}
+	if grid.YMin == nil {
+		return &core.InputError{Path: prefix + ".y_min", Reason: "必填"}
+	}
+	if grid.YMax == nil {
+		return &core.InputError{Path: prefix + ".y_max", Reason: "必填"}
+	}
+	if grid.YSteps == nil {
+		return &core.InputError{Path: prefix + ".y_steps", Reason: "必填"}
+	}
+	if err := validateSweepGridAxis("x", *grid.XMin, *grid.XMax, *grid.XSteps); err != nil {
+		return err
+	}
+	if err := validateSweepGridAxis("y", *grid.YMin, *grid.YMax, *grid.YSteps); err != nil {
+		return err
+	}
+	total := *grid.XSteps * *grid.YSteps
+	if total > MaxSweepGridPoints {
+		return &core.InputError{Path: prefix + ".x_steps", Reason: fmt.Sprintf("网格点数 %d 超过上限 %d", total, MaxSweepGridPoints)}
+	}
+	return nil
+}
+
+func validateTradePackArtifactNames(spec TradePackSpec) error {
+	seen := make(map[string]bool, 8+3*len(spec.Sweeps)+3*len(spec.SweepGrids))
+	add := func(name string) error {
+		if err := validateTradePackFileName(name); err != nil {
+			return err
+		}
+		if seen[name] {
+			return &core.InputError{Path: "spec", Reason: "产物文件名不得重复: " + name}
+		}
+		seen[name] = true
+		return nil
+	}
+	if spec.Compare != nil {
+		if err := add(tradePackCompareMD); err != nil {
+			return err
+		}
+		if err := add(tradePackCompareJSON); err != nil {
+			return err
+		}
+	}
+	if spec.BatchCompare != nil {
+		if err := add(tradePackBatchMD); err != nil {
+			return err
+		}
+		if err := add(tradePackBatchJSON); err != nil {
+			return err
+		}
+		if err := add(tradePackBatchCSV); err != nil {
+			return err
+		}
+	}
+	for _, sweep := range spec.Sweeps {
+		for _, ext := range []string{".md", ".json", ".csv"} {
+			if err := add(tradePackSweepFilePref + sweep.ID + ext); err != nil {
+				return err
+			}
+		}
+	}
+	for _, grid := range spec.SweepGrids {
+		for _, ext := range []string{".md", ".json", ".csv"} {
+			if err := add(tradePackSweepGridFilePref + grid.ID + ext); err != nil {
+				return err
+			}
+		}
+	}
+	if err := add(tradePackReadmeName); err != nil {
+		return err
+	}
+	return add(tradePackManifestName)
+}
+
 func tradePackBaseDir(specPath, root string) (string, error) {
 	if strings.TrimSpace(root) != "" {
 		return root, nil
@@ -348,8 +496,8 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		schemeCap += len(spec.BatchCompare)
 		fileCap += 3
 	}
-	schemeCap += len(spec.Sweeps)
-	fileCap += 3 * len(spec.Sweeps)
+	schemeCap += len(spec.Sweeps) + len(spec.SweepGrids)
+	fileCap += 3*len(spec.Sweeps) + 3*len(spec.SweepGrids)
 	cache := make(map[string]loadedTradePackScheme, schemeCap)
 	schemes := make([]TradePackScheme, 0, schemeCap)
 	seenIdentity := make(map[string]bool, schemeCap)
@@ -485,7 +633,51 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		addScheme(loaded)
 	}
 
-	honesty := defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。")
+	for i, grid := range spec.SweepGrids {
+		loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, grid.Scheme))
+		if err != nil {
+			return TradePack{}, fmt.Errorf("sweep_grids[%d].scheme: %w", i, err)
+		}
+		report, err := RunSweepGridWithPorts(SweepGridParams{
+			Scheme:       loaded.scheme,
+			SourceSHA256: loaded.hash,
+			XParam:       grid.XParam,
+			XMin:         *grid.XMin,
+			XMax:         *grid.XMax,
+			XSteps:       *grid.XSteps,
+			YParam:       grid.YParam,
+			YMin:         *grid.YMin,
+			YMax:         *grid.YMax,
+			YSteps:       *grid.YSteps,
+		}, ports)
+		if err != nil {
+			return TradePack{}, fmt.Errorf("sweep_grids[%d] 估算未完成: %w", i, err)
+		}
+		md, err := FormatSweepGridReport(report, ReportFormatMarkdown)
+		if err != nil {
+			return TradePack{}, err
+		}
+		js, err := FormatSweepGridReport(report, ReportFormatJSON)
+		if err != nil {
+			return TradePack{}, err
+		}
+		csvText, err := FormatSweepGridReport(report, ReportFormatCSV)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles,
+			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".md", Bytes: []byte(md)},
+			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".json", Bytes: []byte(js)},
+			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".csv", Bytes: []byte(csvText)},
+		)
+		addScheme(loaded)
+	}
+
+	honestyNote := reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。"
+	if spec.SweepGrids != nil {
+		honestyNote = reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表、扫频和二维网格，不另写求解器。这不是科学验收。"
+	}
+	honesty := defaultReportHonesty(honestyNote)
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
 	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}

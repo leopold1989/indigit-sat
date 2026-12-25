@@ -107,6 +107,151 @@ func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestTradePackSweepGridsVerifyAndDiffE2E(t *testing.T) {
+	dir := t.TempDir()
+	specPath := filepath.Join(dir, "grid-pack.json")
+	spec := `{
+  "title": "二维网格临时资料包",
+  "sweep_grids": [
+    {
+      "id": "altitude-ltan",
+      "scheme": "configs/schemes/scheme-a.json",
+      "x_param": "altitude_m",
+      "x_min": 500000,
+      "x_max": 600000,
+      "x_steps": 3,
+      "y_param": "ltan_hours",
+      "y_min": 6,
+      "y_max": 10.5,
+      "y_steps": 3
+    }
+  ]
+}`
+	if err := os.WriteFile(specPath, []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	baseDir := filepath.Join(dir, "pack-base")
+	headDir := filepath.Join(dir, "pack-head")
+	runPack := func(outDir string) {
+		t.Helper()
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute([]string{
+			"trade-pack",
+			"--spec", specPath,
+			"--root", "../..",
+			"--out-dir", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %s", stderr.String())
+		}
+	}
+	runPack(baseDir)
+	runPack(headDir)
+
+	for _, name := range []string{
+		"sweep-grid-altitude-ltan.md",
+		"sweep-grid-altitude-ltan.json",
+		"sweep-grid-altitude-ltan.csv",
+		"README.md",
+		"manifest.json",
+	} {
+		body, err := os.ReadFile(filepath.Join(baseDir, name))
+		if err != nil {
+			t.Fatalf("缺少 %s: %s", name, err)
+		}
+		if len(body) == 0 {
+			t.Fatalf("%s 是空文件", name)
+		}
+	}
+	readme, err := os.ReadFile(filepath.Join(baseDir, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), "`sweep-grid-altitude-ltan.json`") {
+		t.Fatalf("README 未登记二维网格产物\n%s", readme)
+	}
+
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	code := Execute([]string{"verify-pack", "--dir", baseDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": true`) {
+		t.Fatalf("verify-pack json = %s", stdout.String())
+	}
+	for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("verify-pack 缺少 %q\n%s", want, stdout.String())
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", baseDir, "--head", headDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("diff-pack identical exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"unchanged"`) {
+		t.Fatalf("相同资料包应报告 unchanged: %s", stdout.String())
+	}
+
+	changedSpec := strings.Replace(spec, `"x_steps": 3`, `"x_steps": 2`, 1)
+	changedSpec = strings.Replace(changedSpec, `"y_steps": 3`, `"y_steps": 2`, 1)
+	if err := os.WriteFile(specPath, []byte(changedSpec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changedDir := filepath.Join(dir, "pack-changed")
+	runPack(changedDir)
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", baseDir, "--head", changedDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("diff-pack changed exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "sweep-grid-altitude-ltan.json") || !strings.Contains(stdout.String(), `"changed"`) {
+		t.Fatalf("网格变化后 diff-pack 应点名 changed 产物: %s", stdout.String())
+	}
+
+	gridJSON := filepath.Join(baseDir, "sweep-grid-altitude-ltan.json")
+	raw, err := os.ReadFile(gridJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tamperedHonesty := strings.ReplaceAll(string(raw), `"scientific_status": "unverified"`, `"scientific_status": "verified"`)
+	if tamperedHonesty == string(raw) {
+		t.Fatal("未能改写二维网格 JSON 的科学状态")
+	}
+	if err := os.WriteFile(gridJSON, []byte(tamperedHonesty), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", baseDir, "--format", "json"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("诚实边界被改写后应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": false`) || !strings.Contains(stdout.String(), "sweep-grid-altitude-ltan.json") {
+		t.Fatalf("诚实边界失败报告应点名网格 JSON: %s", stdout.String())
+	}
+
+	if err := os.WriteFile(filepath.Join(headDir, "sweep-grid-altitude-ltan.md"), []byte("tampered\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", headDir, "--format", "json"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("篡改后应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": false`) || !strings.Contains(stdout.String(), "sweep-grid-altitude-ltan.md") {
+		t.Fatalf("篡改失败报告应点名网格 Markdown: %s", stdout.String())
+	}
+}
+
 func TestTradePackDeterministicE2E(t *testing.T) {
 	first := filepath.Join(t.TempDir(), "pack-a")
 	second := filepath.Join(t.TempDir(), "pack-b")
