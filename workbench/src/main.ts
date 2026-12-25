@@ -515,16 +515,19 @@ async function loadLaunchInto(view: WorkbenchView): Promise<void> {
   if (launchJob !== undefined) return launchJob;
   view.armLaunch();
   launchJob = fetchFixtureText("fixtures/launch-constraint.txt")
-    .then((text) => {
+    .then(async (text) => {
+      await view.fillLaunch(text);
       view.loaded.launchText = text;
-      view.fillLaunch(text);
       view.syncExport();
       remountLaunchExport();
     })
     .catch((error: unknown) => {
       launchJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取发射约束";
-      view.failLaunch(message);
+      view.failLaunch(message, () => {
+        launchJob = undefined;
+        void loadLaunchInto(view);
+      });
       view.syncExport();
     });
   return launchJob;
@@ -541,16 +544,19 @@ async function loadCoverageInto(view: WorkbenchView): Promise<void> {
   if (coverageJob !== undefined) return coverageJob;
   view.armCoverage();
   coverageJob = fetchFixtureText("fixtures/coverage.txt")
-    .then((text) => {
+    .then(async (text) => {
+      await view.fillCoverage(text);
       view.loaded.coverageText = text;
-      view.fillCoverage(text);
       view.syncExport();
       remountCoverageExport();
     })
     .catch((error: unknown) => {
       coverageJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取覆盖与重访";
-      view.failCoverage(message);
+      view.failCoverage(message, () => {
+        coverageJob = undefined;
+        void loadCoverageInto(view);
+      });
       view.syncExport();
     });
   return coverageJob;
@@ -564,16 +570,19 @@ async function loadISLInto(view: WorkbenchView): Promise<void> {
   if (islJob !== undefined) return islJob;
   view.armISL();
   islJob = fetchFixtureText("fixtures/isl.txt")
-    .then((text) => {
+    .then(async (text) => {
+      await view.fillISL(text);
       view.loaded.islText = text;
-      view.fillISL(text);
       view.syncExport();
       remountISLExport();
     })
     .catch((error: unknown) => {
       islJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取星间视线";
-      view.failISL(message);
+      view.failISL(message, () => {
+        islJob = undefined;
+        void loadISLInto(view);
+      });
       view.syncExport();
     });
   return islJob;
@@ -587,16 +596,19 @@ async function loadValidationInto(view: WorkbenchView): Promise<void> {
   if (validationJob !== undefined) return validationJob;
   view.armValidation();
   validationJob = fetchFixtureText("fixtures/validation-record.txt")
-    .then((text) => {
+    .then(async (text) => {
+      await view.fillValidation(text);
       view.loaded.validationText = text;
-      view.fillValidation(text);
       view.syncExport();
       remountValidationExport();
     })
     .catch((error: unknown) => {
       validationJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取验证清单";
-      view.failValidation(message);
+      view.failValidation(message, () => {
+        validationJob = undefined;
+        void loadValidationInto(view);
+      });
       view.syncExport();
     });
   return validationJob;
@@ -610,16 +622,19 @@ async function loadNetworkInto(view: WorkbenchView): Promise<void> {
   if (networkJob !== undefined) return networkJob;
   view.armNetwork();
   networkJob = fetchFixtureText("fixtures/compare-conductance-network.txt")
-    .then((text) => {
+    .then(async (text) => {
+      await view.fillNetwork(text);
       view.loaded.networkText = text;
-      view.fillNetwork(text);
       view.syncExport();
       remountConductanceNetworkExport();
     })
     .catch((error: unknown) => {
       networkJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取导热网络对照";
-      view.failNetwork(message);
+      view.failNetwork(message, () => {
+        networkJob = undefined;
+        void loadNetworkInto(view);
+      });
       view.syncExport();
     });
   return networkJob;

@@ -340,6 +340,20 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   const entryJs = readFileSync(join(assetsDir, entryName), "utf8");
   expect(!html.includes("three-vendor"), "dist/index.html 仍引用 three-vendor");
   expect(!html.includes("render-compare"), "dist/index.html 仍引用 #compare 懒块");
+  expect(!html.includes("parse-launch") && !html.includes("parse-coverage") && !html.includes("parse-isl") && !html.includes("parse-validation"), "dist/index.html 仍预加载发射、覆盖、星间视线或验证解析器");
+  expect(!html.includes("render-secondary"), "dist/index.html 仍预加载次级审计视图");
+  const firstScreenJs = [entryName, ...jsAssets.filter((name) => html.includes(`./assets/${name}`))];
+  for (const name of firstScreenJs) {
+    const text = readFileSync(join(assetsDir, name), "utf8");
+    expect(!/(?:from|import)\s*["'][^"']*parse-launch[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-launch`);
+    expect(!/(?:from|import)\s*["'][^"']*parse-coverage[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-coverage`);
+    expect(!/(?:from|import)\s*["'][^"']*parse-isl[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-isl`);
+    expect(!/(?:from|import)\s*["'][^"']*parse-validation[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-validation`);
+    expect(!/(?:from|import)\s*["'][^"']*render-secondary[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入次级审计视图`);
+  }
+  expect(jsBodies.some((item) => item.text.includes("render-secondary")), "打包产物没有按需引用次级审计懒块");
+  const firstScreenJsBytes = [...new Set(firstScreenJs)].reduce((sum, name) => sum + assetSize(name), 0);
+  expect(firstScreenJsBytes < 210149, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 45cf532 基线 210149 字节`);
   expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
   expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
   expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
