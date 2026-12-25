@@ -91,6 +91,9 @@ expect(jsAssets.some((name) => name.startsWith("three-vendor")), "dist/assets �
 expect(jsAssets.some((name) => name.startsWith("render-compare-") && name.endsWith(".js")), "dist/assets 没有独立的 #compare 懒加载 chunk");
 expect(jsAssets.some((name) => name.startsWith("render-secondary-") && name.endsWith(".js")), "dist/assets 没有独立的次级审计懒加载 chunk");
 expect(jsAssets.some((name) => name.startsWith("render-audit-views-") && name.endsWith(".js")), "dist/assets 没有独立的工况与只改一项懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("render-audit-") && !name.startsWith("render-audit-views-") && name.endsWith(".js")), "dist/assets 没有独立的账本审计懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("csv-") && name.endsWith(".js")), "dist/assets 没有独立的 CSV 懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("summary-export-format-") && name.endsWith(".js")), "dist/assets 没有独立的共享摘要格式懒加载 chunk");
 expect(jsAssets.length >= 3, "dist/assets 没有把 three、#compare 与主入口拆开");
 
 const CHUNK_LIMIT_BYTES = 800 * 1000;
@@ -126,12 +129,20 @@ const budgetVendorName = jsAssets.find((name) => name.startsWith("three-vendor-"
 const budgetCompareName = jsAssets.find((name) => name.startsWith("render-compare-") && name.endsWith(".js"));
 const budgetSecondaryName = jsAssets.find((name) => name.startsWith("render-secondary-") && name.endsWith(".js"));
 const budgetAuditViewsName = jsAssets.find((name) => name.startsWith("render-audit-views-") && name.endsWith(".js"));
+const budgetAuditName = jsAssets
+  .filter((name) => name.startsWith("render-audit-") && !name.startsWith("render-audit-views-") && name.endsWith(".js"))
+  .sort((left, right) => assetSize(right) - assetSize(left))[0];
+const budgetCsvName = jsAssets.find((name) => name.startsWith("csv-") && name.endsWith(".js"));
+const budgetSummaryFormatName = jsAssets.find((name) => name.startsWith("summary-export-format-") && name.endsWith(".js"));
 const budgetEntryBytes = budgetEntryName === undefined ? 0 : assetSize(budgetEntryName);
 const budgetCssBytes = budgetCssName === undefined ? 0 : assetSize(budgetCssName);
 const budgetVendorBytes = budgetVendorName === undefined ? 0 : assetSize(budgetVendorName);
 const budgetCompareBytes = budgetCompareName === undefined ? 0 : assetSize(budgetCompareName);
 const budgetSecondaryBytes = budgetSecondaryName === undefined ? 0 : assetSize(budgetSecondaryName);
 const budgetAuditViewsBytes = budgetAuditViewsName === undefined ? 0 : assetSize(budgetAuditViewsName);
+const budgetAuditBytes = budgetAuditName === undefined ? 0 : assetSize(budgetAuditName);
+const budgetCsvBytes = budgetCsvName === undefined ? 0 : assetSize(budgetCsvName);
+const budgetSummaryFormatBytes = budgetSummaryFormatName === undefined ? 0 : assetSize(budgetSummaryFormatName);
 expectBudget("主入口 JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES);
 expectBudget("主入口 JS（议题体积护栏）", budgetEntryName, budgetEntryBytes, ISSUE_ENTRY_JS_BUDGET_BYTES);
 expectBudget("主 CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES);
@@ -349,6 +360,8 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(!html.includes("parse-launch") && !html.includes("parse-coverage") && !html.includes("parse-isl") && !html.includes("parse-validation"), "dist/index.html 仍预加载发射、覆盖、星间视线或验证解析器");
   expect(!html.includes("render-secondary"), "dist/index.html 仍预加载次级审计视图");
   expect(!html.includes("render-audit-views"), "dist/index.html 仍预加载工况与只改一项懒块");
+  expect(!/render-audit-(?!views-)/.test(html), "dist/index.html 仍预加载账本审计懒块");
+  expect(!html.includes("csv-") && !html.includes("summary-export-format"), "dist/index.html 仍预加载 CSV 或共享摘要格式懒块");
   const firstScreenJs = [entryName, ...jsAssets.filter((name) => html.includes(`./assets/${name}`))];
   for (const name of firstScreenJs) {
     const text = readFileSync(join(assetsDir, name), "utf8");
@@ -358,13 +371,19 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
     expect(!/(?:from|import)\s*["'][^"']*parse-validation[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-validation`);
     expect(!/(?:from|import)\s*["'][^"']*render-secondary[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入次级审计视图`);
     expect(!/(?:from|import)\s*["'][^"']*render-audit-views[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入工况与只改一项`);
+    expect(!/(?:from|import)\s*["'][^"']*render-audit-(?!views)[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入账本审计`);
+    expect(!/(?:from|import)\s*["'][^"']*csv-[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 CSV 助手`);
+    expect(!/(?:from|import)\s*["'][^"']*summary-export-format[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入共享摘要格式`);
     expect(!/(?:from|import)\s*["'][^"']*render-compare[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 #compare 懒块`);
   }
   expect(jsBodies.some((item) => item.text.includes("render-secondary")), "打包产物没有按需引用次级审计懒块");
   expect(jsBodies.some((item) => item.text.includes("render-audit-views")), "打包产物没有按需引用工况与只改一项懒块");
+  expect(jsBodies.some((item) => /render-audit-(?!views-)/.test(item.text)), "打包产物没有按需引用账本审计懒块");
+  expect(jsBodies.some((item) => item.text.includes("csv-")), "打包产物没有按需引用 CSV 懒块");
+  expect(jsBodies.some((item) => item.text.includes("summary-export-format")), "打包产物没有按需引用共享摘要格式懒块");
   const firstScreenJsBytes = [...new Set(firstScreenJs)].reduce((sum, name) => sum + assetSize(name), 0);
-  expect(firstScreenJsBytes < 210149, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 45cf532 基线 210149 字节`);
-  expect(firstScreenJsBytes <= 187664 - 25000, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有较 187664 字节基线下降至少 25000 字节`);
+  expect(firstScreenJsBytes < 150000, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 150000 字节`);
+  expect(firstScreenJsBytes < 161577, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于第三十九轮基线 161577 字节`);
   expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
   expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
   expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
@@ -420,5 +439,5 @@ console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${Strin
 console.log(`first-screen JS ${String(firstScreenJsBytesLogged)} bytes`);
 console.log(`js chunks: ${sizeLine}`);
 console.log(
-  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}; secondary JS ${budgetSecondaryName ?? "missing"} ${String(budgetSecondaryBytes)}; audit-views JS ${budgetAuditViewsName ?? "missing"} ${String(budgetAuditViewsBytes)}`,
+  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}; secondary JS ${budgetSecondaryName ?? "missing"} ${String(budgetSecondaryBytes)}; audit-views JS ${budgetAuditViewsName ?? "missing"} ${String(budgetAuditViewsBytes)}; audit JS ${budgetAuditName ?? "missing"} ${String(budgetAuditBytes)}; csv JS ${budgetCsvName ?? "missing"} ${String(budgetCsvBytes)}; summary-export-format JS ${budgetSummaryFormatName ?? "missing"} ${String(budgetSummaryFormatBytes)}`,
 );

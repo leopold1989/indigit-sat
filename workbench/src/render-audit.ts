@@ -15,6 +15,11 @@ import type { CaseKey, FactorKey } from "./partition.ts";
 import { bindTradeInspect, READING_KICKER, refinementInspectFacts, visibleRowInspectFacts, readingInspectFacts } from "./trade-inspect.ts";
 import type { CompareCell, CompareRow, EclipseEnergyRow, LedgerRow, ParsedCompare } from "./types.ts";
 
+/**
+ * 账本、对照表与滚动辅助。只在打开账本与记录、对照或工况时载入。
+ * 只呈现已经发表的夹具。浏览器不求解。
+ */
+
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
 
 export function presentedDifferenceCell(
