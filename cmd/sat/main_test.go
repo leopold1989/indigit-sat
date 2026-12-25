@@ -3873,6 +3873,115 @@ func TestLaunchConstraintCLI(t *testing.T) {
 	}
 }
 
+func TestLaunchConstraintCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		var fileOut, fileErr bytes.Buffer
+		fileCode := Execute([]string{"launch-constraint", "--scheme", path}, &fileOut, &fileErr)
+		var presetOut, presetErr bytes.Buffer
+		presetCode := Execute([]string{"launch-constraint", "--preset", id}, &presetOut, &presetErr)
+		if fileCode != presetCode {
+			t.Fatalf("%s --preset 退出码 %d 应与 --scheme 的 %d 一致", id, presetCode, fileCode)
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s --preset stdout 应与 --scheme 磁盘文件逐字节一致", id)
+		}
+		if fileErr.String() != presetErr.String() {
+			t.Fatalf("%s --preset stderr 应与 --scheme 逐字节一致\nfile=%q\npreset=%q", id, fileErr.String(), presetErr.String())
+		}
+		if fileCode == 0 {
+			t.Fatalf("%s 当前没有发射约束，不应成功", id)
+		}
+		if fileOut.Len() != 0 || !strings.Contains(fileErr.String(), "拒绝输入") || !strings.Contains(fileErr.String(), "方案没有已发表的发射约束") {
+			t.Fatalf("%s 拒绝输出不对 stdout=%q stderr=%q", id, fileOut.String(), fileErr.String())
+		}
+	}
+
+	var matchOut, matchErr bytes.Buffer
+	if code := Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-match.json"}, &matchOut, &matchErr); code != 0 {
+		t.Fatalf("一致方案 exit %d\n%s", code, matchErr.String())
+	}
+	for _, want := range []string{"simulated", "unverified", "injection_consistency: consistent", "这不是火箭飞行，也不是运载选型。"} {
+		if !strings.Contains(matchOut.String(), want) {
+			t.Fatalf("一致方案缺少 %q", want)
+		}
+	}
+
+	var baselineOut, baselineErr bytes.Buffer
+	baselineCode := Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-a.json"}, &baselineOut, &baselineErr)
+	if baselineCode == 0 {
+		t.Fatal("方案 A 没有发射约束，应拒绝")
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"launch-constraint", "--preset", "scheme-a"}, &stdout, &stderr)
+	if code != baselineCode {
+		t.Fatalf("跨目录 --preset exit %d 应与方案 A 基线 %d 一致\n%s", code, baselineCode, stderr.String())
+	}
+	if stdout.String() != baselineOut.String() {
+		t.Fatal("跨目录 --preset stdout 应与方案 A 基线逐字节一致")
+	}
+	if stderr.String() != baselineErr.String() {
+		t.Fatalf("跨目录 --preset stderr 应与方案 A 基线逐字节一致\nbaseline=%q\ngot=%q", baselineErr.String(), stderr.String())
+	}
+
+	out := filepath.Join(t.TempDir(), "should-not-exist.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"launch-constraint", "--preset", "scheme-a", "--out", out}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("拒绝后仍写出了结果 code=%d", code)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后留下了输出文件")
+	}
+}
+
+func TestLaunchConstraintCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	cases := [][]string{
+		{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-match.json", "--preset", "scheme-a", "--out", out},
+		{"launch-constraint", "--out", out},
+		{"launch-constraint", "--preset", "scheme-unknown", "--out", out},
+		{"launch-constraint", "--preset", "a", "--out", out},
+		{"launch-constraint", "--preset", "", "--out", out},
+		{"launch-constraint", "--preset", "scheme-a", "extra", "--out", out},
+		{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-match.json", "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var unknownOut, unknownErr bytes.Buffer
+	if code := Execute([]string{"launch-constraint", "--preset", "scheme-unknown"}, &unknownOut, &unknownErr); code != 2 {
+		t.Fatalf("未知预设应退出 2，code=%d", code)
+	}
+	for _, want := range []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"} {
+		if !strings.Contains(unknownErr.String(), want) {
+			t.Fatalf("未知预设错误应列出 %s\n%s", want, unknownErr.String())
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"launch-constraint", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("launch-constraint --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("launch-constraint --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
 func TestCoverageCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{
@@ -5973,6 +6082,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]",
 		"sat apply-case --case hottest|coldest|unpowered (--base 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 工况.txt]",
 		"sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf",
+		"sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -6000,6 +6110,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"run --preset scheme-a",
 			"apply-case --case hottest --preset scheme-a",
 			"export-gltf --preset scheme-a",
+			"launch-constraint --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
