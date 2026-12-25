@@ -191,7 +191,7 @@ func BuildTradePackWithPorts(specPath, root string, ports Ports) (TradePack, err
 	if err != nil {
 		return TradePack{}, err
 	}
-	return buildTradePackFromSpec(spec, raw, base, ports)
+	return buildTradePackFromSpec(spec, raw, newDiskTradePackAccess(base), ports)
 }
 
 // WriteTradePack 在全部产物已经算完后创建输出目录并写出文件。
@@ -580,7 +580,39 @@ func resolveTradePackPath(base, rel string) string {
 	return filepath.Clean(filepath.Join(base, rel))
 }
 
-func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports Ports) (TradePack, error) {
+type tradePackSchemeAccess struct {
+	load      func(ref string) (loadedTradePackScheme, error)
+	summarize func(ref string) (SchemeSummaryReport, error)
+	diff      func(baseRef, headRef string) (SchemeDiffReport, error)
+}
+
+func newDiskTradePackAccess(base string) tradePackSchemeAccess {
+	cache := make(map[string]loadedTradePackScheme)
+	return tradePackSchemeAccess{
+		load: func(ref string) (loadedTradePackScheme, error) {
+			return loadTradePackScheme(cache, resolveTradePackPath(base, ref))
+		},
+		summarize: func(ref string) (SchemeSummaryReport, error) {
+			report, err := BuildSchemeSummaryFromFile(resolveTradePackPath(base, ref))
+			if err != nil {
+				return SchemeSummaryReport{}, err
+			}
+			report.Source = strings.TrimSpace(ref)
+			return report, nil
+		},
+		diff: func(baseRef, headRef string) (SchemeDiffReport, error) {
+			report, err := DiffSchemes(resolveTradePackPath(base, baseRef), resolveTradePackPath(base, headRef))
+			if err != nil {
+				return SchemeDiffReport{}, err
+			}
+			report.Base.Path = strings.TrimSpace(baseRef)
+			report.Head.Path = strings.TrimSpace(headRef)
+			return report, nil
+		},
+	}
+}
+
+func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSchemeAccess, ports Ports) (TradePack, error) {
 	schemeCap := 0
 	fileCap := 0
 	if spec.Compare != nil {
@@ -593,7 +625,6 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 	schemeCap += len(spec.Sweeps) + len(spec.SweepGrids) + len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
 	fileCap += 3*len(spec.Sweeps) + 3*len(spec.SweepGrids) + 2*len(spec.SchemeSummaries) + 2*len(spec.SchemeDiffs)
-	cache := make(map[string]loadedTradePackScheme, schemeCap)
 	schemes := make([]TradePackScheme, 0, schemeCap)
 	seenIdentity := make(map[string]bool, schemeCap)
 	subFiles := make([]TradePackFile, 0, fileCap)
@@ -611,11 +642,11 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 
 	if spec.Compare != nil {
-		left, err := loadTradePackScheme(cache, resolveTradePackPath(base, spec.Compare.A))
+		left, err := access.load(spec.Compare.A)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare.a: %w", err)
 		}
-		right, err := loadTradePackScheme(cache, resolveTradePackPath(base, spec.Compare.B))
+		right, err := access.load(spec.Compare.B)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare.b: %w", err)
 		}
@@ -650,7 +681,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		inputs := make([]BatchSchemeInput, 0, len(spec.BatchCompare))
 		loadedBatch := make([]loadedTradePackScheme, 0, len(spec.BatchCompare))
 		for i, rel := range spec.BatchCompare {
-			loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, rel))
+			loaded, err := access.load(rel)
 			if err != nil {
 				return TradePack{}, fmt.Errorf("batch_compare[%d]: %w", i, err)
 			}
@@ -678,7 +709,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 
 	for i, sweep := range spec.Sweeps {
-		loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, sweep.Scheme))
+		loaded, err := access.load(sweep.Scheme)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d].scheme: %w", i, err)
 		}
@@ -709,7 +740,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 
 	for i, grid := range spec.SweepGrids {
-		loaded, err := loadTradePackScheme(cache, resolveTradePackPath(base, grid.Scheme))
+		loaded, err := access.load(grid.Scheme)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweep_grids[%d].scheme: %w", i, err)
 		}
@@ -744,16 +775,14 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 
 	for i, item := range spec.SchemeSummaries {
-		resolved := resolveTradePackPath(base, item.Scheme)
-		loaded, err := loadTradePackScheme(cache, resolved)
+		loaded, err := access.load(item.Scheme)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_summaries[%d].scheme: %w", i, err)
 		}
-		report, err := BuildSchemeSummaryFromFile(resolved)
+		report, err := access.summarize(item.Scheme)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_summaries[%d] 摘要未完成: %w", i, err)
 		}
-		report.Source = strings.TrimSpace(item.Scheme)
 		formatted, err := tradePackMarkdownJSON(
 			tradePackSchemeSummaryPref+item.ID+".md",
 			tradePackSchemeSummaryPref+item.ID+".json",
@@ -769,22 +798,18 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	}
 
 	for i, item := range spec.SchemeDiffs {
-		basePath := resolveTradePackPath(base, item.Base)
-		headPath := resolveTradePackPath(base, item.Head)
-		loadedBase, err := loadTradePackScheme(cache, basePath)
+		loadedBase, err := access.load(item.Base)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_diffs[%d].base: %w", i, err)
 		}
-		loadedHead, err := loadTradePackScheme(cache, headPath)
+		loadedHead, err := access.load(item.Head)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_diffs[%d].head: %w", i, err)
 		}
-		report, err := DiffSchemes(basePath, headPath)
+		report, err := access.diff(item.Base, item.Head)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("scheme_diffs[%d] 差异未完成: %w", i, err)
 		}
-		report.Base.Path = strings.TrimSpace(item.Base)
-		report.Head.Path = strings.TrimSpace(item.Head)
 		formatted, err := tradePackMarkdownJSON(
 			tradePackSchemeDiffPref+item.ID+".md",
 			tradePackSchemeDiffPref+item.ID+".json",

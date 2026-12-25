@@ -1050,6 +1050,111 @@ func TestTradePackDeterministicE2E(t *testing.T) {
 	}
 }
 
+func TestTradePackPresetCrossDirDeterministicE2E(t *testing.T) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	specDir := filepath.Join(t.TempDir(), "spec-pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", filepath.Join(repoRoot, "configs/packs/default-sso-trade-pack.json"),
+		"--out-dir", specDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("spec trade-pack exit %d\n%s", code, stderr.String())
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	if err := os.Chdir(work); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Fatal(err)
+		}
+	}()
+
+	first := filepath.Join(work, "preset-a")
+	second := filepath.Join(work, "preset-b")
+	runPreset := func(preset, outDir string) {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		code := Execute([]string{
+			"trade-pack",
+			"--preset", preset,
+			"--out-dir", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack --preset %s exit %d\n%s", preset, code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %s", stderr.String())
+		}
+	}
+	runPreset("default-sso", first)
+	runPreset("default-sso", second)
+	assertTradePackDirsEqual(t, first, second)
+	assertTradePackDirsEqual(t, specDir, first)
+
+	sixU := filepath.Join(work, "6u-pack")
+	runPreset("6u-sso", sixU)
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", sixU}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", sixU}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("show-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "6U 太阳同步轨道权衡资料包") {
+		t.Fatalf("show-pack 缺少 6U 标题: %s", stdout.String())
+	}
+	for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("show-pack 缺少 %q\n%s", want, stdout.String())
+		}
+	}
+}
+
+func assertTradePackDirsEqual(t *testing.T, leftDir, rightDir string) {
+	t.Helper()
+	leftEntries, err := os.ReadDir(leftDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rightEntries, err := os.ReadDir(rightDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(leftEntries) != 13 || len(rightEntries) != 13 {
+		t.Fatalf("产物数 left=%d right=%d", len(leftEntries), len(rightEntries))
+	}
+	for _, entry := range leftEntries {
+		left, err := os.ReadFile(filepath.Join(leftDir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		right, err := os.ReadFile(filepath.Join(rightDir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(left, right) {
+			t.Fatalf("%s 不是逐字节一致", entry.Name())
+		}
+	}
+}
+
 func TestDiffPackDeterministicE2E(t *testing.T) {
 	first := filepath.Join(t.TempDir(), "pack-a")
 	second := filepath.Join(t.TempDir(), "pack-b")

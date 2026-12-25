@@ -6513,6 +6513,32 @@ func TestTradePackCLIDefaultPack(t *testing.T) {
 	}
 }
 
+func TestTradePackCLIPresetDefaultMatchesSpecBytes(t *testing.T) {
+	specDir := filepath.Join(t.TempDir(), "spec-pack")
+	presetDir := filepath.Join(t.TempDir(), "preset-pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", specDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("spec trade-pack exit %d\n%s", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"trade-pack",
+		"--preset", "default-sso",
+		"--out-dir", presetDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("preset trade-pack exit %d\n%s", code, stderr.String())
+	}
+	assertTradePackDirsEqual(t, specDir, presetDir)
+}
+
 func TestTradePackCLIRejectsBadInputs(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"trade-pack"}, &stdout, &stderr)
@@ -6522,9 +6548,43 @@ func TestTradePackCLIRejectsBadInputs(t *testing.T) {
 	if !strings.Contains(stderr.String(), "用法:") {
 		t.Fatalf("缺参数时应打印用法: %s", stderr.String())
 	}
+	if !strings.Contains(stderr.String(), "--spec 与 --preset 必须二选一") {
+		t.Fatalf("缺参数时应说明二选一: %s", stderr.String())
+	}
 
 	dir := t.TempDir()
-	outDir := filepath.Join(dir, "pack")
+	outDir := filepath.Join(dir, "both")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--preset", "default-sso",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("同传 --spec 与 --preset 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "--spec 与 --preset 必须二选一") {
+		t.Fatalf("同传 stderr = %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"trade-pack",
+		"--preset", "no-such-pack",
+		"--out-dir", filepath.Join(dir, "unknown"),
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("未知 preset 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("未知 preset stderr = %s", stderr.String())
+	}
+
+	dir = t.TempDir()
+	outDir = filepath.Join(dir, "pack")
 	bad := filepath.Join(dir, "bad.json")
 	if err := os.WriteFile(bad, []byte(`{"title":"坏编号","sweeps":[{"id":"../x","scheme":"../../configs/schemes/scheme-a.json","param":"altitude_m","from":450000,"to":500000,"step":25000}]}`), 0o644); err != nil {
 		t.Fatal(err)
@@ -7383,6 +7443,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
+		"sat trade-pack (--spec 清单.json | --preset default-sso|6u-sso) --out-dir 输出目录 [--root 基准目录]",
 		"sat compare (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 对照.txt]",
 		"sat compare-factor (--base 方案.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--other 方案.json | --other-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]",
 		"sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]",
@@ -7439,6 +7500,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat list-presets",
 			"sat show-pack",
 			"sat verify-pack --dir /tmp/sso-trade-pack --out",
+			"trade-pack --preset default-sso",
+			"trade-pack --preset 6u-sso",
 			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
@@ -7470,6 +7533,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat list-presets",
 			"sat show-pack",
 			"sat verify-pack --dir /tmp/sso-trade-pack",
+			"trade-pack --preset default-sso",
 			"verify-pack --out",
 			"26 个子命令",
 			"二维权衡矩阵",

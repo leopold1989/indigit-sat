@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -1186,6 +1187,68 @@ func assertZeroSweepReport(t *testing.T, report SweepReport) {
 	}
 	if report.Honesty.SatReq007 != "" || report.Honesty.StageF != "" {
 		t.Fatal("失败后仍带回扫频诚实字段")
+	}
+}
+
+func TestTradePackFromPresetPortsMatchDefaultAndPropagateErrors(t *testing.T) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := doctorRepoRoot(t)
+	specPath := filepath.Join(root, "configs/packs/default-sso-trade-pack.json")
+	want, err := BuildTradePackWithPorts(specPath, "", ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	outDir := filepath.Join(t.TempDir(), "preset-default")
+	got, err := BuildTradePackFromPresetWithPorts("default-sso", outDir, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTradePackBytesEqual(t, want, got)
+
+	log := &portCallLog{}
+	stubPorts, _, _, _ := successfulStubPorts(log)
+	stubDir := filepath.Join(t.TempDir(), "preset-stub")
+	stubPack, err := BuildTradePackFromPresetWithPorts("6u-sso", stubDir, stubPorts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stubPack.Files) == 0 {
+		t.Fatal("桩端口资料包没有产物")
+	}
+	if !strings.Contains(string(tradePackFileBytes(t, stubPack, "compare.md")), "0.600000") {
+		t.Fatal("资料包对照没有采用光照桩的日照分数")
+	}
+	if !containsPortCall(log.snapshot(), "illumination.Evaluate") || !containsPortCall(log.snapshot(), "ledger.Compose") {
+		t.Fatalf("资料包端口调用 = %v", log.snapshot())
+	}
+
+	failPorts, light, _, _ := successfulStubPorts(&portCallLog{})
+	light.err = errStubIllumination
+	failDir := filepath.Join(t.TempDir(), "preset-fail")
+	failedPack, err := BuildTradePackFromPresetWithPorts("default-sso", failDir, failPorts)
+	if !errors.Is(err, errStubIllumination) {
+		t.Fatalf("资料包光照错误 = %v", err)
+	}
+	assertZeroTradePack(t, failedPack)
+	if _, statErr := os.Stat(failDir); !os.IsNotExist(statErr) {
+		t.Fatal("端口失败时不应留下输出目录")
+	}
+
+	emptyDir := filepath.Join(t.TempDir(), "preset-empty")
+	emptyPack, err := BuildTradePackFromPresetWithPorts("default-sso", emptyDir, Ports{})
+	if err == nil {
+		t.Fatal("空端口资料包应拒绝")
+	}
+	if !strings.Contains(err.Error(), kernel.IlluminationID) {
+		t.Fatalf("空端口错误 = %v", err)
+	}
+	assertZeroTradePack(t, emptyPack)
+	if _, statErr := os.Stat(emptyDir); !os.IsNotExist(statErr) {
+		t.Fatal("空端口失败时不应留下输出目录")
 	}
 }
 

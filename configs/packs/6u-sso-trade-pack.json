@@ -1,0 +1,31 @@
+{
+  "title": "6U 太阳同步轨道权衡资料包",
+  "compare": {
+    "a": "../schemes/scheme-6u-dd.json",
+    "b": "../schemes/scheme-6u-am.json"
+  },
+  "batch_compare": [
+    "../schemes/scheme-a.json",
+    "../schemes/scheme-b.json",
+    "../schemes/scheme-6u-dd.json",
+    "../schemes/scheme-6u-am.json"
+  ],
+  "sweeps": [
+    {
+      "id": "altitude",
+      "scheme": "../schemes/scheme-6u-dd.json",
+      "param": "altitude_m",
+      "from": 450000,
+      "to": 650000,
+      "step": 25000
+    },
+    {
+      "id": "ltan",
+      "scheme": "../schemes/scheme-6u-dd.json",
+      "param": "ltan_hours",
+      "from": 6,
+      "to": 12,
+      "step": 1
+    }
+  ]
+}
