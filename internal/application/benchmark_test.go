@@ -12,35 +12,36 @@ import (
 
 // 包级汇点防止编译器把基准结果当死代码删掉。
 var (
-	benchRunSink              Result
-	benchCompareSink          Comparison
-	benchSweepSink            SweepReport
-	benchSweepGridSink        SweepGridReport
-	benchBatchCompareSink     BatchCompareReport
-	benchCSVSink              string
-	benchJSONSink             string
-	benchMarkdownSink         string
-	benchTextSink             string
-	benchTradePackSink        TradePack
-	benchInitTradePackSink    *InitTradePackResult
-	benchTradePackSummarySink TradePackSummary
-	benchPresetCatalogSink    PresetCatalogReport
-	benchSchemeDiffSink       SchemeDiffReport
-	benchSchemeSummarySink    SchemeSummaryReport
-	benchDoctorSink           DoctorReport
-	benchCompareReportSink    CompareReport
-	benchTradePackVerifySink  TradePackVerifyReport
-	benchSweepFromPresetSink  SweepReport
-	benchBatchPresetSink      BatchCompareReport
-	benchValidatePresetSink   SchemeValidationReport
-	benchDiagnosePresetSink   SchemeValidationDiagnostic
-	benchExportGLTFSink       ExportGLTFResult
-	benchLaunchConstraintSink string
-	benchReferenceEclipseSink string
-	benchImagingAccessSink    []byte
-	benchCoverageSink         string
-	benchISLSink              string
-	benchValidationRecordSink string
+	benchRunSink               Result
+	benchCompareSink           Comparison
+	benchSweepSink             SweepReport
+	benchSweepGridSink         SweepGridReport
+	benchBatchCompareSink      BatchCompareReport
+	benchCSVSink               string
+	benchJSONSink              string
+	benchMarkdownSink          string
+	benchTextSink              string
+	benchTradePackSink         TradePack
+	benchInitTradePackSink     *InitTradePackResult
+	benchTradePackSummarySink  TradePackSummary
+	benchPresetCatalogSink     PresetCatalogReport
+	benchPackPresetCatalogSink PackPresetCatalogReport
+	benchSchemeDiffSink        SchemeDiffReport
+	benchSchemeSummarySink     SchemeSummaryReport
+	benchDoctorSink            DoctorReport
+	benchCompareReportSink     CompareReport
+	benchTradePackVerifySink   TradePackVerifyReport
+	benchSweepFromPresetSink   SweepReport
+	benchBatchPresetSink       BatchCompareReport
+	benchValidatePresetSink    SchemeValidationReport
+	benchDiagnosePresetSink    SchemeValidationDiagnostic
+	benchExportGLTFSink        ExportGLTFResult
+	benchLaunchConstraintSink  string
+	benchReferenceEclipseSink  string
+	benchImagingAccessSink     []byte
+	benchCoverageSink          string
+	benchISLSink               string
+	benchValidationRecordSink  string
 )
 
 func BenchmarkRun(b *testing.B) {

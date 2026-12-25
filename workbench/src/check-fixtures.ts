@@ -2111,9 +2111,11 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(workbenchDoc.includes("还没写出来的已发表字段") && workbenchDoc.includes("不把 carries 或 deficit 涂成通过或失败") && workbenchDoc.includes("SAT-REQ-007 仍未满足"), "工作台文档没有写明悬停边界，或改写了 SAT-REQ-007");
   expect(workbenchDoc.includes("render-audit-views") && workbenchDoc.includes("#cases"), "工作台架构文档没有写明工况与只改一项懒块");
   expect(workbenchDoc.includes("render-audit-*") && workbenchDoc.includes("#reference-eclipse"), "工作台架构文档没有写明账本审计懒块");
+  expect(workbenchDoc.includes("access-export-*") && workbenchDoc.includes("trade-inspect-*") && workbenchDoc.includes("150,000"), "工作台架构文档没有写明过境摘要、对照悬停懒块或首屏 150,000 B 预算");
   expect(readme.includes("不把已发表的 carries 或 deficit 涂成通过或失败"), "工作台说明没有写明悬停不评分");
   expect(readme.includes("render-audit-views") && readme.includes("check-demo-bundle") && readme.includes("#cases"), "工作台 README 没有写明 render-audit-views 懒块或演示包校验");
   expect(readme.includes("render-audit-*") && readme.includes("#reference-eclipse"), "工作台 README 没有写明 render-audit 懒块");
+  expect(readme.includes("access-export-*") && readme.includes("trade-inspect-*") && readme.includes("150,000"), "工作台 README 没有写明过境摘要、对照悬停懒块或首屏 150,000 B 预算");
   const rootReadme = readFileSync(join(repo, "README.md"), "utf8");
   expect(rootReadme.includes("go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json"), "根 README 没有主对照命令");
   expect(rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json") && rootReadme.includes("--format json"), "根 README 没有 compare-report 的 Markdown 或 JSON 入口");
