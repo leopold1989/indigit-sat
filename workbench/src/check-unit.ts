@@ -189,6 +189,18 @@ import {
   type FactorsExportRow,
 } from "./ui/factors-export.ts";
 import {
+  ACCESS_EXPORT_CSV_FILENAME,
+  ACCESS_EXPORT_CSV_HEADER,
+  ACCESS_EXPORT_FRAME_NOTE,
+  ACCESS_EXPORT_HONESTY,
+  ACCESS_EXPORT_MARKDOWN_FILENAME,
+  ACCESS_EXPORT_MISSING,
+  accessExportCsvFilename,
+  accessExportMarkdownFilename,
+  formatAccessExportCsv,
+  formatAccessExportMarkdown,
+} from "./ui/access-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -231,6 +243,40 @@ const errors: string[] = [];
 
 function expect(condition: boolean, message: string): void {
   if (!condition) errors.push(message);
+}
+
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === "\"") {
+        if (line[i + 1] === "\"") {
+          current += "\"";
+          i += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === "\"") {
+      quoted = true;
+      continue;
+    }
+    if (ch === ",") {
+      cells.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current);
+  return cells;
 }
 
 const SCHEME_A_ID = "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92";
@@ -1141,6 +1187,80 @@ const pipeMarkdown = formatFactorsExportMarkdown({
 expect(pipeMarkdown.includes("轨道\\|高度") && pipeMarkdown.includes("只改\\|轨道高度"), "Markdown 没有转义管道符");
 expect(!pipeMarkdown.includes("| 轨道|高度 |"), "Markdown 管道符把表格列拆开了");
 
+const accessPublished = JSON.parse(readFileSync(join(fixtures, "imaging-access.json"), "utf8")) as {
+  scheme_id: string;
+  access_id: string;
+  frozen_identity: string;
+  lighting: { label: string; verdict: string; geometry_reachable: boolean };
+  summary: { settle_time_s: number; sample_generation_w: number };
+  beats: unknown[];
+  samples: Array<{ time_s: number; phase: string }>;
+  orbit: { semi_major_axis_m: number };
+};
+expect(accessExportMarkdownFilename() === ACCESS_EXPORT_MARKDOWN_FILENAME && ACCESS_EXPORT_MARKDOWN_FILENAME === "indigit-sat-access.md", "过境 Markdown 下载文件名不是 indigit-sat-access.md");
+expect(accessExportCsvFilename() === ACCESS_EXPORT_CSV_FILENAME && ACCESS_EXPORT_CSV_FILENAME === "indigit-sat-access.csv", "过境 CSV 下载文件名不是 indigit-sat-access.csv");
+const accessMarkdown = formatAccessExportMarkdown(accessPublished);
+const accessCsv = formatAccessExportCsv(accessPublished);
+expect(accessMarkdown.startsWith("# 成像过境只读摘要\n"), "过境 Markdown 标题不对");
+expect(accessMarkdown.includes(`- 方案: ${accessPublished.scheme_id}`) && accessMarkdown.includes(`- 访问: ${accessPublished.access_id}`), "过境 Markdown 没有抄下已发表方案或访问标识");
+expect(accessMarkdown.includes(accessPublished.frozen_identity) && accessMarkdown.includes(JSON.stringify(accessPublished.orbit.semi_major_axis_m)), "过境 Markdown 没有抄下冻结身份或已发表半长轴");
+expect(accessMarkdown.includes(JSON.stringify(accessPublished.summary.settle_time_s)) && accessMarkdown.includes(accessPublished.lighting.label), "过境 Markdown 没有抄下稳住时刻或光照结论");
+expect(accessMarkdown.includes("| wide |") && accessMarkdown.includes("| cruise_before |") && accessMarkdown.includes(JSON.stringify(accessPublished.samples[0]?.time_s ?? Number.NaN)), "过境 Markdown 没有抄下播放窗口或采样明细");
+expect(accessMarkdown.includes(ACCESS_EXPORT_FRAME_NOTE) && accessMarkdown.includes("不冒充 ECEF") && accessMarkdown.includes("不虚构历元"), "过境 Markdown 没有写下轨道系诚实说明");
+expect(accessMarkdown.includes("`simulated`") && accessMarkdown.includes("`unverified`") && accessMarkdown.includes("SAT-REQ-007: not_satisfied") && accessMarkdown.includes("Stage F: not_met"), "过境 Markdown 丢掉了诚实边界");
+expect(accessMarkdown.includes(ACCESS_EXPORT_HONESTY) && accessMarkdown.includes("- 历元: missing"), "过境 Markdown 丢掉了诚实边界句或把历元写成了已发表值");
+expect(!accessMarkdown.includes("measured") && !accessMarkdown.includes("已验证") && !accessMarkdown.includes("ECEF坐标"), "过境 Markdown 写成了测量、已验证或 ECEF");
+expect(!/\d{4}-\d{2}-\d{2}/.test(accessMarkdown) && !accessMarkdown.includes("/agent") && !accessMarkdown.includes("workbench/public"), "过境 Markdown 写入了时间戳或绝对路径");
+expect(accessCsv.startsWith(`${ACCESS_EXPORT_CSV_HEADER.join(",")}\n`), "过境 CSV 表头不对");
+expect(accessCsv.includes(`summary,settle,稳住中点摘要,${JSON.stringify(accessPublished.summary.settle_time_s)}`), "过境 CSV 没有抄下稳住中点摘要");
+expect(accessCsv.includes("beat,wide,") && accessCsv.includes(`sample,1,`) && accessCsv.includes(accessPublished.lighting.verdict), "过境 CSV 没有抄下窗口、采样或光照判定");
+expect(accessCsv.includes("honesty,只读摘要,") && accessCsv.includes(ACCESS_EXPORT_FRAME_NOTE) && accessCsv.includes("SAT-REQ-007: not_satisfied") && accessCsv.includes("Stage F: not_met"), "过境 CSV 没有诚实说明行或轨道系说明");
+expect(accessCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === ACCESS_EXPORT_CSV_HEADER.length), "过境 CSV 有行列数与表头不一致");
+expect(formatAccessExportMarkdown(accessPublished) === accessMarkdown, "同一份过境 Markdown 两次格式化结果不一致");
+expect(formatAccessExportCsv(accessPublished) === accessCsv, "同一份过境 CSV 两次格式化结果不一致");
+
+const emptyAccessMarkdown = formatAccessExportMarkdown(null);
+const emptyAccessCsv = formatAccessExportCsv({});
+expect(emptyAccessMarkdown.includes(`- 方案: ${ACCESS_EXPORT_MISSING}`) && emptyAccessMarkdown.includes(`| \`semi_major_axis_m\` | ${ACCESS_EXPORT_MISSING} |`), "空过境 Markdown 没有把缺值保持 missing");
+expect(emptyAccessMarkdown.includes("| missing | missing | missing | missing | missing | missing | missing | missing |") && emptyAccessMarkdown.includes(ACCESS_EXPORT_HONESTY), "空过境 Markdown 没有保留窗口表头或诚实边界");
+expect(emptyAccessMarkdown.includes(ACCESS_EXPORT_FRAME_NOTE) && emptyAccessMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyAccessMarkdown.includes("Stage F: not_met"), "空过境 Markdown 丢掉了轨道系说明或阶段边界");
+expect(!emptyAccessMarkdown.includes("6978137") && !emptyAccessMarkdown.includes("scheme-b"), "空过境 Markdown 编造了未发表轨道根数或方案标识");
+expect(emptyAccessCsv.startsWith(`${ACCESS_EXPORT_CSV_HEADER.join(",")}\n`) && emptyAccessCsv.includes("honesty,只读摘要,"), "空过境 CSV 没有保留表头或诚实说明");
+expect(emptyAccessCsv.includes("历元 missing") && emptyAccessCsv.includes("simulated") && emptyAccessCsv.includes("unverified") && emptyAccessCsv.includes("not_satisfied") && emptyAccessCsv.includes("not_met"), "空过境 CSV 丢掉了历元缺失或诚实列");
+expect(emptyAccessCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === ACCESS_EXPORT_CSV_HEADER.length), "空过境 CSV 行列数与表头不一致");
+
+const missingAccess = {
+  scheme_id: "scheme-b",
+  lighting: { label: "几何可达" },
+  summary: { off_nadir_rad: 0.5 },
+  beats: [{ id: "wide" }],
+  samples: [{ time_s: 0, phase: "cruise_before" }],
+};
+const missingAccessMarkdown = formatAccessExportMarkdown(missingAccess);
+const missingAccessCsv = formatAccessExportCsv(missingAccess);
+expect(missingAccessMarkdown.includes("- 访问: missing") && missingAccessMarkdown.includes("| `settle_time_s` | missing |") && missingAccessMarkdown.includes("| `sample_generation_w` | missing |"), "缺值过境 Markdown 没有保持 missing");
+expect(missingAccessMarkdown.includes("| wide | missing | missing | missing | missing | missing | missing | missing |"), "缺值窗口没有把未发表字段保持 missing");
+expect(missingAccessCsv.includes("summary,settle,稳住中点摘要,missing,missing,missing,missing,missing,missing,missing,missing,0.5"), "缺值过境 CSV 没有保持 missing 或抄下已发表离底角");
+expect(!missingAccessMarkdown.includes("4531.5904944846025") && !missingAccessCsv.includes("imaging-access-b"), "缺值过境导出编造了未发表时刻或访问标识");
+
+const pipeAccessMarkdown = formatAccessExportMarkdown({
+  lighting: { label: "几何|可达" },
+  beats: [{ id: "wide", label: "远景|窗口" }],
+  samples: [{ phase_label: "巡航|过境前" }],
+});
+expect(pipeAccessMarkdown.includes("几何\\|可达") && pipeAccessMarkdown.includes("远景\\|窗口") && pipeAccessMarkdown.includes("巡航\\|过境前"), "过境 Markdown 没有转义管道符");
+expect(!pipeAccessMarkdown.includes("| 几何|可达 |") && !pipeAccessMarkdown.includes("| 远景|窗口 |"), "过境 Markdown 管道符把表格列拆开了");
+
+const escapedAccessCsv = formatAccessExportCsv({
+  lighting: { label: "几何,可达\"差\n第二行" },
+  beats: [{ id: "wide", label: "远景,窗口" }],
+  samples: [{ phase_label: "巡航\"前", interval_load_name: "eclipse,load" }],
+});
+expect(escapedAccessCsv.includes("\"几何,可达\"\"差\n第二行\""), "过境 CSV 没有按 RFC 4180 转义逗号、双引号或换行");
+expect(escapedAccessCsv.includes("\"远景,窗口\"") && escapedAccessCsv.includes("\"巡航\"\"前\"") && escapedAccessCsv.includes("\"eclipse,load\""), "过境 CSV 没有转义窗口或采样字段里的逗号或双引号");
+expect(escapedAccessCsv.includes("summary,settle,") && escapedAccessCsv.includes("honesty,只读摘要,"), "过境 CSV 转义后没有保留记录");
+expect(splitCsvLine(escapedAccessCsv.split("\n")[0] ?? "").length === ACCESS_EXPORT_CSV_HEADER.length, "过境 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -1448,4 +1568,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

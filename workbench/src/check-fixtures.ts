@@ -1647,6 +1647,11 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(accessSource.includes('"aria-live": "polite"') && accessSource.includes("ORBIT_VIEWPORT_HONESTY_NOTE") && accessSource.includes("重置成像过境默认视角"), "成像过境没有重置提示、诚实说明或重置按钮名称");
   expect(renderSource.includes("重置视角") && renderSource.includes('"aria-live": "polite"') && renderSource.includes("GEOMETRY_VIEWPORT_HONESTY_NOTE") && renderSource.includes("按 R 重置默认视角"), "方案几何没有重置视角、读屏提示或诚实说明");
   expect(accessSource.includes("writeSampleStatus") && accessSource.includes("样本 "), "成像过境没有当前样本读数");
+  const accessExportSource = readFileSync(join(workbench, "src/ui/access-export.ts"), "utf8");
+  expect(accessSource.includes("复制摘要 Markdown") && accessSource.includes("下载 Markdown") && accessSource.includes("下载 CSV") && accessSource.includes("formatAccessExportMarkdown") && accessSource.includes("formatAccessExportCsv") && accessSource.includes("downloadFixtureFile"), "成像过境没有只读摘要复制或 Markdown / CSV 下载");
+  expect(accessSource.includes('"aria-label": "复制成像过境摘要 Markdown"') && accessSource.includes('"aria-label": "下载成像过境 Markdown 摘要"') && accessSource.includes('"aria-label": "下载成像过境 CSV 摘要"') && accessSource.includes('role: "status"'), "成像过境导出按钮没有可访问名称或状态反馈");
+  expect(accessExportSource.includes("formatAccessExportMarkdown") && accessExportSource.includes("formatAccessExportCsv") && accessExportSource.includes("csvField") && accessExportSource.includes("SAT-REQ-007: not_satisfied") && accessExportSource.includes("不冒充 ECEF") && !accessExportSource.includes("document."), "过境摘要纯逻辑没有独立模块，或丢掉了诚实边界与轨道系说明");
+  expect(cssSource.includes(".access-export") && cssSource.includes(".access-export-actions") && cssSource.includes("@media print") && cssSource.includes(".access-export-status"), "过境摘要导出没有换行样式或打印隐藏");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
   expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");
