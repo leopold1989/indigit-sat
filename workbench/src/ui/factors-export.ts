@@ -6,6 +6,7 @@ import {
   type FactorFilterItem,
 } from "../factor-filter.ts";
 import type { FactorKey } from "../partition.ts";
+import { markdownCell, publishedText } from "./summary-export-format.ts";
 
 /** 授权因素工程表必须带上的诚实边界。仿真不得写成测量。 */
 export const FACTORS_EXPORT_HONESTY =
@@ -164,9 +165,9 @@ export function formatFactorsExportMarkdown(input: FactorsExportInput): string {
   const lines: string[] = [
     "# 只改一项授权因素工程表",
     "",
-    `- 筛选词: ${publishedFilterField(input.query.keyword)}`,
-    `- 分组: ${publishedFilterField(emptyAsAll(input.query.group, FACTOR_FILTER_ALL))}`,
-    `- 类别: ${publishedFilterField(emptyAsAll(input.query.kind, FACTORS_EXPORT_KIND_ALL))}`,
+    `- 筛选词: ${publishedText(input.query.keyword)}`,
+    `- 分组: ${publishedText(emptyAsAll(input.query.group, FACTOR_FILTER_ALL))}`,
+    `- 类别: ${publishedText(emptyAsAll(input.query.kind, FACTORS_EXPORT_KIND_ALL))}`,
     `- 命中: ${String(hits.length)} / ${String(total)}`,
     "- 输出标记: `simulated`",
     "- 科学状态: `unverified`",
@@ -206,14 +207,14 @@ export function formatFactorsExportCsv(input: FactorsExportInput): string {
   const records: string[][] = [FACTORS_EXPORT_CSV_HEADER.map((name) => name)];
   for (const item of input.hits) {
     records.push([
-      publishedField(item.key),
-      publishedField(item.label),
-      publishedField(item.group),
-      publishedField(item.kind),
-      publishedField(item.path),
-      publishedField(item.unit),
-      publishedField(item.status),
-      publishedField(item.note),
+      publishedText(item.key),
+      publishedText(item.label),
+      publishedText(item.group),
+      publishedText(item.kind),
+      publishedText(item.path),
+      publishedText(item.unit),
+      publishedText(item.status),
+      publishedText(item.note),
       "simulated",
       "unverified",
       "not_satisfied",
@@ -226,9 +227,9 @@ export function formatFactorsExportCsv(input: FactorsExportInput): string {
 
 /** 诚实说明行与表头同列：分组、类别落在对应列，命中计数与筛选词写在说明列。 */
 function honestyCsvRecord(input: FactorsExportInput, total: number): string[] {
-  const keyword = publishedFilterField(input.query.keyword);
-  const group = publishedFilterField(emptyAsAll(input.query.group, FACTOR_FILTER_ALL));
-  const kind = publishedFilterField(emptyAsAll(input.query.kind, FACTORS_EXPORT_KIND_ALL));
+  const keyword = publishedText(input.query.keyword);
+  const group = publishedText(emptyAsAll(input.query.group, FACTOR_FILTER_ALL));
+  const kind = publishedText(emptyAsAll(input.query.kind, FACTORS_EXPORT_KIND_ALL));
   const hit = `命中 ${String(input.hits.length)} / ${String(total)}`;
   const note = input.hits.length === 0
     ? `${hit}；筛选词 ${keyword}；当前筛选没有命中授权因素。${FACTORS_EXPORT_HONESTY}`
@@ -257,19 +258,6 @@ function publishedUnit(key: FactorKey): string {
   return PUBLISHED_FACTOR_UNITS[key] ?? "missing";
 }
 
-function publishedField(value: string): string {
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? "missing" : trimmed;
-}
-
-function publishedFilterField(value: string): string {
-  return publishedField(value);
-}
-
 function emptyAsAll(value: string, fallback: string): string {
   return value.trim().length === 0 ? fallback : value;
-}
-
-function markdownCell(value: string): string {
-  return publishedField(value).replaceAll("|", "\\|").replaceAll("\r\n", " ").replaceAll("\n", " ").replaceAll("\r", " ");
 }

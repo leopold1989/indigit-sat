@@ -1,7 +1,14 @@
 import { csvField } from "../csv.ts";
-import { isRecord } from "../json.ts";
 import { parseCompare } from "../parse-compare.ts";
 import type { ParsedCompare } from "../types.ts";
+import {
+  asArray,
+  asRecord,
+  markdownMissingCell as markdownCell,
+  publishedMarking,
+  publishedMissingText as publishedText,
+  publishedStatus,
+} from "./summary-export-format.ts";
 
 /** 导热网络摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const CONDUCTANCE_NETWORK_EXPORT_HONESTY =
@@ -656,14 +663,6 @@ function emptyRecord(): ConductanceNetworkExportRecord {
   };
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
 function publishedField(value: unknown): string {
   if (Array.isArray(value)) {
     const items = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
@@ -679,27 +678,3 @@ function publishedCell(value: unknown): string {
   return CONDUCTANCE_NETWORK_EXPORT_MISSING;
 }
 
-function publishedText(value: unknown): string {
-  if (typeof value !== "string") return CONDUCTANCE_NETWORK_EXPORT_MISSING;
-  const trimmed = value.trim();
-  if (trimmed.length === 0 || trimmed === "缺失") return CONDUCTANCE_NETWORK_EXPORT_MISSING;
-  return trimmed;
-}
-
-function publishedMarking(value: unknown): string {
-  const text = publishedText(value);
-  return text === CONDUCTANCE_NETWORK_EXPORT_MISSING ? "simulated" : text;
-}
-
-function publishedStatus(value: unknown): string {
-  const text = publishedText(value);
-  return text === CONDUCTANCE_NETWORK_EXPORT_MISSING ? "unverified" : text;
-}
-
-function markdownCell(value: string): string {
-  return publishedText(value)
-    .replaceAll("|", "\\|")
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ");
-}

@@ -1,5 +1,5 @@
 import { csvField } from "../csv.ts";
-import { isRecord } from "../json.ts";
+import { asArray, asRecord, markdownCell, publishedText } from "./summary-export-format.ts";
 
 /** 过境摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const ACCESS_EXPORT_HONESTY =
@@ -490,20 +490,6 @@ function honestyCsvRecord(identity: AccessIdentity, beatCount: number, sampleCou
   ];
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function publishedText(value: unknown): string {
-  if (typeof value !== "string") return ACCESS_EXPORT_MISSING;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? ACCESS_EXPORT_MISSING : trimmed;
-}
-
 function publishedValue(value: unknown): string {
   if (typeof value === "string") return publishedText(value);
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : ACCESS_EXPORT_MISSING;
@@ -520,10 +506,3 @@ function publishedNote(value: unknown): string {
   return text === ACCESS_EXPORT_MISSING ? ACCESS_EXPORT_FRAME_NOTE : `${text} ${ACCESS_EXPORT_FRAME_NOTE}`;
 }
 
-function markdownCell(value: string): string {
-  return publishedText(value)
-    .replaceAll("|", "\\|")
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ");
-}

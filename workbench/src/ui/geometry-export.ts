@@ -1,5 +1,5 @@
 import { csvField } from "../csv.ts";
-import { isRecord } from "../json.ts";
+import { asArray, asRecord, markdownCell, publishedText } from "./summary-export-format.ts";
 
 /** 方案几何摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const GEOMETRY_EXPORT_HONESTY =
@@ -426,20 +426,6 @@ function meshPrimitiveExtras(mesh: Record<string, unknown> | undefined): Record<
   return asRecord(first?.extras);
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function publishedText(value: unknown): string {
-  if (typeof value !== "string") return GEOMETRY_EXPORT_MISSING;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? GEOMETRY_EXPORT_MISSING : trimmed;
-}
-
 function publishedValue(value: unknown): string {
   if (typeof value === "string") return publishedText(value);
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : GEOMETRY_EXPORT_MISSING;
@@ -451,10 +437,3 @@ function publishedValue(value: unknown): string {
   return GEOMETRY_EXPORT_MISSING;
 }
 
-function markdownCell(value: string): string {
-  return publishedText(value)
-    .replaceAll("|", "\\|")
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ");
-}
