@@ -253,6 +253,18 @@ import {
   launchExportMarkdownFilename,
 } from "./ui/launch-export.ts";
 import {
+  COVERAGE_EXPORT_CSV_FILENAME,
+  COVERAGE_EXPORT_CSV_HEADER,
+  COVERAGE_EXPORT_HONESTY,
+  COVERAGE_EXPORT_MARKDOWN_FILENAME,
+  COVERAGE_EXPORT_MISSING,
+  COVERAGE_EXPORT_SCOPE_NOTE,
+  coverageExportCsvFilename,
+  coverageExportMarkdownFilename,
+  formatCoverageExportCsv,
+  formatCoverageExportMarkdown,
+} from "./ui/coverage-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -1643,6 +1655,69 @@ expect(escapedLaunchCsv.includes("\"8\"\"kg\n第二行\""), "发射约束 CSV �
 expect(escapedLaunchCsv.includes("honesty,只读摘要,"), "发射约束 CSV 转义后没有保留诚实说明行");
 expect(splitCsvLine(escapedLaunchCsv.split("\n")[0] ?? "").length === LAUNCH_EXPORT_CSV_HEADER.length, "发射约束 CSV 转义表头列数不对");
 
+const coveragePublished = readFileSync(join(fixtures, "coverage.txt"), "utf8");
+expect(coverageExportMarkdownFilename() === COVERAGE_EXPORT_MARKDOWN_FILENAME && COVERAGE_EXPORT_MARKDOWN_FILENAME === "indigit-sat-coverage.md", "覆盖与重访 Markdown 下载文件名不是 indigit-sat-coverage.md");
+expect(coverageExportCsvFilename() === COVERAGE_EXPORT_CSV_FILENAME && COVERAGE_EXPORT_CSV_FILENAME === "indigit-sat-coverage.csv", "覆盖与重访 CSV 下载文件名不是 indigit-sat-coverage.csv");
+const coverageMarkdown = formatCoverageExportMarkdown(coveragePublished);
+const coverageCsv = formatCoverageExportCsv(coveragePublished);
+expect(coverageMarkdown.startsWith("# 覆盖与重访只读摘要\n"), "覆盖与重访 Markdown 标题不对");
+expect(coverageMarkdown.includes("## scheme-a") && coverageMarkdown.includes("## scheme-b"), "覆盖与重访 Markdown 没有抄下已发表方案标识");
+expect(coverageMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && coverageMarkdown.includes("sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"), "覆盖与重访 Markdown 没有抄下已发表冻结身份");
+expect(coverageMarkdown.includes("| `revisit_interval_s` | missing | s | missing |") && coverageMarkdown.includes("| `place_name` | missing |") && coverageMarkdown.includes("| `epoch` | missing |"), "覆盖与重访 Markdown 没有把未发表重访间隔、地名或历元保持 missing");
+expect(coverageMarkdown.includes("| `sun_elevation_rad` | -0.090086 | rad | simulated |") && coverageMarkdown.includes("| `sun_elevation_rad` | -0.279079 | rad | simulated |"), "覆盖与重访 Markdown 没有抄下已发表目标太阳高度");
+expect(coverageMarkdown.includes("| `coverage` | covered |") && coverageMarkdown.includes("| `lighting_verdict` | target_eclipse |") && coverageMarkdown.includes("| `geometry_reachable` | true |"), "覆盖与重访 Markdown 没有抄下已发表几何可达或光照结论");
+expect(coverageMarkdown.includes("`simulated`") && coverageMarkdown.includes("`unverified`") && coverageMarkdown.includes("SAT-REQ-007: not_satisfied") && coverageMarkdown.includes("Stage F: not_met"), "覆盖与重访 Markdown 丢掉了诚实边界");
+expect(coverageMarkdown.includes(COVERAGE_EXPORT_SCOPE_NOTE) && coverageMarkdown.includes(COVERAGE_EXPORT_HONESTY) && coverageMarkdown.includes("高度和 LTAN 仍是方案输入") && coverageMarkdown.includes("覆盖不进入能量账") && coverageMarkdown.includes("不是授权因素") && coverageMarkdown.includes("不是星座运行台") && coverageMarkdown.includes("不是星历预报") && coverageMarkdown.includes("不是星间链路"), "覆盖与重访 Markdown 丢掉了范围说明");
+expect(!coverageMarkdown.includes("measured") && !coverageMarkdown.includes("已验证"), "覆盖与重访 Markdown 写成了测量或已验证");
+expect(coverageMarkdown.includes("不从轨道周期或 TLE 推算") && !coverageMarkdown.includes("period_s"), "覆盖与重访 Markdown 从轨道周期或 TLE 推算了重访");
+expect(!/\d{4}-\d{2}-\d{2}/.test(coverageMarkdown) && !coverageMarkdown.includes("/agent") && !coverageMarkdown.includes("workbench/public"), "覆盖与重访 Markdown 写入了时间戳或绝对路径");
+expect(coverageCsv.startsWith(`${COVERAGE_EXPORT_CSV_HEADER.join(",")}\n`), "覆盖与重访 CSV 表头不对");
+expect(coverageCsv.includes("scheme,scheme-a,imaging-access-a,sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92,") && coverageCsv.includes("scheme,scheme-b,imaging-access-b,sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f,"), "覆盖与重访 CSV 没有抄下方案标识或冻结身份");
+expect(coverageCsv.includes(",missing,s,missing,") && coverageCsv.includes("-0.090086,rad,simulated,covered,assumed,") && coverageCsv.includes("-0.279079,rad,simulated,covered,assumed,"), "覆盖与重访 CSV 没有保持重访 missing 或抄下太阳高度");
+expect(coverageCsv.includes("region,missing,missing,missing,missing,true,missing,missing,1.850000,rad,assumed,0.055000,rad,assumed,2,2,missing,s,missing,"), "覆盖与重访 CSV 没有抄下已发表区域角或覆盖份数");
+expect(coverageCsv.includes("honesty,只读摘要,"), "覆盖与重访 CSV 没有诚实说明行");
+expect(coverageCsv.includes(COVERAGE_EXPORT_SCOPE_NOTE) && coverageCsv.includes("SAT-REQ-007: not_satisfied") && coverageCsv.includes("Stage F: not_met"), "覆盖与重访 CSV 没有诚实说明行");
+expect(coverageCsv.includes(",simulated,unverified,not_satisfied,not_met"), "覆盖与重访 CSV 没有诚实列");
+expect(coverageCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === COVERAGE_EXPORT_CSV_HEADER.length), "覆盖与重访 CSV 有行列数与表头不一致");
+expect(formatCoverageExportMarkdown(coveragePublished) === coverageMarkdown, "同一份覆盖与重访 Markdown 两次格式化结果不一致");
+expect(formatCoverageExportCsv(coveragePublished) === coverageCsv, "同一份覆盖与重访 CSV 两次格式化结果不一致");
+expect(formatCoverageExportMarkdown({ text: coveragePublished }) === coverageMarkdown, "覆盖与重访 Markdown 没有从已发表原文转写");
+
+const emptyCoverageMarkdown = formatCoverageExportMarkdown(null);
+const emptyCoverageCsv = formatCoverageExportCsv({});
+expect(emptyCoverageMarkdown.includes(`## ${COVERAGE_EXPORT_MISSING}`) && emptyCoverageMarkdown.includes(`- scheme_id: ${COVERAGE_EXPORT_MISSING}`) && emptyCoverageMarkdown.includes(`| \`revisit_interval_s\` | ${COVERAGE_EXPORT_MISSING} |`), "空覆盖与重访 Markdown 没有把缺值保持 missing");
+expect(emptyCoverageMarkdown.includes(COVERAGE_EXPORT_HONESTY) && emptyCoverageMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyCoverageMarkdown.includes("Stage F: not_met"), "空覆盖与重访 Markdown 丢掉了诚实边界");
+expect(!emptyCoverageMarkdown.includes("scheme-a") && !emptyCoverageMarkdown.includes("-0.090086") && !emptyCoverageMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "空覆盖与重访 Markdown 编造了未发表方案标识、太阳高度或冻结身份");
+expect(emptyCoverageCsv.startsWith(`${COVERAGE_EXPORT_CSV_HEADER.join(",")}\n`) && emptyCoverageCsv.includes("honesty,只读摘要,"), "空覆盖与重访 CSV 没有保留表头或诚实说明");
+expect(emptyCoverageCsv.includes(`scheme,${COVERAGE_EXPORT_MISSING},${COVERAGE_EXPORT_MISSING},${COVERAGE_EXPORT_MISSING},${COVERAGE_EXPORT_MISSING},`), "空覆盖与重访 CSV 没有把未发表身份保持 missing");
+expect(emptyCoverageCsv.includes("simulated") && emptyCoverageCsv.includes("unverified") && emptyCoverageCsv.includes("not_satisfied") && emptyCoverageCsv.includes("not_met"), "空覆盖与重访 CSV 丢掉了诚实列");
+expect(emptyCoverageCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === COVERAGE_EXPORT_CSV_HEADER.length), "空覆盖与重访 CSV 行列数与表头不一致");
+
+const missingCoverage = {
+  revisit_interval_s: "缺失",
+  coverage_count: "2",
+  schemes: [{ scheme_id: "scheme-gap", coverage: "covered", sun_elevation_rad: "缺失" }],
+};
+const missingCoverageMarkdown = formatCoverageExportMarkdown(missingCoverage);
+const missingCoverageCsv = formatCoverageExportCsv(missingCoverage);
+expect(missingCoverageMarkdown.includes("- scheme_id: scheme-gap") && missingCoverageMarkdown.includes("- 冻结身份: missing") && missingCoverageMarkdown.includes("| `revisit_interval_s` | missing | missing | missing |") && missingCoverageMarkdown.includes("| `coverage` | covered |") && missingCoverageMarkdown.includes("| `sun_elevation_rad` | missing | missing | missing |"), "缺值覆盖与重访 Markdown 没有保持 missing 或抄下已发表覆盖结论");
+expect(missingCoverageCsv.includes("scheme,scheme-gap,missing,missing,missing,") && missingCoverageCsv.includes(",missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,missing,covered,missing,"), "缺值覆盖与重访 CSV 没有保持 missing 或抄下已发表覆盖结论");
+expect(!missingCoverageMarkdown.includes("-0.090086") && !missingCoverageCsv.includes("500000") && !missingCoverageMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "缺值覆盖与重访导出编造了未发表太阳高度、轨道高度或冻结身份");
+
+const pipeCoverageMarkdown = formatCoverageExportMarkdown({
+  schemes: [{ scheme_id: "scheme|gap", lighting_label: "几何可达|光照差", coverage: "covered|maybe" }],
+});
+expect(pipeCoverageMarkdown.includes("scheme\\|gap") && pipeCoverageMarkdown.includes("几何可达\\|光照差") && pipeCoverageMarkdown.includes("covered\\|maybe"), "覆盖与重访 Markdown 没有转义管道符");
+expect(!pipeCoverageMarkdown.includes("| `coverage` | covered|maybe |"), "覆盖与重访 Markdown 管道符把表格列拆开了");
+
+const escapedCoverageCsv = formatCoverageExportCsv({
+  schemes: [{ scheme_id: "scheme,gap", lighting_label: "几何可达,\"光照差\"\n第二行", coverage: "covered" }],
+});
+expect(escapedCoverageCsv.includes("\"scheme,gap\""), "覆盖与重访 CSV 没有按 RFC 4180 转义逗号");
+expect(escapedCoverageCsv.includes("\"几何可达,\"\"光照差\"\"\n第二行\""), "覆盖与重访 CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedCoverageCsv.includes("honesty,只读摘要,"), "覆盖与重访 CSV 转义后没有保留诚实说明行");
+expect(splitCsvLine(escapedCoverageCsv.split("\n")[0] ?? "").length === COVERAGE_EXPORT_CSV_HEADER.length, "覆盖与重访 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -1950,4 +2025,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

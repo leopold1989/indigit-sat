@@ -1265,6 +1265,7 @@ expect(!coverageText.includes("power_margin") && !coverageText.includes("period_
 const coverageReport = parseCoverageReport(coverageText);
 expect(coverageReport.coverageCount === "2" && coverageReport.revisitIntervalS === "missing" && coverageReport.schemes.length === 2, "覆盖报告没有按原文读出");
 expect(coverageReport.schemes[0]?.schemeId === "scheme-a" && coverageReport.schemes[0].coverage === "covered" && coverageReport.schemes[0].lightingVerdict === "target_eclipse", "方案 A 的覆盖结论没有按原文读出");
+expect(coverageReport.schemes[0]?.frozenIdentity === "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" && coverageReport.schemes[1]?.frozenIdentity === "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f", "覆盖报告没有按原文读出方案冻结身份");
 expect(coverageReport.schemes[1]?.schemeId === "scheme-b" && coverageReport.schemes[1].sunElevationRad === "-0.279079", "方案 B 的太阳高度没有按原文读出");
 const swappedCoverage = coverageText.replace("coverage_count: 2", "coverage_count: 1");
 expect(parseCoverageReport(swappedCoverage).coverageCount === "1", "解析器改写了已发表的覆盖份数");
@@ -1687,6 +1688,17 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('import("./ui/launch-export-bar.ts")') && !mainSource.includes('from "./ui/launch-export-bar.ts"') && !mainSource.includes('from "./ui/launch-export.ts"'), "发射约束摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(mainSource.includes('tree === "launch"') && mainSource.includes("bindLaunchExport"), "发射约束摘要没有在发射约束视图按需加载");
   expect(!launchExportBarSource.includes("three") && !launchExportBarSource.includes("gltf-view") && !launchExportSource.includes("three"), "发射约束摘要导出把三维库拉进了业务模块");
+  const coverageExportSource = readFileSync(join(workbench, "src/ui/coverage-export.ts"), "utf8");
+  const coverageExportBarSource = readFileSync(join(workbench, "src/ui/coverage-export-bar.ts"), "utf8");
+  expect(coverageExportBarSource.includes("复制摘要 Markdown") && coverageExportBarSource.includes("下载 Markdown") && coverageExportBarSource.includes("下载 CSV") && coverageExportBarSource.includes("formatCoverageExportMarkdown") && coverageExportBarSource.includes("formatCoverageExportCsv") && coverageExportBarSource.includes("downloadFixtureFile") && coverageExportBarSource.includes("bindCopyButton"), "覆盖与重访没有只读摘要复制或 Markdown / CSV 下载");
+  expect(coverageExportBarSource.includes('"aria-label": "复制覆盖与重访摘要 Markdown"') && coverageExportBarSource.includes('"aria-label": "下载覆盖与重访 Markdown 摘要"') && coverageExportBarSource.includes('"aria-label": "下载覆盖与重访 CSV 摘要"') && coverageExportBarSource.includes('role: "status"') && coverageExportBarSource.includes('"aria-live": "polite"'), "覆盖与重访导出按钮没有可访问名称或状态反馈");
+  expect(coverageExportSource.includes("formatCoverageExportMarkdown") && coverageExportSource.includes("formatCoverageExportCsv") && coverageExportSource.includes("csvField") && coverageExportSource.includes("SAT-REQ-007: not_satisfied") && coverageExportSource.includes("不进入能量账") && coverageExportSource.includes("不是授权因素") && coverageExportSource.includes("不是星座运行台") && coverageExportSource.includes("不是星历预报") && coverageExportSource.includes("不是星间链路") && !coverageExportSource.includes("document."), "覆盖与重访摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  expect(cssSource.includes(".coverage-export") && cssSource.includes(".coverage-export-actions") && cssSource.includes("@media print") && cssSource.includes(".coverage-export-status"), "覆盖与重访摘要导出没有换行样式或打印隐藏");
+  expect(renderSource.includes('id: "coverage-export"') && renderSource.includes("coverageExportHost") && renderSource.includes('id: "coverage"'), "覆盖与重访没有导出操作栏挂载点");
+  expect(mainSource.includes('import("./ui/coverage-export-bar.ts")') && !mainSource.includes('from "./ui/coverage-export-bar.ts"') && !mainSource.includes('from "./ui/coverage-export.ts"'), "覆盖与重访摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('tree === "coverage"') && mainSource.includes("bindCoverageExport"), "覆盖与重访摘要没有在覆盖视图按需加载");
+  expect(!coverageExportBarSource.includes("three") && !coverageExportBarSource.includes("gltf-view") && !coverageExportSource.includes("three"), "覆盖与重访摘要导出把三维库拉进了业务模块");
+  expect(!coverageExportSource.includes("period_s") && !coverageExportSource.includes("parseFloat") && !coverageExportSource.includes("Number("), "覆盖与重访摘要从轨道周期推算了重访，或把原文再解析成了浮点数");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
   expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");
