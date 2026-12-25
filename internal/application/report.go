@@ -95,6 +95,16 @@ type ReportHonesty struct {
 	Note             string `json:"note"`
 }
 
+// BuildCompareReportWithPorts 用调用方给出的内核端口跑对照并构造报告。
+// 空端口字段按既有契约立刻拒绝。数值仍只抄已经发表的对照，不另算。
+func BuildCompareReportWithPorts(aScheme core.Scheme, aSourceSHA256 string, bScheme core.Scheme, bSourceSHA256 string, ports Ports) (CompareReport, error) {
+	cmp, err := CompareWithPorts(aScheme, aSourceSHA256, bScheme, bSourceSHA256, ports)
+	if err != nil {
+		return CompareReport{}, err
+	}
+	return BuildCompareReport(aScheme, bScheme, cmp)
+}
+
 // BuildCompareReport 从已经跑完的对照构造报告。
 // 它不调用求解器，只抄 Comparison 和方案叶子。
 func BuildCompareReport(aScheme, bScheme core.Scheme, cmp Comparison) (CompareReport, error) {

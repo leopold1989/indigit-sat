@@ -72,7 +72,23 @@ type DoctorReport struct {
 // RunDoctor 对 root 做只读自检。检查顺序固定。
 // 它读取方案、因素登记和已发表夹具，并调用真实的 RunBatchCompare 与 RunSweep。
 // 不改源文件。通过只说明这次工程核对成立，不是科学验收。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func RunDoctor(root string) DoctorReport {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return runDoctorReport(root, Ports{}, err)
+	}
+	return RunDoctorWithPorts(root, ports)
+}
+
+// RunDoctorWithPorts 用调用方给出的内核端口做只读自检。
+// 夹具逐字节核验走 RunBatchCompareWithPorts 与 RunSweepWithPorts。
+// 端口缺字段或端口报错时，对应检查项标记失败并在 Detail 中报告错误，不 panic。
+func RunDoctorWithPorts(root string, ports Ports) DoctorReport {
+	return runDoctorReport(root, ports, requirePorts(ports))
+}
+
+func runDoctorReport(root string, ports Ports, portsErr error) DoctorReport {
 	if root == "" {
 		root = "."
 	}
@@ -87,7 +103,7 @@ func RunDoctor(root string) DoctorReport {
 		checkDoctorPresetSchemes(root),
 		checkDoctorAuthorizedFactors(),
 		checkDoctorWorkbenchFixtures(root),
-		checkDoctorFixtureBytes(root),
+		checkDoctorFixtureBytes(root, ports, portsErr),
 	}
 	report.Total = len(report.Checks)
 	for _, check := range report.Checks {
@@ -216,16 +232,20 @@ func checkDoctorWorkbenchFixtures(root string) DoctorCheck {
 	}
 }
 
-func checkDoctorFixtureBytes(root string) DoctorCheck {
+func checkDoctorFixtureBytes(root string, ports Ports, portsErr error) DoctorCheck {
 	var problems []string
-	if err := compareDoctorBatchCompareFixture(root); err != nil {
-		problems = append(problems, err.Error())
-	}
-	if err := compareDoctorSweepFixture(root, "workbench/public/fixtures/sweep-altitude.json", SweepParamAltitudeM, doctorSweepAltitudeFrom, doctorSweepAltitudeTo, doctorSweepAltitudeStep, 9); err != nil {
-		problems = append(problems, err.Error())
-	}
-	if err := compareDoctorSweepFixture(root, "workbench/public/fixtures/sweep-ltan.json", SweepParamLTANHours, doctorSweepLTANFrom, doctorSweepLTANTo, doctorSweepLTANStep, 7); err != nil {
-		problems = append(problems, err.Error())
+	if portsErr != nil {
+		problems = append(problems, "夹具逐字节一致性：内核端口不可用："+portsErr.Error())
+	} else {
+		if err := compareDoctorBatchCompareFixture(root, ports); err != nil {
+			problems = append(problems, err.Error())
+		}
+		if err := compareDoctorSweepFixture(root, ports, "workbench/public/fixtures/sweep-altitude.json", SweepParamAltitudeM, doctorSweepAltitudeFrom, doctorSweepAltitudeTo, doctorSweepAltitudeStep, 9); err != nil {
+			problems = append(problems, err.Error())
+		}
+		if err := compareDoctorSweepFixture(root, ports, "workbench/public/fixtures/sweep-ltan.json", SweepParamLTANHours, doctorSweepLTANFrom, doctorSweepLTANTo, doctorSweepLTANStep, 7); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
 	if len(problems) > 0 {
 		return DoctorCheck{
@@ -243,7 +263,7 @@ func checkDoctorFixtureBytes(root string) DoctorCheck {
 	}
 }
 
-func compareDoctorBatchCompareFixture(root string) error {
+func compareDoctorBatchCompareFixture(root string, ports Ports) error {
 	inputs := make([]BatchSchemeInput, 0, len(doctorPresetSchemes))
 	for _, rel := range doctorPresetSchemes {
 		scheme, hash, err := loadDoctorScheme(filepath.Join(root, rel))
@@ -256,7 +276,7 @@ func compareDoctorBatchCompareFixture(root string) error {
 			Label:        scheme.ID,
 		})
 	}
-	report, err := RunBatchCompare(inputs)
+	report, err := RunBatchCompareWithPorts(inputs, ports)
 	if err != nil {
 		return fmt.Errorf("batch-compare.json：RunBatchCompare 未完成：%s", err.Error())
 	}
@@ -267,19 +287,19 @@ func compareDoctorBatchCompareFixture(root string) error {
 	return compareDoctorFixtureBytes(root, "workbench/public/fixtures/batch-compare.json", got)
 }
 
-func compareDoctorSweepFixture(root, rel, param string, from, to, step float64, points int) error {
+func compareDoctorSweepFixture(root string, ports Ports, rel, param string, from, to, step float64, points int) error {
 	scheme, hash, err := loadDoctorScheme(filepath.Join(root, "configs/schemes/scheme-a.json"))
 	if err != nil {
 		return fmt.Errorf("%s：无法读取方案 A：%s", filepath.Base(rel), err.Error())
 	}
-	report, err := RunSweep(SweepParams{
+	report, err := RunSweepWithPorts(SweepParams{
 		Scheme:       scheme,
 		SourceSHA256: hash,
 		Param:        param,
 		From:         from,
 		To:           to,
 		Step:         step,
-	})
+	}, ports)
 	if err != nil {
 		return fmt.Errorf("%s：RunSweep 未完成：%s", filepath.Base(rel), err.Error())
 	}
