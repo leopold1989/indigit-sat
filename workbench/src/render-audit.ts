@@ -35,7 +35,16 @@ import type { CaseKey, FactorKey } from "./partition.ts";
 import { bindTradeInspect, clearTradeInspect, READING_KICKER, refinementInspectFacts, SWEEP_KICKER, sweepInspectFacts, visibleRowInspectFacts, readingInspectFacts } from "./trade-inspect.ts";
 import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
 import { bindCopyButton } from "./clipboard.ts";
+import { downloadFixtureFile } from "./download.ts";
 import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
+import {
+  FACTORS_EXPORT_KIND_ALL,
+  factorsExportCsvFilename,
+  factorsExportMarkdownFilename,
+  factorsExportRowFromFilterItem,
+  formatFactorsExportCsv,
+  formatFactorsExportMarkdown,
+} from "./ui/factors-export.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
 import {
   parseFactorsViewState,
@@ -336,6 +345,16 @@ export function factorSection(request: (key: FactorKey) => void): {
     text: "复制当前筛选摘要",
     attrs: { type: "button", id: "factor-filter-copy-summary", "aria-label": "复制当前筛选摘要" },
   });
+  const downloadMarkdown = h("button", {
+    className: "ghost",
+    text: "下载 Markdown",
+    attrs: { type: "button", id: "factor-filter-download-markdown", "aria-label": "下载当前筛选 Markdown 工程表" },
+  });
+  const downloadCsv = h("button", {
+    className: "ghost",
+    text: "下载 CSV",
+    attrs: { type: "button", id: "factor-filter-download-csv", "aria-label": "下载当前筛选 CSV 工程表" },
+  });
   const copyStatus = h("p", {
     className: "factor-filter-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
@@ -363,6 +382,8 @@ export function factorSection(request: (key: FactorKey) => void): {
     counter,
     reset,
     copySummary,
+    downloadMarkdown,
+    downloadCsv,
     copyStatus,
   ]);
 
@@ -459,6 +480,27 @@ export function factorSection(request: (key: FactorKey) => void): {
       hits,
     });
   }, "已复制当前筛选摘要");
+  const currentExportInput = () => {
+    const hits = filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword }).map((item) =>
+      factorsExportRowFromFilterItem(item),
+    );
+    return {
+      query: { group: filterDomain, kind: FACTORS_EXPORT_KIND_ALL, keyword: filterKeyword },
+      hits,
+    };
+  };
+  downloadMarkdown.addEventListener("click", () => {
+    const name = factorsExportMarkdownFilename();
+    downloadFixtureFile(name, formatFactorsExportMarkdown(currentExportInput()), "text/markdown");
+    copyStatus.textContent = `已下载 ${name}`;
+    copyStatus.classList.remove("mark-gap");
+  });
+  downloadCsv.addEventListener("click", () => {
+    const name = factorsExportCsvFilename();
+    downloadFixtureFile(name, formatFactorsExportCsv(currentExportInput()), "text/csv");
+    copyStatus.textContent = `已下载 ${name}`;
+    copyStatus.classList.remove("mark-gap");
+  });
 
   const fill = (key: FactorKey, fixture: FactorFixture): void => {
     const panel = panels.find((item) => item.dataset.factor === key);

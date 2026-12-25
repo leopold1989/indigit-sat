@@ -1692,6 +1692,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(auditSource.includes('event.key !== "Escape"') && auditSource.includes("factor-filter-search") && auditSource.includes("stopPropagation"), "因素检索框不能用 Escape 清空检索词");
   expect(auditSource.includes('event.key === "Enter"') && auditSource.includes("复制当前筛选摘要") && auditSource.includes("formatFactorFilterSummaryMarkdown") && auditSource.includes("replaceViewHash"), "因素检索不能用 Enter 聚焦首条命中，或没有筛选摘要复制与 hash 持久化");
   expect(auditSource.includes('"aria-live": "polite"') && auditSource.includes("已复制当前筛选摘要"), "因素筛选摘要复制状态没有对读屏可见");
+  const factorsExportSource = readFileSync(join(workbench, "src/ui/factors-export.ts"), "utf8");
+  expect(auditSource.includes("下载 Markdown") && auditSource.includes("下载 CSV") && auditSource.includes("formatFactorsExportMarkdown") && auditSource.includes("formatFactorsExportCsv") && auditSource.includes("downloadFixtureFile"), "只改一项没有当前筛选 Markdown 或 CSV 下载");
+  expect(auditSource.includes('"aria-label": "下载当前筛选 Markdown 工程表"') && auditSource.includes('"aria-label": "下载当前筛选 CSV 工程表"') && auditSource.includes("已下载"), "因素工程表下载按钮没有可访问名称或下载反馈");
+  expect(factorsExportSource.includes("formatFactorsExportMarkdown") && factorsExportSource.includes("formatFactorsExportCsv") && factorsExportSource.includes("csvField") && factorsExportSource.includes("SAT-REQ-007: not_satisfied") && !factorsExportSource.includes("document."), "因素工程表纯逻辑没有独立模块，或丢掉了诚实边界");
   expect(auditSource.includes('"aria-pressed"') && auditSource.includes("按领域筛选"), "领域筛选没有按下状态或名称");
   expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes('role: "status"') && renderSource.includes('"aria-live": "polite"') && renderSource.includes('"aria-atomic": "true"'), "复制或导出状态没有对读屏可见");
   expect(renderSource.includes("复制多方案权衡表（Markdown）") && renderSource.includes("batch-compare-copy-markdown") && renderSource.includes('"aria-label": "下载多方案 CSV"'), "多方案权衡表导出按钮没有可访问名称");

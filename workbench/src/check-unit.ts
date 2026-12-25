@@ -174,6 +174,21 @@ import {
 } from "./ui/table-scroll.ts";
 import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
 import {
+  FACTORS_EXPORT_CSV_FILENAME,
+  FACTORS_EXPORT_CSV_HEADER,
+  FACTORS_EXPORT_HONESTY,
+  FACTORS_EXPORT_KIND_ALL,
+  FACTORS_EXPORT_MARKDOWN_FILENAME,
+  FACTORS_EXPORT_PUBLISHED_KIND,
+  factorsExportCatalog,
+  factorsExportCsvFilename,
+  factorsExportMarkdownFilename,
+  filterFactorsExport,
+  formatFactorsExportCsv,
+  formatFactorsExportMarkdown,
+  type FactorsExportRow,
+} from "./ui/factors-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -201,7 +216,7 @@ import {
   serializeCompareViewHash,
   serializeFactorsViewHash,
 } from "./ui/view-hash.ts";
-import { exportViewFromHash } from "./export-view.ts";
+import { exportViewFromHash, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { hashNeedsCompareLead, treeViewFromHash } from "./tree.ts";
 import { factorKeyFromHash } from "./partition.ts";
 
@@ -1019,6 +1034,113 @@ expect(formatFactorFilterSummaryMarkdown({
   hits: catalog,
 }) === unfilteredSummary, "同一份筛选摘要两次格式化结果不一致");
 
+const exportCatalog = factorsExportCatalog();
+expect(exportCatalog.length === 30, "授权因素工程表目录不是三十项");
+expect(exportCatalog.map((item) => item.key).join(",") === catalog.map((item) => item.key).join(","), "工程表目录顺序与筛选目录不一致");
+expect(factorsExportMarkdownFilename() === FACTORS_EXPORT_MARKDOWN_FILENAME && FACTORS_EXPORT_MARKDOWN_FILENAME === "indigit-sat-factors.md", "Markdown 下载文件名不是 indigit-sat-factors.md");
+expect(factorsExportCsvFilename() === FACTORS_EXPORT_CSV_FILENAME && FACTORS_EXPORT_CSV_FILENAME === "indigit-sat-factors.csv", "CSV 下载文件名不是 indigit-sat-factors.csv");
+
+for (const item of exportCatalog) {
+  const fixture = readFileSync(join(fixtures, FACTOR_EXPORT_FILES[item.key as keyof typeof FACTOR_EXPORT_FILES]), "utf8");
+  expect(fixture.includes(`single_factor: ${item.path}`), `工程表没有抄下 ${item.key} 已发表的 single_factor 路径`);
+  expect(fixture.includes("difference_class: single_factor") && item.kind === FACTORS_EXPORT_PUBLISHED_KIND, `工程表没有把 ${item.key} 的类别保持为 single_factor`);
+  expect(fixture.includes("scientific_status: unverified") && item.status === "unverified", `工程表改写了 ${item.key} 的科学状态`);
+  expect(fixture.includes("output_marking: simulated") && item.marking === "simulated", `工程表改写了 ${item.key} 的输出标记`);
+}
+
+const publishedUnitChecks: Array<[string, string, string]> = [
+  ["altitude", "orbit_altitude_m", "m"],
+  ["ltan", "nodal_local_time_h", "h"],
+  ["battery_capacity", "battery_energy_capacity_j", "J"],
+  ["battery_usable_fraction", "battery_usable_fraction", "1"],
+  ["battery_charge_discharge_efficiency", "battery_charge_discharge_efficiency", "1"],
+  ["eclipse_load", "eclipse_load_w", "W"],
+  ["sunlit_load", "sunlit_load_w", "W"],
+];
+for (const [key, quantity, unit] of publishedUnitChecks) {
+  const row = exportCatalog.find((item) => item.key === key);
+  const fixture = readFileSync(join(fixtures, FACTOR_EXPORT_FILES[key as keyof typeof FACTOR_EXPORT_FILES]), "utf8");
+  expect(row?.unit === unit && fixture.includes(`\t${quantity}\t${unit}\t`), `工程表没有抄下 ${key} 夹具已发表单位 ${unit}`);
+}
+expect(exportCatalog.find((item) => item.key === "attitude")?.unit === "missing", "姿态模式夹具没有单独发表单位时没有保持 missing");
+expect(exportCatalog.find((item) => item.key === "array_cell_efficiency")?.unit === "missing", "电池效率夹具没有单独发表单位时没有保持 missing");
+
+const allExportQuery = { group: FACTOR_FILTER_ALL, kind: FACTORS_EXPORT_KIND_ALL, keyword: "" };
+const allExportHits = filterFactorsExport(exportCatalog, allExportQuery);
+const factorsExportAllMarkdown = formatFactorsExportMarkdown({ query: allExportQuery, hits: allExportHits });
+const factorsExportAllCsv = formatFactorsExportCsv({ query: allExportQuery, hits: allExportHits });
+expect(allExportHits.length === 30, "全量工程表没有保持三十项");
+expect(factorsExportAllMarkdown.startsWith("# 只改一项授权因素工程表\n"), "全量 Markdown 标题不对");
+expect(factorsExportAllMarkdown.includes("- 命中: 30 / 30") && factorsExportAllMarkdown.includes("`altitude`") && factorsExportAllMarkdown.includes("`array_body_conductance`"), "全量 Markdown 没有写下 30 / 30 或首末因素");
+expect(factorsExportAllMarkdown.includes("| 编号 | 名称 | 分组 | 类别 | 参数 | 单位 | 状态 | 说明 |"), "全量 Markdown 没有完整表头");
+expect(factorsExportAllMarkdown.includes("`simulated`") && factorsExportAllMarkdown.includes("`unverified`"), "全量 Markdown 丢掉了 simulated 或 unverified");
+expect(factorsExportAllMarkdown.includes("SAT-REQ-007: not_satisfied") && factorsExportAllMarkdown.includes("Stage F: not_met"), "全量 Markdown 没有写下阶段边界");
+expect(factorsExportAllMarkdown.includes(FACTORS_EXPORT_HONESTY), "全量 Markdown 丢掉了诚实边界句");
+expect(!factorsExportAllMarkdown.includes("measured") && !factorsExportAllMarkdown.includes("已验证") && !factorsExportAllMarkdown.includes("权重") && !factorsExportAllMarkdown.includes("排序分"), "全量 Markdown 写成了测量、已验证或编造权重");
+expect(!/\d{4}-\d{2}-\d{2}/.test(factorsExportAllMarkdown) && !factorsExportAllMarkdown.includes("/agent") && !factorsExportAllMarkdown.includes("workbench/public"), "全量 Markdown 写入了时间戳或绝对路径");
+expect(factorsExportAllCsv.startsWith(`${FACTORS_EXPORT_CSV_HEADER.join(",")}\n`), "全量 CSV 表头不对");
+expect(factorsExportAllCsv.includes("altitude,轨道高度,轨道与光照,single_factor,orbit.altitude_m.value,m,unverified,只改轨道高度,simulated,unverified,not_satisfied,not_met"), "全量 CSV 没有抄下轨道高度已发表字段");
+expect(factorsExportAllCsv.includes("honesty,只读工程表,全部,全部,missing,missing,unverified,命中 30 / 30；筛选词 missing；只读工程表，不排名。simulated / unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。,simulated,unverified,not_satisfied,not_met"), "全量 CSV 没有把命中计数或诚实说明写进对齐列");
+expect(factorsExportAllCsv.includes("SAT-REQ-007: not_satisfied") && factorsExportAllCsv.includes("Stage F: not_met"), "全量 CSV 没有写下阶段边界");
+expect(factorsExportAllCsv.trimEnd().split("\n").every((line) => line.split(",").length === FACTORS_EXPORT_CSV_HEADER.length), "全量 CSV 有行列数与表头不一致");
+expect(formatFactorsExportMarkdown({ query: allExportQuery, hits: allExportHits }) === factorsExportAllMarkdown, "同一份 Markdown 工程表两次格式化结果不一致");
+expect(formatFactorsExportCsv({ query: allExportQuery, hits: allExportHits }) === factorsExportAllCsv, "同一份 CSV 工程表两次格式化结果不一致");
+
+const orbitExportQuery = { group: "轨道与光照", kind: FACTORS_EXPORT_KIND_ALL, keyword: "" };
+const orbitExportHits = filterFactorsExport(exportCatalog, orbitExportQuery);
+const orbitMarkdown = formatFactorsExportMarkdown({ query: orbitExportQuery, hits: orbitExportHits });
+expect(orbitExportHits.map((item) => item.key).join(",") === "altitude,ltan,solar_declination", "按分组筛选工程表结果不对");
+expect(orbitMarkdown.includes("- 分组: 轨道与光照") && orbitMarkdown.includes("- 命中: 3 / 30") && orbitMarkdown.includes("`solar_declination`") && !orbitMarkdown.includes("`iam`"), "分组筛选 Markdown 没有只列出该组因素");
+
+const kindExportQuery = { group: FACTOR_FILTER_ALL, kind: FACTORS_EXPORT_PUBLISHED_KIND, keyword: "" };
+const kindExportHits = filterFactorsExport(exportCatalog, kindExportQuery);
+expect(kindExportHits.length === 30, "按类别 single_factor 筛选没有保持三十项");
+const otherKindHits = filterFactorsExport(exportCatalog, { group: FACTOR_FILTER_ALL, kind: "named_case", keyword: "" });
+expect(otherKindHits.length === 0, "未知类别筛选仍返回了授权因素");
+
+const keywordExportQuery = { group: FACTOR_FILTER_ALL, kind: FACTORS_EXPORT_KIND_ALL, keyword: "高度" };
+const keywordExportHits = filterFactorsExport(exportCatalog, keywordExportQuery);
+const keywordMarkdown = formatFactorsExportMarkdown({ query: keywordExportQuery, hits: keywordExportHits });
+const keywordCsv = formatFactorsExportCsv({ query: keywordExportQuery, hits: keywordExportHits });
+expect(keywordExportHits.length === 1 && keywordExportHits[0]?.key === "altitude", "按关键字筛选工程表没有只命中轨道高度");
+expect(keywordMarkdown.includes("- 筛选词: 高度") && keywordMarkdown.includes("- 命中: 1 / 30") && keywordMarkdown.includes("`altitude`") && !keywordMarkdown.includes("`ltan`"), "关键字筛选 Markdown 没有写下筛选词或只列出命中因素");
+expect(keywordCsv.includes("honesty,只读工程表,全部,全部,missing,missing,unverified,命中 1 / 30；筛选词 高度；只读工程表，不排名。simulated / unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。,simulated,unverified,not_satisfied,not_met"), "关键字筛选 CSV 没有写下筛选词或命中计数");
+
+const emptyExportQuery = { group: "姿态与指向", kind: FACTORS_EXPORT_KIND_ALL, keyword: "高度" };
+const emptyExportHits = filterFactorsExport(exportCatalog, emptyExportQuery);
+const emptyMarkdown = formatFactorsExportMarkdown({ query: emptyExportQuery, hits: emptyExportHits });
+const emptyCsv = formatFactorsExportCsv({ query: emptyExportQuery, hits: emptyExportHits });
+expect(emptyExportHits.length === 0, "互斥筛选仍返回了工程表行");
+expect(emptyMarkdown.includes("- 命中: 0 / 30") && emptyMarkdown.includes("| 编号 | 名称 | 分组 | 类别 | 参数 | 单位 | 状态 | 说明 |") && emptyMarkdown.includes("当前筛选没有命中授权因素。"), "零命中 Markdown 没有保留表头或诚实空结果");
+expect(emptyMarkdown.includes("`simulated`") && emptyMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyMarkdown.includes("Stage F: not_met"), "零命中 Markdown 丢掉了诚实边界");
+expect(emptyCsv.startsWith(`${FACTORS_EXPORT_CSV_HEADER.join(",")}\n`) && emptyCsv.includes("honesty,只读工程表,姿态与指向,全部,missing,missing,unverified,命中 0 / 30；筛选词 高度；当前筛选没有命中授权因素。simulated / unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。,simulated,unverified,not_satisfied,not_met") && emptyCsv.includes("当前筛选没有命中授权因素。"), "零命中 CSV 没有保留表头或诚实说明");
+
+const escapedRow: FactorsExportRow = {
+  key: "altitude",
+  label: "轨道,高度",
+  group: "轨道与光照",
+  kind: "single_factor",
+  path: "orbit.altitude_m.value",
+  unit: "m",
+  status: "unverified",
+  note: "只改\"轨道\"高度\n第二行",
+  marking: "simulated",
+};
+const escapedCsv = formatFactorsExportCsv({
+  query: { group: FACTOR_FILTER_ALL, kind: FACTORS_EXPORT_KIND_ALL, keyword: "a,b\"c" },
+  hits: [escapedRow],
+});
+expect(escapedCsv.includes("\"轨道,高度\""), "CSV 没有按 RFC 4180 转义逗号");
+expect(escapedCsv.includes("\"只改\"\"轨道\"\"高度\n第二行\""), "CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedCsv.includes("\"命中 1 / 30；筛选词 a,b\"\"c；只读工程表，不排名。simulated / unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。\""), "CSV 没有转义筛选词里的逗号或双引号");
+
+const pipeMarkdown = formatFactorsExportMarkdown({
+  query: allExportQuery,
+  hits: [{ ...escapedRow, label: "轨道|高度", note: "只改|轨道高度" }],
+});
+expect(pipeMarkdown.includes("轨道\\|高度") && pipeMarkdown.includes("只改\\|轨道高度"), "Markdown 没有转义管道符");
+expect(!pipeMarkdown.includes("| 轨道|高度 |"), "Markdown 管道符把表格列拆开了");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -1326,4 +1448,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
