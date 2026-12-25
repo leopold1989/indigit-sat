@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -206,6 +207,47 @@ func TestCompareReportCLIMarkdownJSONAndOut(t *testing.T) {
 	if stdout.String() != md {
 		t.Fatal("--out 时 stdout 仍应打印同一份报告")
 	}
+
+	for _, format := range []string{"md", "markdown"} {
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{
+			"compare-report",
+			"--a", "../../configs/schemes/scheme-a.json",
+			"--b", "../../configs/schemes/scheme-b.json",
+			"--format", format,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("--format %s exit %d\n%s", format, code, stderr.String())
+		}
+		if stdout.String() != md {
+			t.Fatalf("--format %s 与默认 Markdown 不是逐字节一致", format)
+		}
+	}
+
+	jsonOut := filepath.Join(dir, "report.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+		"--out", jsonOut,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json --out exit %d\n%s", code, stderr.String())
+	}
+	writtenJSON, err := os.ReadFile(jsonOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(writtenJSON) != js {
+		t.Fatal("--out JSON 文件与 stdout 不一致")
+	}
+	if stdout.String() != js {
+		t.Fatal("json --out 时 stdout 仍应打印同一份报告")
+	}
 }
 
 func TestSixUCompareReportAndExportCLI(t *testing.T) {
@@ -305,14 +347,31 @@ func TestCompareReportCLIRejectsBadFlags(t *testing.T) {
 		"--b", "../../configs/schemes/scheme-b.json",
 		"--format", "xml",
 	}, &stdout, &stderr)
-	if code == 0 || stdout.Len() != 0 {
-		t.Fatalf("非法 format 应失败，code=%d stdout=%q", code, stdout.String())
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
 	}
 	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "markdown") {
 		t.Fatalf("非法 format 的中文错误 = %s", stderr.String())
 	}
 
 	dir := t.TempDir()
+	badOut := filepath.Join(dir, "bad-format.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "xml",
+		"--out", badOut,
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(badOut); !os.IsNotExist(err) {
+		t.Fatal("非法 --format 不应写出 --out 文件")
+	}
+
 	out := filepath.Join(dir, "missing.md")
 	stdout.Reset()
 	stderr.Reset()
@@ -477,6 +536,89 @@ func TestCompareReportCLISweepSummaries(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "### 扫频 2: `ltan_hours`") {
 		t.Fatalf("两份扫频 Markdown 缺少第二份摘要\n%s", stdout.String())
+	}
+
+	jsonPath := filepath.Join(dir, "report.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", altitude,
+		"--sweep", ltan,
+		"--format", "json",
+		"--out", jsonPath,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("两份扫频 json --out exit %d\n%s", code, stderr.String())
+	}
+	writtenJSON, err := os.ReadFile(jsonPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(writtenJSON) != stdout.String() {
+		t.Fatal("带扫频的 --out JSON 与 stdout 不一致")
+	}
+	if !strings.Contains(stdout.String(), `"sweeps": [`) {
+		t.Fatalf("带扫频的 JSON 缺少 sweeps\n%s", stdout.String())
+	}
+}
+
+func TestCompareReportCLIConcurrentFormats(t *testing.T) {
+	var mdOut, mdErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &mdOut, &mdErr); code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, mdErr.String())
+	}
+	var jsOut, jsErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	}, &jsOut, &jsErr); code != 0 {
+		t.Fatalf("json exit %d\n%s", code, jsErr.String())
+	}
+	wantMD := mdOut.String()
+	wantJSON := jsOut.String()
+
+	const workers = 8
+	var wg sync.WaitGroup
+	errCh := make(chan string, workers)
+	for worker := 0; worker < workers; worker++ {
+		wg.Add(1)
+		go func(jsonFormat bool) {
+			defer wg.Done()
+			args := []string{
+				"compare-report",
+				"--a", "../../configs/schemes/scheme-a.json",
+				"--b", "../../configs/schemes/scheme-b.json",
+			}
+			want := wantMD
+			if jsonFormat {
+				args = append(args, "--format", "json")
+				want = wantJSON
+			} else {
+				args = append(args, "--format", "md")
+			}
+			var stdout, stderr bytes.Buffer
+			if code := Execute(args, &stdout, &stderr); code != 0 {
+				errCh <- stderr.String()
+				return
+			}
+			if stdout.String() != want {
+				errCh <- "并发 compare-report 输出与基线不一致"
+			}
+		}(worker%2 == 1)
+	}
+	wg.Wait()
+	close(errCh)
+	for msg := range errCh {
+		t.Fatal(msg)
 	}
 }
 
@@ -4987,7 +5129,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme --base 方案A.json --head 方案B.json [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
-		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
+		"sat compare-report --a 方案A.json --b 方案B.json [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]",
 		"sat sweep-grid --scheme 方案.json --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
 	}
 	for _, needle := range flagNeedles {

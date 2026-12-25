@@ -8,11 +8,73 @@ import (
 	"testing"
 )
 
+func TestCompareReportMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	})
+}
+
+func TestCompareReportMDAliasDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "md",
+	})
+	defaultOut, defaultErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &defaultOut, &defaultErr); code != 0 {
+		t.Fatalf("默认 Markdown exit %d\n%s", code, defaultErr.String())
+	}
+	aliasOut, aliasErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "markdown",
+	}, &aliasOut, &aliasErr); code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, aliasErr.String())
+	}
+	if !bytes.Equal(defaultOut.Bytes(), aliasOut.Bytes()) {
+		t.Fatal("--format markdown 与默认输出不是逐字节一致")
+	}
+}
+
 func TestCompareReportJSONDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"compare-report",
 		"--a", "../../configs/schemes/scheme-a.json",
 		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	})
+}
+
+func TestCompareReportJSONSweepDeterministicE2E(t *testing.T) {
+	dir := t.TempDir()
+	sweepPath := filepath.Join(dir, "sweep-ltan.json")
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"sweep",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--param", "ltan_hours",
+		"--from", "6",
+		"--to", "12",
+		"--step", "1.5",
+		"--format", "json",
+		"--out", sweepPath,
+	}, &stdout, &stderr); code != 0 {
+		t.Fatalf("sweep json exit %d\n%s", code, stderr.String())
+	}
+	assertDeterministicCLI(t, []string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", sweepPath,
 		"--format", "json",
 	})
 }
