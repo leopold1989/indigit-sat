@@ -95,6 +95,7 @@ try {
     syncConductanceNetworkExport(tree);
     if (tree === "compare") void view.ensureAuditViews();
     if (tree === "records") void view.ensureAuditRecords();
+    if (tree === "geometry" || tree === "basis" || tree === "compare" || tree === "records" || tree === "imaging") void view.ensureDetailViews().catch(() => undefined);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -127,11 +128,18 @@ try {
   } else {
     void revealAuditHash(hash);
   }
+  if (treeViewFromHash(hash) === "geometry" || treeViewFromHash(hash) === "basis" || treeViewFromHash(hash) === "compare" || treeViewFromHash(hash) === "records" || treeViewFromHash(hash) === "imaging") {
+    void view.ensureDetailViews().then(() => {
+      void revealAuditHash(hash);
+    }).catch(() => undefined);
+  }
   window.addEventListener("hashchange", () => {
     if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
     openDeferred(view, location.hash);
     if (treeViewFromHash(location.hash) === "compare") void view.ensureAuditViews();
     if (treeViewFromHash(location.hash) === "records") void view.ensureAuditRecords();
+    const nextTree = treeViewFromHash(location.hash);
+    if (nextTree === "geometry" || nextTree === "basis" || nextTree === "compare" || nextTree === "records" || nextTree === "imaging") void view.ensureDetailViews().catch(() => undefined);
   });
 } catch (error) {
   const message = error instanceof Error ? error.message : "无法读取显示夹具";
@@ -222,10 +230,11 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     if (gltfMounted || gltfLoading) return;
     gltfLoading = true;
     const token = gltfGate.begin();
-    const canvases = view.gltf.map((mount) => mount.canvas);
     try {
+      await view.ensureDetailViews();
+      if (view.gltf.length === 0) return;
       const viewport = await loadViewport();
-      await paintHosts(canvases, viewport.VIEWPORT_LOADING_TEXT, "loading");
+      await paintHosts(view.gltf.map((mount) => mount.canvas), viewport.VIEWPORT_LOADING_TEXT, "loading");
       const mod = await loadGltfModule();
       if (!gltfGate.isCurrent(token)) return;
       const handles: ViewportHandle[] = [];
@@ -279,6 +288,7 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
 
   const loadGeometryExportModule = lazyImport(() => import("./ui/geometry-export-bar.ts"));
   const ensureGeometryExport = createOnceLazyMount(async () => {
+    await view.ensureDetailViews();
     const mod = await loadGeometryExportModule();
     mod.mountGeometryExportBar(view.geometryExportHost, view.geometryExport);
   });
@@ -296,6 +306,7 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
 function bindProvenanceExport(view: WorkbenchView): (tree: TreeView) => void {
   const loadProvenanceExportModule = lazyImport(() => import("./ui/provenance-export-bar.ts"));
   const ensureProvenanceExport = createOnceLazyMount(async () => {
+    await view.ensureDetailViews();
     const mod = await loadProvenanceExportModule();
     mod.mountProvenanceExportBar(view.provenanceExportHost, view.provenanceExport);
   });
@@ -535,16 +546,16 @@ async function loadReferenceInto(view: WorkbenchView): Promise<void> {
   if (referenceJob !== undefined) return referenceJob;
   view.armReference();
   referenceJob = loadReferenceEclipse()
-    .then((reference) => {
+    .then(async (reference) => {
       view.loaded.referenceText = reference.text;
-      view.fillReference(reference.text);
+      await view.fillReference(reference.text);
       view.syncExport();
       remountReferenceEclipseExport();
     })
-    .catch((error: unknown) => {
+    .catch(async (error: unknown) => {
       referenceJob = undefined;
       const message = error instanceof Error ? error.message : "无法读取地影参考";
-      view.failReference(message);
+      await view.failReference(message);
       view.syncExport();
     });
   return referenceJob;
