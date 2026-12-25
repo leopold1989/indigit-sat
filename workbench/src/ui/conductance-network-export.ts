@@ -337,6 +337,10 @@ function refinementMarkdownRow(row: RefinementExportRow | undefined): string {
   return `| ${markdownCell(publishedText(row?.quantity))} | ${markdownCell(publishedText(row?.unit))} | ${markdownCell(publishedText(row?.scheme))} | ${markdownCell(publishedText(row?.base_samples))} | ${markdownCell(publishedText(row?.fine_samples))} | ${markdownCell(publishedText(row?.base))} | ${markdownCell(publishedText(row?.fine))} | ${markdownCell(publishedText(row?.abs_delta))} |`;
 }
 
+function csvColumn(name: (typeof CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER)[number]): number {
+  return CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER.indexOf(name);
+}
+
 function blankCsvRecord(): string[] {
   return Array.from({ length: CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER.length }, () => CONDUCTANCE_NETWORK_EXPORT_MISSING);
 }
@@ -358,13 +362,13 @@ function schemeCsvRecord(record: ConductanceNetworkExportRecord, side: "scheme_a
   row[2] = publishedStatus(record.scientific_status);
   row[3] = publishedMarking(record.output_marking);
   if (side === "scheme_a") {
-    row[7] = record.scheme_a_id;
-    row[8] = record.scheme_a_frozen_identity;
-    row[9] = record.scheme_a_source_sha256;
+    row[csvColumn("scheme_a_id")] = record.scheme_a_id;
+    row[csvColumn("scheme_a_frozen_identity")] = record.scheme_a_frozen_identity;
+    row[csvColumn("scheme_a_source_sha256")] = record.scheme_a_source_sha256;
   } else {
-    row[11] = record.scheme_b_id;
-    row[12] = record.scheme_b_frozen_identity;
-    row[13] = record.scheme_b_source_sha256;
+    row[csvColumn("scheme_b_id")] = record.scheme_b_id;
+    row[csvColumn("scheme_b_frozen_identity")] = record.scheme_b_frozen_identity;
+    row[csvColumn("scheme_b_source_sha256")] = record.scheme_b_source_sha256;
   }
   row[CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER.length - 2] = "not_satisfied";
   row[CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER.length - 1] = "not_met";
