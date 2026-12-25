@@ -1838,7 +1838,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderSource.includes("本列最小（中立数值极值，非优劣排名）") || (renderSource.includes("batchCompareExtremaTitle") && batchCompareViewSource.includes("本列最小（中立数值极值，非优劣排名）") && batchCompareViewSource.includes("本列最大（中立数值极值，非优劣排名）")), "多方案权衡表没有中立极值 title");
   expect(batchCompareViewSource.includes("batchCompareExtremaMarks") && batchCompareViewSource.includes("batchCompareColumnVisible") && batchCompareViewSource.includes("reconcileBatchCompareSortForColumnView") && !batchCompareViewSource.includes("document."), "列视图或极值纯逻辑没有独立模块");
   expect(cssSource.includes(".batch-compare-column-view") && cssSource.includes(".batch-compare-extrema") && cssSource.includes(".batch-compare-col-hidden") && cssSource.includes(".batch-compare-extrema-min") && cssSource.includes("@media print"), "列视图或中立极值没有样式、窄屏或打印规则");
-  expect(loadSource.includes("fixtures/batch-compare.json") && loadSource.includes("loadBatchCompare"), "数据加载器没有读取预计算的多方案权衡夹具");
+  const compareLoadSource = readFileSync(join(workbench, "src/load-compare-fixture.ts"), "utf8");
+  expect(compareLoadSource.includes("fixtures/batch-compare.json") && compareLoadSource.includes("loadBatchCompare"), "数据加载器没有读取预计算的多方案权衡夹具");
+  expect(!loadSource.includes("fixtures/batch-compare.json") && !loadSource.includes("loadBatchCompare") && !loadSource.includes("parse-batch-compare") && !loadSource.includes("parse-sweep") && !loadSource.includes("parse-sweep-grid"), "首屏夹具读取仍拉入对照夹具或次级解析器");
   expect(mainSource.includes("loadBatchCompare") && mainSource.includes("fillBatchCompare"), "工作台没有在打开方案对照时读取多方案权衡夹具");
   const firstScreenLoader = loadSource.slice(loadSource.indexOf("export async function loadFirstScreen"), loadSource.indexOf("async function loadAccessText"));
   expect(!firstScreenLoader.includes("batch-compare.json"), "首屏读取了多方案权衡夹具");
@@ -1862,10 +1864,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderSource.includes("missing") && renderSource.includes("不排名") && renderSource.includes("sweep-preview"), "扫频预览没有保持 missing 或中立说明");
   expect(renderSource.includes('"aria-pressed"') && renderSource.includes("sweep-param-altitude") && renderSource.includes("sweep-param-ltan") && renderSource.includes('"aria-label": "下载当前扫频 CSV"'), "扫频参数切换没有按下状态，或下载按钮没有可访问名称");
   expect(renderSource.includes('role: "status"') && renderSource.includes('"aria-live": "polite"') && renderSource.includes("sweep-download-csv"), "扫频 CSV 下载状态没有对读屏可见");
-  expect(loadSource.includes("fixtures/sweep-altitude.json") && loadSource.includes("fixtures/sweep-ltan.json") && loadSource.includes("loadSweepReports"), "数据加载器没有读取预计算的扫频夹具");
+  expect(compareLoadSource.includes("fixtures/sweep-altitude.json") && compareLoadSource.includes("fixtures/sweep-ltan.json") && compareLoadSource.includes("loadSweepReports"), "数据加载器没有读取预计算的扫频夹具");
   expect(mainSource.includes("loadSweepReports") && mainSource.includes("fillSweep"), "工作台没有在打开方案对照时读取扫频夹具");
   expect(!firstScreenLoader.includes("sweep-altitude.json") && !firstScreenLoader.includes("sweep-ltan.json") && !firstScreenLoader.includes("sweep-grid-altitude-ltan.json"), "首屏读取了扫频夹具");
-  expect(loadSource.includes("fixtures/sweep-grid-altitude-ltan.json") && loadSource.includes("loadSweepGrid"), "数据加载器没有读取预计算的二维网格夹具");
+  expect(compareLoadSource.includes("fixtures/sweep-grid-altitude-ltan.json") && compareLoadSource.includes("loadSweepGrid"), "数据加载器没有读取预计算的二维网格夹具");
   expect(mainSource.includes("loadSweepGrid") && mainSource.includes("fillSweepGrid"), "工作台没有在打开方案对照时读取二维网格夹具");
   expect(renderSource.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && renderSource.includes("复制 CSV") && renderSource.includes("下载 CSV") && renderSource.includes("formatSweepGridCsv") && renderSource.includes("SWEEP_GRID_CSV_FILENAME") && renderSource.includes("复制当前矩阵 Markdown") && renderSource.includes("formatSweepGridCopyMarkdown"), "方案对照没有二维权衡矩阵、指标切换、Markdown 或 CSV 复制下载");
   expect(renderSource.includes("sweep-grid-copy-csv") && renderSource.includes("sweep-grid-download-csv") && renderSource.includes("sweep-grid-copy-markdown") && renderSource.includes('"aria-label": "复制二维权衡矩阵 CSV"') && renderSource.includes('"aria-label": "下载二维权衡矩阵 CSV"') && renderSource.includes('"aria-label": "复制当前矩阵 Markdown"'), "二维权衡矩阵导出按钮没有可访问名称");
@@ -1899,7 +1901,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const accessViewSource = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
   const gltfViewSource = readFileSync(join(workbench, "src/gltf-view.ts"), "utf8");
   const loadGltfSource = readFileSync(join(workbench, "src/load-gltf.ts"), "utf8");
-  const shortcutsSource = readFileSync(join(workbench, "src/ui/shortcut-help.ts"), "utf8");
+  const shortcutsSource = `${readFileSync(join(workbench, "src/ui/shortcut-help.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/shortcut-keys.ts"), "utf8")}`;
   const compareFocusSource = readFileSync(join(workbench, "src/ui/compare-focus.ts"), "utf8");
   expect(accessViewSource.includes('from "./load-gltf.ts"') && gltfViewSource.includes('from "./load-gltf.ts"') && loadGltfSource.includes("export function loadGltf") && !accessViewSource.includes("function loadGltf") && !gltfViewSource.includes("function loadGltf"), "glTF 加载没有收成一份共享助手");
   const webglGuardSource = readFileSync(join(workbench, "src/webgl-guard.ts"), "utf8");
@@ -1914,7 +1916,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(accessViewSource.includes("shouldResetViewportOnKey") && gltfViewSource.includes("shouldResetViewportOnKey") && accessViewSource.includes("setViewportResetAvailable") && gltfViewSource.includes("setViewportResetAvailable"), "三维视口没有接上 R 重置或 WebGL 降级收起重置控件");
   expect(cssSource.includes(".viewport:focus-visible") && cssSource.includes(".viewport-reset:focus-visible") && cssSource.includes(".access-camera button:focus-visible"), "三维视口或重置按钮没有可见键盘焦点样式");
   expect(shortcutsSource.includes('aria-haspopup": "dialog"') && shortcutsSource.includes('aria-modal": "true"') && shortcutsSource.includes("restoreTriggerFocus"), "快捷键帮助没有对话框语义或关闭后归还焦点");
-  expect(renderSource.includes("mountShortcutHelp") && renderSource.includes("shortcuts.trigger") && renderSource.includes("batchCompareFocusHost"), "顶栏没有快捷键入口，或对照表没有维度聚焦");
+  expect(renderSource.includes("mountShortcutHelp") && renderSource.includes('import("./ui/shortcut-help.ts")') && renderSource.includes("createShortcutHelpTrigger") && renderSource.includes("shortcutTrigger") && renderSource.includes("batchCompareFocusHost"), "顶栏没有快捷键入口，或对照表没有维度聚焦");
   expect(compareFocusSource.includes("轨道与地影") && compareFocusSource.includes("能源与功率") && compareFocusSource.includes("热控包络") && compareFocusSource.includes("compareMetricVisible"), "对照维度聚焦纯函数或按钮文案不在");
   expect(cssSource.includes(".compare-focus") && cssSource.includes(".compare-metric-dimmed") && cssSource.includes(".shortcut-help-trigger"), "对照聚焦或快捷键入口没有样式");
   const metricCopySource = readFileSync(join(workbench, "src/ui/metric-copy.ts"), "utf8");
@@ -2111,11 +2113,11 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(workbenchDoc.includes("还没写出来的已发表字段") && workbenchDoc.includes("不把 carries 或 deficit 涂成通过或失败") && workbenchDoc.includes("SAT-REQ-007 仍未满足"), "工作台文档没有写明悬停边界，或改写了 SAT-REQ-007");
   expect(workbenchDoc.includes("render-audit-views") && workbenchDoc.includes("#cases"), "工作台架构文档没有写明工况与只改一项懒块");
   expect(workbenchDoc.includes("render-audit-*") && workbenchDoc.includes("#reference-eclipse"), "工作台架构文档没有写明账本审计懒块");
-  expect(workbenchDoc.includes("access-export-*") && workbenchDoc.includes("trade-inspect-*") && workbenchDoc.includes("150,000"), "工作台架构文档没有写明过境摘要、对照悬停懒块或首屏 150,000 B 预算");
+  expect(workbenchDoc.includes("access-export-*") && workbenchDoc.includes("trade-inspect-*") && workbenchDoc.includes("provenance-summary-*") && workbenchDoc.includes("partition-*") && workbenchDoc.includes("parse-compare-*") && workbenchDoc.includes("load-compare-fixture-*") && workbenchDoc.includes("viewport-load-*") && workbenchDoc.includes("shortcut-help-*") && workbenchDoc.includes("125,000"), "工作台架构文档没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块或首屏 125,000 B 预算");
   expect(readme.includes("不把已发表的 carries 或 deficit 涂成通过或失败"), "工作台说明没有写明悬停不评分");
   expect(readme.includes("render-audit-views") && readme.includes("check-demo-bundle") && readme.includes("#cases"), "工作台 README 没有写明 render-audit-views 懒块或演示包校验");
   expect(readme.includes("render-audit-*") && readme.includes("#reference-eclipse"), "工作台 README 没有写明 render-audit 懒块");
-  expect(readme.includes("access-export-*") && readme.includes("trade-inspect-*") && readme.includes("150,000"), "工作台 README 没有写明过境摘要、对照悬停懒块或首屏 150,000 B 预算");
+  expect(readme.includes("access-export-*") && readme.includes("trade-inspect-*") && readme.includes("provenance-summary-*") && readme.includes("partition-*") && readme.includes("parse-compare-*") && readme.includes("load-compare-fixture-*") && readme.includes("viewport-load-*") && readme.includes("shortcut-help-*") && readme.includes("125,000"), "工作台 README 没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块或首屏 125,000 B 预算");
   const rootReadme = readFileSync(join(repo, "README.md"), "utf8");
   expect(rootReadme.includes("go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json"), "根 README 没有主对照命令");
   expect(rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json") && rootReadme.includes("--format json"), "根 README 没有 compare-report 的 Markdown 或 JSON 入口");

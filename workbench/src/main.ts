@@ -1,26 +1,16 @@
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { h } from "./dom.ts";
 import { createOnceLazyMount, lazyImport, mountTextExportIfCurrent } from "./lazy-export-bind.ts";
-import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepGrid, loadSweepReports, publicUrl } from "./load-fixture.ts";
-import { parseCompare } from "./parse-compare.ts";
-import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadFirstScreen, publicUrl } from "./load-fixture.ts";
+import { caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
 import { hashNeedsCompareLead, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId, hashRouteSelector } from "./ui/hash-route.ts";
-import type { CaseKey, FactorKey } from "./partition.ts";
+import type { CaseKey, FactorKey } from "./audit-keys.ts";
 import { COMPARE_LEAD_FAILED_TEXT, renderLoadError, renderWorkbench } from "./render.ts";
 import type { CompareLeadModule, DeferredRequest, WorkbenchView } from "./render.ts";
 import type { CaseFixture, FactorFixture } from "./types.ts";
-import {
-  VIEWPORT_LOAD_FAILED_TEXT,
-  VIEWPORT_LOADING_TEXT,
-  clearViewportFallback,
-  createLoadGate,
-  showViewportFallback,
-  treeViewNeedsAccess,
-  treeViewNeedsGltf,
-  viewportHost,
-  type ViewportHandle,
-} from "./viewport-load.ts";
+import { createLoadGate } from "./load-gate.ts";
+import type { ViewportHandle } from "./viewport-load.ts";
 import "./styles.css";
 
 const root = document.querySelector("#app");
@@ -42,6 +32,17 @@ let sweepGridJob: Promise<void> | undefined;
 let compareLeadModule: Promise<CompareLeadModule> | undefined;
 const loadRenderAudit = lazyImport(() => import("./render-audit.ts"));
 const loadTradeInspect = lazyImport(() => import("./trade-inspect.ts"));
+const loadCompareFixture = lazyImport(() => import("./load-compare-fixture.ts"));
+const loadParseCompare = lazyImport(() => import("./parse-compare.ts"));
+const loadViewport = lazyImport(() => import("./viewport-load.ts"));
+
+function treeViewNeedsGltf(view: TreeView): boolean {
+  return view === "geometry";
+}
+
+function treeViewNeedsAccess(view: TreeView): boolean {
+  return view === "playback";
+}
 let remountLaunchExport = (): void => undefined;
 let remountCoverageExport = (): void => undefined;
 let remountISLExport = (): void => undefined;
@@ -184,16 +185,18 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     return accessModule;
   };
 
-  const paintHosts = (canvases: HTMLCanvasElement[], text: string, kind: "loading" | "error"): void => {
+  const paintHosts = async (canvases: HTMLCanvasElement[], text: string, kind: "loading" | "error"): Promise<void> => {
+    const viewport = await loadViewport();
     for (const canvas of canvases) {
-      const host = viewportHost(canvas);
-      if (host) showViewportFallback(host, text, kind);
+      const host = viewport.viewportHost(canvas);
+      if (host) viewport.showViewportFallback(host, text, kind);
     }
   };
-  const clearHosts = (canvases: HTMLCanvasElement[]): void => {
+  const clearHosts = async (canvases: HTMLCanvasElement[]): Promise<void> => {
+    const viewport = await loadViewport();
     for (const canvas of canvases) {
-      const host = viewportHost(canvas);
-      if (host) clearViewportFallback(host);
+      const host = viewport.viewportHost(canvas);
+      if (host) viewport.clearViewportFallback(host);
     }
   };
 
@@ -203,7 +206,7 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     gltfHandles = [];
     gltfMounted = false;
     gltfLoading = false;
-    clearHosts(view.gltf.map((mount) => mount.canvas));
+    void clearHosts(view.gltf.map((mount) => mount.canvas));
   };
   const releaseAccess = (): void => {
     accessGate.cancel();
@@ -212,7 +215,7 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     accessMounted = false;
     accessLoading = false;
     const canvas = view.accessPlayback?.mount.canvas;
-    if (canvas) clearHosts([canvas]);
+    if (canvas) void clearHosts([canvas]);
   };
 
   const ensureGltf = async (): Promise<void> => {
@@ -220,8 +223,9 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     gltfLoading = true;
     const token = gltfGate.begin();
     const canvases = view.gltf.map((mount) => mount.canvas);
-    paintHosts(canvases, VIEWPORT_LOADING_TEXT, "loading");
     try {
+      const viewport = await loadViewport();
+      await paintHosts(canvases, viewport.VIEWPORT_LOADING_TEXT, "loading");
       const mod = await loadGltfModule();
       if (!gltfGate.isCurrent(token)) return;
       const handles: ViewportHandle[] = [];
@@ -238,7 +242,8 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
       gltfMounted = true;
     } catch {
       if (!gltfGate.isCurrent(token)) return;
-      paintHosts(view.gltf.map((mount) => mount.canvas), VIEWPORT_LOAD_FAILED_TEXT, "error");
+      const failed = await loadViewport().catch(() => undefined);
+      await paintHosts(view.gltf.map((mount) => mount.canvas), failed?.VIEWPORT_LOAD_FAILED_TEXT ?? "三维视口没有载入。已保留文字、表格与 SVG 视图可供查阅。", "error");
     } finally {
       if (gltfGate.isCurrent(token)) gltfLoading = false;
     }
@@ -248,8 +253,9 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     if (accessMounted || accessLoading || view.accessPlayback === null) return;
     accessLoading = true;
     const token = accessGate.begin();
-    paintHosts([view.accessPlayback.mount.canvas], VIEWPORT_LOADING_TEXT, "loading");
     try {
+      const viewport = await loadViewport();
+      await paintHosts([view.accessPlayback.mount.canvas], viewport.VIEWPORT_LOADING_TEXT, "loading");
       const mod = await loadAccessModule();
       if (!accessGate.isCurrent(token) || view.accessPlayback === null) return;
       const handle = await mod.mountAccess(view.accessPlayback.mount, view.accessPlayback.doc, {
@@ -264,7 +270,8 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     } catch {
       if (!accessGate.isCurrent(token)) return;
       const canvas = view.accessPlayback?.mount.canvas;
-      if (canvas) paintHosts([canvas], VIEWPORT_LOAD_FAILED_TEXT, "error");
+      const failed = await loadViewport().catch(() => undefined);
+      if (canvas) await paintHosts([canvas], failed?.VIEWPORT_LOAD_FAILED_TEXT ?? "三维视口没有载入。已保留文字、表格与 SVG 视图可供查阅。", "error");
     } finally {
       if (accessGate.isCurrent(token)) accessLoading = false;
     }
@@ -425,7 +432,8 @@ async function loadCompareLeadInto(view: WorkbenchView): Promise<void> {
 async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {
   if (batchCompareJob !== undefined) return batchCompareJob;
   view.armBatchCompare();
-  batchCompareJob = loadBatchCompare()
+  batchCompareJob = loadCompareFixture()
+    .then((mod) => mod.loadBatchCompare())
     .then((loaded) => {
       view.fillBatchCompare(loaded.report);
     })
@@ -440,7 +448,8 @@ async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {
 async function loadSweepInto(view: WorkbenchView): Promise<void> {
   if (sweepJob !== undefined) return sweepJob;
   view.armSweep();
-  sweepJob = loadSweepReports()
+  sweepJob = loadCompareFixture()
+    .then((mod) => mod.loadSweepReports())
     .then((loaded) => {
       view.fillSweep(loaded.altitude, loaded.ltan);
     })
@@ -455,7 +464,8 @@ async function loadSweepInto(view: WorkbenchView): Promise<void> {
 async function loadSweepGridInto(view: WorkbenchView): Promise<void> {
   if (sweepGridJob !== undefined) return sweepGridJob;
   view.armSweepGrid();
-  sweepGridJob = loadSweepGrid()
+  sweepGridJob = loadCompareFixture()
+    .then((mod) => mod.loadSweepGrid())
     .then((loaded) => {
       view.fillSweepGrid(loaded.report);
     })
@@ -470,6 +480,7 @@ async function loadSweepGridInto(view: WorkbenchView): Promise<void> {
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
   try {
     const text = await loadFactorText(key);
+    const { parseCompare } = await loadParseCompare();
     const fixture: FactorFixture = { cli_text: text, compare: parseCompare(text) };
     view.loaded.factors[key] = text;
     view.fillFactor(key, fixture);
@@ -494,6 +505,7 @@ function loadFactorText(key: FactorKey): Promise<string> {
 async function loadCase(view: WorkbenchView, key: CaseKey): Promise<void> {
   try {
     const text = await loadCaseText(key);
+    const { parseCompare } = await loadParseCompare();
     const fixture: CaseFixture = { cli_text: text, compare: parseCompare(text) };
     view.loaded.cases[key] = text;
     view.fillCase(key, fixture);

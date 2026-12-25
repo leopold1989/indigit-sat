@@ -1,12 +1,30 @@
 import { h } from "../dom.ts";
+import {
+  createShortcutHelpTrigger,
+  decideShortcutHelpAction,
+  nextShortcutHelpOpen,
+  shortcutTargetFromEvent,
+  type ShortcutBinding,
+} from "./shortcut-keys.ts";
 
-/** 只登记页面上已经接上的按键。没有行为的组合不写进来。 */
-export interface ShortcutBinding {
-  keys: string;
-  label: string;
-  scope: string;
-  group: "通用" | "视图切换" | "3D / 时间轴";
-}
+export {
+  SHORTCUT_HELP_TRIGGER_ID,
+  createShortcutHelpTrigger,
+  decideShortcutHelpAction,
+  hasShortcutModifier,
+  isEditableShortcutTarget,
+  isHelpToggleKey,
+  nextShortcutHelpOpen,
+  shortcutDialogOpen,
+  shortcutTargetFromEvent,
+} from "./shortcut-keys.ts";
+export type {
+  ShortcutBinding,
+  ShortcutEventLike,
+  ShortcutHelpAction,
+  ShortcutHelpDecisionInput,
+  ShortcutTargetLike,
+} from "./shortcut-keys.ts";
 
 /**
  * 已用 rg 核对的 keydown 监听：
@@ -34,62 +52,6 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "R", label: "重置默认视角", scope: "焦点在方案几何或成像过境的三维视口容器里，且不在输入框、文本框或快捷键帮助打开时", group: "3D / 时间轴" },
 ];
 
-export interface ShortcutEventLike {
-  key: string;
-  code?: string;
-  shiftKey?: boolean;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-}
-
-export interface ShortcutTargetLike {
-  tagName?: string;
-  isContentEditable?: boolean;
-}
-
-export type ShortcutHelpAction = "toggle" | "open" | "close" | "escape" | "ignore";
-
-export interface ShortcutHelpDecisionInput {
-  event: ShortcutEventLike;
-  target: ShortcutTargetLike | null;
-  dialogOpen: boolean;
-}
-
-/** 输入框、文本框、下拉框或 contenteditable 内部不抢 `?`。 */
-export function isEditableShortcutTarget(target: ShortcutTargetLike | null): boolean {
-  if (target === null) return false;
-  const tag = (target.tagName ?? "").toLowerCase();
-  if (tag === "input" || tag === "textarea" || tag === "select") return true;
-  return target.isContentEditable === true;
-}
-
-export function hasShortcutModifier(event: ShortcutEventLike): boolean {
-  return event.ctrlKey === true || event.metaKey === true || event.altKey === true;
-}
-
-/** `?` 与 `Shift+/` 视为同一帮助开关键。 */
-export function isHelpToggleKey(event: ShortcutEventLike): boolean {
-  if (event.key === "?") return true;
-  return event.code === "Slash" && event.shiftKey === true;
-}
-
-export function decideShortcutHelpAction(input: ShortcutHelpDecisionInput): ShortcutHelpAction {
-  const { event, target, dialogOpen } = input;
-  if (event.key === "Escape") return dialogOpen ? "escape" : "ignore";
-  if (hasShortcutModifier(event)) return "ignore";
-  if (!isHelpToggleKey(event)) return "ignore";
-  if (isEditableShortcutTarget(target)) return "ignore";
-  return "toggle";
-}
-
-export function nextShortcutHelpOpen(currentlyOpen: boolean, action: ShortcutHelpAction): boolean {
-  if (action === "toggle") return !currentlyOpen;
-  if (action === "open") return true;
-  if (action === "close" || action === "escape") return false;
-  return currentlyOpen;
-}
-
 export interface ShortcutHelp {
   trigger: HTMLButtonElement;
   isOpen: () => boolean;
@@ -104,22 +66,6 @@ function focusablesIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
     (el) => !el.hidden && el.getClientRects().length > 0,
   );
-}
-
-export function shortcutTargetFromEvent(event: KeyboardEvent): ShortcutTargetLike | null {
-  const node = event.target;
-  if (!(node instanceof HTMLElement)) return null;
-  const editable = node.closest("[contenteditable=''], [contenteditable='true']");
-  return {
-    tagName: node.tagName,
-    isContentEditable: node.isContentEditable || editable !== null,
-  };
-}
-
-export function shortcutDialogOpen(): boolean {
-  if (typeof document === "undefined") return false;
-  const layer = document.querySelector(".shortcut-layer");
-  return layer instanceof HTMLElement && layer.hidden === false;
 }
 
 function groupedRows(): HTMLElement[] {
@@ -140,19 +86,8 @@ function groupedRows(): HTMLElement[] {
 }
 
 /** 顶栏按钮与 `?` 打开只读快捷键帮助。监听在这里登记，树的 Escape 仍由 render.ts 处理。 */
-export function mountShortcutHelp(): ShortcutHelp {
-  const trigger = h("button", {
-    className: "ghost shortcut-help-trigger",
-    text: "快捷键",
-    attrs: {
-      type: "button",
-      id: "shortcut-help-trigger",
-      "aria-haspopup": "dialog",
-      "aria-expanded": "false",
-      "aria-controls": "shortcut-help-dialog",
-      "aria-label": "打开快捷键帮助",
-    },
-  });
+export function mountShortcutHelp(existingTrigger?: HTMLButtonElement): ShortcutHelp {
+  const trigger = existingTrigger ?? createShortcutHelpTrigger();
   const closeButton = h("button", {
     className: "ghost shortcut-help-close",
     text: "关闭",

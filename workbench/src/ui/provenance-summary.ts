@@ -1,12 +1,11 @@
-import { FACTOR_EXPORT_FILES } from "../export-view.ts";
-
 /**
  * 顶栏只读「冻结基线与已加载夹具」摘要。
  * 只整理已经读入的方案身份、授权因素计数和夹具读取状态，不求解，不改夹具。
+ * 三十项授权因素是锁定计数，不从导出文件表再拉一份对照分区。
  */
 
 export const PROVENANCE_SUMMARY_TITLE = "冻结基线与已加载夹具";
-export const AUTHORIZED_FACTOR_COUNT = Object.keys(FACTOR_EXPORT_FILES).length;
+export const AUTHORIZED_FACTOR_COUNT = 30;
 export const IDENTITY_PREFIX_HEX_LENGTH = 8;
 
 export type ProvenanceLoadStatus = "loaded" | "pending" | "failed";

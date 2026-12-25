@@ -1,4 +1,4 @@
-import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
+import { caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
 
 /** 树最多三层：根、子卡、再进一层。 */

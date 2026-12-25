@@ -1,15 +1,12 @@
 import { DISPLAY_FIXTURE_NOTICE, FIXTURE_COMMANDS } from "./labels.ts";
 import { parseAccessDocument, type AccessDocument } from "./parse-access.ts";
-import { parseBatchCompare } from "./parse-batch-compare.ts";
-import { parseCompare } from "./parse-compare.ts";
-import { parseSweep } from "./parse-sweep.ts";
-import { parseSweepGrid } from "./parse-sweep-grid.ts";
-import type { BatchCompareReport, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
+import type { ScreenFixture } from "./types.ts";
 
 /**
  * 首屏并行读取主对照原文、两份方案原文、两份 export 原文，以及成像访问原文。
  * 过境读失败时只记下错误，不挡主对照。构建用的完整显示副本不是这次读取的门禁。
  * 这里只解析已经发表的文本，不重算光照、地影、功率或温度。
+ * 主对照解析器按需载入，不把 `#compare` 的次级夹具解析器拉进首屏。
  */
 export interface AccessFirstPaint {
   ok: true;
@@ -40,6 +37,7 @@ export async function loadFirstScreen(onStep?: (done: number, total: number) => 
     onStep?.(done, FIRST_PAINT_STEPS);
     return value;
   };
+  const parseCompareJob = import("./parse-compare.ts");
   const [cliText, schemeAText, schemeBText, exportA, exportB, access] = await Promise.all([
     track(fetchFixtureText("fixtures/compare.txt")),
     track(fetchFixtureText("fixtures/scheme-a.json")),
@@ -48,6 +46,7 @@ export async function loadFirstScreen(onStep?: (done: number, total: number) => 
     track(fetchFixtureText("fixtures/export-b.txt")),
     track(loadAccessText()),
   ]);
+  const { parseCompare } = await parseCompareJob;
   return {
     screen: {
       fixture: {
@@ -85,51 +84,6 @@ async function loadAccessText(): Promise<AccessFirstResult> {
     const message = error instanceof Error ? error.message : "无法读取成像访问序列";
     return { ok: false, message };
   }
-}
-
-export const BATCH_COMPARE_FIXTURE = "fixtures/batch-compare.json";
-
-/**
- * 读取 Go 预计算的多方案权衡 JSON。只解析已发表字段，不重算光照、地影、功率或温度。
- * 调用方导出时使用解析后的原文格子，不重新求解。
- */
-export async function loadBatchCompare(): Promise<{ text: string; report: BatchCompareReport }> {
-  const text = await fetchFixtureText(BATCH_COMPARE_FIXTURE);
-  return { text, report: parseBatchCompare(text) };
-}
-
-export const SWEEP_ALTITUDE_FIXTURE = "fixtures/sweep-altitude.json";
-export const SWEEP_LTAN_FIXTURE = "fixtures/sweep-ltan.json";
-
-/**
- * 读取 Go 预计算的方案 A 扫频 JSON。只解析已发表字段，不重算光照、地影、功率或温度。
- * 调用方导出时使用解析后的原文格子，不重新求解。
- */
-export async function loadSweepReports(): Promise<{ altitude: SweepReport; ltan: SweepReport }> {
-  const [altitudeText, ltanText] = await Promise.all([
-    fetchFixtureText(SWEEP_ALTITUDE_FIXTURE),
-    fetchFixtureText(SWEEP_LTAN_FIXTURE),
-  ]);
-  const altitude = parseSweep(altitudeText);
-  const ltan = parseSweep(ltanText);
-  if (altitude.param !== "altitude_m") throw new Error("高度扫频夹具的参数不是 altitude_m");
-  if (ltan.param !== "ltan_hours") throw new Error("LTAN 扫频夹具的参数不是 ltan_hours");
-  return { altitude, ltan };
-}
-
-export const SWEEP_GRID_FIXTURE = "fixtures/sweep-grid-altitude-ltan.json";
-
-/**
- * 读取 Go 预计算的方案 A 二维网格 JSON。只解析已发表字段，不重算光照、地影、功率或温度。
- * 调用方导出时使用解析后的原文格子，不重新求解。
- */
-export async function loadSweepGrid(): Promise<{ text: string; report: SweepGridReport }> {
-  const text = await fetchFixtureText(SWEEP_GRID_FIXTURE);
-  const report = parseSweepGrid(text);
-  if (report.x_param !== "altitude_m" || report.y_param !== "ltan_hours") {
-    throw new Error("二维网格夹具的两轴不是 altitude_m 与 ltan_hours");
-  }
-  return { text, report };
 }
 
 /** 取回夹具原文。调用方导出时使用这个字符串，不重新序列化。 */

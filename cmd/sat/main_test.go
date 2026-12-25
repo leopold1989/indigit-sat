@@ -7577,7 +7577,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"render-audit-views",
 			"access-export-*",
 			"trade-inspect-*",
-			"150,000",
+			"125,000",
 			"check-demo-bundle",
 			"筛选摘要",
 			"重置视角",
