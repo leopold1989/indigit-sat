@@ -1123,6 +1123,22 @@ pre {
   padding: 8px 12px;
 }
 
+.provenance-summary { max-width: 28rem; }
+.provenance-summary .provenance-identity { margin-top: 8px; }
+.provenance-summary .provenance-identity summary {
+  min-height: 28px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.provenance-summary .provenance-fixtures {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+}
+.provenance-summary .provenance-fixtures li { margin-top: 4px; overflow-wrap: anywhere; }
+.provenance-summary .provenance-honesty { overflow-wrap: anywhere; }
+.provenance-summary summary { overflow-wrap: anywhere; }
+
 .card-fold {
   border: 1px solid transparent;
   border-radius: 8px;
@@ -1408,6 +1424,10 @@ summary {
   .sweep-preview-table .num { font-size: 12px; }
   #compare .sweep-trend-grid { grid-template-columns: 1fr; }
   .sweep-trend-card { padding: 6px; }
+  .top { flex-wrap: wrap; align-items: flex-start; }
+  .top-actions { width: 100%; justify-content: flex-start; }
+  .status-note,
+  .provenance-summary { max-width: 100%; }
 }
 
 @media (max-width: 720px) {
@@ -1502,17 +1522,20 @@ summary {
   }
 
   details.status-note summary,
-  details.card-fold summary {
+  details.card-fold summary,
+  details.provenance-identity summary {
     display: none !important;
   }
 
   details.status-note,
-  details.card-fold {
+  details.card-fold,
+  details.provenance-identity {
     margin-top: 0;
   }
 
   details.status-note > :not(summary),
-  details.card-fold > :not(summary) {
+  details.card-fold > :not(summary),
+  details.provenance-identity > :not(summary) {
     display: block !important;
   }
 
