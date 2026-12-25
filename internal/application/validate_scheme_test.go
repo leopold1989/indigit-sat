@@ -2,11 +2,15 @@ package application
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/leopold1989/indigit-sat/configs/schemes"
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
 
@@ -60,6 +64,136 @@ func TestValidateSchemeFilePresetSchemesPass(t *testing.T) {
 				t.Fatal("校验改写了源文件")
 			}
 		})
+	}
+}
+
+func TestValidateSchemePresetFourPresetsPass(t *testing.T) {
+	cases := []struct {
+		id       string
+		path     string
+		identity string
+	}{
+		{"scheme-a", "../../configs/schemes/scheme-a.json", validateSchemeAIdentity},
+		{"scheme-b", "../../configs/schemes/scheme-b.json", validateSchemeBIdentity},
+		{"scheme-6u-dd", "../../configs/schemes/scheme-6u-dd.json", ""},
+		{"scheme-6u-am", "../../configs/schemes/scheme-6u-am.json", ""},
+	}
+	for _, item := range cases {
+		t.Run(item.id, func(t *testing.T) {
+			fileReport, err := ValidateSchemeFile(item.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			presetReport, err := ValidateSchemePreset(item.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !presetReport.OK {
+				t.Fatalf("预设应通过: %#v", presetReport)
+			}
+			if presetReport.Summary == nil || presetReport.Summary.SchemeID != item.id {
+				t.Fatalf("方案 ID = %#v", presetReport.Summary)
+			}
+			if item.identity != "" && presetReport.FrozenIdentity != item.identity {
+				t.Fatalf("冻结身份 = %s, want %s", presetReport.FrozenIdentity, item.identity)
+			}
+			assertSchemeValidationCoreFieldsEqual(t, fileReport, presetReport)
+			assertSchemeValidationHonesty(t, presetReport)
+			embedded, err := schemes.PresetBytes(item.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if presetReport.SourceSHA256 != "sha256:"+core.HashBytes(embedded) {
+				t.Fatalf("源哈希 = %s", presetReport.SourceSHA256)
+			}
+			diag, err := DiagnoseSchemePreset(item.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !diag.Valid || diag.SchemePath != SchemeDiffPresetPath(item.id) || diag.SchemeID != item.id {
+				t.Fatalf("预设诊断 = %#v", diag)
+			}
+			if diag.SourceSHA256 != presetReport.SourceSHA256 {
+				t.Fatalf("诊断源哈希 = %s", diag.SourceSHA256)
+			}
+			if diag.OutputMarking != "simulated" || diag.ScientificStatus != "unverified" || diag.SatReq007 != SatReq007NotSatisfied || diag.StageF != StageFNotMet {
+				t.Fatalf("诊断诚实边界 = %#v", diag)
+			}
+		})
+	}
+}
+
+func TestValidateSchemePresetUnknownReturnsInputError(t *testing.T) {
+	for _, preset := range []string{"", "a", "scheme-unknown", "scheme-A"} {
+		_, err := ValidateSchemePreset(preset)
+		if err == nil {
+			t.Fatalf("未知预设 %q 应返回 error", preset)
+		}
+		var input *core.InputError
+		if !errors.As(err, &input) {
+			t.Fatalf("未知预设 %q 应返回 *core.InputError, got %T %v", preset, err, err)
+		}
+		if input.Path != "preset" {
+			t.Fatalf("未知预设 %q path = %s", preset, input.Path)
+		}
+		if _, diagErr := DiagnoseSchemePreset(preset); diagErr == nil {
+			t.Fatalf("未知预设 %q 诊断应返回 error", preset)
+		}
+	}
+}
+
+func TestValidateSchemePresetConcurrent(t *testing.T) {
+	ids := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	want := make(map[string]string, len(ids))
+	for _, id := range ids {
+		report, err := ValidateSchemePreset(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := FormatSchemeValidationText(report)
+		want[id] = text
+	}
+
+	const workers = 8
+	var wg sync.WaitGroup
+	errCh := make(chan error, workers)
+	for worker := 0; worker < workers; worker++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for _, id := range ids {
+				report, err := ValidateSchemePreset(id)
+				if err != nil {
+					errCh <- err
+					return
+				}
+				if FormatSchemeValidationText(report) != want[id] {
+					errCh <- fmt.Errorf("并发 ValidateSchemePreset(%s) 输出与基线不一致", id)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatal(err)
+	}
+}
+
+func assertSchemeValidationCoreFieldsEqual(t *testing.T, fileReport, presetReport *SchemeValidationReport) {
+	t.Helper()
+	if fileReport.OK != presetReport.OK {
+		t.Fatalf("OK 不一致: file=%v preset=%v", fileReport.OK, presetReport.OK)
+	}
+	if fileReport.SourceSHA256 != presetReport.SourceSHA256 {
+		t.Fatalf("source_sha256 不一致: file=%s preset=%s", fileReport.SourceSHA256, presetReport.SourceSHA256)
+	}
+	if fileReport.FrozenIdentity != presetReport.FrozenIdentity {
+		t.Fatalf("frozen_identity 不一致: file=%s preset=%s", fileReport.FrozenIdentity, presetReport.FrozenIdentity)
+	}
+	if FormatSchemeValidationText(fileReport) != FormatSchemeValidationText(presetReport) {
+		t.Fatal("预设校验文本应与磁盘文件逐字节一致")
 	}
 }
 

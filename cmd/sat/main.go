@@ -104,7 +104,7 @@ func usage(w io.Writer) {
   sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]
   sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]
   sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]
-  sat validate --scheme 方案.json [--format text|json] [--out 报告]
+  sat validate (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format text|json] [--out 报告]
   sat init-scheme --out 方案.json [--from scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am] [--id 编号] [--name 名称] [--force]
   sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]
   sat list-presets [--format text|markdown|json] [--out 报告]
@@ -139,7 +139,7 @@ sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base �
 sat diff-scheme 只读对比两份方案 JSON 的全部参数字段。每一侧 --base 与 --base-preset、--head 与 --head-preset 严格互斥且二选一必填。--base-preset 与 --head-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。默认格式是 markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写源文件。报告列出两侧路径标签（预设写成 preset:scheme-a）、scheme_id、源 SHA-256、冻结身份、是否完全一致、变更条目数，以及按字典序排列的 path / base / head。不作主观排名或优劣评判。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。文件不存在、JSON 解析失败或方案校验不通过返回 1，失败时不写出 --out。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。--out 不能指向被核验资料包目录内部。全部通过返回 0；任一检查项失败仍先打印完整报告并写出 --out，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0，且不创建或改写 --out。报告不含时间戳或绝对磁盘路径。这不是科学验收。
 sat show-pack 只读展示一份已经写出的离线权衡资料包的静态清单摘要与产物索引。--dir 必填。默认格式是 text。Markdown 用 --format markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取 manifest.json，拒绝未知字段、畸形 JSON、绝对路径、路径穿越与空字段，汇总资料包名称、spec_sha256、产物数量、总字节数、按 kind 排序的分组计数、方案冻结身份与相对路径索引。文本与 Markdown 只展示 SHA-256 前缀，JSON 保留完整 SHA-256。不核验磁盘哈希，不改 --dir 目录内的任何文件。缺少 --dir、非法 --format 或多余位置参数返回 2。目录、清单读取、解析或校验失败返回 1，失败时不写出 --out。正常返回 0。报告写明本命令仅展示静态清单摘要，完整性与磁盘哈希校验请运行 sat verify-pack，以及 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
-sat validate 只读校验一份方案 JSON。--scheme 必填。默认格式是 text。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误或文件无法读取时，默认 text 把中文错误写到 stderr 并返回 2；--format json 仍先写出完整 JSON 报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
+sat validate 只读校验一份方案 JSON。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。默认格式是 text。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误或文件无法读取时，默认 text 把中文错误写到 stderr 并返回 2；--format json 仍先写出完整 JSON 报告，再返回非 0。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
 sat init-scheme 从仓库四套预设克隆一份干净的方案 JSON。--out 必填。默认 --from scheme-a。--from 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，也接受不带 scheme- 前缀的 a、b、6u-dd、6u-am。--id 与 --name 若提供则只替换这两项，其余参数与结构保持预设原文。写出前经 schemejson.Decode 与 core.Validate 校验。目标已存在且未传 --force 时拒绝覆盖，不改原文件。成功时在 stdout 打印模板来源、方案 ID、名称、source_sha256、frozen_identity 和诚实边界。输出不含时间戳、主机名或绝对磁盘路径。生成文件仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 sat show-scheme 只读展示一份方案的静态输入参数与冻结身份卡。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am。默认格式是 markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写任何文件。报告按轨道、能源、热控、载荷/成像、姿态、结构/几何分组列出关键参数，并写明仅展示静态方案输入参数、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。文件不存在或方案校验不通过返回 1，失败时不写出 --out。正常返回 0。这不是科学验收。
 sat list-presets 只读列出仓库四套内置预设的索引与冻结身份。默认格式是 text。Markdown 用 --format markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它按固定顺序遍历嵌入的 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写任何文件。每条记录列出 preset_id、scheme_id、名称、轨道高度、升交点地方时 LTAN、总质量（未发表时为 missing）、源 SHA-256 与冻结身份。非法 --format 或多余位置参数返回 2。失败时不写出 --out。正常返回 0。报告写明仅展示内置静态预设方案元数据与冻结身份、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -749,12 +749,14 @@ func cmdInitScheme(args []string, stdout, stderr io.Writer) int {
 func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("validate", stderr)
 	schemePath := fs.String("scheme", "", "方案 JSON")
+	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	format := fs.String("format", "text", "text 或 json")
 	out := fs.String("out", "", "可选的报告文件")
 	if code, stop := prepareCommand(fs, args, "validate", stdout, stderr); stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, strings.TrimSpace(*schemePath) == ""); code != 0 {
+	resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, "scheme", "preset", *schemePath, *preset, stderr)
+	if code != 0 {
 		return code
 	}
 	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
@@ -762,7 +764,17 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if textFormat == "json" {
-		diag := application.DiagnoseSchemeFile(*schemePath)
+		var diag application.SchemeValidationDiagnostic
+		if resolvedPreset != "" {
+			presetDiag, err := application.DiagnoseSchemePreset(resolvedPreset)
+			if err != nil {
+				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+				return 2
+			}
+			diag = presetDiag
+		} else {
+			diag = application.DiagnoseSchemeFile(resolvedPath)
+		}
 		body, formatErr := application.FormatSchemeValidationDiagnosticJSON(diag)
 		if formatErr != nil {
 			return failEstimate(formatErr, stderr)
@@ -778,10 +790,20 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	report, err := application.ValidateSchemeFile(*schemePath)
-	if err != nil {
-		fmt.Fprintf(stderr, "读取失败: %s\n", err)
-		return 2
+	var report *application.SchemeValidationReport
+	var err error
+	if resolvedPreset != "" {
+		report, err = application.ValidateSchemePreset(resolvedPreset)
+		if err != nil {
+			fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+			return 2
+		}
+	} else {
+		report, err = application.ValidateSchemeFile(resolvedPath)
+		if err != nil {
+			fmt.Fprintf(stderr, "读取失败: %s\n", err)
+			return 2
+		}
 	}
 	if code := publish(application.FormatSchemeValidationText(report), *out, stdout, stderr); code != 0 {
 		return code

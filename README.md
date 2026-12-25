@@ -16,7 +16,7 @@
 
 1. **仓库自检**：`go run ./cmd/sat doctor`。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。可选 `--dist workbench/dist` 只读核验离线静态演示包。可选 `--pack <资料包目录>` 只读核验离线权衡资料包。见下文 `sat doctor` 说明。
 2. **克隆方案**：`go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。
-3. **校验输入**：`go run ./cmd/sat validate --scheme /tmp/my-scheme.json`。
+3. **校验输入**：`go run ./cmd/sat validate --scheme /tmp/my-scheme.json`。也可 `go run ./cmd/sat validate --preset scheme-a`。
 4. **查看方案卡**：`go run ./cmd/sat show-scheme --scheme /tmp/my-scheme.json`。也可 `go run ./cmd/sat show-scheme --preset scheme-a`。只读展示静态方案输入参数与冻结身份，不跑仿真求解。内置四套预设可用 `go run ./cmd/sat list-presets` 一次列出。
 5. **单次运行**：`go run ./cmd/sat run --scheme /tmp/my-scheme.json`。
 6. **方案参数差异**：`go run ./cmd/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`。也可 `go run ./cmd/sat diff-scheme --base-preset scheme-a --head-preset scheme-6u-dd`。只读对比静态方案 JSON，不跑仿真求解。
@@ -40,7 +40,7 @@
 8. 资料包差异对比：先写出两份资料包，再运行 `go run ./cmd/sat diff-pack --base /tmp/sso-trade-pack --head /tmp/sso-trade-pack-next`。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对两侧 `manifest.json` 与磁盘字节，不改资料包目录。失败时不写出 `--out`。报告只反映离线仿真资料包的字节与清单差异，写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 9. 资料包核验：写出资料包后运行 `go run ./cmd/sat verify-pack --dir /tmp/sso-trade-pack`。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对 `manifest.json`、磁盘字节、SHA-256、未登记多余文件，以及 manifest 与 JSON 产物里的 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改资料包目录。`--out` 不能指向被核验资料包目录内部。全部通过返回 0；任一检查项失败仍先打印完整报告并写出 `--out`，再返回非 0。这不是科学验收。
 10. 资料包摘要：写出资料包后运行 `go run ./cmd/sat show-pack --dir /tmp/sso-trade-pack`。默认格式是中文文本。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读展示静态清单摘要、按类别计数、方案冻结身份与产物索引，不核验磁盘哈希，不改资料包目录。完整性与磁盘哈希校验请运行 `sat verify-pack`。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
-11. 方案校验：`go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json`。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对方案 JSON 的结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真，不改源文件。校验通过返回 0；字段或结构不合法时仍打印完整诊断并返回 1。`--format json` 在校验失败或文件不存在时仍先写出完整 JSON 报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
+11. 方案校验：`go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat validate --preset scheme-a`。`--scheme` 与 `--preset` 二选一必填。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对方案 JSON 的结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真，不改源文件。校验通过返回 0；字段或结构不合法时仍打印完整诊断并返回 1。`--format json` 在校验失败或文件不存在时仍先写出完整 JSON 报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
 12. 方案摘要：`go run ./cmd/sat show-scheme --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat show-scheme --preset scheme-a`。`--scheme` 与 `--preset` 二选一必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读展示静态方案输入参数与冻结身份，不跑仿真求解，不改写源文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 13. 内置预设索引：`go run ./cmd/sat list-presets`。默认格式是中文文本。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读列出 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am` 的 ID、名称、轨道高度、升交点地方时 LTAN、总质量（未发表时为 missing）、源 SHA-256 与冻结身份，不跑仿真求解，不改写任何文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 14. 方案参数差异：`go run ./cmd/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`，或 `go run ./cmd/sat diff-scheme --base-preset scheme-a --head-preset scheme-6u-dd`。每一侧 `--base` 与 `--base-preset`、`--head` 与 `--head-preset` 二选一。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读对比两份合法方案 JSON 的全部参数字段，列出两侧路径标签（预设写成 `preset:scheme-a`）、`scheme_id`、源 SHA-256、冻结身份、是否完全一致和按字典序排列的差异条目。不跑物理求解，不改写源文件。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -94,7 +94,7 @@
 | `diff-scheme` | 两份方案 JSON 或内置预设的只读参数字段差异 |
 | `verify-pack` | 单份资料包完整性、哈希与诚实边界 |
 | `show-pack` | 单份资料包只读静态清单摘要与产物索引 |
-| `validate` | 单份方案 JSON 结构与冻结身份预览 |
+| `validate` | 单份方案 JSON 或内置预设的结构与冻结身份预览 |
 | `show-scheme` | 单份方案只读摘要与冻结身份卡 |
 | `list-presets` | 四套内置预设的只读索引与冻结身份 |
 | `init-scheme` | 从四套预设克隆干净方案 JSON |
@@ -152,8 +152,10 @@ go run ./cmd/sat show-pack --dir /tmp/sso-trade-pack
 go run ./cmd/sat show-pack --dir /tmp/sso-trade-pack --format markdown
 go run ./cmd/sat show-pack --dir /tmp/sso-trade-pack --format json
 go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json
+go run ./cmd/sat validate --preset scheme-a
 go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json --format json
 go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json --format json --out /tmp/scheme-a-validate.json
+go run ./cmd/sat validate --preset scheme-a --format json --out /tmp/scheme-a-preset-validate.json
 go run ./cmd/sat show-scheme --scheme configs/schemes/scheme-a.json
 go run ./cmd/sat show-scheme --preset scheme-a --format json
 go run ./cmd/sat list-presets
@@ -234,7 +236,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat show-pack` 只读展示一份已经写出的离线权衡资料包的静态清单摘要与产物索引。命令是 `go run ./cmd/sat show-pack --dir /tmp/sso-trade-pack`。`--dir` 必填。默认格式是 `text`。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它严格读取 `manifest.json`，拒绝未知字段、畸形 JSON、绝对路径、路径穿越与空字段，汇总资料包名称、`spec_sha256`、产物数量、总字节数、按 `kind` 排序的分组计数、方案冻结身份，以及相对路径、类别、大小与 SHA-256 前缀。JSON 保留完整 SHA-256。默认资料包产物数量是 13，含 `manifest.json`。它不核验磁盘哈希，不改 `--dir` 目录内的任何文件。缺少 `--dir`、非法 `--format` 或多余位置参数返回 2。目录、清单读取、解析或校验失败返回 1，失败时不写出 `--out`。正常返回 0。报告不含时间戳、主机名或绝对磁盘路径。本命令仅展示静态清单摘要。完整性与磁盘哈希校验请运行 `sat verify-pack`。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
-`sat validate` 只读校验一份方案 JSON。命令是 `go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json`。`--scheme` 必填。默认格式是 `text`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、`core.Validate` 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。方案 A 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 仍是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误时把中文错误写到 stderr 并返回 2。默认 `text` 在文件无法读取时把中文错误写到 stderr 并返回 2。`--format json` 在畸形 JSON、缺字段、数值越界或文件不存在时仍先写出完整 JSON 报告（以及 `--out` 文件，若指定），再返回非 0。JSON 字段包含 `valid`、`scheme_path`、`scheme_id`、`source_sha256`、`error`，以及 `output_marking`、`scientific_status`、`sat_req_007` 和 `stage_f`。不传 `--format` 或传入 `--format text` 时，成功与失败输出与原先逐字节一致。报告不含时间戳、主机名或绝对磁盘路径。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
+`sat validate` 只读校验一份方案 JSON。命令是 `go run ./cmd/sat validate --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat validate --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。默认格式是 `text`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、`core.Validate` 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。方案 A 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 仍是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误时把中文错误写到 stderr 并返回 2。默认 `text` 在文件无法读取时把中文错误写到 stderr 并返回 2。`--format json` 在畸形 JSON、缺字段、数值越界或文件不存在时仍先写出完整 JSON 报告（以及 `--out` 文件，若指定），再返回非 0。JSON 字段包含 `valid`、`scheme_path`、`scheme_id`、`source_sha256`、`error`，以及 `output_marking`、`scientific_status`、`sat_req_007` 和 `stage_f`。预设路径的 `scheme_path` 写成 `preset:scheme-a`。不传 `--format` 或传入 `--format text` 时，成功与失败输出与原先逐字节一致。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset`、非法 `--format` 或多余位置参数返回 2，且不创建 `--out`。报告不含时间戳、主机名或绝对磁盘路径。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
 
 `sat show-scheme` 只读展示一份方案的静态输入参数与冻结身份卡。命令是 `go run ./cmd/sat show-scheme --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat show-scheme --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`。默认格式是 `markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、`core.Validate`、`core.Identity` 与源字节 SHA-256，不跑物理求解，不改写任何文件。报告列出来源、`scheme_id`、方案名称、源 SHA-256、冻结身份，并按轨道、能源、热控、载荷/成像、姿态、结构/几何分组列出关键参数。方案 JSON 不含成像访问输入时，载荷/成像写成 missing。Markdown 是中文工程方案卡，不作主观评价。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset`、非法 `--format` 或多余位置参数返回 2。文件不存在或方案校验不通过返回 1，失败时不写出 `--out`。正常返回 0。方案 A 与方案 B 的冻结身份不变。报告写明仅展示静态方案输入参数、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
