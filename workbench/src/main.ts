@@ -46,6 +46,7 @@ let remountCoverageExport = (): void => undefined;
 let remountISLExport = (): void => undefined;
 let remountReferenceEclipseExport = (): void => undefined;
 let remountValidationExport = (): void => undefined;
+let remountConductanceNetworkExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -75,6 +76,8 @@ try {
   remountReferenceEclipseExport = () => syncReferenceEclipseExport("records");
   const syncValidationExport = bindValidationExport(view);
   remountValidationExport = () => syncValidationExport("validation");
+  const syncConductanceNetworkExport = bindConductanceNetworkExport(view);
+  remountConductanceNetworkExport = () => syncConductanceNetworkExport("conductance-network");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
@@ -83,6 +86,7 @@ try {
     syncISLExport(tree);
     syncReferenceEclipseExport(tree);
     syncValidationExport(tree);
+    syncConductanceNetworkExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -92,6 +96,7 @@ try {
   syncISLExport(initialTree);
   syncReferenceEclipseExport(initialTree);
   syncValidationExport(initialTree);
+  syncConductanceNetworkExport(initialTree);
   openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -425,6 +430,33 @@ function bindValidationExport(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
+function bindConductanceNetworkExport(view: WorkbenchView): (tree: TreeView) => void {
+  let conductanceNetworkExportModule: Promise<typeof import("./ui/conductance-network-export-bar.ts")> | undefined;
+  const loadConductanceNetworkExportModule = (): Promise<typeof import("./ui/conductance-network-export-bar.ts")> => {
+    conductanceNetworkExportModule ??= import("./ui/conductance-network-export-bar.ts").catch((error: unknown) => {
+      conductanceNetworkExportModule = undefined;
+      throw error;
+    });
+    return conductanceNetworkExportModule;
+  };
+  const ensureConductanceNetworkExport = async (): Promise<void> => {
+    const host = view.conductanceNetworkExportHost();
+    const text = view.loaded.networkText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadConductanceNetworkExportModule();
+      const current = view.conductanceNetworkExportHost();
+      if (current !== host || view.loaded.networkText !== text) return;
+      mod.mountConductanceNetworkExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "conductance-network") void ensureConductanceNetworkExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -676,7 +708,10 @@ async function loadValidationInto(view: WorkbenchView): Promise<void> {
 }
 
 async function loadNetworkInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.networkText !== undefined) return;
+  if (view.loaded.networkText !== undefined) {
+    remountConductanceNetworkExport();
+    return;
+  }
   if (networkJob !== undefined) return networkJob;
   view.armNetwork();
   networkJob = fetchFixtureText("fixtures/compare-conductance-network.txt")
@@ -684,6 +719,7 @@ async function loadNetworkInto(view: WorkbenchView): Promise<void> {
       view.loaded.networkText = text;
       view.fillNetwork(text);
       view.syncExport();
+      remountConductanceNetworkExport();
     })
     .catch((error: unknown) => {
       networkJob = undefined;

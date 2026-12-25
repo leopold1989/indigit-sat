@@ -156,6 +156,7 @@ export interface WorkbenchView {
   islExportHost: () => HTMLElement | undefined;
   referenceEclipseExportHost: () => HTMLElement | undefined;
   validationExportHost: () => HTMLElement | undefined;
+  conductanceNetworkExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -874,6 +875,10 @@ export function renderWorkbench(
       const host = validationNode.querySelector("#validation-export");
       return host instanceof HTMLElement ? host : undefined;
     },
+    conductanceNetworkExportHost: () => {
+      const host = networkNode.querySelector("#conductance-network-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1209,6 +1214,7 @@ function networkLoaded(text: string): HTMLElement {
       text: "已发表的线性导热。节点只是帆板、本体和散热面。浏览器只显示命令行原文，不解这个网络，也不把差值为 0 的发电或地影焦耳改写成不变。",
     }),
     readingMarks(compare.scientificStatus, compare.outputMarking),
+    h("div", { className: "conductance-network-export-host", attrs: { id: "conductance-network-export" } }),
     h("div", { className: "scan" }, [
       scanLine("difference_class", compare.differenceClass),
       scanLine("single_factor", compare.singleFactor === "" ? "缺失" : compare.singleFactor),

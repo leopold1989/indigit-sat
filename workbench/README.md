@@ -138,7 +138,7 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 
 ## 导热网络
 
-`public/fixtures/compare-conductance-network.txt` 是 `sat compare` 对两条单项导热和已发表线性导热网络的原文。页面锚点是 `#conductance-network`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取。浏览器只显示已经发表的温度、发电和地影焦耳，不解这个网络，也不把差值为 0 的量改写成不变。输出标记 simulated，科学状态 unverified。这不是议题 #63 的完成。
+`public/fixtures/compare-conductance-network.txt` 是 `sat compare` 对两条单项导热和已发表线性导热网络的原文。页面锚点是 `#conductance-network`，挂在方案对照的下一层。它不是三十个单因素按钮之一，也不进入首屏读取。浏览器只显示已经发表的温度、发电和地影焦耳，不解这个网络，也不把差值为 0 的量改写成不变。输出标记 simulated，科学状态 unverified。导热网络可复制只读摘要 Markdown，或下载 `indigit-sat-conductance-network.md` / `indigit-sat-conductance-network.csv`，只转写已发表的对照头、两侧方案冻结身份、源 SHA-256、changed_inputs、样本网格身份与对照行，缺值保持 `missing`，并写明 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。这不是科学验收。浏览器不解这个网络。这份已发表的线性导热网络对照不是第三十一个授权因素，也不是一般 N 节点热网络。这不是议题 #63 的完成。
 
 ## 发射约束
 
