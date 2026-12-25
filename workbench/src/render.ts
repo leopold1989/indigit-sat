@@ -17,7 +17,7 @@ import {
   exportViewFromHash,
 } from "./export-view.ts";
 import type { LoadedExportText } from "./export-view.ts";
-import { caseSection, factorSection, ledgerCard, quantitySheet, supportingCards } from "./render-audit.ts";
+import { ledgerCard, quantitySheet, revealCaseControl, revealFactorControl, supportingCards } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import type { AccessFirstResult } from "./load-fixture.ts";
 import type { AccessBeat, AccessDocument } from "./parse-access.ts";
@@ -33,7 +33,7 @@ import {
 import { isRecord } from "./json.ts";
 import { lazyImport } from "./lazy-export-bind.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { CASE_VIEWS, casePanelId, FACTOR_GROUPS, factorPanelId, factorView, otherValueRows } from "./partition.ts";
+import { CASE_VIEWS, caseKeyFromHash, casePanelId, FACTOR_GROUPS, factorKeyFromHash, factorPanelId, factorView, otherValueRows } from "./partition.ts";
 import { scanFact, scanLine } from "./render-reading.ts";
 import { bindTradeInspect, READING_KICKER, singleCellInspectFacts } from "./trade-inspect.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
@@ -62,6 +62,8 @@ export interface WorkbenchView {
   failFactor: (key: FactorKey, message: string) => void;
   fillCase: (key: CaseKey, fixture: CaseFixture) => void;
   failCase: (key: CaseKey, message: string) => void;
+  ensureAuditViews: () => Promise<void>;
+  auditViewsMounted: () => boolean;
   armAccess: () => void;
   fillAccess: (doc: AccessDocument, gltfUrl: string) => AccessMount | null;
   failAccess: (message: string) => void;
@@ -159,7 +161,12 @@ export const SECONDARY_AUDIT_LOADING_TEXT = "正在加载次级审计视图…";
 export const SECONDARY_AUDIT_FAILED_TEXT =
   "次级审计视图没有载入。这里不编造数字，也不写出替代内容。可重试。";
 
+export const AUDIT_VIEWS_LOADING_TEXT = "正在加载工况与只改一项…";
+export const AUDIT_VIEWS_FAILED_TEXT =
+  "工况与只改一项没有载入。这里不编造数字，也不写出替代内容。可重试。";
+
 const loadSecondaryAudit = lazyImport(() => import("./render-secondary.ts"));
+const loadAuditViews = lazyImport(() => import("./render-audit-views.ts"));
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
@@ -468,12 +475,18 @@ export function renderWorkbench(
     accessNode = renderAccessError(access.message);
   }
   let referenceNode = deferredShell("reference-eclipse", "地影参考", "打开这一节时读取已发表的地影参考原文。", "reference-status");
-  const factors = factorSection((key) => {
-    request.factor(key);
-  });
-  const cases = caseSection((key) => {
-    request.case(key);
-  });
+  let factorsNode = auditViewsPlaceholder("factors", "只改一项", "打开对照层时读取已发表的单因素原文。", "pending");
+  let casesNode = auditViewsPlaceholder("cases", "工况", "打开对照层时读取已发表的命名工况原文。", "pending");
+  let factorsFill: ((key: FactorKey, fixture: FactorFixture) => void) | undefined;
+  let factorsFail: ((key: FactorKey, message: string) => void) | undefined;
+  let casesFill: ((key: CaseKey, fixture: CaseFixture) => void) | undefined;
+  let casesFail: ((key: CaseKey, message: string) => void) | undefined;
+  let auditViewsReady = false;
+  let auditViewsJob: Promise<void> | undefined;
+  const pendingFactorFills: Array<{ key: FactorKey; fixture: FactorFixture }> = [];
+  const pendingFactorFails: Array<{ key: FactorKey; message: string }> = [];
+  const pendingCaseFills: Array<{ key: CaseKey; fixture: CaseFixture }> = [];
+  const pendingCaseFails: Array<{ key: CaseKey; message: string }> = [];
   const valueCards = [
     h("section", { className: "card card-span-3" }, [
       quantitySheet(
@@ -658,7 +671,7 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [compareLeadNode, factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
+    compare: [compareLeadNode, factorsNode, casesNode, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
@@ -764,6 +777,79 @@ export function renderWorkbench(
     showTree(treeViewFromHash(hash), animate);
   };
 
+  const replaceCompareChild = (current: HTMLElement, next: HTMLElement): void => {
+    const index = views.compare.indexOf(current);
+    current.replaceWith(next);
+    if (index >= 0) views.compare[index] = next;
+  };
+
+  const applyPendingAuditFills = (): void => {
+    if (factorsFill !== undefined) {
+      for (const item of pendingFactorFills.splice(0)) factorsFill(item.key, item.fixture);
+      if (factorsFail !== undefined) {
+        for (const item of pendingFactorFails.splice(0)) factorsFail(item.key, item.message);
+      }
+    }
+    if (casesFill !== undefined) {
+      for (const item of pendingCaseFills.splice(0)) casesFill(item.key, item.fixture);
+      if (casesFail !== undefined) {
+        for (const item of pendingCaseFails.splice(0)) casesFail(item.key, item.message);
+      }
+    }
+  };
+
+  const revealAuditHash = (): void => {
+    const factor = factorKeyFromHash(location.hash);
+    const analysisCase = caseKeyFromHash(location.hash);
+    if (factor !== undefined) revealFactorControl(factor);
+    else if (analysisCase !== undefined) revealCaseControl(analysisCase);
+  };
+
+  const failAuditViews = (): void => {
+    const retry = (): void => {
+      auditViewsJob = undefined;
+      void ensureAuditViews();
+    };
+    const nextFactors = failedShell("factors", "只改一项", AUDIT_VIEWS_FAILED_TEXT, "card-span-6", retry);
+    const nextCases = failedShell("cases", "工况", AUDIT_VIEWS_FAILED_TEXT, "card-span-6", retry);
+    replaceCompareChild(factorsNode, nextFactors);
+    replaceCompareChild(casesNode, nextCases);
+    factorsNode = nextFactors;
+    casesNode = nextCases;
+  };
+
+  const ensureAuditViews = (): Promise<void> => {
+    if (auditViewsReady) return Promise.resolve();
+    if (auditViewsJob !== undefined) return auditViewsJob;
+    factorsNode = replaceAuditPlaceholder(factorsNode, "factors", "只改一项", AUDIT_VIEWS_LOADING_TEXT, replaceCompareChild);
+    casesNode = replaceAuditPlaceholder(casesNode, "cases", "工况", AUDIT_VIEWS_LOADING_TEXT, replaceCompareChild);
+    auditViewsJob = loadAuditViews()
+      .then((mod) => {
+        const factors = mod.factorSection((key) => {
+          request.factor(key);
+        });
+        const cases = mod.caseSection((key) => {
+          request.case(key);
+        });
+        replaceCompareChild(factorsNode, factors.section);
+        replaceCompareChild(casesNode, cases.section);
+        factorsNode = factors.section;
+        casesNode = cases.section;
+        factorsFill = factors.fill;
+        factorsFail = factors.fail;
+        casesFill = cases.fill;
+        casesFail = cases.fail;
+        auditViewsReady = true;
+        applyPendingAuditFills();
+        revealAuditHash();
+      })
+      .catch(() => {
+        auditViewsJob = undefined;
+        failAuditViews();
+      });
+    return auditViewsJob;
+  };
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (shortcuts.isOpen()) {
@@ -804,6 +890,7 @@ export function renderWorkbench(
   showTree(treeViewFromHash(location.hash), false);
   syncExport(location.hash);
   openFold(location.hash);
+  if (treeViewFromHash(location.hash) === "compare") void ensureAuditViews();
 
   return {
     gltf: [mountA.mount, mountB.mount],
@@ -868,10 +955,24 @@ export function renderWorkbench(
     syncExport: () => {
       syncExport(location.hash);
     },
-    fillFactor: factors.fill,
-    failFactor: factors.fail,
-    fillCase: cases.fill,
-    failCase: cases.fail,
+    fillFactor: (key, fixture) => {
+      if (factorsFill !== undefined) factorsFill(key, fixture);
+      else pendingFactorFills.push({ key, fixture });
+    },
+    failFactor: (key, message) => {
+      if (factorsFail !== undefined) factorsFail(key, message);
+      else pendingFactorFails.push({ key, message });
+    },
+    fillCase: (key, fixture) => {
+      if (casesFill !== undefined) casesFill(key, fixture);
+      else pendingCaseFills.push({ key, fixture });
+    },
+    failCase: (key, message) => {
+      if (casesFail !== undefined) casesFail(key, message);
+      else pendingCaseFails.push({ key, message });
+    },
+    ensureAuditViews,
+    auditViewsMounted: () => auditViewsReady,
     armAccess: () => {
       setShellStatus(accessNode, "access-status", "正在读取成像访问原文…");
     },
@@ -1111,6 +1212,34 @@ export function renderWorkbench(
       treeViewListeners.push(listener);
     },
   };
+}
+
+function auditViewsPlaceholder(
+  id: "factors" | "cases",
+  title: string,
+  message: string,
+  kind: "pending" | "loading",
+): HTMLElement {
+  return h("section", {
+    className: "card card-span-6 state-shell",
+    attrs: { id, "aria-busy": kind === "loading" ? "true" : "false", "data-state": kind },
+  }, [
+    h("h2", { text: title }),
+    stateLine(kind === "loading" ? "正在读取" : "待读取", message, kind),
+    h("p", { className: "card-note", text: "这里只呈现已经发表的夹具。浏览器不求解。" }),
+  ]);
+}
+
+function replaceAuditPlaceholder(
+  current: HTMLElement,
+  id: "factors" | "cases",
+  title: string,
+  message: string,
+  replace: (current: HTMLElement, next: HTMLElement) => void,
+): HTMLElement {
+  const next = auditViewsPlaceholder(id, title, message, "loading");
+  replace(current, next);
+  return next;
 }
 
 function compareLeadPlaceholder(message: string, kind: "pending" | "loading" | "error"): HTMLElement {

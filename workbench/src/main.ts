@@ -88,6 +88,7 @@ try {
     syncReferenceEclipseExport(tree);
     syncValidationExport(tree);
     syncConductanceNetworkExport(tree);
+    if (tree === "compare") void view.ensureAuditViews();
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -109,6 +110,24 @@ try {
   for (const key of queuedCases.splice(0)) request.case(key);
   const hash = window.location.hash;
   openDeferred(view, hash);
+  if (treeViewFromHash(hash) === "compare") {
+    void view.ensureAuditViews().then(() => {
+      revealAuditHash(hash);
+    });
+  } else {
+    revealAuditHash(hash);
+  }
+  window.addEventListener("hashchange", () => {
+    if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
+    openDeferred(view, location.hash);
+    if (treeViewFromHash(location.hash) === "compare") void view.ensureAuditViews();
+  });
+} catch (error) {
+  const message = error instanceof Error ? error.message : "无法读取显示夹具";
+  renderLoadError(root, message);
+}
+
+function revealAuditHash(hash: string): void {
   const factor = factorKeyFromHash(hash);
   const analysisCase = caseKeyFromHash(hash);
   if (factor !== undefined) {
@@ -119,13 +138,6 @@ try {
     const selector = hashRouteSelector(hash);
     if (selector.length > 0) document.querySelector(selector)?.scrollIntoView();
   }
-  window.addEventListener("hashchange", () => {
-    if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
-    openDeferred(view, location.hash);
-  });
-} catch (error) {
-  const message = error instanceof Error ? error.message : "无法读取显示夹具";
-  renderLoadError(root, message);
 }
 
 function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
@@ -363,6 +375,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (hashNeedsCompareLead(hash)) {
     void loadCompareLeadInto(view);
   }
+  if (treeViewFromHash(hash) === "compare") void view.ensureAuditViews();
 }
 
 function loadCompareModule(): Promise<CompareLeadModule> {

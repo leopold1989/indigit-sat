@@ -2480,6 +2480,13 @@ expect(!mainSource.includes('from "./parse-launch.ts"') && !mainSource.includes(
 expect(!loadFixtureSource.includes("parse-launch") && !loadFixtureSource.includes("parse-coverage") && !loadFixtureSource.includes("parse-isl") && !loadFixtureSource.includes("parse-validation") && !loadFixtureSource.includes("render-secondary"), "首屏夹具读取拉入了次级审计解析器或渲染");
 expect(secondarySource.includes('from "./parse-launch.ts"') && secondarySource.includes('from "./parse-coverage.ts"') && secondarySource.includes('from "./parse-isl.ts"') && secondarySource.includes('from "./parse-validation.ts"') && secondarySource.includes("launchLoaded") && secondarySource.includes("coverageLoaded") && secondarySource.includes("islLoaded") && secondarySource.includes("validationLoaded") && secondarySource.includes("networkLoaded"), "次级审计懒块没有接上解析器或五张视图");
 expect(renderSource.includes("SECONDARY_AUDIT_LOADING_TEXT") && renderSource.includes("SECONDARY_AUDIT_FAILED_TEXT") && mainSource.includes("failLaunch") && mainSource.includes("void loadLaunchInto(view)"), "次级审计加载失败没有诚实降级或重试入口");
+const auditViewsSource = readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8");
+const auditSharedSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+expect(renderSource.includes('import("./render-audit-views.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && renderSource.includes('from "./render-audit.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,"), "工况与只改一项没有用字符串字面量按需动态加载");
+expect(!mainSource.includes('from "./render-audit-views.ts"') && mainSource.includes("ensureAuditViews") && mainSource.includes('tree === "compare"'), "主入口仍静态依赖工况或只改一项，或没有在对照层按需加载");
+expect(auditViewsSource.includes("export function caseSection") && auditViewsSource.includes("export function factorSection") && auditViewsSource.includes("factor-filter") && auditViewsSource.includes("formatCasesExportMarkdown") && auditViewsSource.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
+expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了首屏与对照共用的表辅助");
+expect(renderSource.includes("AUDIT_VIEWS_LOADING_TEXT") && renderSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
 
 await (async () => {
   let loads = 0;
