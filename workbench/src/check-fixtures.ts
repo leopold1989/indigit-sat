@@ -1634,7 +1634,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
 
   const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
-  const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+  const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
   const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
   const downloadSource = readFileSync(join(workbench, "src/download.ts"), "utf8");
@@ -1811,6 +1811,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('import("./render-compare.ts")') && !mainSource.includes('from "./render-compare.ts"'), "方案对照没有按需动态加载，或主入口仍静态依赖对照渲染");
   const firstPaintRender = readFileSync(join(workbench, "src/render.ts"), "utf8");
   expect(firstPaintRender.includes('import("./render-secondary.ts")') && !firstPaintRender.includes('from "./render-secondary.ts"') && !firstPaintRender.includes('from "./parse-launch.ts"') && !firstPaintRender.includes('from "./parse-coverage.ts"') && !firstPaintRender.includes('from "./parse-isl.ts"') && !firstPaintRender.includes('from "./parse-validation.ts"'), "次级审计视图没有按需动态加载，或首屏渲染仍静态依赖发射、覆盖、星间视线或验证解析器");
+  expect(firstPaintRender.includes('import("./render-audit-views.ts")') && firstPaintRender.includes("lazyImport") && !firstPaintRender.includes('from "./render-audit-views.ts"') && !firstPaintRender.includes("caseSection,") && !firstPaintRender.includes("factorSection,"), "工况与只改一项没有用字符串字面量按需动态加载，或首屏渲染仍静态依赖审计视图");
+  expect(!mainSource.includes('from "./render-audit-views.ts"') && !mainSource.includes("caseSection") && !mainSource.includes("factorSection"), "主入口仍静态依赖工况或只改一项渲染");
+  expect(readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8").includes("export function caseSection") && readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8").includes("export function factorSection") && !readFileSync(join(workbench, "src/render-audit.ts"), "utf8").includes("export function caseSection") && !readFileSync(join(workbench, "src/render-audit.ts"), "utf8").includes("export function factorSection"), "工况与只改一项没有拆到独立懒块，或共享审计辅助仍夹带这两张视图");
+  expect(firstPaintRender.includes("AUDIT_VIEWS_LOADING_TEXT") && firstPaintRender.includes("AUDIT_VIEWS_FAILED_TEXT") && firstPaintRender.includes("ensureAuditViews") && readFileSync(join(workbench, "src/render-shell.ts"), "utf8").includes("重试"), "工况与只改一项加载中或失败没有诚实状态与重试入口");
   expect(!mainSource.includes('from "./parse-launch.ts"') && !mainSource.includes('from "./parse-coverage.ts"') && !mainSource.includes('from "./parse-isl.ts"') && !mainSource.includes('from "./parse-validation.ts"') && !mainSource.includes('from "./render-secondary.ts"'), "主入口仍静态依赖次级审计解析器或渲染");
   expect(secondarySource.includes('from "./parse-launch.ts"') && secondarySource.includes('from "./parse-coverage.ts"') && secondarySource.includes('from "./parse-isl.ts"') && secondarySource.includes('from "./parse-validation.ts"'), "次级审计懒块没有接上对应解析器");
   expect(firstPaintRender.includes("SECONDARY_AUDIT_LOADING_TEXT") && firstPaintRender.includes("SECONDARY_AUDIT_FAILED_TEXT") && readFileSync(join(workbench, "src/render-shell.ts"), "utf8").includes("重试") && mainSource.includes("void loadLaunchInto(view)"), "次级审计加载中或失败没有诚实状态与重试入口");
@@ -2083,7 +2087,7 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(fineFacts.some((fact) => fact.label === "命令行原文 · 绝对差" && fact.value === "0.000030 K"), "细化绝对差没有保留命令行末尾的零");
   expect(!fineFacts.some((fact) => fact.label === "粗"), "细化悬停重复了已经等于原文的粗样本");
   const inspectSource = readFileSync(join(workbench, "src/trade-inspect.ts"), "utf8");
-  const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+  const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
   const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
   const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");

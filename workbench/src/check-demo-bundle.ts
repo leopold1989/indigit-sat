@@ -89,6 +89,8 @@ expect(cssAssets.length > 0, "dist/assets 没有编译后的 CSS");
 expect(mapAssets.length === 0, `dist/ 仍有 sourcemap：${mapAssets.join(", ")}`);
 expect(jsAssets.some((name) => name.startsWith("three-vendor")), "dist/assets 没有独立的 three-vendor chunk");
 expect(jsAssets.some((name) => name.startsWith("render-compare-") && name.endsWith(".js")), "dist/assets 没有独立的 #compare 懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("render-secondary-") && name.endsWith(".js")), "dist/assets 没有独立的次级审计懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("render-audit-views-") && name.endsWith(".js")), "dist/assets 没有独立的工况与只改一项懒加载 chunk");
 expect(jsAssets.length >= 3, "dist/assets 没有把 three、#compare 与主入口拆开");
 
 const CHUNK_LIMIT_BYTES = 800 * 1000;
@@ -122,10 +124,14 @@ const budgetEntryName = jsAssets.find((name) => name.startsWith("index-") && nam
 const budgetCssName = cssAssets.find((name) => name.startsWith("index-") && name.endsWith(".css"));
 const budgetVendorName = jsAssets.find((name) => name.startsWith("three-vendor-") && name.endsWith(".js"));
 const budgetCompareName = jsAssets.find((name) => name.startsWith("render-compare-") && name.endsWith(".js"));
+const budgetSecondaryName = jsAssets.find((name) => name.startsWith("render-secondary-") && name.endsWith(".js"));
+const budgetAuditViewsName = jsAssets.find((name) => name.startsWith("render-audit-views-") && name.endsWith(".js"));
 const budgetEntryBytes = budgetEntryName === undefined ? 0 : assetSize(budgetEntryName);
 const budgetCssBytes = budgetCssName === undefined ? 0 : assetSize(budgetCssName);
 const budgetVendorBytes = budgetVendorName === undefined ? 0 : assetSize(budgetVendorName);
 const budgetCompareBytes = budgetCompareName === undefined ? 0 : assetSize(budgetCompareName);
+const budgetSecondaryBytes = budgetSecondaryName === undefined ? 0 : assetSize(budgetSecondaryName);
+const budgetAuditViewsBytes = budgetAuditViewsName === undefined ? 0 : assetSize(budgetAuditViewsName);
 expectBudget("主入口 JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES);
 expectBudget("主入口 JS（议题体积护栏）", budgetEntryName, budgetEntryBytes, ISSUE_ENTRY_JS_BUDGET_BYTES);
 expectBudget("主 CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES);
@@ -342,6 +348,7 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(!html.includes("render-compare"), "dist/index.html 仍引用 #compare 懒块");
   expect(!html.includes("parse-launch") && !html.includes("parse-coverage") && !html.includes("parse-isl") && !html.includes("parse-validation"), "dist/index.html 仍预加载发射、覆盖、星间视线或验证解析器");
   expect(!html.includes("render-secondary"), "dist/index.html 仍预加载次级审计视图");
+  expect(!html.includes("render-audit-views"), "dist/index.html 仍预加载工况与只改一项懒块");
   const firstScreenJs = [entryName, ...jsAssets.filter((name) => html.includes(`./assets/${name}`))];
   for (const name of firstScreenJs) {
     const text = readFileSync(join(assetsDir, name), "utf8");
@@ -350,13 +357,19 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
     expect(!/(?:from|import)\s*["'][^"']*parse-isl[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-isl`);
     expect(!/(?:from|import)\s*["'][^"']*parse-validation[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 parse-validation`);
     expect(!/(?:from|import)\s*["'][^"']*render-secondary[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入次级审计视图`);
+    expect(!/(?:from|import)\s*["'][^"']*render-audit-views[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入工况与只改一项`);
+    expect(!/(?:from|import)\s*["'][^"']*render-compare[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 #compare 懒块`);
   }
   expect(jsBodies.some((item) => item.text.includes("render-secondary")), "打包产物没有按需引用次级审计懒块");
+  expect(jsBodies.some((item) => item.text.includes("render-audit-views")), "打包产物没有按需引用工况与只改一项懒块");
   const firstScreenJsBytes = [...new Set(firstScreenJs)].reduce((sum, name) => sum + assetSize(name), 0);
   expect(firstScreenJsBytes < 210149, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 45cf532 基线 210149 字节`);
+  expect(firstScreenJsBytes <= 187664 - 25000, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有较 187664 字节基线下降至少 25000 字节`);
   expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
   expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
   expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
+  expect(!entryJs.includes('from"./render-audit-views') && !entryJs.includes('from "./render-audit-views') && !entryJs.includes("检索单因素") && !entryJs.includes("复制当前筛选摘要"), "主入口仍静态拉入工况或只改一项渲染");
+  expect(entryJs.includes("render-audit-views") || jsBodies.some((item) => firstScreenJs.includes(item.name) && item.text.includes("render-audit-views")), "首屏没有按需引用工况与只改一项懒块");
   expect(!entryJs.includes('from"./gltf-view') && !entryJs.includes('from "./gltf-view') && !entryJs.includes('from"./access-view') && !entryJs.includes('from "./access-view'), "主入口仍静态拉入三维视口模块");
   expect(!entryJs.includes("方案几何只读摘要") && !entryJs.includes("indigit-sat-geometry.md"), "主入口仍静态拉入方案几何摘要模块");
   expect(entryJs.includes("geometry-export-bar"), "主入口没有按需引用方案几何摘要懒块");
@@ -400,8 +413,12 @@ if (errors.length > 0) {
 const sizeLine = jsAssets
   .map((name) => `${name} ${String(statSync(join(assetsDir, name)).size)}`)
   .join(", ");
+const firstScreenJsBytesLogged = existsSync(join(dist, "index.html")) && entryName !== undefined
+  ? [...new Set([entryName, ...jsAssets.filter((name) => readFileSync(join(dist, "index.html"), "utf8").includes(`./assets/${name}`))])].reduce((sum, name) => sum + assetSize(name), 0)
+  : 0;
 console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${String(jsAssets.length)} js, ${String(cssAssets.length)} css`);
+console.log(`first-screen JS ${String(firstScreenJsBytesLogged)} bytes`);
 console.log(`js chunks: ${sizeLine}`);
 console.log(
-  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}`,
+  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}; secondary JS ${budgetSecondaryName ?? "missing"} ${String(budgetSecondaryBytes)}; audit-views JS ${budgetAuditViewsName ?? "missing"} ${String(budgetAuditViewsBytes)}`,
 );
