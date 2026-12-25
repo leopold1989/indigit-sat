@@ -44,6 +44,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdTradePack(args[1:], stdout, stderr)
 	case "diff-pack":
 		return cmdDiffPack(args[1:], stdout, stderr)
+	case "verify-pack":
+		return cmdVerifyPack(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -85,6 +87,7 @@ func usage(w io.Writer) {
   sat doctor [--root 目录] [--format md|json] [--out 报告]
   sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
   sat diff-pack --base 资料包目录 --head 资料包目录 [--format md|json] [--out 报告]
+  sat verify-pack --dir 资料包目录 [--format text|json]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat cases
@@ -112,6 +115,7 @@ sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme �
 sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。不改仓库文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡和一维扫频，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare 或 sweeps 之一。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base 与 --head 必填。默认格式是 md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取两侧 manifest.json，核对清单相对路径与磁盘字节及 SHA-256，再按方案编号和相对路径列出 unchanged、changed、added 或 removed。不改 --base 或 --head 目录内的任何文件。失败时返回非 0，不写出 --out，也不产出半份报告。报告只记录逻辑身份、清单元信息与相对路径，不含时间戳、主机名或绝对磁盘路径。它只反映离线仿真资料包的字节与清单差异。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0。报告不含时间戳或绝对磁盘路径。这不是科学验收。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -367,6 +371,58 @@ func cmdDiffPack(args []string, stdout, stderr io.Writer) int {
 		text = application.FormatTradePackDiffMarkdown(diff)
 	}
 	return publish(text, *out, stdout, stderr)
+}
+
+func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
+	fs := commandFlagSet("verify-pack", stderr)
+	dir := fs.String("dir", "", "资料包目录")
+	format := fs.String("format", "text", "text 或 json")
+	if code := parseCommandFlags(fs, args); code != 0 {
+		return code
+	}
+	if code := rejectUnexpectedArgs(fs, "verify-pack", stderr); code != 0 {
+		return code
+	}
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dir) == ""); code != 0 {
+		return code
+	}
+	textFormat, ok := verifyPackOutputFormat(*format)
+	if !ok {
+		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 text 或 json\n")
+		return 2
+	}
+	report, err := application.VerifyTradePack(*dir)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	var text string
+	switch textFormat {
+	case "json":
+		body, formatErr := application.FormatTradePackVerifyJSON(report)
+		if formatErr != nil {
+			fmt.Fprintf(stderr, "估算未完成: %s\n", formatErr)
+			return 1
+		}
+		text = string(body)
+	default:
+		text = application.FormatTradePackVerifyText(report)
+	}
+	fmt.Fprint(stdout, text)
+	if !report.OK {
+		return 1
+	}
+	return 0
+}
+
+func verifyPackOutputFormat(format string) (string, bool) {
+	switch format {
+	case "text", "":
+		return "text", true
+	case application.ReportFormatJSON:
+		return "json", true
+	default:
+		return "", false
+	}
 }
 
 func doctorOutputFormat(format string) (string, bool) {
