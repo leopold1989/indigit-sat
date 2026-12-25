@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -3608,6 +3609,57 @@ func TestInitSchemeCLIClosedLoopAndGuards(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "SAT-REQ-007: not_satisfied") {
 		t.Fatalf("compare-report 缺少诚实边界\n%s", stdout.String())
+	}
+}
+
+func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
+	skip := map[string]bool{"help": true, "-h": true, "--help": true}
+	mainSrc, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(mainSrc)
+	executeStart := strings.Index(src, "func Execute(")
+	if executeStart < 0 {
+		t.Fatal("main.go 缺少 Execute")
+	}
+	rest := src[executeStart:]
+	executeEnd := strings.Index(rest, "\nfunc ")
+	if executeEnd < 0 {
+		t.Fatal("main.go 无法在 Execute 后定位下一函数")
+	}
+	executeBody := rest[:executeEnd]
+	re := regexp.MustCompile(`case "([^"]+)":\s*\n\s*return cmd`)
+	var commands []string
+	for _, m := range re.FindAllStringSubmatch(executeBody, -1) {
+		cmd := m[1]
+		if skip[cmd] {
+			continue
+		}
+		commands = append(commands, cmd)
+	}
+	if len(commands) != 21 {
+		t.Fatalf("Execute switch 子命令数应为 21，解析到 %d: %v", len(commands), commands)
+	}
+
+	var usageBuf bytes.Buffer
+	usage(&usageBuf)
+	usageText := usageBuf.String()
+
+	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readmeText := string(readme)
+
+	for _, cmd := range commands {
+		needle := "sat " + cmd
+		if !strings.Contains(usageText, needle) {
+			t.Errorf("usage() 缺少 %q", needle)
+		}
+		if !strings.Contains(readmeText, needle) {
+			t.Errorf("README.md 缺少 %q", needle)
+		}
 	}
 }
 
