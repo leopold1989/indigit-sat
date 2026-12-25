@@ -168,6 +168,17 @@ import {
   filterSchemeInputDiffRows,
   formatSchemeInputDiffMarkdown,
 } from "./ui/scheme-input-diff.ts";
+import {
+  BATCH_PAIR_DIFF_DEFAULT_BASE,
+  BATCH_PAIR_DIFF_DEFAULT_COMPARE,
+  BATCH_PAIR_DIFF_HONESTY,
+  BATCH_PAIR_DIFF_MISSING,
+  BATCH_PAIR_DIFF_SAME_NOTE,
+  batchPairDiffSchemeOptions,
+  buildBatchPairDiff,
+  formatBatchPairDiffMarkdown,
+  swapBatchPairDiffSelection,
+} from "./ui/batch-pair-diff.ts";
 import { hashRouteId, hashRouteSelector, parseViewHash, serializeViewHash } from "./ui/hash-route.ts";
 import {
   parseCompareViewState,
@@ -1144,9 +1155,66 @@ const allMarkdown = formatSchemeInputDiffMarkdown(schemeInputDiff, SCHEME_INPUT_
 expect(allMarkdown.includes("蓄电池容量") && allMarkdown.includes("- 筛选: 全部参数"), "全部参数 Markdown 没有列出相同字段或筛选说明");
 expect(formatSchemeInputDiffMarkdown(schemeInputDiff, SCHEME_INPUT_DIFF_VIEW_DIFF) === diffMarkdown, "同一份输入差异 Markdown 两次格式化结果不一致");
 
+const pairOptions = batchPairDiffSchemeOptions(batch);
+expect(pairOptions.map((item) => item.schemeId).join(",") === "scheme-a,scheme-b,scheme-6u-dd,scheme-6u-am", "两两差值没有列出四套已加载预设");
+expect(BATCH_PAIR_DIFF_DEFAULT_BASE === "scheme-a" && BATCH_PAIR_DIFF_DEFAULT_COMPARE === "scheme-6u-dd", "两两差值默认方案不是 scheme-a 对 scheme-6u-dd");
+
+const pairAto6u = buildBatchPairDiff(batch, "scheme-a", "scheme-6u-dd");
+const pairAltitude = pairAto6u.rows.find((row) => row.key === "altitude_m");
+const pairLtan = pairAto6u.rows.find((row) => row.key === "ltan_hours");
+const pairMargin = pairAto6u.rows.find((row) => row.key === "power_margin_w");
+expect(pairAto6u.sameScheme === false, "方案 A 对 6U 晨昏轨被误判为同一方案");
+expect(pairAto6u.base.schemeId === "scheme-a" && pairAto6u.compare.schemeId === "scheme-6u-dd", "两两差值丢掉了默认方案标识");
+expect(pairAto6u.base.frozenIdentity === SCHEME_A_ID && pairAto6u.compare.frozenIdentity === batch.rows[2]?.frozen_identity, "两两差值丢掉了冻结身份");
+expect(pairAto6u.base.sourceSha256 === batch.rows[0]?.source_sha256 && pairAto6u.compare.sourceSha256 === batch.rows[2]?.source_sha256, "两两差值丢掉了源 SHA-256");
+expect(pairAltitude?.base === "500000.000000" && pairAltitude.compare === "520000.000000" && pairAltitude.delta === "20000.000000" && pairAltitude.unit === "m", "轨道高度没有按已发表原文写出中立差值 对比 − 基准");
+expect(pairLtan?.base === "6.000000" && pairLtan.compare === "6.000000" && pairLtan.delta === "0.000000", "相同 LTAN 没有保持中立零差值");
+expect(pairMargin?.base === "13.728951" && pairMargin.compare === "10.646204" && pairMargin.delta === "-3.082747", "功率裕度没有按已发表原文写出中立差值 对比 − 基准");
+expect(pairAto6u.rows.map((row) => row.key).join(",") === "altitude_m,ltan_hours,illumination_sunlit_fraction,eclipse_duration_s,array_generation_w,bus_load_w,power_margin_w,body_temperature_envelope_low_k,body_temperature_envelope_high_k,array_temperature_envelope_low_k,array_temperature_envelope_high_k", "两两差值没有只列出夹具里的数值指标");
+
+const swappedIds = swapBatchPairDiffSelection({ baseId: "scheme-a", compareId: "scheme-6u-dd" });
+expect(swappedIds.baseId === "scheme-6u-dd" && swappedIds.compareId === "scheme-a", "互换没有交换基准方案与对比方案");
+const pair6uToA = buildBatchPairDiff(batch, swappedIds.baseId, swappedIds.compareId);
+const swappedAltitude = pair6uToA.rows.find((row) => row.key === "altitude_m");
+const swappedMargin = pair6uToA.rows.find((row) => row.key === "power_margin_w");
+expect(swappedAltitude?.delta === "-20000.000000" && swappedMargin?.delta === "3.082747", "互换后差值没有改成相反符号");
+
+const pairAtoB = buildBatchPairDiff(batch, "scheme-a", "scheme-b");
+const pairArrayLow = pairAtoB.rows.find((row) => row.key === "array_temperature_envelope_low_k");
+expect(pairArrayLow?.base === "305.188877" && pairArrayLow.compare === BATCH_PAIR_DIFF_MISSING && pairArrayLow.delta === BATCH_PAIR_DIFF_MISSING, "方案 B 帆板温度低值缺失没有保持缺失，或仍参与了减法");
+expect(pairAtoB.rows.find((row) => row.key === "array_temperature_envelope_high_k")?.delta === "-65.205521", "方案 B 帆板温度高值没有按已发表原文写出差值");
+
+const missingPairReport = parseBatchCompare(JSON.stringify({
+  ...JSON.parse(batchText) as Record<string, unknown>,
+  rows: batch.rows.map((row, index) => index === 0 ? { ...row, power_margin_w: "missing" } : row),
+}));
+const missingPair = buildBatchPairDiff(missingPairReport, "scheme-a", "scheme-b");
+const missingMargin = missingPair.rows.find((row) => row.key === "power_margin_w");
+expect(missingMargin?.base === BATCH_PAIR_DIFF_MISSING && missingMargin.compare === "-19.225324" && missingMargin.delta === BATCH_PAIR_DIFF_MISSING, "一侧缺失的功率裕度没有保持缺失，或被填了默认值");
+
+const samePair = buildBatchPairDiff(batch, "scheme-a", "scheme-a");
+expect(samePair.sameScheme === true, "同一方案没有给出同方案标记");
+expect(samePair.rows.every((row) => row.delta === BATCH_PAIR_DIFF_MISSING), "同一方案仍计算了差值");
+const sameMarkdown = formatBatchPairDiffMarkdown(samePair);
+expect(sameMarkdown.includes(BATCH_PAIR_DIFF_SAME_NOTE), "同一方案 Markdown 没有中立提示");
+
+const pairMarkdown = formatBatchPairDiffMarkdown(pairAto6u);
+expect(pairMarkdown.startsWith("# 预设方案只读差值对照\n"), "两两差值 Markdown 标题不对");
+expect(pairMarkdown.includes("`scheme-a`") && pairMarkdown.includes("`scheme-6u-dd`"), "两两差值 Markdown 没有方案标识");
+expect(pairMarkdown.includes(SCHEME_A_ID) && pairMarkdown.includes(batch.rows[2]?.frozen_identity ?? ""), "两两差值 Markdown 丢掉了冻结身份");
+expect(pairMarkdown.includes(batch.rows[0]?.source_sha256 ?? "") && pairMarkdown.includes(batch.rows[2]?.source_sha256 ?? ""), "两两差值 Markdown 丢掉了源 SHA-256");
+expect(pairMarkdown.includes("| 轨道高度 | m | 500000.000000 | 520000.000000 | 20000.000000 |"), "两两差值 Markdown 没有抄下高度差值");
+expect(pairMarkdown.includes("`simulated`") && pairMarkdown.includes("`unverified`"), "两两差值 Markdown 丢掉了 simulated 或 unverified");
+expect(pairMarkdown.includes("SAT-REQ-007: not_satisfied") && pairMarkdown.includes("Stage F: not_met"), "两两差值 Markdown 没有写下阶段边界");
+expect(pairMarkdown.includes(BATCH_PAIR_DIFF_HONESTY), "两两差值 Markdown 丢掉了诚实声明");
+expect(!pairMarkdown.includes("measured") && !pairMarkdown.includes("已验证") && !pairMarkdown.includes("最佳方案") && !pairMarkdown.includes("评分"), "两两差值 Markdown 把仿真写成了测量、已验证或排名");
+expect(formatBatchPairDiffMarkdown(pairAto6u) === pairMarkdown, "同一份两两差值 Markdown 两次格式化结果不一致");
+const missingPairMarkdown = formatBatchPairDiffMarkdown(pairAtoB);
+expect(missingPairMarkdown.includes("| 帆板温度包络低值 | K | 305.188877 | 缺失 | 缺失 |"), "两两差值 Markdown 没有把缺失帆板温度低值保持为缺失");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff and honesty notes");
