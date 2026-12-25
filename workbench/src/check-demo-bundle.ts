@@ -312,7 +312,7 @@ expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.incl
 expect(appJs.includes("复制当前筛选摘要") && appJs.includes("只改一项筛选摘要") && appJs.includes("replaceState"), "业务 JS 没有因素筛选摘要复制或只读 hash 视图状态");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
-expect(appJs.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && appJs.includes("复制 CSV") && appJs.includes("下载 CSV") && appJs.includes("复制当前指标 Markdown") && appJs.includes("indigit-sat-sweep-grid-altitude-ltan.csv") && appJs.includes("fixtures/sweep-grid-altitude-ltan.json"), "业务 JS 没有二维权衡矩阵或预计算夹具");
+expect(appJs.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && appJs.includes("复制 CSV") && appJs.includes("下载 CSV") && appJs.includes("复制当前矩阵 Markdown") && appJs.includes("indigit-sat-sweep-grid-altitude-ltan.csv") && appJs.includes("fixtures/sweep-grid-altitude-ltan.json"), "业务 JS 没有二维权衡矩阵或预计算夹具");
 expect(appJs.includes("二维权衡矩阵，可横向滚动") && appJs.includes("基础方案源 SHA-256"), "业务 JS 没有二维权衡矩阵滚动容器或源哈希");
 expect(appJs.includes("sweep-trend-power-margin") && appJs.includes("温度上下界包络") && appJs.includes("role=\"img\"") && appJs.includes("折线断开"), "业务 JS 没有扫频纯 SVG 趋势图或断线说明");
 expect(vendorJs.length > 0 && !vendorJs.includes("复制 Markdown 简报") && !vendorJs.includes("检索单因素"), "three-vendor 混进了业务文案");
