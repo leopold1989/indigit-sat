@@ -469,6 +469,39 @@ func BenchmarkDiffSchemes(b *testing.B) {
 	}
 }
 
+func BenchmarkDiffSchemeSourcesPresetsMarkdown(b *testing.B) {
+	benchmarkDiffSchemeSourcesPresets(b, ReportFormatMarkdown)
+}
+
+func BenchmarkDiffSchemeSourcesPresetsJSON(b *testing.B) {
+	benchmarkDiffSchemeSourcesPresets(b, ReportFormatJSON)
+}
+
+func benchmarkDiffSchemeSourcesPresets(b *testing.B, format string) {
+	b.Helper()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := DiffSchemeSources(
+			SchemeDiffSource{Preset: schemes.PresetSchemeA},
+			SchemeDiffSource{Preset: schemes.PresetScheme6UDD},
+		)
+		if err != nil {
+			b.Fatal(err)
+		}
+		text, err := FormatSchemeDiffReport(report, format)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchSchemeDiffSink = report
+		if format == ReportFormatJSON {
+			benchJSONSink = text
+		} else {
+			benchMarkdownSink = text
+		}
+	}
+}
+
 func BenchmarkBuildSchemeSummary(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()

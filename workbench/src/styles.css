@@ -429,7 +429,11 @@ button.tree-card:active { background: var(--border); }
   line-height: 1.5;
 }
 
-.bento > *, .card, .sheet, .sheet-scroll, .viewports, .gltf-card {
+.bento > *, .card, .sheet, .sheet-scroll, .viewports, .gltf-card,
+.batch-compare, .sweep-preview, .sweep-grid,
+.sweep-preview-fold, .sweep-grid-fold,
+.inventory-card, .compare-focus-host, .scheme-input-diff, .batch-pair-diff,
+.compare-focus button {
   min-width: 0;
   max-width: 100%;
 }
@@ -484,13 +488,17 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 .scheme-name { margin-top: 4px; font-weight: 700; }
 .metric-line, .hash, .def { margin-top: 8px; }
 .metric-line { display: flex; flex-direction: column; }
-.metric-line strong, .num, .meta dd, .prov-value, .gltf-status, .scan-line strong, .scan-fact strong, .lead-figure, .access-readout, pre {
+.metric-line strong, .num, .meta dd, .prov-value, .gltf-status, .scan-line strong, .scan-fact strong, .lead-figure, .access-readout, pre,
+.key-delta-value strong, .shortcut-keys, .sweep-trend-values {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 .metric-line strong { font-size: 18px; }
 .metric-line small, .cell-marks { color: var(--warn); font-size: 12px; }
-.hash, .meta dd, .prov-value, .gltf-status, .def span:last-child, pre, .notice {
+.hash, .meta dd, .prov-value, .gltf-status, .def span:last-child, pre, .notice,
+.lead-card .info, .lead-card .notice, .lead-card th, .lead-card td,
+#evidence th, #evidence td,
+.provenance-summary .provenance-honesty, .provenance-summary summary {
   overflow-wrap: anywhere;
 }
 .hash { font-size: 12px; }
@@ -552,9 +560,6 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 }
 .compare-brief-status.mark-gap { color: var(--warn); }
 
-.batch-compare,
-.sweep-preview,
-.sweep-grid { min-width: 0; max-width: 100%; }
 .batch-compare-fold,
 .sweep-preview-fold,
 .sweep-grid-fold { margin-top: 8px; }
@@ -601,7 +606,8 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   overflow-wrap: anywhere;
   word-break: break-all;
 }
-.batch-compare-name {
+.batch-compare-name,
+.sweep-preview-value {
   display: block;
   font-weight: 700;
   white-space: nowrap;
@@ -689,8 +695,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   opacity: 1;
 }
 
-.sweep-preview-fold,
-.sweep-grid-fold { min-width: 0; max-width: 100%; }
 .sweep-preview .card-note,
 .sweep-preview .hash,
 .sweep-grid .card-note,
@@ -702,7 +706,9 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
 .sweep-preview .hash,
 .sweep-grid .hash { word-break: break-all; }
 .sweep-toggle,
-.sweep-grid-toggle {
+.sweep-grid-toggle,
+.compare-focus,
+.scheme-input-diff-toggle {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -730,11 +736,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   top: 0;
   z-index: 2;
 }
-.sweep-preview-value {
-  display: block;
-  font-weight: 700;
-  white-space: nowrap;
-}
 .sweep-preview-table tbody tr {
   cursor: pointer;
 }
@@ -758,11 +759,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   overflow-wrap: anywhere;
   color: var(--text);
 }
-.sweep-trend-host:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .sweep-grid-caption {
   caption-side: top;
   text-align: left;
@@ -933,7 +929,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
 .sweep-trend-values {
   margin: 6px 0 0;
   color: var(--muted);
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 11px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -1059,7 +1054,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
 .sheet-scroll thead th:first-child {
   z-index: 2;
 }
-.inventory-card { min-width: 0; max-width: 100%; }
 .inventory-card .scan-facts { grid-template-columns: 1fr 1fr; }
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
 th, td {
@@ -1187,21 +1181,11 @@ pre {
   margin: 12px 0;
 }
 .access-summary .metric-line { min-width: 12rem; flex: 1 1 12rem; }
-.access-tabs button[aria-pressed="true"],
-.access-camera button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
-}
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
-}
-.access-viewport:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 .gltf-status { white-space: pre-wrap; font-size: 12px; color: var(--muted); }
 .gltf-status[data-state="loading"] { color: var(--accent); }
@@ -1210,7 +1194,6 @@ pre {
 .prov-item { padding: 12px 0; border-top: 1px solid var(--border); }
 .prov-value { margin-top: 6px; overflow-wrap: anywhere; }
 .def { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-.def span:last-child { overflow-wrap: anywhere; }
 .panel-title { justify-content: space-between; margin-bottom: 8px; }
 
 .footer {
@@ -1262,10 +1245,6 @@ pre {
   width: auto;
   flex: 0 0 auto;
 }
-.metric-copy:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 .lead-card-head {
   display: flex;
   align-items: center;
@@ -1280,8 +1259,6 @@ pre {
 .key-delta-value strong,
 .key-delta-cue {
   display: block;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -1300,8 +1277,6 @@ pre {
   min-width: 0;
 }
 .lead-card { min-width: 0; }
-.lead-card .info,
-.lead-card .notice { overflow-wrap: anywhere; }
 .lead-card a { color: var(--accent); font-weight: 600; }
 .lead-card table,
 .lead-card .compact-table {
@@ -1309,16 +1284,12 @@ pre {
   width: 100%;
   table-layout: fixed;
 }
-.lead-card th,
-.lead-card td { overflow-wrap: anywhere; }
 .lead-card .num { white-space: normal; overflow-wrap: anywhere; }
 #evidence table {
   min-width: 0;
   width: 100%;
   table-layout: fixed;
 }
-#evidence th,
-#evidence td { overflow-wrap: anywhere; }
 .lead-side {
   display: block;
   color: var(--muted);
@@ -1342,8 +1313,6 @@ pre {
 }
 .scan-line .lead-side { display: inline; flex: 0 0 auto; }
 .scan-line strong {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
   font-size: 14px;
   font-weight: 600;
   text-align: right;
@@ -1403,8 +1372,6 @@ pre {
   gap: 12px;
 }
 .scan-fact strong {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -1444,8 +1411,6 @@ pre {
   color: var(--muted);
 }
 .provenance-summary .provenance-fixtures li { margin-top: 4px; overflow-wrap: anywhere; }
-.provenance-summary .provenance-honesty { overflow-wrap: anywhere; }
-.provenance-summary summary { overflow-wrap: anywhere; }
 
 .card-fold {
   border: 1px solid transparent;
@@ -1640,11 +1605,7 @@ summary {
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
-.shortcut-keys {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
+.shortcut-keys { font-weight: 600; }
 .shortcut-scope { grid-column: 2; color: var(--muted); font-size: 12px; }
 .shortcut-dialog-head {
   display: flex;
@@ -1663,49 +1624,20 @@ summary {
 .shortcut-help-trigger,
 .shortcut-help-close { min-width: 0; }
 
-.compare-focus-host { min-width: 0; max-width: 100%; }
-.compare-focus {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  margin: 8px 0;
-}
-.compare-focus button {
-  min-width: 0;
-  max-width: 100%;
-}
-.compare-focus button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
 .compare-focus button[aria-pressed="true"],
-.compare-focus button[aria-pressed="true"]:hover {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
-}
-.scheme-input-diff { min-width: 0; max-width: 100%; }
-.scheme-input-diff-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  margin: 8px 0;
-}
+.compare-focus button[aria-pressed="true"]:hover,
 .scheme-input-diff-toggle button[aria-pressed="true"],
-.scheme-input-diff-toggle button[aria-pressed="true"]:hover {
+.scheme-input-diff-toggle button[aria-pressed="true"]:hover,
+.access-tabs button[aria-pressed="true"],
+.access-camera button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
 }
 .scheme-input-diff-table { min-width: 0; }
-.scheme-input-diff-table .mark-gap { color: var(--warn); }
 .scheme-input-diff-changed th,
 .scheme-input-diff-changed td { background: var(--soft); }
-.batch-pair-diff { min-width: 0; max-width: 100%; margin-top: 12px; }
+.batch-pair-diff { margin-top: 12px; }
 .batch-pair-diff-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1733,7 +1665,6 @@ summary {
   min-height: 36px;
 }
 .batch-pair-diff-table { min-width: 0; }
-.batch-pair-diff-table .mark-gap { color: var(--warn); }
 .batch-pair-diff-same { color: var(--muted); }
 .batch-compare-table [data-compare-metric].compare-metric-dimmed {
   opacity: 0.38;
@@ -1752,63 +1683,17 @@ summary {
 @media (max-width: 768px) {
   .bento { padding: 12px; }
   #compare .compare-brief-bar,
-  #compare .compare-brief,
-  #compare .batch-compare,
-  #compare .sweep-preview,
-  #compare .sweep-grid,
-  #compare .scheme-input-diff,
-  #compare .batch-pair-diff {
-    min-width: 0;
-    max-width: 100%;
-  }
-  #compare .sweep-trend-grid {
-    grid-template-columns: 1fr;
-  }
   #compare .sweep-trend-host,
   #compare .sweep-trend-card,
-  #compare .sweep-trend-svg {
+  #compare .sweep-trend-svg,
+  #compare .sheet-scroll {
     min-width: 0;
     max-width: 100%;
   }
+  #compare .sweep-trend-grid { grid-template-columns: 1fr; }
   #compare .compare-brief-actions,
-  #compare .batch-compare .compare-brief-actions,
-  #compare .sweep-preview .compare-brief-actions,
-  #compare .sweep-grid .compare-brief-actions,
-  #compare .scheme-input-diff .compare-brief-actions,
-  #compare .batch-pair-diff .compare-brief-actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
+  .compare-brief-actions { width: 100%; flex-wrap: wrap; }
   #compare .compare-brief-actions button,
-  #compare .batch-compare .compare-brief-actions button,
-  #compare .sweep-preview .compare-brief-actions button,
-  #compare .sweep-grid .compare-brief-actions button,
-  #compare .scheme-input-diff .compare-brief-actions button,
-  #compare .batch-pair-diff .compare-brief-actions button {
-    flex: 1 1 10rem;
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-  }
-  #compare .scheme-input-diff-toggle {
-    width: 100%;
-  }
-  #compare .scheme-input-diff-toggle button {
-    flex: 1 1 8rem;
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-  }
-  #compare .batch-pair-diff-controls,
-  #compare .batch-pair-diff-label,
-  #compare .batch-pair-diff-controls select {
-    width: 100%;
-  }
-  #compare .sweep-toggle,
-  #compare .sweep-grid-toggle {
-    width: 100%;
-    flex-wrap: wrap;
-  }
   #compare .sweep-toggle button,
   #compare .sweep-grid-toggle button {
     flex: 1 1 10rem;
@@ -1816,18 +1701,16 @@ summary {
     max-width: 100%;
     white-space: normal;
   }
-  #compare .compare-focus {
-    width: 100%;
-  }
-  #compare .compare-focus button {
-    flex: 1 1 8rem;
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-  }
-  #compare .batch-compare-column-view {
-    width: 100%;
-  }
+  #compare .scheme-input-diff-toggle,
+  #compare .sweep-toggle,
+  #compare .sweep-grid-toggle,
+  #compare .compare-focus,
+  #compare .batch-compare-column-view,
+  #compare .batch-pair-diff-controls,
+  #compare .batch-pair-diff-label,
+  #compare .batch-pair-diff-controls select { width: 100%; }
+  #compare .scheme-input-diff-toggle button,
+  #compare .compare-focus button,
   #compare .batch-compare-column-view button {
     flex: 1 1 8rem;
     min-width: 0;
@@ -1838,10 +1721,6 @@ summary {
     width: min(32rem, 100%);
     max-width: 100%;
   }
-  #compare .sheet-scroll {
-    min-width: 0;
-    max-width: 100%;
-  }
   .batch-compare-table th.batch-compare-scheme,
   .batch-compare-table thead th:first-child {
     min-width: 11rem;
@@ -1850,25 +1729,18 @@ summary {
   .batch-compare-name { white-space: normal; overflow-wrap: anywhere; }
   .batch-compare-table thead th .batch-compare-sort { white-space: normal; }
   .factor-filter-search { flex: 1 1 100%; }
-  .compare-brief-actions { width: 100%; }
-  .key-delta-row { grid-template-columns: 1fr; }
   .inventory-card .scan-facts { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
   .bento { padding: 8px; gap: 12px; }
   #compare .compare-brief-actions button,
-  #compare .batch-compare .compare-brief-actions button,
-  #compare .sweep-preview .compare-brief-actions button,
-  #compare .sweep-grid .compare-brief-actions button,
-  #compare .scheme-input-diff .compare-brief-actions button,
   #compare .sweep-toggle button,
   #compare .sweep-grid-toggle button,
   #compare .compare-focus button,
   #compare .scheme-input-diff-toggle button,
   #compare .batch-compare-column-view button,
-  #compare .batch-pair-diff-controls button,
-  #compare .batch-pair-diff .compare-brief-actions button {
+  #compare .batch-pair-diff-controls button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -1888,7 +1760,6 @@ summary {
   .batch-compare-table .num,
   .sweep-preview-table .num,
   .sweep-grid-table .num { font-size: 12px; }
-  #compare .sweep-trend-grid { grid-template-columns: 1fr; }
   .sweep-trend-card { padding: 6px; }
   .top { flex-wrap: wrap; align-items: flex-start; }
   .top-actions { width: 100%; justify-content: flex-start; }
@@ -2056,8 +1927,11 @@ summary {
 
   .sheet-scroll thead th,
   .sheet-scroll thead th:first-child,
+  .batch-compare-table th.batch-compare-scheme,
   .batch-compare-table thead th:first-child,
+  .sweep-preview-table th.sweep-preview-param,
   .sweep-preview-table thead th:first-child,
+  .sweep-grid-table th.sweep-grid-axis,
   .sweep-grid-table thead th:first-child {
     position: static;
     box-shadow: none;
@@ -2078,17 +1952,6 @@ summary {
   .scheme-input-diff-row[hidden] { display: table-row !important; }
   .scheme-input-diff-changed th,
   .scheme-input-diff-changed td { background: #ffffff !important; }
-
-  .batch-compare-table th.batch-compare-scheme,
-  .batch-compare-table thead th:first-child,
-  .sweep-preview-table th.sweep-preview-param,
-  .sweep-preview-table thead th:first-child,
-  .sweep-grid-table th.sweep-grid-axis,
-  .sweep-grid-table thead th:first-child {
-    position: static;
-    box-shadow: none;
-    background: #ffffff !important;
-  }
 
   .sweep-grid-table td.sweep-grid-heat,
   .sweep-grid-table td.sweep-grid-heat-equal,
@@ -2123,7 +1986,10 @@ summary {
 
   .sweep-preview-table tbody tr.sweep-preview-row-selected th,
   .sweep-preview-table tbody tr.sweep-preview-row-selected td,
-  .sweep-preview-table tbody tr.sweep-preview-row-selected th.sweep-preview-param {
+  .sweep-preview-table tbody tr.sweep-preview-row-selected th.sweep-preview-param,
+  .batch-compare-table tbody tr.batch-compare-row-focused th,
+  .batch-compare-table tbody tr.batch-compare-row-focused td,
+  .batch-compare-table tbody tr.batch-compare-row-focused th.batch-compare-scheme {
     background: #f3f4f6 !important;
     color: #111827 !important;
     box-shadow: inset 3px 0 0 #111827;
@@ -2146,14 +2012,6 @@ summary {
 
   .batch-compare-extrema {
     color: #111827 !important;
-  }
-
-  .batch-compare-table tbody tr.batch-compare-row-focused th,
-  .batch-compare-table tbody tr.batch-compare-row-focused td,
-  .batch-compare-table tbody tr.batch-compare-row-focused th.batch-compare-scheme {
-    background: #f3f4f6 !important;
-    color: #111827 !important;
-    box-shadow: inset 3px 0 0 #111827;
   }
 
   .viewport,
