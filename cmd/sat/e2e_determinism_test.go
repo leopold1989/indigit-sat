@@ -27,6 +27,21 @@ func TestSweepAltitudeCSVDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestDoctorMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+	})
+}
+
+func TestDoctorJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+		"--format", "json",
+	})
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",

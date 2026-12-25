@@ -42,6 +42,41 @@ const (
 	FactorEarthIR                          = "earth_ir"
 )
 
+// AuthorizedFactorNames 是当前授权的三十项单因素。
+// 顺序与 compare-factor --factor 的登记一致。这不是第三十一项。
+var AuthorizedFactorNames = []string{
+	FactorAltitude,
+	FactorLTAN,
+	FactorAttitude,
+	FactorArrayPointing,
+	FactorBatteryCapacity,
+	FactorBatteryUsableFraction,
+	FactorBatteryChargeDischargeEfficiency,
+	FactorRadiatorArea,
+	FactorRadiatorEmissivity,
+	FactorRadiatorSolarAbsorptance,
+	FactorArrayArea,
+	FactorArrayCellEfficiency,
+	FactorArrayEfficiencyTemperatureCoeff,
+	FactorArrayPackingFactor,
+	FactorIAM,
+	FactorEOL,
+	FactorLineLoss,
+	FactorDesignMargin,
+	FactorBodyRadiatorConductance,
+	FactorArrayBodyConductance,
+	FactorArraySolarAbsorptance,
+	FactorArraySubstrateSolarAbsorptance,
+	FactorArrayIREmissivity,
+	FactorBodySolarAbsorptance,
+	FactorBodyIREmissivity,
+	FactorEclipseLoad,
+	FactorSunlitLoad,
+	FactorSolarDeclination,
+	FactorAlbedo,
+	FactorEarthIR,
+}
+
 // ArrayWidthPath 是发电表面共同宽度的授权路径。
 // 默认方案有两翼，两翼的 width_m 必须相同。changed_inputs 仍列出每一翼的 width_m。
 const ArrayWidthPath = "solar_arrays.width_m"

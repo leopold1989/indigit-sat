@@ -39,6 +39,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdSweep(args[1:], stdout, stderr)
 	case "batch-compare":
 		return cmdBatchCompare(args[1:], stdout, stderr)
+	case "doctor":
+		return cmdDoctor(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -77,6 +79,7 @@ func usage(w io.Writer) {
   sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--out 报告]
   sat sweep --scheme 方案.json --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
+  sat doctor [--root 目录] [--format md|json] [--out 报告]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat cases
@@ -101,6 +104,7 @@ sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。不改仓库文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -288,6 +292,61 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 		return failRun(err, stderr)
 	}
 	return publish(text, *out, stdout, stderr)
+}
+
+func cmdDoctor(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	root := fs.String("root", ".", "仓库根目录")
+	format := fs.String("format", "md", "md 或 json")
+	out := fs.String("out", "", "可选的报告文件")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "拒绝输入: doctor 不接受多余参数\n")
+		return 2
+	}
+	textFormat, ok := doctorOutputFormat(*format)
+	if !ok {
+		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 md 或 json\n")
+		return 2
+	}
+	if strings.TrimSpace(*root) == "" {
+		fmt.Fprintf(stderr, "拒绝输入: --root 不能为空\n")
+		return 2
+	}
+	report := application.RunDoctor(*root)
+	var text string
+	var err error
+	switch textFormat {
+	case "json":
+		text, err = application.FormatDoctorReportJSON(report)
+	default:
+		text = application.FormatDoctorReportMarkdown(report)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+		return 1
+	}
+	if code := publish(text, *out, stdout, stderr); code != 0 {
+		return code
+	}
+	if !report.OK {
+		return 1
+	}
+	return 0
+}
+
+func doctorOutputFormat(format string) (string, bool) {
+	switch format {
+	case "md", "markdown", "":
+		return "md", true
+	case application.ReportFormatJSON:
+		return "json", true
+	default:
+		return "", false
+	}
 }
 
 func rejectReportFormat(format string, allowCSV bool, stderr io.Writer) bool {
