@@ -28,6 +28,7 @@ var (
 	benchSchemeSummarySink    SchemeSummaryReport
 	benchDoctorSink           DoctorReport
 	benchCompareReportSink    CompareReport
+	benchTradePackVerifySink  TradePackVerifyReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -255,6 +256,43 @@ func BenchmarkRunDoctorWithPack(b *testing.B) {
 			b.Fatalf("带 PackDir 的 doctor 应 8/8 通过: %#v", report)
 		}
 		benchDoctorSink = report
+	}
+}
+
+func BenchmarkVerifyTradePackText(b *testing.B) {
+	benchmarkVerifyTradePack(b, false)
+}
+
+func BenchmarkVerifyTradePackJSON(b *testing.B) {
+	benchmarkVerifyTradePack(b, true)
+}
+
+func benchmarkVerifyTradePack(b *testing.B, jsonFormat bool) {
+	b.Helper()
+	dir := writeBenchTradePack(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := VerifyTradePack(dir)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if !report.OK || report.Failed != 0 {
+			b.Fatalf("默认资料包核验应通过: %#v", report)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("核验报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		if jsonFormat {
+			body, formatErr := FormatTradePackVerifyJSON(report)
+			if formatErr != nil {
+				b.Fatal(formatErr)
+			}
+			benchJSONSink = string(body)
+		} else {
+			benchTextSink = FormatTradePackVerifyText(report)
+		}
+		benchTradePackVerifySink = *report
 	}
 }
 
