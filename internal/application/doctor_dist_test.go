@@ -32,6 +32,9 @@ func TestRunDoctorWithoutDistKeepsFiveChecks(t *testing.T) {
 		if strings.HasPrefix(check.ID, "dist_") {
 			t.Fatalf("不传 DistDir 时不应出现演示包检查项 %s", check.ID)
 		}
+		if strings.HasPrefix(check.ID, "pack_") {
+			t.Fatalf("不传 PackDir 时不应出现资料包检查项 %s", check.ID)
+		}
 	}
 }
 
