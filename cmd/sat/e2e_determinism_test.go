@@ -128,6 +128,36 @@ func TestShowSchemeJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestShowPackTextDeterministicE2E(t *testing.T) {
+	dir := writeShowPackE2EDir(t)
+	assertDeterministicCLI(t, []string{"show-pack", "--dir", dir})
+}
+
+func TestShowPackMarkdownDeterministicE2E(t *testing.T) {
+	dir := writeShowPackE2EDir(t)
+	assertDeterministicCLI(t, []string{"show-pack", "--dir", dir, "--format", "markdown"})
+}
+
+func TestShowPackJSONDeterministicE2E(t *testing.T) {
+	dir := writeShowPackE2EDir(t)
+	assertDeterministicCLI(t, []string{"show-pack", "--dir", dir, "--format", "json"})
+}
+
+func writeShowPackE2EDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", dir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+	return dir
+}
+
 func TestListPresetsTextDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{"list-presets"})
 }
