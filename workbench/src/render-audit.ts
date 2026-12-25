@@ -1,4 +1,5 @@
 import { h } from "./dom.ts";
+import { tableScroll } from "./ui/table-scroll.ts";
 import {
   FACTOR_FILTER_ALL,
   factorFilterCatalog,
@@ -60,7 +61,7 @@ export function quantitySheet(title: string, caption: string, rows: CompareRow[]
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   return h("div", { className: "sheet" }, [
     h(headingTag, { text: title }),
-    h("div", { className: "sheet-scroll" }, [
+    tableScroll(`${title}对照表，可横向滚动`, [
       h("table", { className: "compact-table" }, [
         h("caption", { text: caption }),
         h("thead", {}, [
@@ -568,7 +569,7 @@ function caseNote(compare: ParsedCompare): string {
 }
 
 function caseFactorTable(factors: readonly CaseFactorLine[]): HTMLElement {
-  return h("div", { className: "sheet-scroll" }, [
+  return tableScroll("工况因素表，可横向滚动", [
     h("table", { className: "compact-table case-factor-table" }, [
       h("caption", { text: "命令行 case_factors。浏览器不把这些假定值写进方案。" }),
       h("thead", {}, [
@@ -686,7 +687,7 @@ function unchangedPartition(compare: ParsedCompare, headingTag: "h2" | "h4", id?
   const sideA = schemeSideLabel(compare.differenceClass, "a");
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   return partition(headingTag, "不变的量", id, [
-    h("div", { className: "sheet-scroll" }, [
+    tableScroll("不变的量表，可横向滚动", [
       h("table", { className: "compact-table" }, [
         h("caption", { text: "unchanged_quantities。对照列写成不变。" }),
         h("thead", {}, [
@@ -723,7 +724,7 @@ function verdictCard(side: string, verdict: string): HTMLElement {
 }
 
 function domainTable(compare: ParsedCompare): HTMLElement {
-  return h("div", { className: "sheet-scroll" }, [
+  return tableScroll("适用域表，可横向滚动", [
     h("table", {}, [
       h("caption", { text: "参与模型及其适用域。" }),
       h("thead", {}, [
@@ -758,7 +759,7 @@ function annotatedTable(compare: ParsedCompare, rows: Array<LedgerRow | EclipseE
   const sideA = schemeSideLabel(compare.differenceClass, "a");
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   const differenceLabel = differenceColumnLabel(compare.differenceClass);
-  return h("div", { className: "sheet-scroll" }, [
+  return tableScroll("对照账本表，可横向滚动", [
     h("table", { className: "compact-table" }, [
       h("caption", { text: caption }),
       h("thead", {}, [
@@ -848,7 +849,7 @@ function unchangedRow(
 }
 
 function refinementTable(compare: ParsedCompare): HTMLElement {
-  return h("div", { className: "sheet-scroll" }, [
+  return tableScroll("一轨采样与时间细化表，可横向滚动", [
     h("table", {}, [
       h("caption", { text: "同一方案在两个样本数下的绝对差。浏览器不比较这两个数。" }),
       h("thead", {}, [

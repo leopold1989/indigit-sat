@@ -142,6 +142,13 @@ button.ghost {
   padding: 7px 9px;
 }
 
+button.ghost[aria-pressed="true"],
+button.ghost[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
 .segmented {
   display: inline-flex;
   align-items: stretch;
@@ -282,7 +289,7 @@ button[aria-selected="true"]:focus-visible,
 .top {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 5;
   display: flex;
   gap: 16px;
   align-items: center;
@@ -570,6 +577,10 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   background: var(--panel);
   box-shadow: 1px 0 0 var(--border);
 }
+.batch-compare-table thead th:first-child {
+  top: 0;
+  z-index: 2;
+}
 .batch-compare-table .hash,
 .sweep-preview-table .hash {
   display: block;
@@ -616,6 +627,10 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   max-width: 16rem;
   background: var(--panel);
   box-shadow: 1px 0 0 var(--border);
+}
+.sweep-preview-table thead th:first-child {
+  top: 0;
+  z-index: 2;
 }
 .sweep-preview-value {
   display: block;
@@ -805,7 +820,28 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 .verdict-side { font-weight: 700; }
 .diff-unchanged .num { font-family: "Noto Sans SC", sans-serif; font-weight: 700; }
 .sheet h2, .notes { margin-bottom: 8px; }
-.sheet-scroll { overflow-x: auto; }
+.sheet-scroll {
+  overflow: auto;
+  max-width: 100%;
+  max-height: min(70vh, 36rem);
+  padding: 2px;
+  isolation: isolate;
+  z-index: 0;
+}
+.sheet-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sheet-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.sheet-scroll thead th:first-child {
+  z-index: 2;
+}
 .inventory-card { min-width: 0; max-width: 100%; }
 .inventory-card .scan-facts { grid-template-columns: 1fr 1fr; }
 table { width: 100%; border-collapse: collapse; min-width: 720px; }
@@ -964,13 +1000,48 @@ pre {
 .key-delta-list { display: flex; flex-direction: column; gap: 8px; }
 .key-delta-row {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(6.5rem, 0.9fr);
+  grid-template-columns: minmax(7.5rem, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(6.5rem, 0.9fr) minmax(12.5rem, auto);
   gap: 4px 12px;
   align-items: baseline;
   margin: 0;
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
+.metric-copy-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.metric-copy-controls .metric-copy-status {
+  margin: 0;
+  min-width: 8.5rem;
+}
+.key-delta-row .metric-copy-controls {
+  min-width: 12.5rem;
+}
+.metric-copy {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 12px;
+  justify-self: start;
+  width: auto;
+  flex: 0 0 auto;
+}
+.metric-copy:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lead-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.lead-card-head h2 { margin: 0; }
+.metric-copy-status { margin: 4px 0 8px; }
 .key-delta-name { font-weight: 700; }
 .key-delta-value { min-width: 0; }
 .key-delta-value strong,
@@ -1376,6 +1447,12 @@ summary {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.compare-focus button[aria-pressed="true"],
+.compare-focus button[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
 .batch-compare-table [data-compare-metric].compare-metric-dimmed {
   opacity: 0.38;
 }
@@ -1618,6 +1695,16 @@ summary {
   .card-fold {
     overflow: visible !important;
     max-height: none !important;
+    padding: 0 !important;
+  }
+
+  .sheet-scroll thead th,
+  .sheet-scroll thead th:first-child,
+  .batch-compare-table thead th:first-child,
+  .sweep-preview-table thead th:first-child {
+    position: static;
+    box-shadow: none;
+    background: #ffffff !important;
   }
 
   table,
@@ -1636,6 +1723,8 @@ summary {
     box-shadow: none;
     background: #ffffff !important;
   }
+
+  .metric-copy-status { display: none !important; }
 
   .batch-compare-table [data-compare-metric].compare-metric-dimmed {
     opacity: 1 !important;

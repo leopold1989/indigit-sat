@@ -71,6 +71,17 @@ import {
   isHelpToggleKey,
   nextShortcutHelpOpen,
 } from "./ui/shortcut-help.ts";
+import {
+  METRIC_COPY_HONESTY,
+  formatCompareMetricCopyFromParsed,
+  formatCompareMetricCopyLine,
+} from "./ui/metric-copy.ts";
+import {
+  TABLE_SCROLL_CLASS,
+  TABLE_SCROLL_FALLBACK_LABEL,
+  tableScrollAttrs,
+  tableScrollLabel,
+} from "./ui/table-scroll.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -551,9 +562,46 @@ expect(formatFullEngineeringBriefMarkdown({
   sweepLtan: { status: "loaded", value: ltanSweep },
 }) === fullBrief, "维度聚焦纯函数改动了完整简报格式化结果");
 
+const powerCopy = formatCompareMetricCopyFromParsed(compare, "power_margin_w");
+expect(powerCopy === "功率裕度 · 方案 A 13.728951 W · 方案 B -19.225324 W · 方案差值 -32.954275 W · simulated / unverified", "功率裕度单条复制摘要格式不对");
+expect(powerCopy.includes(METRIC_COPY_HONESTY) && powerCopy.includes("simulated / unverified"), "单条复制没有强制附带 simulated / unverified");
+expect(!powerCopy.includes("measured") && !powerCopy.includes("已验证"), "单条复制把仿真写成了测量或已验证");
+
+const arrayLowCopy = formatCompareMetricCopyFromParsed(compare, "array_temperature_envelope_low_k");
+expect(arrayLowCopy.includes("missing") && arrayLowCopy.endsWith("simulated / unverified"), "帆板温度低值单条复制没有保持 missing 或诚实边界");
+expect(!arrayLowCopy.includes("0 K"), "帆板温度低值单条复制把缺失写成了 0 K");
+
+const missingCopy = formatCompareMetricCopyFromParsed(compare, "not_a_published_quantity");
+expect(missingCopy.includes("missing") && missingCopy.includes(METRIC_COPY_HONESTY), "找不到的指标没有写成 missing 并附带诚实边界");
+
+const forcedHonesty = formatCompareMetricCopyLine({
+  label: "功率裕度",
+  unit: "W",
+  sideA: "方案 A",
+  sideB: "方案 B",
+  differenceLabel: "方案差值",
+  schemeA: "13.728951",
+  schemeB: "-19.225324",
+  difference: "-32.954275",
+});
+expect(forcedHonesty.endsWith(METRIC_COPY_HONESTY), "格式化函数没有把诚实边界放在单行末尾");
+expect(forcedHonesty.split(" · ").length === 5, "单条复制摘要不是指标名、两侧、差值与诚实边界");
+
+expect(TABLE_SCROLL_CLASS === "sheet-scroll", "表格滚动容器没有沿用 sheet-scroll");
+expect(tableScrollLabel("  多方案权衡表，可横向滚动  ") === "多方案权衡表，可横向滚动", "表格滚动标签没有去掉空白");
+expect(tableScrollLabel("   ") === TABLE_SCROLL_FALLBACK_LABEL, "空标签没有退回通用中文名称");
+const batchScroll = tableScrollAttrs("多方案权衡表，可横向滚动");
+expect(batchScroll.role === "region" && batchScroll.tabindex === "0" && batchScroll["aria-label"] === "多方案权衡表，可横向滚动", "多方案权衡表滚动容器属性不对");
+const sweepScroll = tableScrollAttrs("参数扫频表，可横向滚动");
+expect(sweepScroll.role === "region" && sweepScroll.tabindex === "0" && sweepScroll["aria-label"] === "参数扫频表，可横向滚动", "扫频表滚动容器属性不对");
+const factorScroll = tableScrollAttrs("工况因素表，可横向滚动");
+expect(factorScroll.role === "region" && factorScroll["aria-label"]?.includes("因素表") === true, "因素表滚动容器没有中文名称");
+const emptyScroll = tableScrollAttrs("");
+expect(emptyScroll.role === "region" && emptyScroll.tabindex === "0" && emptyScroll["aria-label"] === TABLE_SCROLL_FALLBACK_LABEL, "空标签滚动容器没有保住区域语义");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help and compare focus");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy and table scroll");
