@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { h } from "./dom.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
+import { loadGltf } from "./load-gltf.ts";
 import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
 import { byteMeter, markReadout, stateLine } from "./state-line.ts";
 import type { GltfMeta } from "./types.ts";
@@ -343,18 +343,4 @@ function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: 
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "未知错误";
-}
-
-function loadGltf(url: string, onBytes: (loaded: number, total: number) => void): Promise<{ scene: THREE.Group }> {
-  const loader = new GLTFLoader();
-  return new Promise((resolve, reject) => {
-    loader.load(
-      url,
-      (gltf) => resolve(gltf),
-      (event) => {
-        if (event.lengthComputable) onBytes(event.loaded, event.total);
-      },
-      (error) => reject(error instanceof Error ? error : new Error("网格没有载入")),
-    );
-  });
 }
