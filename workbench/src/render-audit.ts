@@ -298,7 +298,7 @@ function casesExportBar(
     attrs: { type: "button", id: "cases-download-csv", "aria-label": "下载命名工况 CSV 摘要" },
   });
   const status = h("p", {
-    className: "cases-export-status",
+    className: "cases-export-status summary-export-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   const published = (): Record<string, ParsedCompare | undefined> => {
@@ -318,8 +318,8 @@ function casesExportBar(
     status.textContent = `已下载 ${name}`;
     status.classList.remove("mark-gap");
   });
-  return h("div", { className: "cases-export" }, [
-    h("div", { className: "cases-export-actions", attrs: { role: "group", "aria-label": "命名工况只读摘要导出" } }, [
+  return h("div", { className: "cases-export summary-export" }, [
+    h("div", { className: "cases-export-actions summary-export-actions", attrs: { role: "group", "aria-label": "命名工况只读摘要导出" } }, [
       copySummary,
       downloadMarkdown,
       downloadCsv,

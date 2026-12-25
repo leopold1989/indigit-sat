@@ -1,12 +1,10 @@
-import { bindCopyButton } from "../clipboard.ts";
-import { h } from "../dom.ts";
-import { downloadFixtureFile } from "../download.ts";
 import {
   formatProvenanceExportCsv,
   formatProvenanceExportMarkdown,
   provenanceExportCsvFilename,
   provenanceExportMarkdownFilename,
 } from "./provenance-export.ts";
+import { mountSummaryExportBar } from "./summary-export-bar.ts";
 
 export interface ProvenanceExportSideInput {
   id: string;
@@ -36,46 +34,18 @@ export function mountProvenanceExportBar(host: HTMLElement, input: ProvenanceExp
   };
   const markdown = formatProvenanceExportMarkdown(published);
   const csv = formatProvenanceExportCsv(published);
-  const copySummary = h("button", {
-    className: "ghost",
-    text: "复制摘要 Markdown",
-    attrs: { type: "button", id: "provenance-copy-markdown", "aria-label": "复制来源账本摘要 Markdown" },
+  mountSummaryExportBar(host, {
+    sectionClass: "provenance-export",
+    groupAriaLabel: "来源账本只读摘要导出",
+    copyId: "provenance-copy-markdown",
+    copyAriaLabel: "复制来源账本摘要 Markdown",
+    downloadMarkdownId: "provenance-download-markdown",
+    downloadMarkdownAriaLabel: "下载来源账本 Markdown 摘要",
+    downloadCsvId: "provenance-download-csv",
+    downloadCsvAriaLabel: "下载来源账本 CSV 摘要",
+    readMarkdown: () => markdown,
+    readCsv: () => csv,
+    markdownFilename: provenanceExportMarkdownFilename,
+    csvFilename: provenanceExportCsvFilename,
   });
-  const downloadMarkdown = h("button", {
-    className: "ghost",
-    text: "下载 Markdown",
-    attrs: { type: "button", id: "provenance-download-markdown", "aria-label": "下载来源账本 Markdown 摘要" },
-  });
-  const downloadCsv = h("button", {
-    className: "ghost",
-    text: "下载 CSV",
-    attrs: { type: "button", id: "provenance-download-csv", "aria-label": "下载来源账本 CSV 摘要" },
-  });
-  const status = h("p", {
-    className: "provenance-export-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
-  bindCopyButton(copySummary, status, () => markdown, "已复制摘要 Markdown");
-  downloadMarkdown.addEventListener("click", () => {
-    const name = provenanceExportMarkdownFilename();
-    downloadFixtureFile(name, markdown, "text/markdown");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
-  });
-  downloadCsv.addEventListener("click", () => {
-    const name = provenanceExportCsvFilename();
-    downloadFixtureFile(name, csv, "text/csv");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
-  });
-  host.replaceChildren(
-    h("div", { className: "provenance-export" }, [
-      h("div", { className: "provenance-export-actions", attrs: { role: "group", "aria-label": "来源账本只读摘要导出" } }, [
-        copySummary,
-        downloadMarkdown,
-        downloadCsv,
-      ]),
-      status,
-    ]),
-  );
 }

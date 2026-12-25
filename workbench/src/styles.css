@@ -1181,16 +1181,7 @@ pre {
   margin: 12px 0;
 }
 .access-summary .metric-line { min-width: 12rem; flex: 1 1 12rem; }
-.access-export,
-.cases-export,
-.geometry-export,
-.provenance-export,
-.launch-export,
-.coverage-export,
-.isl-export,
-.reference-eclipse-export,
-.validation-export,
-.conductance-network-export {
+.summary-export {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1199,48 +1190,21 @@ pre {
   min-width: 0;
   max-width: 100%;
 }
-.access-export-actions,
-.cases-export-actions,
-.geometry-export-actions,
-.provenance-export-actions,
-.launch-export-actions,
-.coverage-export-actions,
-.isl-export-actions,
-.reference-eclipse-export-actions,
-.validation-export-actions,
-.conductance-network-export-actions {
+.summary-export-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
 }
-.access-export-status,
-.cases-export-status,
-.geometry-export-status,
-.provenance-export-status,
-.launch-export-status,
-.coverage-export-status,
-.isl-export-status,
-.reference-eclipse-export-status,
-.validation-export-status,
-.conductance-network-export-status {
+.summary-export-status {
   flex: 1 1 100%;
   min-width: 0;
   margin: 0;
   color: var(--muted);
   font-size: 12px;
 }
-.access-export-status.mark-gap,
-.cases-export-status.mark-gap,
-.geometry-export-status.mark-gap,
-.provenance-export-status.mark-gap,
-.launch-export-status.mark-gap,
-.coverage-export-status.mark-gap,
-.isl-export-status.mark-gap,
-.reference-eclipse-export-status.mark-gap,
-.validation-export-status.mark-gap,
-.conductance-network-export-status.mark-gap { color: var(--warn); }
+.summary-export-status.mark-gap { color: var(--warn); }
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1794,36 +1758,9 @@ summary {
   .batch-compare-name { white-space: normal; overflow-wrap: anywhere; }
   .batch-compare-table thead th .batch-compare-sort { white-space: normal; }
   .factor-filter-search { flex: 1 1 100%; }
-  .access-export,
-  .access-export-actions,
-  .cases-export,
-  .cases-export-actions,
-  .geometry-export,
-  .geometry-export-actions,
-  .provenance-export,
-  .provenance-export-actions,
-  .launch-export,
-  .launch-export-actions,
-  .coverage-export,
-  .coverage-export-actions,
-  .isl-export,
-  .isl-export-actions,
-  .reference-eclipse-export,
-  .reference-eclipse-export-actions,
-  .validation-export,
-  .validation-export-actions,
-  .conductance-network-export,
-  .conductance-network-export-actions { width: 100%; }
-  .access-export-actions button,
-  .cases-export-actions button,
-  .geometry-export-actions button,
-  .provenance-export-actions button,
-  .launch-export-actions button,
-  .coverage-export-actions button,
-  .isl-export-actions button,
-  .reference-eclipse-export-actions button,
-  .validation-export-actions button,
-  .conductance-network-export-actions button {
+  .summary-export,
+  .summary-export-actions { width: 100%; }
+  .summary-export-actions button {
     flex: 1 1 10rem;
     min-width: 0;
     max-width: 100%;
@@ -1841,16 +1778,7 @@ summary {
   #compare .scheme-input-diff-toggle button,
   #compare .batch-compare-column-view button,
   #compare .batch-pair-diff-controls button,
-  .access-export-actions button,
-  .cases-export-actions button,
-  .geometry-export-actions button,
-  .provenance-export-actions button,
-  .launch-export-actions button,
-  .coverage-export-actions button,
-  .isl-export-actions button,
-  .reference-eclipse-export-actions button,
-  .validation-export-actions button,
-  .conductance-network-export-actions button {
+  .summary-export-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -1989,36 +1917,9 @@ summary {
   .factor-groups,
   .access-tabs,
   .access-camera,
-  .access-export,
-  .access-export-actions,
-  .access-export-status,
-  .cases-export,
-  .cases-export-actions,
-  .cases-export-status,
-  .geometry-export,
-  .geometry-export-actions,
-  .geometry-export-status,
-  .provenance-export,
-  .provenance-export-actions,
-  .provenance-export-status,
-  .launch-export,
-  .launch-export-actions,
-  .launch-export-status,
-  .coverage-export,
-  .coverage-export-actions,
-  .coverage-export-status,
-  .isl-export,
-  .isl-export-actions,
-  .isl-export-status,
-  .reference-eclipse-export,
-  .reference-eclipse-export-actions,
-  .reference-eclipse-export-status,
-  .validation-export,
-  .validation-export-actions,
-  .validation-export-status,
-  .conductance-network-export,
-  .conductance-network-export-actions,
-  .conductance-network-export-status,
+  .summary-export,
+  .summary-export-actions,
+  .summary-export-status,
   .side-nav,
   .gltf-bench .node-tree {
     display: none !important;
