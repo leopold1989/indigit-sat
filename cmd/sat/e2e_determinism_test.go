@@ -8,6 +8,14 @@ import (
 	"testing"
 )
 
+func TestComparePresetDeterministicE2E(t *testing.T) {
+	assertDeterministicRunCLI(t, []string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+	})
+}
+
 func TestCompareReportMarkdownDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"compare-report",

@@ -53,6 +53,192 @@ func TestCompareCLIMarksSimulated(t *testing.T) {
 	}
 }
 
+func TestCompareCLIPresetPairsAndFileMix(t *testing.T) {
+	var fileOut, fileErr bytes.Buffer
+	if code := Execute([]string{
+		"compare",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &fileOut, &fileErr); code != 0 {
+		t.Fatalf("文件对照 exit %d\n%s", code, fileErr.String())
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/compare.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fileOut.String() != string(published) {
+		t.Fatal("既有 --a/--b 输出应与已发表夹具逐字节一致")
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设对预设 exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("预设 scheme-a 对 scheme-b 应与既有 --a/--b 文件对照逐字节一致")
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f",
+		"simulated",
+		"unverified",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("预设对照缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设对文件 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("预设对文件应与同一对方案的文件对照逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b-preset", "scheme-b",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("文件对预设 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("文件对预设应与同一对方案的文件对照逐字节一致")
+	}
+
+	var sixUFile, sixUFileErr bytes.Buffer
+	if code := Execute([]string{
+		"compare",
+		"--a", "../../configs/schemes/scheme-6u-dd.json",
+		"--b", "../../configs/schemes/scheme-6u-am.json",
+	}, &sixUFile, &sixUFileErr); code != 0 {
+		t.Fatalf("6U 文件对照 exit %d\n%s", code, sixUFileErr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare",
+		"--a-preset", "scheme-6u-dd",
+		"--b-preset", "scheme-6u-am",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("6U 预设对照 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != sixUFile.String() {
+		t.Fatal("6U 预设对照应与对应文件路径输出逐字节一致")
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "preset-compare.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设 --out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() || stdout.String() != fileOut.String() {
+		t.Fatal("预设 --out 文件应与 stdout 及文件对照一致")
+	}
+}
+
+func TestCompareCLIPresetIndependentOfWorkingDirectory(t *testing.T) {
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+	}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("基线预设对照 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare",
+		"--a-preset", "scheme-a",
+		"--b-preset", "scheme-b",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨工作目录预设对照 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("跨工作目录预设对照应与原工作目录逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare",
+		"--a-preset", "scheme-6u-dd",
+		"--b-preset", "scheme-6u-am",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨工作目录 6U 预设对照 exit %d\n%s", code, stderr.String())
+	}
+}
+
+func TestCompareCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	cases := [][]string{
+		{"compare", "--a", "../../configs/schemes/scheme-a.json", "--a-preset", "scheme-a", "--b", "../../configs/schemes/scheme-b.json", "--out", out},
+		{"compare", "--a", "../../configs/schemes/scheme-a.json", "--b", "../../configs/schemes/scheme-b.json", "--b-preset", "scheme-b", "--out", out},
+		{"compare", "--a-preset", "scheme-a", "--out", out},
+		{"compare", "--b-preset", "scheme-b", "--out", out},
+		{"compare", "--a-preset", "scheme-unknown", "--b-preset", "scheme-a", "--out", out},
+		{"compare", "--a-preset", "a", "--b-preset", "scheme-b", "--out", out},
+		{"compare", "--a-preset", "", "--b-preset", "scheme-b", "--out", out},
+		{"compare", "--a-preset", "scheme-a", "--b-preset", "scheme-b", "extra", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"compare", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("--help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--a-preset") || !strings.Contains(helpOut.String(), "--b-preset") {
+		t.Fatalf("--help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
 func TestCompareReportCLIMarkdownJSONAndOut(t *testing.T) {
 	var compareOut, compareErr bytes.Buffer
 	if code := Execute([]string{
@@ -5544,6 +5730,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
+		"sat compare (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 对照.txt]",
 		"sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]",
 		"sat sweep (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]",
 		"sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
@@ -5566,6 +5753,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"validate --scheme configs/schemes/scheme-a.json --format json --out",
 			"doctor --dist workbench/dist",
 			"doctor --pack",
+			"compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json",
+			"compare --a-preset scheme-a --b-preset scheme-b",
 			"compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json --sweep",
 			"compare-report --a-preset scheme-a --b-preset scheme-6u-dd",
 			"sat sweep-grid",
@@ -5631,6 +5820,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		{filepath.Join("docs", "CAPABILITIES.md"), []string{
 			"草案",
 			"compare-report",
+			"compare --a-preset",
 			"--sweep",
 			"sat validate --scheme",
 			"--format json",

@@ -93,7 +93,7 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
-  sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
+  sat compare (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 对照.txt]
   sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]
   sat sweep (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]
@@ -129,6 +129,7 @@ sat reference-eclipse 只打印一份可选的地影参考对照。权威地影�
 sat launch-constraint 只打印方案里已经写下的发射约束，以及入轨假定相对方案轨道高度和升交点地方时 LTAN 的一致性结论。高度和 LTAN 仍是方案输入，不因入轨约束改写。质量、包络和入轨假定不进入能量账，也不是授权的单因素。JSON 缺省没有 launch 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 配第 n 个 --access。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
+sat compare 读取两份方案并打印方案差值。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设或多余位置参数返回 2。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。默认格式是 md。markdown 与 md 写出同一份 Markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep-grid 读取一份方案，在两个不同的已授权扫频参数上做二维网格。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。每轴用 min、max 和 steps。两轴参数必须不同，且都在 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w、eclipse_load_w 之内。每轴步数必须在 2 到 11 之间，总网格点数不超过 64。每个网格点克隆方案并只改两轴参数，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行是一个 (x, y) 网格点，并带 output_marking、scientific_status、sat_req_007 和 stage_f。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format、参数非法或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
@@ -153,17 +154,37 @@ sat validation-record 只读已经写下的方案，把已发表的对照量、�
 func cmdCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("compare", stderr)
 	a := fs.String("a", "", "方案 A 的 JSON")
+	aPreset := fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	b := fs.String("b", "", "方案 B 的 JSON")
+	bPreset := fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare", stdout, stderr); stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, *a == "" || *b == ""); code != 0 {
-		return code
-	}
-	_, _, cmp, code := runPublishedCompare(*a, *b, stderr)
+	aPath, aPresetID, code := resolveExclusivePathOrPreset(fs, "a", "a-preset", *a, *aPreset, stderr)
 	if code != 0 {
 		return code
+	}
+	bPath, bPresetID, code := resolveExclusivePathOrPreset(fs, "b", "b-preset", *b, *bPreset, stderr)
+	if code != 0 {
+		return code
+	}
+	var cmp application.Comparison
+	if aPresetID == "" && bPresetID == "" {
+		_, _, published, loadCode := runPublishedCompare(aPath, bPath, stderr)
+		if loadCode != 0 {
+			return loadCode
+		}
+		cmp = published
+	} else {
+		var err error
+		cmp, err = application.CompareFromSources(
+			application.SchemeSource{Path: aPath, Preset: aPresetID},
+			application.SchemeSource{Path: bPath, Preset: bPresetID},
+		)
+		if err != nil {
+			return failCompareReport(err, stderr)
+		}
 	}
 	return publish(application.FormatCompare(cmp), *out, stdout, stderr)
 }
