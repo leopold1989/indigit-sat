@@ -7534,6 +7534,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-pack",
 			"sat verify-pack --dir /tmp/sso-trade-pack",
 			"trade-pack --preset default-sso",
+			"trade-pack --preset 6u-sso",
 			"verify-pack --out",
 			"26 个子命令",
 			"二维权衡矩阵",
