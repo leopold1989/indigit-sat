@@ -155,6 +155,7 @@ export interface WorkbenchView {
   coverageExportHost: () => HTMLElement | undefined;
   islExportHost: () => HTMLElement | undefined;
   referenceEclipseExportHost: () => HTMLElement | undefined;
+  validationExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -869,6 +870,10 @@ export function renderWorkbench(
       const host = referenceNode.querySelector("#reference-eclipse-export");
       return host instanceof HTMLElement ? host : undefined;
     },
+    validationExportHost: () => {
+      const host = validationNode.querySelector("#validation-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1270,6 +1275,7 @@ function validationLoaded(text: string): HTMLElement {
       honestyChip(publishedMark(record.scientificStatus)),
       honestyChip(publishedMark(record.outputMarking)),
     ]),
+    h("div", { className: "validation-export-host", attrs: { id: "validation-export" } }),
     h("div", { className: "reading-stack" }, [
       validationSummary(record),
       ...record.schemes.map((scheme) => validationSchemeCard(scheme, record)),

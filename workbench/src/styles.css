@@ -1188,7 +1188,8 @@ pre {
 .launch-export,
 .coverage-export,
 .isl-export,
-.reference-eclipse-export {
+.reference-eclipse-export,
+.validation-export {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1204,7 +1205,8 @@ pre {
 .launch-export-actions,
 .coverage-export-actions,
 .isl-export-actions,
-.reference-eclipse-export-actions {
+.reference-eclipse-export-actions,
+.validation-export-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1218,7 +1220,8 @@ pre {
 .launch-export-status,
 .coverage-export-status,
 .isl-export-status,
-.reference-eclipse-export-status {
+.reference-eclipse-export-status,
+.validation-export-status {
   flex: 1 1 100%;
   min-width: 0;
   margin: 0;
@@ -1232,7 +1235,8 @@ pre {
 .launch-export-status.mark-gap,
 .coverage-export-status.mark-gap,
 .isl-export-status.mark-gap,
-.reference-eclipse-export-status.mark-gap { color: var(--warn); }
+.reference-eclipse-export-status.mark-gap,
+.validation-export-status.mark-gap { color: var(--warn); }
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1796,7 +1800,9 @@ summary {
   .isl-export,
   .isl-export-actions,
   .reference-eclipse-export,
-  .reference-eclipse-export-actions { width: 100%; }
+  .reference-eclipse-export-actions,
+  .validation-export,
+  .validation-export-actions { width: 100%; }
   .access-export-actions button,
   .cases-export-actions button,
   .geometry-export-actions button,
@@ -1804,7 +1810,8 @@ summary {
   .launch-export-actions button,
   .coverage-export-actions button,
   .isl-export-actions button,
-  .reference-eclipse-export-actions button {
+  .reference-eclipse-export-actions button,
+  .validation-export-actions button {
     flex: 1 1 10rem;
     min-width: 0;
     max-width: 100%;
@@ -1829,7 +1836,8 @@ summary {
   .launch-export-actions button,
   .coverage-export-actions button,
   .isl-export-actions button,
-  .reference-eclipse-export-actions button {
+  .reference-eclipse-export-actions button,
+  .validation-export-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -1992,6 +2000,9 @@ summary {
   .reference-eclipse-export,
   .reference-eclipse-export-actions,
   .reference-eclipse-export-status,
+  .validation-export,
+  .validation-export-actions,
+  .validation-export-status,
   .side-nav,
   .gltf-bench .node-tree {
     display: none !important;

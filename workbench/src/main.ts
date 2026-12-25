@@ -45,6 +45,7 @@ let remountLaunchExport = (): void => undefined;
 let remountCoverageExport = (): void => undefined;
 let remountISLExport = (): void => undefined;
 let remountReferenceEclipseExport = (): void => undefined;
+let remountValidationExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -72,6 +73,8 @@ try {
   remountISLExport = () => syncISLExport("isl");
   const syncReferenceEclipseExport = bindReferenceEclipseExport(view);
   remountReferenceEclipseExport = () => syncReferenceEclipseExport("records");
+  const syncValidationExport = bindValidationExport(view);
+  remountValidationExport = () => syncValidationExport("validation");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
@@ -79,6 +82,7 @@ try {
     syncCoverageExport(tree);
     syncISLExport(tree);
     syncReferenceEclipseExport(tree);
+    syncValidationExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -87,6 +91,7 @@ try {
   syncCoverageExport(initialTree);
   syncISLExport(initialTree);
   syncReferenceEclipseExport(initialTree);
+  syncValidationExport(initialTree);
   openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -393,6 +398,33 @@ function bindReferenceEclipseExport(view: WorkbenchView): (tree: TreeView) => vo
   };
 }
 
+function bindValidationExport(view: WorkbenchView): (tree: TreeView) => void {
+  let validationExportModule: Promise<typeof import("./ui/validation-export-bar.ts")> | undefined;
+  const loadValidationExportModule = (): Promise<typeof import("./ui/validation-export-bar.ts")> => {
+    validationExportModule ??= import("./ui/validation-export-bar.ts").catch((error: unknown) => {
+      validationExportModule = undefined;
+      throw error;
+    });
+    return validationExportModule;
+  };
+  const ensureValidationExport = async (): Promise<void> => {
+    const host = view.validationExportHost();
+    const text = view.loaded.validationText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadValidationExportModule();
+      const current = view.validationExportHost();
+      if (current !== host || view.loaded.validationText !== text) return;
+      mod.mountValidationExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "validation") void ensureValidationExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -621,7 +653,10 @@ async function loadISLInto(view: WorkbenchView): Promise<void> {
 }
 
 async function loadValidationInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.validationText !== undefined) return;
+  if (view.loaded.validationText !== undefined) {
+    remountValidationExport();
+    return;
+  }
   if (validationJob !== undefined) return validationJob;
   view.armValidation();
   validationJob = fetchFixtureText("fixtures/validation-record.txt")
@@ -629,6 +664,7 @@ async function loadValidationInto(view: WorkbenchView): Promise<void> {
       view.loaded.validationText = text;
       view.fillValidation(text);
       view.syncExport();
+      remountValidationExport();
     })
     .catch((error: unknown) => {
       validationJob = undefined;
