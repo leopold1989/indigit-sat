@@ -282,25 +282,24 @@ func formatSweepGridAxis(values []float64) []string {
 }
 
 func sweepGridPointFromResult(index, xIndex, yIndex int, xValue, yValue float64, result Result) (SweepGridPoint, error) {
-	published, err := extractPublishedRunQuantities(result)
+	published, err := extractSweepPublishedCells(result)
 	if err != nil {
 		return SweepGridPoint{}, err
 	}
-	tempMin, tempMax := envelopeCelsius(result)
 	return SweepGridPoint{
 		Index:                         index,
 		XIndex:                        xIndex,
 		YIndex:                        yIndex,
 		XValue:                        cell(true, xValue),
 		YValue:                        cell(true, yValue),
-		FrozenIdentity:                prefixedSHA256(result.FrozenIdentity),
+		FrozenIdentity:                published.FrozenIdentity,
 		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
 		EclipseDurationS:              published.EclipseDurationS,
 		ArrayGenerationW:              published.ArrayGenerationW,
 		BusLoadW:                      published.BusLoadW,
 		PowerMarginW:                  published.PowerMarginW,
-		TempMinC:                      tempMin,
-		TempMaxC:                      tempMax,
+		TempMinC:                      published.TempMinC,
+		TempMaxC:                      published.TempMaxC,
 		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
 		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
 		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
@@ -311,16 +310,13 @@ func sweepGridPointFromResult(index, xIndex, yIndex int, xValue, yValue float64,
 
 // FormatSweepGridReport 按格式写出二维网格报告。未知格式拒绝。
 func FormatSweepGridReport(report SweepGridReport, format string) (string, error) {
-	switch format {
-	case ReportFormatMarkdown, "":
-		return FormatSweepGridReportMarkdown(report), nil
-	case ReportFormatJSON:
+	return formatTabularReport(format, func() string {
+		return FormatSweepGridReportMarkdown(report)
+	}, func() (string, error) {
 		return FormatSweepGridReportJSON(report)
-	case ReportFormatCSV:
+	}, func() (string, error) {
 		return FormatSweepGridReportCSV(report)
-	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown、json 或 csv"}
-	}
+	})
 }
 
 // FormatSweepGridReportMarkdown 写出简洁的中文工程表。
@@ -328,18 +324,7 @@ func FormatSweepGridReportMarkdown(report SweepGridReport) string {
 	var b strings.Builder
 	b.Grow(1024 + 256*len(report.Points) + len(report.Honesty.Note))
 	b.WriteString("# 二维参数权衡网格报告\n\n")
-	writeMarkdownQuotedField(&b, "- 命令: ", report.Headline)
-	writeMarkdownQuotedField(&b, "- 模型: ", report.ModelID)
-	writeMarkdownQuotedField(&b, "- 科学状态: ", report.ScientificStatus)
-	writeMarkdownQuotedField(&b, "- 输出标记: ", report.OutputMarking)
-	writeMarkdownQuotedField(&b, "- 节点地方时: ", report.NodeKind)
-	b.WriteString("- 基线方案: `")
-	b.WriteString(report.BaselineName)
-	b.WriteString("`（`")
-	b.WriteString(report.BaselineID)
-	b.WriteString("`）\n")
-	writeMarkdownQuotedField(&b, "- 基线冻结身份: ", report.BaselineFrozenIdentity)
-	writeMarkdownQuotedField(&b, "- 基线源 SHA-256: ", report.BaselineSourceSHA256)
+	writeSweepBaselineMarkdown(&b, report.Headline, report.ModelID, report.ScientificStatus, report.OutputMarking, report.NodeKind, report.BaselineName, report.BaselineID, report.BaselineFrozenIdentity, report.BaselineSourceSHA256)
 	writeMarkdownQuotedField(&b, "- X 轴参数: ", report.XParam)
 	b.WriteString("- X 轴范围: ")
 	b.WriteString(report.XMin)
@@ -477,10 +462,7 @@ func FormatSweepGridReportCSV(report SweepGridReport) (string, error) {
 		row[12] = point.BodyTemperatureEnvelopeHighK
 		row[13] = point.ArrayTemperatureEnvelopeLowK
 		row[14] = point.ArrayTemperatureEnvelopeHighK
-		row[15] = report.Honesty.OutputMarking
-		row[16] = report.Honesty.ScientificStatus
-		row[17] = report.Honesty.SatReq007
-		row[18] = report.Honesty.StageF
+		writeHonestyCSV(row, 15, report.Honesty)
 	})
 }
 

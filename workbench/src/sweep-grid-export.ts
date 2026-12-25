@@ -117,11 +117,13 @@ export function buildSweepGridMatrix(report: SweepGridReport, metric: SweepGridM
   };
 }
 
+function publishedFiniteValues(values: readonly string[]): Array<number | null> {
+  return values.map((value) => parseFinite(publishedSweepGridCell(value)));
+}
+
 /** 当前指标已发表有限值的最小与最大。没有有效格时返回 null。 */
 export function sweepGridFiniteRange(values: readonly string[]): { min: number; max: number; count: number } | null {
-  const finite = values
-    .map((value) => parseFinite(publishedSweepGridCell(value)))
-    .filter((value): value is number => value !== null);
+  const finite = publishedFiniteValues(values).filter((value): value is number => value !== null);
   if (finite.length === 0) return null;
   return { min: Math.min(...finite), max: Math.max(...finite), count: finite.length };
 }
@@ -131,7 +133,7 @@ export function sweepGridFiniteRange(values: readonly string[]): { min: number; 
  * missing 或无效格返回 null，不插值。全相等时有效格统一为 0，避免除零。
  */
 export function sweepGridNormalize(values: readonly string[]): Array<number | null> {
-  const nums = values.map((value) => parseFinite(publishedSweepGridCell(value)));
+  const nums = publishedFiniteValues(values);
   const range = sweepGridFiniteRange(values);
   if (range === null) return nums.map(() => null);
   if (range.min === range.max) return nums.map((value) => (value === null ? null : 0));
@@ -145,7 +147,7 @@ export function sweepGridNormalize(values: readonly string[]): Array<number | nu
 
 /** 当前指标最小/最大格的扁平索引。全相等或无有效格时不标注。 */
 export function sweepGridExtremaIndexes(values: readonly string[]): SweepGridExtremaIndex {
-  const nums = values.map((value) => parseFinite(publishedSweepGridCell(value)));
+  const nums = publishedFiniteValues(values);
   const range = sweepGridFiniteRange(values);
   if (range === null || range.min === range.max) {
     return { minIndexes: [], maxIndexes: [], labeled: false };

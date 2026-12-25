@@ -1861,14 +1861,16 @@ function tagCompareMetric(cell: HTMLElement, metric: CompareTableMetric): void {
   cell.dataset.compareDimension = compareMetricDimension(metric);
 }
 
+function publishedNumSpan(shown: string): HTMLElement {
+  return h("span", {
+    className: shown === "missing" ? "num mark-gap" : "num",
+    text: shown,
+  });
+}
+
 function batchCompareCell(value: string, metric: CompareTableMetric): HTMLElement {
   const shown = publishedCell(value);
-  const cell = h("td", {}, [
-    h("span", {
-      className: shown === "missing" ? "num mark-gap" : "num",
-      text: shown,
-    }),
-  ]);
+  const cell = h("td", {}, [publishedNumSpan(shown)]);
   tagCompareMetric(cell, metric);
   return cell;
 }
@@ -2002,13 +2004,7 @@ function sweepTableRow(point: SweepPoint): HTMLElement {
 }
 
 function sweepCell(value: string): HTMLElement {
-  const shown = publishedCell(value);
-  return h("td", {}, [
-    h("span", {
-      className: shown === "missing" ? "num mark-gap" : "num",
-      text: shown,
-    }),
-  ]);
+  return h("td", {}, [publishedNumSpan(publishedCell(value))]);
 }
 
 function sweepGridPending(): HTMLElement {
@@ -2182,12 +2178,7 @@ function sweepGridCell(input: {
 }): HTMLElement {
   const shown = publishedCell(input.value);
   const extremaText = sweepGridExtremaLabel(input.extrema);
-  const children: Node[] = [
-    h("span", {
-      className: shown === "missing" ? "num mark-gap" : "num",
-      text: shown,
-    }),
-  ];
+  const children: Node[] = [publishedNumSpan(shown)];
   if (extremaText.length > 0) {
     children.push(h("span", { className: "sweep-grid-extrema", text: extremaText }));
   }

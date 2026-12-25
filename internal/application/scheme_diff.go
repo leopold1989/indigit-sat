@@ -63,29 +63,26 @@ func DiffSchemes(basePath, headPath string) (SchemeDiffReport, error) {
 
 // FormatSchemeDiffReport 按格式写出差异报告。未知格式拒绝。空格式视为 markdown。
 func FormatSchemeDiffReport(report SchemeDiffReport, format string) (string, error) {
-	switch format {
-	case ReportFormatMarkdown, "":
-		return FormatSchemeDiffReportMarkdown(report), nil
-	case ReportFormatJSON:
+	return formatMarkdownJSONReport(format, func() string {
+		return FormatSchemeDiffReportMarkdown(report)
+	}, func() (string, error) {
 		return FormatSchemeDiffReportJSON(report)
-	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown 或 json"}
-	}
+	})
 }
 
 // FormatSchemeDiffReportMarkdown 写出确定性中文工程差异表。不作主观排名或优劣评判。末尾保留换行。
 func FormatSchemeDiffReportMarkdown(report SchemeDiffReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 方案参数差异\n\n")
-	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Command)
-	fmt.Fprintf(&b, "- 基线路径: `%s`\n", emptyAsMissing(report.Base.Path))
-	fmt.Fprintf(&b, "- 对照路径: `%s`\n", emptyAsMissing(report.Head.Path))
-	fmt.Fprintf(&b, "- 基线 scheme_id: `%s`\n", emptyAsMissing(report.Base.SchemeID))
-	fmt.Fprintf(&b, "- 对照 scheme_id: `%s`\n", emptyAsMissing(report.Head.SchemeID))
-	fmt.Fprintf(&b, "- 基线 source_sha256: `%s`\n", emptyAsMissing(report.Base.SourceSHA256))
-	fmt.Fprintf(&b, "- 对照 source_sha256: `%s`\n", emptyAsMissing(report.Head.SourceSHA256))
-	fmt.Fprintf(&b, "- 基线 frozen_identity: `%s`\n", emptyAsMissing(report.Base.FrozenIdentity))
-	fmt.Fprintf(&b, "- 对照 frozen_identity: `%s`\n", emptyAsMissing(report.Head.FrozenIdentity))
+	writeMarkdownQuotedField(&b, "- 命令: ", report.Command)
+	writeMarkdownQuotedField(&b, "- 基线路径: ", emptyAsMissing(report.Base.Path))
+	writeMarkdownQuotedField(&b, "- 对照路径: ", emptyAsMissing(report.Head.Path))
+	writeMarkdownQuotedField(&b, "- 基线 scheme_id: ", emptyAsMissing(report.Base.SchemeID))
+	writeMarkdownQuotedField(&b, "- 对照 scheme_id: ", emptyAsMissing(report.Head.SchemeID))
+	writeMarkdownQuotedField(&b, "- 基线 source_sha256: ", emptyAsMissing(report.Base.SourceSHA256))
+	writeMarkdownQuotedField(&b, "- 对照 source_sha256: ", emptyAsMissing(report.Head.SourceSHA256))
+	writeMarkdownQuotedField(&b, "- 基线 frozen_identity: ", emptyAsMissing(report.Base.FrozenIdentity))
+	writeMarkdownQuotedField(&b, "- 对照 frozen_identity: ", emptyAsMissing(report.Head.FrozenIdentity))
 	fmt.Fprintf(&b, "- identical: %s\n", schemeDiffBoolWord(report.Identical))
 	fmt.Fprintf(&b, "- 变更条目数: %d\n\n", report.ChangeCount)
 

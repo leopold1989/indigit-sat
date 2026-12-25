@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/adapters/accessjson"
 	"github.com/leopold1989/indigit-sat/internal/application"
@@ -117,6 +118,43 @@ func formatMarkdownOrJSON(kind string, jsonText func() (string, error), markdown
 		return text, 0
 	}
 	return markdownText(), 0
+}
+
+func parseBaseHeadReportFlags(
+	args []string,
+	command, baseHelp, headHelp, defaultFormat, formatHelp, allowed string,
+	parseFormat func(string) (string, bool),
+	stdout, stderr io.Writer,
+) (base, head, textFormat, outPath string, code int, stop bool) {
+	fs := commandFlagSet(command, stderr)
+	baseFlag := fs.String("base", "", baseHelp)
+	headFlag := fs.String("head", "", headHelp)
+	format := fs.String("format", defaultFormat, formatHelp)
+	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	if code, stop := prepareCommand(fs, args, command, stdout, stderr); stop {
+		return "", "", "", "", code, true
+	}
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*baseFlag) == "" || strings.TrimSpace(*headFlag) == ""); code != 0 {
+		return "", "", "", "", code, true
+	}
+	textFormat, ok := requireNamedFormat(*format, parseFormat, allowed, stderr)
+	if !ok {
+		return "", "", "", "", 2, true
+	}
+	return *baseFlag, *headFlag, textFormat, *out, 0, false
+}
+
+func publishMarkdownJSON(
+	textFormat, outPath string,
+	jsonText func() (string, error),
+	markdownText func() string,
+	stdout, stderr io.Writer,
+) int {
+	text, code := formatMarkdownOrJSON(textFormat, jsonText, markdownText, stderr)
+	if code != 0 {
+		return code
+	}
+	return publish(text, outPath, stdout, stderr)
 }
 
 func failLoad(err error, stderr io.Writer) {
