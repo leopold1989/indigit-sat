@@ -175,7 +175,7 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 可存档对照可用 `./build/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。默认格式是中文 Markdown。`--format md` 与 `--format markdown` 与默认输出逐字节一致。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告。不传 `--sweep` 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
-方案参数差异可用 `./build/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`。`--base` 与 `--head` 必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读对比两份合法方案 JSON 的全部参数字段，不跑物理求解，不改写源文件。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+方案参数差异可用 `./build/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`，或 `./build/sat diff-scheme --base-preset scheme-a --head-preset scheme-6u-dd`。每一侧 `--base` 与 `--base-preset`、`--head` 与 `--head-preset` 二选一。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读对比两份合法方案 JSON 的全部参数字段，不跑物理求解，不改写源文件。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各包耗时没有记下来。`go build -o build/sat ./cmd/sat` 写出 `build\sat`，没有 `.exe` 后缀。文件开头是 PE（MZ），大小 5933056 字节。根目录 `.gitignore` 的 `build*/` 忽略这个产物；2026-12-01 的 `git check-ignore -v build/sat` 对上的是 `.gitignore:1:build*/`。leiwu 上没有记下 `git check-ignore` 的原文。不要把这个二进制提交进仓库。5933056 字节和 PE 只属于这次 Windows 构建。
 
