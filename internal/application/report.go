@@ -13,6 +13,7 @@ import (
 const (
 	ReportFormatMarkdown = "markdown"
 	ReportFormatJSON     = "json"
+	ReportFormatCSV      = "csv"
 
 	DirectionIncrease  = "increase"
 	DirectionDecrease  = "decrease"

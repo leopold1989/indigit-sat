@@ -246,6 +246,19 @@ func cloneScheme(base core.Scheme) core.Scheme {
 	derived.Body.Faces = append([]core.BodyFace(nil), base.Body.Faces...)
 	derived.SolarArrays = append([]core.SolarArray(nil), base.SolarArrays...)
 	derived.Radiators = append([]core.Radiator(nil), base.Radiators...)
+	if base.Launch != nil {
+		launch := *base.Launch
+		derived.Launch = &launch
+	}
+	if base.Assumptions.ConductanceNetwork != nil {
+		network := *base.Assumptions.ConductanceNetwork
+		network.Couplings = append([]core.ConductanceCoupling(nil), base.Assumptions.ConductanceNetwork.Couplings...)
+		derived.Assumptions.ConductanceNetwork = &network
+	}
+	if base.Assumptions.RecordedBusLoadW != nil {
+		recorded := *base.Assumptions.RecordedBusLoadW
+		derived.Assumptions.RecordedBusLoadW = &recorded
+	}
 	return derived
 }
 
