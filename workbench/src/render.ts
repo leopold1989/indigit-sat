@@ -4,9 +4,13 @@ import {
   SWEEP_GRID_CSV_FILENAME,
   SWEEP_GRID_METRICS,
   buildSweepGridMatrix,
+  formatSweepGridCellDetail,
   formatSweepGridCsv,
   isSweepGridMetricId,
+  moveSweepGridSelection,
+  sweepGridExtremaLabel,
   sweepGridMetricLabel,
+  type SweepGridExtremaMark,
   type SweepGridMetricId,
 } from "./sweep-grid-export.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
@@ -2023,8 +2027,14 @@ function sweepGridFailed(message: string): HTMLElement {
 /** 只呈现已经发表的方案 A 二维网格 JSON。不排名，不涂通过或失败，缺值保持 missing。 */
 function sweepGridLoaded(report: SweepGridReport): HTMLElement {
   let current: SweepGridMetricId = "illumination_sunlit_fraction";
+  let selectedX = 0;
+  let selectedY = 0;
   const tableHost = h("div", { className: TABLE_SCROLL_CLASS, attrs: tableScrollAttrs("二维权衡矩阵，可横向滚动") });
   const metricLine = h("p", { className: "card-note" });
+  const detail = h("p", {
+    className: "sweep-grid-detail",
+    attrs: { id: "sweep-grid-detail", "aria-live": "polite", "aria-atomic": "true" },
+  });
   const buttons = SWEEP_GRID_METRICS.map((metric) => h("button", {
     text: metric.label,
     attrs: {
@@ -2046,6 +2056,9 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     text: "下载 CSV",
     attrs: { type: "button", id: "sweep-grid-download-csv", "aria-label": "下载二维权衡矩阵 CSV" },
   });
+  const paintDetail = (): void => {
+    detail.textContent = formatSweepGridCellDetail(report, selectedX, selectedY);
+  };
   const show = (metric: SweepGridMetricId): void => {
     current = metric;
     for (const [index, button] of buttons.entries()) {
@@ -2053,7 +2066,17 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       button.setAttribute("aria-pressed", id === metric ? "true" : "false");
     }
     metricLine.textContent = `当前指标 ${sweepGridMetricLabel(metric)}（${metric}）。行是 ${report.y_param}，列是 ${report.x_param}。`;
-    tableHost.replaceChildren(sweepGridTable(report, metric));
+    const restoreFocus = tableHost.contains(document.activeElement)
+      && document.activeElement instanceof HTMLElement
+      && document.activeElement.classList.contains("sweep-grid-cell");
+    tableHost.replaceChildren(sweepGridTable(report, metric, selectedX, selectedY, (xIndex, yIndex, focusCell) => {
+      selectedX = xIndex;
+      selectedY = yIndex;
+      paintDetail();
+      syncSweepGridSelection(tableHost, selectedX, selectedY, focusCell);
+    }));
+    paintDetail();
+    if (restoreFocus) syncSweepGridSelection(tableHost, selectedX, selectedY, true);
     status.textContent = "";
     status.classList.remove("mark-gap");
   };
@@ -2071,7 +2094,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     h("summary", { text: "二维权衡矩阵（Go 预计算 · 方案 A）" }),
     h("p", {
       className: "card-note",
-      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。",
+      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。最小与最大只标当前指标的中立极值。点选或用方向键、Enter、Space 选中格子后，下方详情条列出该点已发表原文。",
     }),
     h("p", {
       className: "card-note",
@@ -2093,6 +2116,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       status,
     ]),
     tableHost,
+    detail,
     h("p", { className: "card-note", text: report.honesty.note }),
   ]);
   return h("section", {
@@ -2104,34 +2128,119 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
   ]);
 }
 
-function sweepGridTable(report: SweepGridReport, metric: SweepGridMetricId): HTMLElement {
+function sweepGridTable(
+  report: SweepGridReport,
+  metric: SweepGridMetricId,
+  selectedX: number,
+  selectedY: number,
+  onSelect: (xIndex: number, yIndex: number, focusCell: boolean) => void,
+): HTMLElement {
   const matrix = buildSweepGridMatrix(report, metric);
   const header = h("tr", {}, [
     h("th", { text: `${matrix.yParam} \\ ${matrix.xParam}` }),
     ...matrix.xValues.map((value) => h("th", { text: value })),
   ]);
-  return h("table", { className: "sweep-grid-table" }, [
+  return h("table", {
+    className: "sweep-grid-table",
+    attrs: { role: "grid", "aria-label": "二维权衡矩阵工况格" },
+  }, [
     h("caption", { className: "sweep-grid-caption", text: `${sweepGridMetricLabel(metric)} · ${metric}` }),
     h("thead", {}, [header]),
     h("tbody", {}, matrix.yValues.map((yValue, yIndex) => h("tr", {}, [
       h("th", { className: "sweep-grid-axis", text: yValue }),
-      ...(matrix.cells[yIndex] ?? []).map((value, xIndex) => sweepGridCell(value, matrix.shades[yIndex]?.[xIndex] ?? "none")),
+      ...(matrix.cells[yIndex] ?? []).map((value, xIndex) => sweepGridCell({
+        value,
+        intensity: matrix.intensities[yIndex]?.[xIndex] ?? null,
+        equalFinite: matrix.equalFinite,
+        extrema: matrix.extrema[yIndex]?.[xIndex] ?? null,
+        selected: xIndex === selectedX && yIndex === selectedY,
+        xIndex,
+        yIndex,
+        xValue: matrix.xValues[xIndex] ?? "missing",
+        yValue,
+        xSteps: matrix.xValues.length,
+        ySteps: matrix.yValues.length,
+        onSelect,
+      })),
     ]))),
   ]);
 }
 
-function sweepGridCell(value: string, shade: string): HTMLElement {
-  const shown = publishedCell(value);
-  const cell = h("td", {}, [
+function sweepGridCell(input: {
+  value: string;
+  intensity: number | null;
+  equalFinite: boolean;
+  extrema: SweepGridExtremaMark | null;
+  selected: boolean;
+  xIndex: number;
+  yIndex: number;
+  xValue: string;
+  yValue: string;
+  xSteps: number;
+  ySteps: number;
+  onSelect: (xIndex: number, yIndex: number, focusCell: boolean) => void;
+}): HTMLElement {
+  const shown = publishedCell(input.value);
+  const extremaText = sweepGridExtremaLabel(input.extrema);
+  const children: Node[] = [
     h("span", {
       className: shown === "missing" ? "num mark-gap" : "num",
       text: shown,
     }),
-  ]);
-  if (shown !== "missing" && (shade === "low" || shade === "mid" || shade === "high")) {
-    cell.classList.add(`sweep-grid-band-${shade}`);
+  ];
+  if (extremaText.length > 0) {
+    children.push(h("span", { className: "sweep-grid-extrema", text: extremaText }));
   }
+  const cell = h("td", {
+    className: "sweep-grid-cell",
+    attrs: {
+      tabindex: input.selected ? "0" : "-1",
+      role: "gridcell",
+      "aria-selected": input.selected ? "true" : "false",
+      "data-x-index": String(input.xIndex),
+      "data-y-index": String(input.yIndex),
+      "aria-label": sweepGridCellLabel(input.xValue, input.yValue, shown, extremaText),
+    },
+  }, children);
+  if (shown !== "missing" && input.intensity !== null && Number.isFinite(input.intensity)) {
+    if (input.equalFinite) {
+      cell.classList.add("sweep-grid-heat-equal");
+    } else {
+      cell.classList.add("sweep-grid-heat");
+      cell.style.setProperty("--sweep-grid-t", String(input.intensity));
+    }
+  }
+  cell.addEventListener("click", () => {
+    input.onSelect(input.xIndex, input.yIndex, true);
+  });
+  cell.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      input.onSelect(input.xIndex, input.yIndex, true);
+      return;
+    }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "ArrowUp" && event.key !== "ArrowDown") {
+      return;
+    }
+    event.preventDefault();
+    const next = moveSweepGridSelection(input.xIndex, input.yIndex, event.key, input.xSteps, input.ySteps);
+    input.onSelect(next.xIndex, next.yIndex, true);
+  });
   return cell;
+}
+
+function sweepGridCellLabel(xValue: string, yValue: string, shown: string, extremaText: string): string {
+  const extrema = extremaText.length === 0 ? "" : `，${extremaText}`;
+  return `轨道高度 ${xValue} m，升交点地方时 LTAN ${yValue} h，当前指标 ${shown}${extrema}`;
+}
+
+function syncSweepGridSelection(host: HTMLElement, xIndex: number, yIndex: number, focusCell: boolean): void {
+  for (const cell of host.querySelectorAll<HTMLElement>(".sweep-grid-cell")) {
+    const selected = cell.dataset.xIndex === String(xIndex) && cell.dataset.yIndex === String(yIndex);
+    cell.tabIndex = selected ? 0 : -1;
+    cell.setAttribute("aria-selected", selected ? "true" : "false");
+    if (selected && focusCell) cell.focus();
+  }
 }
 
 function bindDownload(
