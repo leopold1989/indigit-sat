@@ -103,6 +103,23 @@ type Comparison struct {
 	CaseFactors       []CaseFactorRecord
 }
 
+// CompareWithPorts 用调用方给出的内核端口运行两份方案并对照。
+// 空端口字段按既有契约立刻拒绝。失败时不返回半份对照。
+func CompareWithPorts(aScheme core.Scheme, aSourceSHA256 string, bScheme core.Scheme, bSourceSHA256 string, ports Ports) (Comparison, error) {
+	if err := requirePorts(ports); err != nil {
+		return Comparison{}, err
+	}
+	a, err := RunWithPorts(aScheme, aSourceSHA256, ports)
+	if err != nil {
+		return Comparison{}, err
+	}
+	b, err := RunWithPorts(bScheme, bSourceSHA256, ports)
+	if err != nil {
+		return Comparison{}, err
+	}
+	return Compare(aScheme, a, bScheme, b)
+}
+
 // Compare 列出物理输入差，并按 SAT-REQ-005 区分单因素和方案差值。
 // 方案编号、名称和说明文字不参与这个区分。
 func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comparison, error) {

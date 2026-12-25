@@ -121,7 +121,22 @@ func ParseTradePackSpec(raw []byte) (TradePackSpec, error) {
 
 // BuildTradePack 读取清单并在内存中生成全部产物。失败时不写输出目录。
 // root 非空时，方案相对路径相对 root 解析；否则相对清单文件所在目录解析。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func BuildTradePack(specPath, root string) (TradePack, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return TradePack{}, err
+	}
+	return BuildTradePackWithPorts(specPath, root, ports)
+}
+
+// BuildTradePackWithPorts 用调用方给出的内核端口生成资料包。
+// 空端口字段按既有契约立刻拒绝。内部对照、权衡汇总和扫频都走传入的 ports。
+// 失败时不写输出目录，也不返回半份产物。
+func BuildTradePackWithPorts(specPath, root string, ports Ports) (TradePack, error) {
+	if err := requirePorts(ports); err != nil {
+		return TradePack{}, err
+	}
 	if strings.TrimSpace(specPath) == "" {
 		return TradePack{}, &core.InputError{Path: "spec", Reason: "不能为空"}
 	}
@@ -137,7 +152,7 @@ func BuildTradePack(specPath, root string) (TradePack, error) {
 	if err != nil {
 		return TradePack{}, err
 	}
-	return buildTradePackFromSpec(spec, raw, base)
+	return buildTradePackFromSpec(spec, raw, base, ports)
 }
 
 // WriteTradePack 在全部产物已经算完后创建输出目录并写出文件。
@@ -311,7 +326,7 @@ func resolveTradePackPath(base, rel string) string {
 	return filepath.Clean(filepath.Join(base, rel))
 }
 
-func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string) (TradePack, error) {
+func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports Ports) (TradePack, error) {
 	cache := map[string]loadedTradePackScheme{}
 	schemes := make([]TradePackScheme, 0)
 	seenIdentity := map[string]bool{}
@@ -338,11 +353,11 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string) (TradeP
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare.b: %w", err)
 		}
-		leftRun, err := Run(left.scheme, left.hash)
+		leftRun, err := RunWithPorts(left.scheme, left.hash, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare.a 估算未完成: %w", err)
 		}
-		rightRun, err := Run(right.scheme, right.hash)
+		rightRun, err := RunWithPorts(right.scheme, right.hash, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare.b 估算未完成: %w", err)
 		}
@@ -385,7 +400,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string) (TradeP
 			})
 			loadedBatch = append(loadedBatch, loaded)
 		}
-		report, err := RunBatchCompare(inputs)
+		report, err := RunBatchCompareWithPorts(inputs, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("batch_compare 估算未完成: %w", err)
 		}
@@ -416,14 +431,14 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string) (TradeP
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d].scheme: %w", i, err)
 		}
-		report, err := RunSweep(SweepParams{
+		report, err := RunSweepWithPorts(SweepParams{
 			Scheme:       loaded.scheme,
 			SourceSHA256: loaded.hash,
 			Param:        sweep.Param,
 			From:         *sweep.From,
 			To:           *sweep.To,
 			Step:         *sweep.Step,
-		})
+		}, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d] 估算未完成: %w", i, err)
 		}
