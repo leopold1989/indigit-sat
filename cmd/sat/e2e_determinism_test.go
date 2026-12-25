@@ -16,6 +16,48 @@ func TestComparePresetDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestCompareFactorPresetDeterministicE2E(t *testing.T) {
+	assertDeterministicRunCLI(t, []string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	})
+}
+
+func TestCompareFactorPresetFromTempDirE2E(t *testing.T) {
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-b.json",
+		"--factor", "altitude",
+	}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("文件对照 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	assertDeterministicRunCLI(t, []string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	})
+
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	}, &stdout, &stderr); code != 0 {
+		t.Fatalf("跨目录预设对照 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("跨目录预设对照应与纯文件对照逐字节一致")
+	}
+}
+
 func TestCompareReportMarkdownDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"compare-report",

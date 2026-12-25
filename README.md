@@ -98,7 +98,7 @@
 | `show-scheme` | 单份方案只读摘要与冻结身份卡 |
 | `list-presets` | 四套内置预设的只读索引与冻结身份 |
 | `init-scheme` | 从四套预设克隆干净方案 JSON |
-| `compare-factor` | 三十项授权因素之一的单因素对照 |
+| `compare-factor` | 三十项授权因素之一的单因素对照。每一侧 `--base` / `--other` 与 `--base-preset` / `--other-preset` 二选一 |
 | `run` | 单份方案的完整运行文本 |
 | `cases` | 列出三份命名工况 |
 | `apply-case` | 套用命名工况并写出对照。`--base` 与 `--preset` 二选一 |
@@ -167,6 +167,7 @@ go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-s
 go run ./cmd/sat run --scheme configs/schemes/scheme-a.json
 go run ./cmd/sat run --preset scheme-a
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
+go run ./cmd/sat compare-factor --base-preset scheme-a --other-preset scheme-b --factor altitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-array-pointing.json --factor array_pointing
@@ -213,6 +214,8 @@ go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access config
 go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 ```
+
+`sat compare-factor` 从两份方案派生单因素对照。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude`，或 `go run ./cmd/sat compare-factor --base-preset scheme-a --other-preset scheme-b --factor altitude`。每一侧 `--base` 与 `--base-preset`、`--other` 与 `--other-preset` 严格互斥且二选一必填。`--base-preset` 与 `--other-preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--base-preset` 与 `--other-preset` 时，既有 `--base` / `--other` 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、缺少 `--factor` 或多余位置参数返回 2，且不创建或改写 `--out`。单因素对照不满足单一因素约束或文件错误返回 1，失败时不写出 `--out`。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
 `sat reference-eclipse` 是可选命令。不运行它时，对照、三十个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 已经关闭。可选地影参考仍在。
 
