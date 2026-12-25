@@ -12,17 +12,20 @@ import (
 
 // 包级汇点防止编译器把基准结果当死代码删掉。
 var (
-	benchRunSink           Result
-	benchCompareSink       Comparison
-	benchSweepSink         SweepReport
-	benchSweepGridSink     SweepGridReport
-	benchBatchCompareSink  BatchCompareReport
-	benchCSVSink           string
-	benchJSONSink          string
-	benchMarkdownSink      string
-	benchTradePackSink     TradePack
-	benchSchemeDiffSink    SchemeDiffReport
-	benchSchemeSummarySink SchemeSummaryReport
+	benchRunSink              Result
+	benchCompareSink          Comparison
+	benchSweepSink            SweepReport
+	benchSweepGridSink        SweepGridReport
+	benchBatchCompareSink     BatchCompareReport
+	benchCSVSink              string
+	benchJSONSink             string
+	benchMarkdownSink         string
+	benchTextSink             string
+	benchTradePackSink        TradePack
+	benchTradePackSummarySink TradePackSummary
+	benchPresetCatalogSink    PresetCatalogReport
+	benchSchemeDiffSink       SchemeDiffReport
+	benchSchemeSummarySink    SchemeSummaryReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -191,6 +194,132 @@ func BenchmarkBuildTradePack(b *testing.B) {
 		}
 		benchTradePackSink = pack
 	}
+}
+
+func BenchmarkBuildTradePackSummary(b *testing.B) {
+	dir := writeBenchTradePack(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		summary, err := BuildTradePackSummary(dir)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if summary.ArtifactCount != 13 {
+			b.Fatalf("默认资料包产物数 = %d，期望 13", summary.ArtifactCount)
+		}
+		benchTradePackSummarySink = summary
+	}
+}
+
+func BenchmarkBuildPresetCatalog(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := BuildPresetCatalog()
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.Count != 4 {
+			b.Fatalf("预设数量 = %d，期望 4", report.Count)
+		}
+		for _, format := range []string{ReportFormatText, ReportFormatMarkdown, ReportFormatJSON} {
+			text, formatErr := FormatPresetCatalogReport(report, format)
+			if formatErr != nil {
+				b.Fatal(formatErr)
+			}
+			switch format {
+			case ReportFormatJSON:
+				benchJSONSink = text
+			case ReportFormatMarkdown:
+				benchMarkdownSink = text
+			default:
+				benchTextSink = text
+			}
+		}
+		benchPresetCatalogSink = report
+	}
+}
+
+func BenchmarkBuildTradePackWithSchemeDocs(b *testing.B) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		b.Fatal(err)
+	}
+	specPath := filepath.Join(b.TempDir(), "pack.json")
+	raw := `{
+  "title": "方案卡与差异资料包",
+  "compare": {
+    "a": "configs/schemes/scheme-a.json",
+    "b": "configs/schemes/scheme-b.json"
+  },
+  "batch_compare": [
+    "configs/schemes/scheme-a.json",
+    "configs/schemes/scheme-b.json",
+    "configs/schemes/scheme-6u-dd.json",
+    "configs/schemes/scheme-6u-am.json"
+  ],
+  "sweeps": [
+    {
+      "id": "altitude",
+      "scheme": "configs/schemes/scheme-a.json",
+      "param": "altitude_m",
+      "from": 450000,
+      "to": 650000,
+      "step": 25000
+    },
+    {
+      "id": "ltan",
+      "scheme": "configs/schemes/scheme-a.json",
+      "param": "ltan_hours",
+      "from": 6,
+      "to": 12,
+      "step": 1
+    }
+  ],
+  "scheme_summaries": [
+    {
+      "id": "scheme-a",
+      "scheme": "configs/schemes/scheme-a.json"
+    }
+  ],
+  "scheme_diffs": [
+    {
+      "id": "a-vs-b",
+      "base": "configs/schemes/scheme-a.json",
+      "head": "configs/schemes/scheme-b.json"
+    }
+  ]
+}`
+	if err := os.WriteFile(specPath, []byte(raw), 0o644); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		pack, err := BuildTradePack(specPath, root)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if len(pack.Files) != 17 {
+			b.Fatalf("含方案卡与差异的资料包产物数 = %d，期望 17", len(pack.Files))
+		}
+		benchTradePackSink = pack
+	}
+}
+
+func writeBenchTradePack(b *testing.B) string {
+	b.Helper()
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		b.Fatal(err)
+	}
+	specPath := filepath.Join(root, "configs/packs/default-sso-trade-pack.json")
+	dir := filepath.Join(b.TempDir(), "pack")
+	if _, err := RunTradePack(specPath, "", dir); err != nil {
+		b.Fatal(err)
+	}
+	return dir
 }
 
 func benchmarkRunSweepFormats(b *testing.B, params SweepParams) {

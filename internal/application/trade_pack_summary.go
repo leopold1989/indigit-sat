@@ -2,8 +2,6 @@ package application
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
@@ -61,31 +59,16 @@ type TradePackSummary struct {
 // 严格拒绝缺失目录、畸形 JSON、绝对路径、路径穿越与空字段。
 // 不核验磁盘产物哈希，不写入、修改或删除 dir 下的任何文件。
 func BuildTradePackSummary(dir string) (TradePackSummary, error) {
-	if strings.TrimSpace(dir) == "" {
-		return TradePackSummary{}, &core.InputError{Path: "dir", Reason: "目录不能为空"}
+	if err := requireExistingTradePackDir(dir, "dir"); err != nil {
+		return TradePackSummary{}, err
 	}
-	info, err := os.Stat(dir)
+	raw, err := readTradePackManifestBytes(dir, "manifest.json")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return TradePackSummary{}, &core.InputError{Path: "dir", Reason: "目录不存在"}
-		}
-		return TradePackSummary{}, &core.InputError{Path: "dir", Reason: "无法读取目录"}
+		return TradePackSummary{}, err
 	}
-	if !info.IsDir() {
-		return TradePackSummary{}, &core.InputError{Path: "dir", Reason: "路径不是目录"}
-	}
-
-	manifestPath := filepath.Join(dir, tradePackManifestName)
-	raw, err := os.ReadFile(manifestPath)
+	manifest, err := parseTradePackManifestInput(raw, "manifest.json")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return TradePackSummary{}, &core.InputError{Path: "manifest.json", Reason: "缺少 manifest.json"}
-		}
-		return TradePackSummary{}, &core.InputError{Path: "manifest.json", Reason: "无法读取 manifest.json"}
-	}
-	manifest, err := parseTradePackManifest(raw)
-	if err != nil {
-		return TradePackSummary{}, &core.InputError{Path: "manifest.json", Reason: err.Error()}
+		return TradePackSummary{}, err
 	}
 	if err := validateTradePackSchemes("manifest", manifest.Schemes); err != nil {
 		return TradePackSummary{}, err
@@ -98,7 +81,7 @@ func BuildTradePackSummary(dir string) (TradePackSummary, error) {
 	kindCount := map[string]int{}
 
 	add := func(path, sha string, bytes int) error {
-		if err := validateTradePackVerifyPath(path); err != nil {
+		if err := validateTradePackRelPath(path); err != nil {
 			return &core.InputError{Path: "manifest.json", Reason: err.Error()}
 		}
 		canon := canonicalTradePackRel(path)
