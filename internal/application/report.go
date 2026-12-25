@@ -12,6 +12,7 @@ const (
 	ReportFormatMarkdown = "markdown"
 	ReportFormatJSON     = "json"
 	ReportFormatCSV      = "csv"
+	ReportFormatText     = "text"
 
 	DirectionIncrease  = "increase"
 	DirectionDecrease  = "decrease"

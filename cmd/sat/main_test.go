@@ -3660,6 +3660,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat init-scheme") {
 		t.Fatal("帮助文本缺少 sat init-scheme")
 	}
+	if !strings.Contains(stdout.String(), "sat list-presets") {
+		t.Fatal("帮助文本缺少 sat list-presets")
+	}
 }
 
 func TestVerifyPackCLIDefaultPack(t *testing.T) {
@@ -4024,6 +4027,11 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "init-scheme-missing", args: []string{"init-scheme"}, wantCode: 2},
 		{name: "init-scheme-extra", args: []string{"init-scheme", "--out", outFile("init-extra.json"), "extra"}, wantCode: 2, outPath: outFile("init-extra.json")},
 		{name: "init-scheme-unknown-from", args: []string{"init-scheme", "--out", outFile("init-unknown.json"), "--from", "scheme-unknown"}, wantCode: 2, outPath: outFile("init-unknown.json")},
+
+		{name: "list-presets-help", args: []string{"list-presets", "--help"}, wantCode: 0, help: true},
+		{name: "list-presets-unknown-flag", args: []string{"list-presets", "--nope"}, wantCode: 2},
+		{name: "list-presets-extra", args: []string{"list-presets", "extra", "--out", outFile("list-presets-extra.txt")}, wantCode: 2, outPath: outFile("list-presets-extra.txt")},
+		{name: "list-presets-bad-format", args: []string{"list-presets", "--format", "xml", "--out", outFile("list-presets-format.txt")}, wantCode: 2, outPath: outFile("list-presets-format.txt")},
 
 		{name: "doctor-help", args: []string{"doctor", "--help"}, wantCode: 0, help: true},
 		{name: "doctor-unknown-flag", args: []string{"doctor", "--nope"}, wantCode: 2},
@@ -4652,8 +4660,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 24 {
-		t.Fatalf("Execute switch 子命令数应为 24，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 25 {
+		t.Fatalf("Execute switch 子命令数应为 25，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -4679,6 +4687,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 	flagNeedles := []string{
 		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
+		"sat list-presets [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme --base 方案A.json --head 方案B.json [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]",
 		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
@@ -4702,7 +4711,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_grids",
 			"sat diff-scheme",
 			"sat show-scheme",
-			"24 个子命令",
+			"sat list-presets",
+			"25 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4721,7 +4731,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_grids",
 			"sat diff-scheme",
 			"sat show-scheme",
-			"24 个子命令",
+			"sat list-presets",
+			"25 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4747,7 +4758,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_grids",
 			"sat diff-scheme",
 			"sat show-scheme",
-			"24 个子命令",
+			"sat list-presets",
+			"25 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -5158,6 +5170,132 @@ func TestShowSchemeCLIOutAndFailureDoesNotWrite(t *testing.T) {
 	}, &stdout, &stderr)
 	if code != 1 || stdout.Len() != 0 {
 		t.Fatalf("失败时应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
+	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+		t.Fatalf("失败时残留临时文件: %v", leftover)
+	}
+}
+
+func TestListPresetsCLIFormatsAndIdentities(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"list-presets"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("默认 text exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"内置预设方案索引",
+		"scheme-a",
+		"scheme-b",
+		"scheme-6u-dd",
+		"scheme-6u-am",
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f",
+		"总质量: missing",
+		"仅展示内置静态预设方案元数据与冻结身份",
+		"未运行仿真求解",
+		"simulated",
+		"unverified",
+		"not_satisfied",
+		"not_met",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("默认 text 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"list-presets", "--format", "markdown"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, stderr.String())
+	}
+	md := stdout.String()
+	if !strings.Contains(md, "# 内置预设方案索引") || !strings.Contains(md, "| preset_id |") {
+		t.Fatalf("markdown 索引表不完整\n%s", md)
+	}
+	if !strings.Contains(md, "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") {
+		t.Fatalf("markdown 缺少方案 A 冻结身份\n%s", md)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"list-presets", "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s", code, stderr.String())
+	}
+	var report map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	presets, ok := report["presets"].([]any)
+	if !ok || len(presets) != 4 {
+		t.Fatalf("json presets = %#v", report["presets"])
+	}
+	first, _ := presets[0].(map[string]any)
+	second, _ := presets[1].(map[string]any)
+	if first["preset_id"] != "scheme-a" || first["frozen_identity"] != "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92" {
+		t.Fatalf("json 第一条 = %#v", first)
+	}
+	if second["preset_id"] != "scheme-b" || second["frozen_identity"] != "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f" {
+		t.Fatalf("json 第二条 = %#v", second)
+	}
+}
+
+func TestListPresetsCLIRejectsBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"list-presets", "--format", "csv"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "text、markdown 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"list-presets", "extra"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+}
+
+func TestListPresetsCLIOutAndFailureDoesNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "presets.md")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"list-presets",
+		"--format", "markdown",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
+	}
+
+	failOut := filepath.Join(dir, "fail.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"list-presets",
+		"--format", "xml",
+		"--out", failOut,
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("失败时应退出 2，code=%d stdout=%q", code, stdout.String())
 	}
 	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
 		t.Fatal("失败时不应写出 --out")

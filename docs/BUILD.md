@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate`、`sat show-scheme`、`sat compare-report` 与 `sat diff-scheme` 的入口也在根 README。`cmd/sat` 当前注册 24 个子命令。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate`、`sat show-scheme`、`sat list-presets`、`sat compare-report` 与 `sat diff-scheme` 的入口也在根 README。`cmd/sat` 当前注册 25 个子命令。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -169,6 +169,8 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 方案摘要可用 `./build/sat show-scheme --preset scheme-a`，或 `./build/sat show-scheme --scheme configs/schemes/scheme-a.json`。`--scheme` 与 `--preset` 二选一必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读展示静态方案输入参数与冻结身份，不跑仿真求解。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
+内置预设索引可用 `./build/sat list-presets`。默认格式是中文文本。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读列出四套嵌入预设的 ID、名称、轨道高度、升交点地方时 LTAN、总质量（未发表时为 missing）、源 SHA-256 与冻结身份，不跑仿真求解。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
 可存档对照可用 `./build/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。可选、可重复的 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告。不传 `--sweep` 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 方案参数差异可用 `./build/sat diff-scheme --base configs/schemes/scheme-a.json --head configs/schemes/scheme-b.json`。`--base` 与 `--head` 必填。默认格式是中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读对比两份合法方案 JSON 的全部参数字段，不跑物理求解，不改写源文件。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -177,7 +179,7 @@ leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各�
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate --format json --out`、`sat show-scheme`、`sat compare-report --sweep` 与 `sat diff-scheme` 也在那一节。`cmd/sat` 当前注册 24 个子命令。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate --format json --out`、`sat show-scheme`、`sat list-presets`、`sat compare-report --sweep` 与 `sat diff-scheme` 也在那一节。`cmd/sat` 当前注册 25 个子命令。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 
