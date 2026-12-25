@@ -4652,8 +4652,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 22 {
-		t.Fatalf("Execute switch 子命令数应为 22，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 23 {
+		t.Fatalf("Execute switch 子命令数应为 23，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -4678,6 +4678,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 
 	flagNeedles := []string{
 		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
+		"sat diff-scheme --base 方案A.json --head 方案B.json [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]",
 		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
 		"sat sweep-grid --scheme 方案.json --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
@@ -4751,6 +4752,200 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 				t.Errorf("%s 缺少 %q", doc.path, needle)
 			}
 		}
+	}
+}
+
+func TestDiffSchemeCLIIdenticalAndPresetPairs(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-a.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("同方案 exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{"identical: true", "变更条目数: 0", "scheme-a", "simulated", "unverified", "not_satisfied", "not_met", "未运行仿真求解"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("同方案 stdout 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("A vs B exit %d\n%s", code, stderr.String())
+	}
+	text = stdout.String()
+	for _, want := range []string{"scheme-a", "scheme-b", "orbit.altitude_m.value", "identical: false", "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92", "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("A vs B stdout 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-6u-dd.json",
+		"--head", "../../configs/schemes/scheme-6u-am.json",
+		"--format", "json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("6U exit %d\n%s", code, stderr.String())
+	}
+	var report map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report["identical"] != false {
+		t.Fatalf("6U JSON identical = %#v", report["identical"])
+	}
+	if !strings.Contains(stdout.String(), "orbit.nodal_local_time_h.value") {
+		t.Fatalf("6U JSON 未点名 LTAN: %s", stdout.String())
+	}
+}
+
+func TestDiffSchemeCLIRejectsBadFlagsAndInvalidSchemes(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"diff-scheme"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-scheme", "--base", "../../configs/schemes/scheme-a.json"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺 --head 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+		"--format", "csv",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "markdown 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+		"extra",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", missing,
+		"--head", "../../configs/schemes/scheme-a.json",
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("缺失文件应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+
+	invalid := filepath.Join(dir, "bad.json")
+	if err := os.WriteFile(invalid, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", invalid,
+		"--head", "../../configs/schemes/scheme-a.json",
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("非法 JSON 应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+
+	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := filepath.Join(dir, "unknown.json")
+	mutated := bytes.Replace(raw, []byte(`"id": "scheme-a"`), []byte(`"id": "scheme-a", "unknown_field": 1`), 1)
+	if bytes.Equal(raw, mutated) {
+		t.Fatal("未能写入未知字段")
+	}
+	if err := os.WriteFile(unknown, mutated, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", unknown,
+		"--head", "../../configs/schemes/scheme-a.json",
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("未知字段应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestDiffSchemeCLIOutAndFailureDoesNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "diff.md")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
+	}
+
+	failOut := filepath.Join(dir, "fail.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"diff-scheme",
+		"--base", filepath.Join(dir, "missing.json"),
+		"--head", "../../configs/schemes/scheme-a.json",
+		"--out", failOut,
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("失败时应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
+	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+		t.Fatalf("失败时残留临时文件: %v", leftover)
 	}
 }
 
