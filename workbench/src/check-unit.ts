@@ -2388,9 +2388,26 @@ const missingDeltaMarkdown = formatCompareDeltaMarkdown(missingDeltaCompare, COM
 expect(missingDeltaMarkdown.includes(`| 功率裕度 \`power_margin_w\` | W | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | 缺失 |`), "缺值功率裕度没有保持 missing");
 expect(!missingDeltaMarkdown.includes("0.000000 | 缺失 |") && !/power_margin_w[^\n]*0 W/.test(missingDeltaMarkdown), "缺值功率裕度被写成了 0");
 
+const summaryExportBarSource = readFileSync(join(workbench, "src/ui/summary-export-bar.ts"), "utf8");
+expect(summaryExportBarSource.includes("复制摘要 Markdown") && summaryExportBarSource.includes("下载 Markdown") && summaryExportBarSource.includes("下载 CSV") && summaryExportBarSource.includes("bindCopyButton") && summaryExportBarSource.includes("downloadFixtureFile") && summaryExportBarSource.includes('role: "status"') && summaryExportBarSource.includes('"aria-live": "polite"') && summaryExportBarSource.includes("已复制摘要 Markdown"), "共享只读摘要导出条丢掉了按钮、状态反馈或下载路径");
+const lazyExportBars = [
+  ["geometry-export-bar.ts", "geometry-copy-markdown", "复制方案几何摘要 Markdown", "geometry-export"],
+  ["provenance-export-bar.ts", "provenance-copy-markdown", "复制来源账本摘要 Markdown", "provenance-export"],
+  ["launch-export-bar.ts", "launch-copy-markdown", "复制发射约束摘要 Markdown", "launch-export"],
+  ["coverage-export-bar.ts", "coverage-copy-markdown", "复制覆盖与重访摘要 Markdown", "coverage-export"],
+  ["isl-export-bar.ts", "isl-copy-markdown", "复制星间视线摘要 Markdown", "isl-export"],
+  ["reference-eclipse-export-bar.ts", "reference-eclipse-copy-markdown", "复制地影参考摘要 Markdown", "reference-eclipse-export"],
+  ["validation-export-bar.ts", "validation-copy-markdown", "复制验证清单摘要 Markdown", "validation-export"],
+  ["conductance-network-export-bar.ts", "conductance-network-copy-markdown", "复制导热网络摘要 Markdown", "conductance-network-export"],
+] as const;
+for (const [file, copyId, copyAria, sectionClass] of lazyExportBars) {
+  const source = readFileSync(join(workbench, "src/ui", file), "utf8");
+  expect(source.includes("mountSummaryExportBar") && source.includes(copyId) && source.includes(copyAria) && source.includes(`sectionClass: "${sectionClass}"`), `${file} 没有复用共享导出条，或改了按钮 id、可访问名称或分区 class`);
+}
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export bar, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

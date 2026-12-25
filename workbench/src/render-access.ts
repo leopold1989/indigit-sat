@@ -224,7 +224,7 @@ function accessExportBar(published: unknown): HTMLElement {
     attrs: { type: "button", id: "access-download-csv", "aria-label": "下载成像过境 CSV 摘要" },
   });
   const status = h("p", {
-    className: "access-export-status",
+    className: "access-export-status summary-export-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   bindCopyButton(copySummary, status, () => formatAccessExportMarkdown(published), "已复制摘要 Markdown");
@@ -240,8 +240,8 @@ function accessExportBar(published: unknown): HTMLElement {
     status.textContent = `已下载 ${name}`;
     status.classList.remove("mark-gap");
   });
-  return h("div", { className: "access-export" }, [
-    h("div", { className: "access-export-actions", attrs: { role: "group", "aria-label": "过境只读摘要导出" } }, [
+  return h("div", { className: "access-export summary-export" }, [
+    h("div", { className: "access-export-actions summary-export-actions", attrs: { role: "group", "aria-label": "过境只读摘要导出" } }, [
       copySummary,
       downloadMarkdown,
       downloadCsv,

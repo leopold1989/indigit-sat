@@ -1,12 +1,10 @@
-import { bindCopyButton } from "../clipboard.ts";
-import { h } from "../dom.ts";
-import { downloadFixtureFile } from "../download.ts";
 import {
   formatCoverageExportCsv,
   formatCoverageExportMarkdown,
   coverageExportCsvFilename,
   coverageExportMarkdownFilename,
 } from "./coverage-export.ts";
+import { mountSummaryExportBar } from "./summary-export-bar.ts";
 
 export interface CoverageExportBarInput {
   text: string;
@@ -20,46 +18,18 @@ export function mountCoverageExportBar(host: HTMLElement, input: CoverageExportB
   const published = { text: input.text };
   const markdown = formatCoverageExportMarkdown(published);
   const csv = formatCoverageExportCsv(published);
-  const copySummary = h("button", {
-    className: "ghost",
-    text: "复制摘要 Markdown",
-    attrs: { type: "button", id: "coverage-copy-markdown", "aria-label": "复制覆盖与重访摘要 Markdown" },
+  mountSummaryExportBar(host, {
+    sectionClass: "coverage-export",
+    groupAriaLabel: "覆盖与重访只读摘要导出",
+    copyId: "coverage-copy-markdown",
+    copyAriaLabel: "复制覆盖与重访摘要 Markdown",
+    downloadMarkdownId: "coverage-download-markdown",
+    downloadMarkdownAriaLabel: "下载覆盖与重访 Markdown 摘要",
+    downloadCsvId: "coverage-download-csv",
+    downloadCsvAriaLabel: "下载覆盖与重访 CSV 摘要",
+    readMarkdown: () => markdown,
+    readCsv: () => csv,
+    markdownFilename: coverageExportMarkdownFilename,
+    csvFilename: coverageExportCsvFilename,
   });
-  const downloadMarkdown = h("button", {
-    className: "ghost",
-    text: "下载 Markdown",
-    attrs: { type: "button", id: "coverage-download-markdown", "aria-label": "下载覆盖与重访 Markdown 摘要" },
-  });
-  const downloadCsv = h("button", {
-    className: "ghost",
-    text: "下载 CSV",
-    attrs: { type: "button", id: "coverage-download-csv", "aria-label": "下载覆盖与重访 CSV 摘要" },
-  });
-  const status = h("p", {
-    className: "coverage-export-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
-  bindCopyButton(copySummary, status, () => markdown, "已复制摘要 Markdown");
-  downloadMarkdown.addEventListener("click", () => {
-    const name = coverageExportMarkdownFilename();
-    downloadFixtureFile(name, markdown, "text/markdown");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
-  });
-  downloadCsv.addEventListener("click", () => {
-    const name = coverageExportCsvFilename();
-    downloadFixtureFile(name, csv, "text/csv");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
-  });
-  host.replaceChildren(
-    h("div", { className: "coverage-export" }, [
-      h("div", { className: "coverage-export-actions", attrs: { role: "group", "aria-label": "覆盖与重访只读摘要导出" } }, [
-        copySummary,
-        downloadMarkdown,
-        downloadCsv,
-      ]),
-      status,
-    ]),
-  );
 }
