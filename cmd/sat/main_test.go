@@ -1598,6 +1598,196 @@ func TestBatchCompareCLIRejectsBadInputs(t *testing.T) {
 	}
 }
 
+func TestBatchCompareCLIPresetMatchesSchemeFiles(t *testing.T) {
+	schemeA := "../../configs/schemes/scheme-a.json"
+	schemeB := "../../configs/schemes/scheme-b.json"
+	schemeDD := "../../configs/schemes/scheme-6u-dd.json"
+	schemeAM := "../../configs/schemes/scheme-6u-am.json"
+	formats := []string{"", "json", "csv"}
+	for _, format := range formats {
+		fileArgs := []string{
+			"batch-compare",
+			"--scheme", schemeA,
+			"--scheme", schemeB,
+			"--scheme", schemeDD,
+			"--scheme", schemeAM,
+		}
+		presetArgs := []string{
+			"batch-compare",
+			"--preset", "scheme-a",
+			"--preset", "scheme-b",
+			"--preset", "scheme-6u-dd",
+			"--preset", "scheme-6u-am",
+		}
+		if format != "" {
+			fileArgs = append(fileArgs, "--format", format)
+			presetArgs = append(presetArgs, "--format", format)
+		}
+		var fileOut, fileErr, presetOut, presetErr bytes.Buffer
+		if code := Execute(fileArgs, &fileOut, &fileErr); code != 0 {
+			t.Fatalf("文件权衡 format=%q exit %d\n%s", format, code, fileErr.String())
+		}
+		if code := Execute(presetArgs, &presetOut, &presetErr); code != 0 {
+			t.Fatalf("预设权衡 format=%q exit %d\n%s", format, code, presetErr.String())
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("format=%q 时四套 --preset 应与 --scheme 文件逐字节一致", format)
+		}
+		text := presetOut.String()
+		for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("预设权衡缺少 %q\n%s", want, text)
+			}
+		}
+		if format == "" && !strings.Contains(text, "不排名") {
+			t.Fatalf("预设 Markdown 缺少不排名\n%s", text)
+		}
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "preset-batch.md")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"batch-compare",
+		"--preset", "scheme-a",
+		"--preset", "scheme-b",
+		"--preset", "scheme-6u-dd",
+		"--preset", "scheme-6u-am",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设 --out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("预设 --out 文件与 stdout 不一致")
+	}
+
+	fileOut, fileErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"batch-compare",
+		"--scheme", schemeA,
+		"--scheme", schemeB,
+		"--scheme", schemeDD,
+		"--scheme", schemeAM,
+		"--out", filepath.Join(dir, "file-batch.md"),
+	}, &fileOut, &fileErr); code != 0 {
+		t.Fatalf("文件 --out exit %d\n%s", code, fileErr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("预设 --out 路径应与 --scheme --out 逐字节一致")
+	}
+}
+
+func TestBatchCompareCLIMixedPresetAndSchemeKeepsOrder(t *testing.T) {
+	var mixedOut, mixedErr bytes.Buffer
+	code := Execute([]string{
+		"batch-compare",
+		"--preset", "scheme-b",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--preset", "scheme-6u-am",
+		"--scheme", "../../configs/schemes/scheme-6u-dd.json",
+		"--format", "json",
+	}, &mixedOut, &mixedErr)
+	if code != 0 {
+		t.Fatalf("混排 exit %d\n%s", code, mixedErr.String())
+	}
+
+	var fileOut, fileErr bytes.Buffer
+	code = Execute([]string{
+		"batch-compare",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--scheme", "../../configs/schemes/scheme-6u-am.json",
+		"--scheme", "../../configs/schemes/scheme-6u-dd.json",
+		"--format", "json",
+	}, &fileOut, &fileErr)
+	if code != 0 {
+		t.Fatalf("文件顺序 exit %d\n%s", code, fileErr.String())
+	}
+	if mixedOut.String() != fileOut.String() {
+		t.Fatal("混排 --preset/--scheme 应按命令行先后顺序与对应 --scheme 输出逐字节一致")
+	}
+	js := mixedOut.String()
+	firstB := strings.Index(js, `"scheme_id": "scheme-b"`)
+	firstA := strings.Index(js, `"scheme_id": "scheme-a"`)
+	firstAM := strings.Index(js, `"scheme_id": "scheme-6u-am"`)
+	firstDD := strings.Index(js, `"scheme_id": "scheme-6u-dd"`)
+	if firstB < 0 || firstA < 0 || firstAM < 0 || firstDD < 0 || !(firstB < firstA && firstA < firstAM && firstAM < firstDD) {
+		t.Fatalf("混排 JSON 未保持输入顺序\n%s", js)
+	}
+}
+
+func TestBatchCompareCLIPresetIndependentOfWorkingDirectory(t *testing.T) {
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{
+		"batch-compare",
+		"--preset", "scheme-a",
+		"--preset", "scheme-b",
+		"--preset", "scheme-6u-dd",
+		"--preset", "scheme-6u-am",
+	}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("基线预设权衡 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"batch-compare",
+		"--preset", "scheme-a",
+		"--preset", "scheme-b",
+		"--preset", "scheme-6u-dd",
+		"--preset", "scheme-6u-am",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨工作目录预设权衡 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("跨工作目录预设权衡应与原工作目录逐字节一致")
+	}
+}
+
+func TestBatchCompareCLIRejectsPresetFlagErrors(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.md")
+	tooMany := []string{"batch-compare"}
+	for i := 0; i < 21; i++ {
+		tooMany = append(tooMany, "--preset", "scheme-a")
+	}
+	tooMany = append(tooMany, "--out", out)
+	cases := [][]string{
+		{"batch-compare", "--preset", "scheme-a", "--out", out},
+		{"batch-compare", "--preset", "scheme-unknown", "--preset", "scheme-a", "--out", out},
+		{"batch-compare", "--preset", "a", "--preset", "scheme-b", "--out", out},
+		{"batch-compare", "--preset", "", "--preset", "scheme-b", "--out", out},
+		{"batch-compare", "--preset", "scheme-a", "--preset", "scheme-b", "--format", "xml", "--out", out},
+		{"batch-compare", "--preset", "scheme-a", "--preset", "scheme-b", "extra", "--out", out},
+		tooMany,
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"batch-compare", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("batch-compare --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("batch-compare --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
 func TestExportCLIWritesDeterministicFile(t *testing.T) {
 	dir := t.TempDir()
 	out := dir + "/a.gltf"
@@ -5285,6 +5475,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]",
 		"sat sweep (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]",
 		"sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
+		"sat batch-compare (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--format markdown|json|csv] [--out 报告]",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -5305,6 +5496,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat sweep-grid",
 			"sweep --preset scheme-a",
 			"sweep-grid --preset scheme-a",
+			"batch-compare --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
@@ -5334,6 +5526,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat sweep-grid",
 			"sweep --preset scheme-a",
 			"sweep-grid --preset scheme-a",
+			"batch-compare --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",

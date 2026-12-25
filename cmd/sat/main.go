@@ -97,7 +97,7 @@ func usage(w io.Writer) {
   sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]
   sat sweep (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]
-  sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
+  sat batch-compare (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--format markdown|json|csv] [--out 报告]
   sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]
   sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
   sat diff-pack --base 资料包目录 --head 资料包目录 [--format md|json] [--out 报告]
@@ -132,7 +132,7 @@ sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。默认格式是 md。markdown 与 md 写出同一份 Markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep-grid 读取一份方案，在两个不同的已授权扫频参数上做二维网格。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。每轴用 min、max 和 steps。两轴参数必须不同，且都在 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w、eclipse_load_w 之内。每轴步数必须在 2 到 11 之间，总网格点数不超过 64。每个网格点克隆方案并只改两轴参数，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行是一个 (x, y) 网格点，并带 output_marking、scientific_status、sat_req_007 和 stage_f。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format、参数非法或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
-sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 与 --preset 在命令行中出现的先后顺序逐份走现有 Run，写出中立工程权衡表。--scheme 与 --preset 均可重复且可混用。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。总数不足 2 份、超过 20 份、未知 --preset、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json、sweep-grid-altitude-ltan.json 与当前 Go 计算结果的逐字节一致性。可选 --dist 只读核验离线静态演示包的入口、资源目录、体积预算与关键夹具逐字节一致性。可选 --pack 只读核验离线权衡资料包的目录与清单、产物数与 SHA-256 完整性，以及诚实边界。不传 --dist 且不传 --pack 时输出与原先逐字节一致。不改仓库文件，也不改演示包或资料包目录。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡、一维扫频、可选二维网格、可选方案摘要和可选方案参数差异，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare、sweeps、sweep_grids、scheme_summaries 或 scheme_diffs 之一。未写 sweep_grids、scheme_summaries 与 scheme_diffs 时产物与原先逐字节一致。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv、sweep-grid-<id>.md、sweep-grid-<id>.json、sweep-grid-<id>.csv、scheme-summary-<id>.md、scheme-summary-<id>.json、scheme-diff-<id>.md、scheme-diff-<id>.json，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base 与 --head 必填。默认格式是 md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取两侧 manifest.json，核对清单相对路径与磁盘字节及 SHA-256，再按方案编号和相对路径列出 unchanged、changed、added 或 removed。不改 --base 或 --head 目录内的任何文件。失败时返回非 0，不写出 --out，也不产出半份报告。报告只记录逻辑身份、清单元信息与相对路径，不含时间戳、主机名或绝对磁盘路径。它只反映离线仿真资料包的字节与清单差异。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -369,17 +369,58 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 
 func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("batch-compare", stderr)
-	var schemes stringList
-	fs.Var(&schemes, "scheme", "方案 JSON，可重复。至少两份，最多 20 份")
+	var sources batchCompareSourceList
+	fs.Var(&batchCompareSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份")
+	fs.Var(&batchComparePresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
 	out := fs.String("out", "", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "batch-compare", stdout, stderr); stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, len(schemes) < 2); code != 0 {
+	if !flagPassed(fs, "preset") {
+		return runBatchCompareFromSchemePaths(sources.paths(), *format, *out, stdout, stderr)
+	}
+	if code := rejectMissingFlags(stderr, len(sources) < 2); code != 0 {
 		return code
 	}
 	if rejectReportFormat(*format, true, stderr) {
+		return 2
+	}
+	if len(sources) > application.MaxBatchCompareSchemes {
+		fmt.Fprintf(stderr, "拒绝输入: scheme: 方案数 %d 超过上限 %d\n", len(sources), application.MaxBatchCompareSchemes)
+		return 2
+	}
+	resolved := make([]application.BatchCompareSource, 0, len(sources))
+	for _, src := range sources {
+		if src.Preset != "" {
+			id, err := application.ResolveShowSchemePreset(src.Preset)
+			if err != nil {
+				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+				return 2
+			}
+			resolved = append(resolved, application.BatchCompareSource{Preset: id})
+			continue
+		}
+		resolved = append(resolved, src)
+	}
+	report, err := application.BatchCompareSources(resolved)
+	if err != nil {
+		return failCompareReport(err, stderr)
+	}
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatBatchCompareReport(report, *format)
+	}, failRun, *out, stdout, stderr)
+}
+
+func runBatchCompareFromSchemePaths(schemes []string, format, out string, stdout, stderr io.Writer) int {
+	if code := rejectMissingFlags(stderr, len(schemes) < 2); code != 0 {
+		return code
+	}
+	if rejectReportFormat(format, true, stderr) {
+		return 2
+	}
+	if len(schemes) > application.MaxBatchCompareSchemes {
+		fmt.Fprintf(stderr, "拒绝输入: scheme: 方案数 %d 超过上限 %d\n", len(schemes), application.MaxBatchCompareSchemes)
 		return 2
 	}
 	inputs := make([]application.BatchSchemeInput, 0, len(schemes))
@@ -399,8 +440,8 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 		return failRun(err, stderr)
 	}
 	return publishFormattedReport(func() (string, error) {
-		return application.FormatBatchCompareReport(report, *format)
-	}, failRun, *out, stdout, stderr)
+		return application.FormatBatchCompareReport(report, format)
+	}, failRun, out, stdout, stderr)
 }
 
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
@@ -1085,6 +1126,66 @@ func (s *stringList) Set(value string) error {
 	}
 	*s = append(*s, value)
 	return nil
+}
+
+type batchCompareSourceList []application.BatchCompareSource
+
+func (s batchCompareSourceList) paths() []string {
+	out := make([]string, 0, len(s))
+	for _, src := range s {
+		out = append(out, src.Path)
+	}
+	return out
+}
+
+type batchCompareSchemeFlag struct {
+	sources *batchCompareSourceList
+}
+
+func (f *batchCompareSchemeFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *batchCompareSchemeFlag) Set(value string) error {
+	if value == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.BatchCompareSource{Path: value})
+	return nil
+}
+
+type batchComparePresetFlag struct {
+	sources *batchCompareSourceList
+}
+
+func (f *batchComparePresetFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *batchComparePresetFlag) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.BatchCompareSource{Preset: value})
+	return nil
+}
+
+func (s batchCompareSourceList) flagString() string {
+	parts := make([]string, 0, len(s))
+	for _, src := range s {
+		if src.Preset != "" {
+			parts = append(parts, src.Preset)
+			continue
+		}
+		parts = append(parts, src.Path)
+	}
+	return strings.Join(parts, ",")
 }
 
 func cmdCoverage(args []string, stdout, stderr io.Writer) int {
