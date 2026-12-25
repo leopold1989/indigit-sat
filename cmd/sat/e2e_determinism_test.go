@@ -653,6 +653,47 @@ func TestListPresetsJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestListPacksTextDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{"list-packs"})
+}
+
+func TestListPacksMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"list-packs",
+		"--format", "markdown",
+	})
+}
+
+func TestListPacksMDAliasDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"list-packs",
+		"--format", "md",
+	})
+}
+
+func TestListPacksJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"list-packs",
+		"--format", "json",
+	})
+}
+
+func TestListPacksFromTempDirE2E(t *testing.T) {
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{"list-packs"}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("仓库内 list-packs exit %d\n%s", code, baselineErr.String())
+	}
+	t.Chdir("/tmp")
+	assertDeterministicCLI(t, []string{"list-packs"})
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"list-packs"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("/tmp list-packs exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("/tmp 下 list-packs 应与仓库内输出逐字节一致")
+	}
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",
