@@ -2,6 +2,7 @@ package application
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -13,13 +14,27 @@ import (
 )
 
 const (
-	SweepParamAltitudeM = "altitude_m"
-	SweepParamLTANHours = "ltan_hours"
-	MaxSweepPoints      = 50
-	sweepHeadline       = "indigit-sat sweep"
-	celsiusOffsetK      = 273.15
-	sweepMissing        = "missing"
+	SweepParamAltitudeM           = "altitude_m"
+	SweepParamLTANHours           = "ltan_hours"
+	SweepParamBatteryCapacityJ    = "battery_capacity_j"
+	SweepParamArrayCellEfficiency = "array_cell_efficiency"
+	SweepParamSunlitLoadW         = "sunlit_load_w"
+	SweepParamEclipseLoadW        = "eclipse_load_w"
+	MaxSweepPoints                = 50
+	sweepHeadline                 = "indigit-sat sweep"
+	celsiusOffsetK                = 273.15
+	sweepMissing                  = "missing"
 )
+
+// SweepParamNames 是 sat sweep --param 接受的全部参数名，顺序固定。
+var SweepParamNames = []string{
+	SweepParamAltitudeM,
+	SweepParamLTANHours,
+	SweepParamBatteryCapacityJ,
+	SweepParamArrayCellEfficiency,
+	SweepParamSunlitLoadW,
+	SweepParamEclipseLoadW,
+}
 
 // SweepParams 是一次一维扫频的输入。
 // 每个采样点克隆 Scheme，只改 Param 指定的那一项，不改源文件。
@@ -33,18 +48,24 @@ type SweepParams struct {
 }
 
 // SweepPoint 是一个采样点上已经由 Run 发表的核心量。
-// 格子是六位小数或 missing。温度由已发表的开尔文包络换算为摄氏度。
+// 格子是六位小数或 missing。开尔文包络只抄已发表值。
+// temp_min_c 与 temp_max_c 由已发表的开尔文包络换算为摄氏度。
 type SweepPoint struct {
-	Index                      int    `json:"index"`
-	ParamValue                 string `json:"param_value"`
-	FrozenIdentity             string `json:"frozen_identity"`
-	IlluminationSunlitFraction string `json:"illumination_sunlit_fraction"`
-	EclipseDurationS           string `json:"eclipse_duration_s"`
-	ArrayGenerationW           string `json:"array_generation_w"`
-	PowerMarginW               string `json:"power_margin_w"`
-	TempMinC                   string `json:"temp_min_c"`
-	TempMaxC                   string `json:"temp_max_c"`
-	EclipseEnergyVerdict       string `json:"eclipse_energy_verdict"`
+	Index                         int    `json:"index"`
+	ParamValue                    string `json:"param_value"`
+	FrozenIdentity                string `json:"frozen_identity"`
+	IlluminationSunlitFraction    string `json:"illumination_sunlit_fraction"`
+	EclipseDurationS              string `json:"eclipse_duration_s"`
+	ArrayGenerationW              string `json:"array_generation_w"`
+	BusLoadW                      string `json:"bus_load_w"`
+	PowerMarginW                  string `json:"power_margin_w"`
+	TempMinC                      string `json:"temp_min_c"`
+	TempMaxC                      string `json:"temp_max_c"`
+	BodyTemperatureEnvelopeLowK   string `json:"body_temperature_envelope_low_k"`
+	BodyTemperatureEnvelopeHighK  string `json:"body_temperature_envelope_high_k"`
+	ArrayTemperatureEnvelopeLowK  string `json:"array_temperature_envelope_low_k"`
+	ArrayTemperatureEnvelopeHighK string `json:"array_temperature_envelope_high_k"`
+	EclipseEnergyVerdict          string `json:"eclipse_energy_verdict"`
 }
 
 // SweepReport 是一维参数扫频的可存档报告。
@@ -157,10 +178,8 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 }
 
 func validateSweepParams(params SweepParams) error {
-	switch params.Param {
-	case SweepParamAltitudeM, SweepParamLTANHours:
-	default:
-		return &core.InputError{Path: "param", Reason: "只能是 altitude_m 或 ltan_hours"}
+	if !supportedSweepParam(params.Param) {
+		return &core.InputError{Path: "param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
 	}
 	if !umath.Finite(params.From) {
 		return &core.InputError{Path: "from", Reason: "必须是有限数"}
@@ -207,6 +226,15 @@ func sweepGrid(from, to, step float64) ([]float64, error) {
 	return out, nil
 }
 
+func supportedSweepParam(param string) bool {
+	for _, name := range SweepParamNames {
+		if param == name {
+			return true
+		}
+	}
+	return false
+}
+
 func applySweepValue(s *core.Scheme, param string, value float64) error {
 	if !umath.Finite(value) {
 		return &core.InputError{Path: param, Reason: "必须是有限数"}
@@ -218,8 +246,25 @@ func applySweepValue(s *core.Scheme, param string, value float64) error {
 	case SweepParamLTANHours:
 		s.Orbit.NodalLocalTimeH.Value = value
 		return nil
+	case SweepParamBatteryCapacityJ:
+		s.Assumptions.Battery.EnergyCapacityJ.Value = value
+		return nil
+	case SweepParamArrayCellEfficiency:
+		if len(s.SolarArrays) == 0 {
+			return &core.InputError{Path: "solar_arrays", Reason: "没有发电表面，不能改共同电池效率"}
+		}
+		for i := range s.SolarArrays {
+			s.SolarArrays[i].CellEfficiency = value
+		}
+		return nil
+	case SweepParamSunlitLoadW:
+		s.Assumptions.SunlitLoadW.Value = value
+		return nil
+	case SweepParamEclipseLoadW:
+		s.Assumptions.EclipseLoadW.Value = value
+		return nil
 	default:
-		return &core.InputError{Path: "param", Reason: "只能是 altitude_m 或 ltan_hours"}
+		return &core.InputError{Path: "param", Reason: "只能是 " + strings.Join(SweepParamNames, "、")}
 	}
 }
 
@@ -236,7 +281,27 @@ func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPo
 	if err != nil {
 		return SweepPoint{}, err
 	}
+	busLoad, err := publishedMarked(result.Auxiliary, "bus_load_w")
+	if err != nil {
+		return SweepPoint{}, err
+	}
 	margin, err := publishedMarked(result.Values, "power_margin_w")
+	if err != nil {
+		return SweepPoint{}, err
+	}
+	bodyLow, err := publishedMarked(result.Values, ledger.NameBodyTemperatureLow)
+	if err != nil {
+		return SweepPoint{}, err
+	}
+	bodyHigh, err := publishedMarked(result.Values, ledger.NameBodyTemperatureHigh)
+	if err != nil {
+		return SweepPoint{}, err
+	}
+	arrayLow, err := publishedMarked(result.Values, ledger.NameArrayTemperatureLow)
+	if err != nil {
+		return SweepPoint{}, err
+	}
+	arrayHigh, err := publishedMarked(result.Values, ledger.NameArrayTemperatureHigh)
 	if err != nil {
 		return SweepPoint{}, err
 	}
@@ -246,16 +311,21 @@ func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPo
 		verdict = sweepMissing
 	}
 	return SweepPoint{
-		Index:                      index,
-		ParamValue:                 cell(true, paramValue),
-		FrozenIdentity:             "sha256:" + result.FrozenIdentity,
-		IlluminationSunlitFraction: sunlit,
-		EclipseDurationS:           eclipse,
-		ArrayGenerationW:           generation,
-		PowerMarginW:               margin,
-		TempMinC:                   tempMin,
-		TempMaxC:                   tempMax,
-		EclipseEnergyVerdict:       verdict,
+		Index:                         index,
+		ParamValue:                    cell(true, paramValue),
+		FrozenIdentity:                "sha256:" + result.FrozenIdentity,
+		IlluminationSunlitFraction:    sunlit,
+		EclipseDurationS:              eclipse,
+		ArrayGenerationW:              generation,
+		BusLoadW:                      busLoad,
+		PowerMarginW:                  margin,
+		TempMinC:                      tempMin,
+		TempMaxC:                      tempMax,
+		BodyTemperatureEnvelopeLowK:   bodyLow,
+		BodyTemperatureEnvelopeHighK:  bodyHigh,
+		ArrayTemperatureEnvelopeLowK:  arrayLow,
+		ArrayTemperatureEnvelopeHighK: arrayHigh,
+		EclipseEnergyVerdict:          verdict,
 	}, nil
 }
 
@@ -358,8 +428,10 @@ func FormatSweepReport(report SweepReport, format string) (string, error) {
 		return FormatSweepReportMarkdown(report), nil
 	case ReportFormatJSON:
 		return FormatSweepReportJSON(report)
+	case ReportFormatCSV:
+		return FormatSweepReportCSV(report)
 	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown 或 json"}
+		return "", &core.InputError{Path: "format", Reason: "只能是 markdown、json 或 csv"}
 	}
 }
 
@@ -410,6 +482,64 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 		}
 	}
 	return b.String()
+}
+
+// FormatSweepReportCSV 用标准库 encoding/csv 写出扫频表。
+// 每一行都带诚实列，缺值保持 missing。
+func FormatSweepReportCSV(report SweepReport) (string, error) {
+	var buf bytes.Buffer
+	w := csv.NewWriter(&buf)
+	header := []string{
+		"param_name",
+		"param_value",
+		"frozen_identity",
+		"illumination_sunlit_fraction",
+		"eclipse_duration_s",
+		"array_generation_w",
+		"bus_load_w",
+		"power_margin_w",
+		"eclipse_verdict",
+		"body_temperature_envelope_low_k",
+		"body_temperature_envelope_high_k",
+		"array_temperature_envelope_low_k",
+		"array_temperature_envelope_high_k",
+		"output_marking",
+		"scientific_status",
+		"sat_req_007",
+		"stage_f",
+	}
+	if err := w.Write(header); err != nil {
+		return "", err
+	}
+	for _, point := range report.Points {
+		row := []string{
+			report.Param,
+			point.ParamValue,
+			point.FrozenIdentity,
+			point.IlluminationSunlitFraction,
+			point.EclipseDurationS,
+			point.ArrayGenerationW,
+			point.BusLoadW,
+			point.PowerMarginW,
+			point.EclipseEnergyVerdict,
+			point.BodyTemperatureEnvelopeLowK,
+			point.BodyTemperatureEnvelopeHighK,
+			point.ArrayTemperatureEnvelopeLowK,
+			point.ArrayTemperatureEnvelopeHighK,
+			report.Honesty.OutputMarking,
+			report.Honesty.ScientificStatus,
+			report.Honesty.SatReq007,
+			report.Honesty.StageF,
+		}
+		if err := w.Write(row); err != nil {
+			return "", err
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
 }
 
 // FormatSweepReportJSON 写出确定性 JSON。字段顺序由结构体决定。

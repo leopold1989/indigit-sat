@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"os"
 	"path/filepath"
 	"strings"
@@ -502,7 +503,7 @@ func TestSweepCLIRejectsBadInputs(t *testing.T) {
 		{
 			name: "bad param",
 			args: []string{"sweep", "--scheme", "../../configs/schemes/scheme-a.json", "--param", "albedo", "--from", "1", "--to", "2", "--step", "1"},
-			want: "altitude_m 或 ltan_hours",
+			want: "altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w、eclipse_load_w",
 		},
 		{
 			name: "step zero",
@@ -564,6 +565,110 @@ func TestSweepCLIRejectsBadInputs(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "markdown") {
 		t.Fatalf("非法 format 的中文错误 = %s", stderr.String())
+	}
+}
+
+func TestSweepCLICSVStdoutAndOut(t *testing.T) {
+	schemePath := "../../configs/schemes/scheme-a.json"
+	before, err := os.ReadFile(schemePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"sweep",
+		"--scheme", schemePath,
+		"--param", "array_cell_efficiency",
+		"--from", "0.3",
+		"--to", "0.4",
+		"--step", "0.1",
+		"--format", "csv",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("csv exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("csv stderr = %s", stderr.String())
+	}
+	csvText := stdout.String()
+	records, err := csv.NewReader(strings.NewReader(csvText)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 3 {
+		t.Fatalf("CSV 行数 = %d\n%s", len(records), csvText)
+	}
+	if records[0][0] != "param_name" || records[0][6] != "bus_load_w" || records[0][13] != "output_marking" {
+		t.Fatalf("CSV 表头 = %v", records[0])
+	}
+	if records[1][0] != "array_cell_efficiency" || records[1][1] != "0.300000" {
+		t.Fatalf("CSV 首行 = %v", records[1])
+	}
+	if records[1][5] != "43.728951" {
+		t.Fatalf("CSV 基线发电 = %s", records[1][5])
+	}
+	if records[2][1] != "0.400000" || records[2][5] == records[1][5] {
+		t.Fatalf("CSV 效率 0.4 行 = %v", records[2])
+	}
+	for i, row := range records[1:] {
+		if row[13] != "simulated" || row[14] != "unverified" || row[15] != "not_satisfied" || row[16] != "not_met" {
+			t.Fatalf("CSV 第 %d 行诚实列 = %v", i+1, row)
+		}
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "sweep.csv")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"sweep",
+		"--scheme", schemePath,
+		"--param", "array_cell_efficiency",
+		"--from", "0.3",
+		"--to", "0.4",
+		"--step", "0.1",
+		"--format", "csv",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("csv --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != csvText {
+		t.Fatal("--out 文件与 stdout CSV 不一致")
+	}
+	if stdout.String() != csvText {
+		t.Fatal("--out 时 stdout 仍应打印同一份 CSV")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"sweep",
+		"--scheme", schemePath,
+		"--param", "battery_capacity_j",
+		"--from", "54000",
+		"--to", "54000",
+		"--step", "1",
+		"--format", "csv",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("battery csv exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "battery_capacity_j") || !strings.Contains(stdout.String(), "54000.000000") {
+		t.Fatalf("battery CSV = %s", stdout.String())
+	}
+
+	after, err := os.ReadFile(schemePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(before) != string(after) {
+		t.Fatal("扫频改写了源方案文件")
 	}
 }
 
