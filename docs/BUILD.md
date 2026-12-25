@@ -159,7 +159,7 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 `./build/sat help` 退出码 0，标准错误为空，标准输出以「用法:」开头。这只说明这次构建出的二进制能打印用法。输出仍是未验证估算。
 
-开箱后可用 `./build/sat doctor` 做只读自检。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及已发表 JSON 与当前 Go 计算结果的逐字节一致性。不改仓库文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+开箱后可用 `./build/sat doctor` 做只读自检。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。可选 `--dist <dir>` 再只读核验离线静态演示包。不传 `--dist` 时输出与原先逐字节一致。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及已发表 JSON 与当前 Go 计算结果的逐字节一致性。传入 `--dist` 时还核对演示包 `index.html` 相对路径、`assets/` 无 sourcemap、体积预算，以及关键夹具与仓库 `workbench/public/fixtures/` 逐字节一致。不改仓库文件，也不改演示包目录。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
@@ -289,6 +289,8 @@ npm run build:demo
 `npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`，生产构建不写出 sourcemap。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
 
 `npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；主入口 `index-*.js` 原始字节不超过 200 KiB，主 CSS `index-*.css` 不超过 45 KiB，懒加载 `three-vendor-*.js` 不超过 700 KiB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。通过时打印 `demo bundle ok: … public files, … js, … css`，并另起一行打印 entry JS、CSS 与 `three-vendor` 的实际字节、预算上限和余量。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
+
+没有 Node.js 的展示机或低配机器，可在仓库根用 Go 只读核验已经写出的演示包：`go run ./cmd/sat doctor --dist workbench/dist`。不传 `--dist` 时 `sat doctor` 输出与原先逐字节一致。`--dist` 核对 `index.html` 相对路径且不静态引用 `three-vendor`、`assets/` 不含 `.map`、上述三项体积预算（并报出实际字节），以及 `dist/fixtures/` 关键已发表夹具与仓库 `workbench/public/fixtures/` 逐字节一致。它不改演示包目录。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。这不是科学验收。
 
 人工构建与议题核对时，在 `workbench/` 执行 `npm run build:demo`，`node --version` 应为 `v26.13.1`。退出码 0 只表示工程打包护栏通过，不表示科学验收。
 

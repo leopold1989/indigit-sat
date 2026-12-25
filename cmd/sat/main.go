@@ -87,7 +87,7 @@ func usage(w io.Writer) {
   sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]
   sat sweep --scheme 方案.json --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
-  sat doctor [--root 目录] [--format md|json] [--out 报告]
+  sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]
   sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
   sat diff-pack --base 资料包目录 --head 资料包目录 [--format md|json] [--out 报告]
   sat verify-pack --dir 资料包目录 [--format text|json]
@@ -117,7 +117,7 @@ sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
-sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。不改仓库文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。可选 --dist 只读核验离线静态演示包的入口、资源目录、体积预算与关键夹具逐字节一致性。不传 --dist 时输出与原先逐字节一致。不改仓库文件，也不改演示包目录。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡和一维扫频，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare 或 sweeps 之一。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base 与 --head 必填。默认格式是 md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取两侧 manifest.json，核对清单相对路径与磁盘字节及 SHA-256，再按方案编号和相对路径列出 unchanged、changed、added 或 removed。不改 --base 或 --head 目录内的任何文件。失败时返回非 0，不写出 --out，也不产出半份报告。报告只记录逻辑身份、清单元信息与相对路径，不含时间戳、主机名或绝对磁盘路径。它只反映离线仿真资料包的字节与清单差异。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0。报告不含时间戳或绝对磁盘路径。这不是科学验收。
@@ -293,6 +293,7 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("doctor", stderr)
 	root := fs.String("root", ".", "仓库根目录")
+	dist := fs.String("dist", "", "可选的离线静态演示包目录")
 	format := fs.String("format", "md", "md 或 json")
 	out := fs.String("out", "", "可选的报告文件")
 	if code, stop := prepareCommand(fs, args, "doctor", stdout, stderr); stop {
@@ -306,7 +307,12 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "拒绝输入: --root 不能为空\n")
 		return 2
 	}
-	report := application.RunDoctor(*root)
+	distDir := strings.TrimSpace(*dist)
+	if flagPassed(fs, "dist") && distDir == "" {
+		fmt.Fprintf(stderr, "拒绝输入: --dist 不能为空\n")
+		return 2
+	}
+	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{DistDir: distDir})
 	var text string
 	var err error
 	switch textFormat {

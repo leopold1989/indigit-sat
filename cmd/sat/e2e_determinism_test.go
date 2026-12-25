@@ -44,6 +44,15 @@ func TestDoctorJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestDoctorDistMarkdownDeterministicE2E(t *testing.T) {
+	dist := writeLegalCLIDist(t)
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+		"--dist", dist,
+	})
+}
+
 func TestValidateTextDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"validate",
