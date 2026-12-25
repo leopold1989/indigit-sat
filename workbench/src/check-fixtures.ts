@@ -1666,6 +1666,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderSource.includes('id: "geometry-export"') && renderSource.includes("geometryExportHost"), "方案几何没有导出操作栏挂载点");
   expect(mainSource.includes('import("./ui/geometry-export-bar.ts")') && !mainSource.includes('from "./ui/geometry-export-bar.ts"') && !mainSource.includes('from "./ui/geometry-export.ts"'), "方案几何摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(!geometryExportBarSource.includes("three") && !geometryExportBarSource.includes("gltf-view") && !geometryExportSource.includes("three"), "几何摘要导出把三维库拉进了业务模块");
+  const provenanceExportSource = readFileSync(join(workbench, "src/ui/provenance-export.ts"), "utf8");
+  const provenanceExportBarSource = readFileSync(join(workbench, "src/ui/provenance-export-bar.ts"), "utf8");
+  expect(provenanceExportBarSource.includes("复制摘要 Markdown") && provenanceExportBarSource.includes("下载 Markdown") && provenanceExportBarSource.includes("下载 CSV") && provenanceExportBarSource.includes("formatProvenanceExportMarkdown") && provenanceExportBarSource.includes("formatProvenanceExportCsv") && provenanceExportBarSource.includes("downloadFixtureFile") && provenanceExportBarSource.includes("bindCopyButton"), "来源账本没有只读摘要复制或 Markdown / CSV 下载");
+  expect(provenanceExportBarSource.includes('"aria-label": "复制来源账本摘要 Markdown"') && provenanceExportBarSource.includes('"aria-label": "下载来源账本 Markdown 摘要"') && provenanceExportBarSource.includes('"aria-label": "下载来源账本 CSV 摘要"') && provenanceExportBarSource.includes('role: "status"') && provenanceExportBarSource.includes('"aria-live": "polite"'), "来源账本导出按钮没有可访问名称或状态反馈");
+  expect(provenanceExportSource.includes("formatProvenanceExportMarkdown") && provenanceExportSource.includes("formatProvenanceExportCsv") && provenanceExportSource.includes("csvField") && provenanceExportSource.includes("SAT-REQ-007: not_satisfied") && provenanceExportSource.includes("不构成科学验收或实测认证") && !provenanceExportSource.includes("document."), "来源摘要纯逻辑没有独立模块，或丢掉了诚实边界与离线夹具说明");
+  expect(cssSource.includes(".provenance-export") && cssSource.includes(".provenance-export-actions") && cssSource.includes("@media print") && cssSource.includes(".provenance-export-status"), "来源摘要导出没有换行样式或打印隐藏");
+  expect(renderSource.includes('id: "provenance-export"') && renderSource.includes("provenanceExportHost") && renderSource.includes('id: "provenance"'), "来源账本没有导出操作栏挂载点");
+  expect(mainSource.includes('import("./ui/provenance-export-bar.ts")') && !mainSource.includes('from "./ui/provenance-export-bar.ts"') && !mainSource.includes('from "./ui/provenance-export.ts"'), "来源账本摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('tree === "basis"') && mainSource.includes("bindProvenanceExport"), "来源账本摘要没有在依据视图按需加载");
+  expect(!provenanceExportBarSource.includes("three") && !provenanceExportBarSource.includes("gltf-view") && !provenanceExportSource.includes("three"), "来源摘要导出把三维库拉进了业务模块");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
   expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");

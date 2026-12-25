@@ -225,6 +225,21 @@ import {
   geometryExportCsvFilename,
   geometryExportMarkdownFilename,
 } from "./ui/geometry-export.ts";
+import { buildProvenance } from "./provenance.ts";
+import type { ScreenFixture } from "./types.ts";
+import {
+  PROVENANCE_EXPORT_CSV_FILENAME,
+  PROVENANCE_EXPORT_CSV_HEADER,
+  PROVENANCE_EXPORT_HONESTY,
+  PROVENANCE_EXPORT_ITEM_COUNT,
+  PROVENANCE_EXPORT_MARKDOWN_FILENAME,
+  PROVENANCE_EXPORT_MISSING,
+  PROVENANCE_EXPORT_SCOPE_NOTE,
+  formatProvenanceExportCsv,
+  formatProvenanceExportMarkdown,
+  provenanceExportCsvFilename,
+  provenanceExportMarkdownFilename,
+} from "./ui/provenance-export.ts";
 import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
@@ -949,7 +964,7 @@ expect(missingSweepCharts[0]?.series[0]?.points.length === 8 && missingSweepChar
 
 expect(treeViewNeedsGltf("geometry") && !treeViewNeedsGltf("compare") && !treeViewNeedsGltf("root"), "方案几何没有单独标成需要 glTF 视口");
 expect(treeViewNeedsAccess("playback") && !treeViewNeedsAccess("imaging") && !treeViewNeedsAccess("compare"), "过境播放没有单独标成需要轨道视口");
-expect(!hashNeedsThree("") && !hashNeedsThree("#compare") && !hashNeedsThree("#factors") && !hashNeedsThree("#ledger"), "首屏或纯表图视图仍被当成需要 Three.js");
+expect(!hashNeedsThree("") && !hashNeedsThree("#compare") && !hashNeedsThree("#factors") && !hashNeedsThree("#ledger") && !hashNeedsThree("#provenance") && !hashNeedsThree("#evidence"), "首屏或纯表图视图仍被当成需要 Three.js");
 expect(hashNeedsThree("#geometry") && hashNeedsThree("#access"), "方案几何或过境播放没有标成需要 Three.js");
 expect(VIEWPORT_LOADING_TEXT === "正在加载三维视口…", "三维加载占位文案不对");
 expect(VIEWPORT_LOAD_FAILED_TEXT.includes("三维视口没有载入") && VIEWPORT_LOAD_FAILED_TEXT.includes("已保留文字、表格与 SVG 视图可供查阅"), "三维加载失败文案没有保留表图回退");
@@ -1475,6 +1490,88 @@ expect(escapedGeometryCsv.includes("\"body\"\"node\n第二行\""), "几何 CSV �
 expect(escapedGeometryCsv.includes("honesty,只读摘要,"), "几何 CSV 转义后没有保留诚实说明行");
 expect(splitCsvLine(escapedGeometryCsv.split("\n")[0] ?? "").length === GEOMETRY_EXPORT_CSV_HEADER.length, "几何 CSV 转义表头列数不对");
 
+const provenanceSchemeA = JSON.parse(readFileSync(join(fixtures, "scheme-a.json"), "utf8")) as unknown;
+const provenanceSchemeB = JSON.parse(readFileSync(join(fixtures, "scheme-b.json"), "utf8")) as unknown;
+const provenanceItems = buildProvenance({
+  compare,
+  scheme_a: provenanceSchemeA,
+  scheme_b: provenanceSchemeB,
+} as ScreenFixture);
+const provenancePublished = {
+  items: provenanceItems,
+  scheme_a: {
+    id: compare.schemeA.id,
+    frozen_identity: compare.schemeA.frozenIdentity,
+    source_sha256: compare.schemeA.sourceSha256,
+  },
+  scheme_b: {
+    id: compare.schemeB.id,
+    frozen_identity: compare.schemeB.frozenIdentity,
+    source_sha256: compare.schemeB.sourceSha256,
+  },
+  output_marking: compare.outputMarking,
+  scientific_status: compare.scientificStatus,
+};
+expect(provenanceItems.length === PROVENANCE_EXPORT_ITEM_COUNT && PROVENANCE_EXPORT_ITEM_COUNT === 30, "已发表来源账本不是 30 项");
+expect(provenanceExportMarkdownFilename() === PROVENANCE_EXPORT_MARKDOWN_FILENAME && PROVENANCE_EXPORT_MARKDOWN_FILENAME === "indigit-sat-provenance.md", "来源 Markdown 下载文件名不是 indigit-sat-provenance.md");
+expect(provenanceExportCsvFilename() === PROVENANCE_EXPORT_CSV_FILENAME && PROVENANCE_EXPORT_CSV_FILENAME === "indigit-sat-provenance.csv", "来源 CSV 下载文件名不是 indigit-sat-provenance.csv");
+const provenanceMarkdown = formatProvenanceExportMarkdown(provenancePublished);
+const provenanceCsv = formatProvenanceExportCsv(provenancePublished);
+expect(provenanceMarkdown.startsWith("# 来源账本只读摘要\n"), "来源 Markdown 标题不对");
+expect(provenanceMarkdown.includes("- scheme_id: scheme-a") && provenanceMarkdown.includes("- scheme_id: scheme-b"), "来源 Markdown 没有抄下已发表方案标识");
+expect(provenanceMarkdown.includes(compare.schemeA.frozenIdentity) && provenanceMarkdown.includes(compare.schemeB.frozenIdentity), "来源 Markdown 没有抄下已发表冻结身份");
+expect(provenanceMarkdown.includes("| 1 | 轨道高度 | scheme-a |") && provenanceMarkdown.includes("升交点地方时 LTAN") && provenanceMarkdown.includes("蓄电池能量容量"), "来源 Markdown 没有抄下已发表来源条目");
+expect(provenanceMarkdown.includes("| missing |") || provenanceMarkdown.includes(" | missing | "), "来源 Markdown 没有把不确定度缺值保持 missing");
+expect(provenanceItems.every((item) => item.uncertainty === "缺失") && provenanceMarkdown.includes("missing") && !provenanceMarkdown.includes("| 缺失 |"), "来源 Markdown 没有把已发表缺失改写成 missing");
+expect(provenanceMarkdown.includes("`simulated`") && provenanceMarkdown.includes("`unverified`") && provenanceMarkdown.includes("SAT-REQ-007: not_satisfied") && provenanceMarkdown.includes("Stage F: not_met"), "来源 Markdown 丢掉了诚实边界");
+expect(provenanceMarkdown.includes(PROVENANCE_EXPORT_SCOPE_NOTE) && provenanceMarkdown.includes(PROVENANCE_EXPORT_HONESTY) && provenanceMarkdown.includes("不构成科学验收或实测认证"), "来源 Markdown 丢掉了离线夹具说明");
+expect(!provenanceMarkdown.includes("measured") && !provenanceMarkdown.includes("已验证"), "来源 Markdown 写成了测量或已验证");
+expect(!/\d{4}-\d{2}-\d{2}/.test(provenanceMarkdown) && !provenanceMarkdown.includes("/agent") && !provenanceMarkdown.includes("workbench/public"), "来源 Markdown 写入了时间戳或绝对路径");
+expect(provenanceCsv.startsWith(`${PROVENANCE_EXPORT_CSV_HEADER.join(",")}\n`), "来源 CSV 表头不对");
+expect(provenanceCsv.includes("scheme,missing,方案 A,scheme-a,") && provenanceCsv.includes(compare.schemeA.frozenIdentity), "来源 CSV 没有抄下方案 A 冻结身份");
+expect(provenanceCsv.includes("item,1,轨道高度,scheme-a,") && provenanceCsv.includes("item,30,"), "来源 CSV 没有按 30 项抄下来源条目");
+expect(provenanceCsv.includes(",missing,") && provenanceCsv.includes("honesty,只读摘要,"), "来源 CSV 没有把缺值保持 missing 或没有诚实说明行");
+expect(provenanceCsv.includes(PROVENANCE_EXPORT_SCOPE_NOTE) && provenanceCsv.includes("SAT-REQ-007: not_satisfied") && provenanceCsv.includes("Stage F: not_met"), "来源 CSV 没有诚实说明行");
+expect(provenanceCsv.includes(",simulated,unverified,not_satisfied,not_met"), "来源 CSV 没有诚实列");
+expect(provenanceCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === PROVENANCE_EXPORT_CSV_HEADER.length), "来源 CSV 有行列数与表头不一致");
+expect(formatProvenanceExportMarkdown(provenancePublished) === provenanceMarkdown, "同一份来源 Markdown 两次格式化结果不一致");
+expect(formatProvenanceExportCsv(provenancePublished) === provenanceCsv, "同一份来源 CSV 两次格式化结果不一致");
+
+const emptyProvenanceMarkdown = formatProvenanceExportMarkdown(null);
+const emptyProvenanceCsv = formatProvenanceExportCsv({});
+expect(emptyProvenanceMarkdown.includes(`- scheme_id: ${PROVENANCE_EXPORT_MISSING}`) && emptyProvenanceMarkdown.includes(`| ${PROVENANCE_EXPORT_MISSING} | ${PROVENANCE_EXPORT_MISSING} |`), "空来源 Markdown 没有把缺值保持 missing");
+expect(emptyProvenanceMarkdown.includes(PROVENANCE_EXPORT_HONESTY) && emptyProvenanceMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyProvenanceMarkdown.includes("Stage F: not_met"), "空来源 Markdown 丢掉了诚实边界");
+expect(!emptyProvenanceMarkdown.includes("scheme-a") && !emptyProvenanceMarkdown.includes("54000") && !emptyProvenanceMarkdown.includes(compare.schemeA.frozenIdentity), "空来源 Markdown 编造了未发表方案标识或冻结身份");
+expect(emptyProvenanceCsv.startsWith(`${PROVENANCE_EXPORT_CSV_HEADER.join(",")}\n`) && emptyProvenanceCsv.includes("honesty,只读摘要,"), "空来源 CSV 没有保留表头或诚实说明");
+expect(emptyProvenanceCsv.includes("scheme,missing,方案 A,missing,missing"), "空来源 CSV 没有把未发表身份保持 missing");
+expect(emptyProvenanceCsv.includes("simulated") && emptyProvenanceCsv.includes("unverified") && emptyProvenanceCsv.includes("not_satisfied") && emptyProvenanceCsv.includes("not_met"), "空来源 CSV 丢掉了诚实列");
+expect(emptyProvenanceCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === PROVENANCE_EXPORT_CSV_HEADER.length), "空来源 CSV 行列数与表头不一致");
+
+const missingProvenance = {
+  items: [{ label: "轨道高度", scheme: "scheme-b", valueText: "缺失", unit: "缺失", source: "assumed", uncertainty: "缺失" }],
+  scheme_a: { id: "scheme-b" },
+};
+const missingProvenanceMarkdown = formatProvenanceExportMarkdown(missingProvenance);
+const missingProvenanceCsv = formatProvenanceExportCsv(missingProvenance);
+expect(missingProvenanceMarkdown.includes("- 冻结身份: missing") && missingProvenanceMarkdown.includes("| 1 | 轨道高度 | scheme-b | missing | missing | assumed |"), "缺值来源 Markdown 没有保持 missing 或抄下已发表来源");
+expect(missingProvenanceCsv.includes("item,1,轨道高度,scheme-b,missing,missing,assumed"), "缺值来源 CSV 没有保持 missing 或抄下已发表来源");
+expect(!missingProvenanceMarkdown.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") && !missingProvenanceCsv.includes("500000"), "缺值来源导出编造了未发表冻结身份或高度");
+
+const pipeProvenanceMarkdown = formatProvenanceExportMarkdown({
+  items: [{ label: "高度|项", valueText: "500|km", frame: "球|地球" }],
+});
+expect(pipeProvenanceMarkdown.includes("高度\\|项") && pipeProvenanceMarkdown.includes("500\\|km") && pipeProvenanceMarkdown.includes("球\\|地球"), "来源 Markdown 没有转义管道符");
+expect(!pipeProvenanceMarkdown.includes("| 高度|项 |") && !pipeProvenanceMarkdown.includes("| 500|km |"), "来源 Markdown 管道符把表格列拆开了");
+
+const escapedProvenanceCsv = formatProvenanceExportCsv({
+  items: [{ label: "高度,项", valueText: "500\"km\n第二行", origin: "configs/schemes/scheme,a.json" }],
+  scheme_a: { id: "scheme,a" },
+});
+expect(escapedProvenanceCsv.includes("\"scheme,a\"") && escapedProvenanceCsv.includes("\"高度,项\""), "来源 CSV 没有按 RFC 4180 转义逗号");
+expect(escapedProvenanceCsv.includes("\"500\"\"km\n第二行\""), "来源 CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedProvenanceCsv.includes("honesty,只读摘要,"), "来源 CSV 转义后没有保留诚实说明行");
+expect(splitCsvLine(escapedProvenanceCsv.split("\n")[0] ?? "").length === PROVENANCE_EXPORT_CSV_HEADER.length, "来源 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -1782,4 +1879,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

@@ -60,10 +60,14 @@ try {
   mountTradeInspect();
   openDeferred(view, window.location.hash);
   const syncThree = bindThreeViewports(view);
+  const syncProvenanceExport = bindProvenanceExport(view);
   view.subscribeTreeView((tree) => {
     syncThree(tree);
+    syncProvenanceExport(tree);
   });
-  syncThree(treeViewFromHash(window.location.hash));
+  const initialTree = treeViewFromHash(window.location.hash);
+  syncThree(initialTree);
+  syncProvenanceExport(initialTree);
   request.factor = (key) => {
     void loadFactor(view, key);
   };
@@ -233,6 +237,31 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     } else releaseGltf();
     if (treeViewNeedsAccess(tree)) void ensureAccess();
     else releaseAccess();
+  };
+}
+
+function bindProvenanceExport(view: WorkbenchView): (tree: TreeView) => void {
+  let provenanceExportMounted = false;
+  let provenanceExportModule: Promise<typeof import("./ui/provenance-export-bar.ts")> | undefined;
+  const loadProvenanceExportModule = (): Promise<typeof import("./ui/provenance-export-bar.ts")> => {
+    provenanceExportModule ??= import("./ui/provenance-export-bar.ts").catch((error: unknown) => {
+      provenanceExportModule = undefined;
+      throw error;
+    });
+    return provenanceExportModule;
+  };
+  const ensureProvenanceExport = async (): Promise<void> => {
+    if (provenanceExportMounted) return;
+    try {
+      const mod = await loadProvenanceExportModule();
+      mod.mountProvenanceExportBar(view.provenanceExportHost, view.provenanceExport);
+      provenanceExportMounted = true;
+    } catch {
+      provenanceExportMounted = false;
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "basis") void ensureProvenanceExport();
   };
 }
 
