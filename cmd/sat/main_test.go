@@ -7537,6 +7537,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"按 `R`",
 			"80,000",
 			"45,000",
+			"46,080",
+			"render-compare-batch.ts",
+			"sweep_common.go",
 			"render-detail-views",
 			"render-access",
 			"render-branch",
@@ -7602,6 +7605,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"render-branch",
 			"80,000",
 			"45,000",
+			"46,080",
+			"render-compare-batch.ts",
+			"render-compare-shared.ts",
 			"check-demo-bundle",
 			"筛选摘要",
 			"重置视角",
@@ -7622,6 +7628,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"render-branch",
 			"80,000",
 			"45,000",
+			"46,080",
+			"render-compare-batch.ts",
+			"render-compare-sweep-grid.ts",
 			"check-demo-bundle",
 			"第一切片命令",
 		}},
@@ -7662,6 +7671,12 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"SAT-REQ-007",
 			"simulated",
 			"unverified",
+			"80,000",
+			"45,000",
+			"46,080",
+			"render-compare-shared.ts",
+			"sweep_common.go",
+			"sweep_common_test.go",
 		}},
 	}
 	for _, doc := range docs {
@@ -7674,6 +7689,23 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			if !strings.Contains(text, needle) {
 				t.Errorf("%s 缺少 %q", doc.path, needle)
 			}
+		}
+	}
+}
+
+func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"internal/application/sweep_common.go",
+		"internal/application/sweep_common_test.go",
+		"workbench/src/render-compare.ts",
+		"workbench/src/render-compare-batch.ts",
+		"workbench/src/render-compare-sweep.ts",
+		"workbench/src/render-compare-sweep-grid.ts",
+		"workbench/src/render-compare-shared.ts",
+	} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Fatalf("%s: %v", rel, err)
 		}
 	}
 }
