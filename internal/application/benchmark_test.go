@@ -31,6 +31,8 @@ var (
 	benchTradePackVerifySink  TradePackVerifyReport
 	benchSweepFromPresetSink  SweepReport
 	benchBatchPresetSink      BatchCompareReport
+	benchValidatePresetSink   SchemeValidationReport
+	benchDiagnosePresetSink   SchemeValidationDiagnostic
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -602,6 +604,50 @@ func benchmarkDiffSchemeSourcesPresets(b *testing.B, format string) {
 		} else {
 			benchMarkdownSink = text
 		}
+	}
+}
+
+func BenchmarkValidateSchemePreset(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := ValidateSchemePreset(schemes.PresetSchemeA)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if !report.OK {
+			b.Fatalf("预设应通过: %#v", report)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("校验报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		text := FormatSchemeValidationText(report)
+		if text == "" {
+			b.Fatal("文本输出为空")
+		}
+		benchValidatePresetSink = *report
+	}
+}
+
+func BenchmarkDiagnoseSchemePreset(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		diag, err := DiagnoseSchemePreset(schemes.PresetSchemeA)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if !diag.Valid || diag.SatReq007 != SatReq007NotSatisfied || diag.StageF != StageFNotMet {
+			b.Fatalf("诊断应有效且保留诚实边界: %#v", diag)
+		}
+		body, formatErr := FormatSchemeValidationDiagnosticJSON(diag)
+		if formatErr != nil {
+			b.Fatal(formatErr)
+		}
+		if len(body) == 0 {
+			b.Fatal("诊断 JSON 为空")
+		}
+		benchDiagnosePresetSink = diag
 	}
 }
 
