@@ -7535,6 +7535,10 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"#factors",
 			"重置视角",
 			"按 `R`",
+			"100,000",
+			"60,000",
+			"render-detail-views",
+			"check-demo-bundle",
 		}},
 		{filepath.Join("docs", "BUILD.md"), []string{
 			"100,000",
