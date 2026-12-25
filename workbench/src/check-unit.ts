@@ -42,6 +42,17 @@ import {
   sweepTrendChartsFromReport,
   SWEEP_TREND_EMPTY_TEXT,
 } from "./ui/sweep-trend-chart.ts";
+import {
+  createLoadGate,
+  hashNeedsThree,
+  treeViewNeedsAccess,
+  treeViewNeedsGltf,
+  VIEWPORT_LOAD_FAILED_TEXT,
+  VIEWPORT_LOADING_TEXT,
+  WEBGL_CONTEXT_LOST_TEXT,
+  WEBGL_UNAVAILABLE_TEXT,
+} from "./viewport-load.ts";
+import { reduceGpuPhase } from "./webgl-guard.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -446,9 +457,41 @@ expect(!svgHasNonFinite(renderSweepTrendSvg(nonFiniteGap)), "非有限断线 SVG
 const missingSweepCharts = sweepTrendChartsFromReport(missingSweep);
 expect(missingSweepCharts[0]?.series[0]?.points.length === 8 && missingSweepCharts[0]?.series[0]?.segments.length === 1, "夹具首点功率裕度改成 missing 后仍把缺失点连进折线");
 
+expect(treeViewNeedsGltf("geometry") && !treeViewNeedsGltf("compare") && !treeViewNeedsGltf("root"), "方案几何没有单独标成需要 glTF 视口");
+expect(treeViewNeedsAccess("playback") && !treeViewNeedsAccess("imaging") && !treeViewNeedsAccess("compare"), "过境播放没有单独标成需要轨道视口");
+expect(!hashNeedsThree("") && !hashNeedsThree("#compare") && !hashNeedsThree("#factors") && !hashNeedsThree("#ledger"), "首屏或纯表图视图仍被当成需要 Three.js");
+expect(hashNeedsThree("#geometry") && hashNeedsThree("#access"), "方案几何或过境播放没有标成需要 Three.js");
+expect(VIEWPORT_LOADING_TEXT === "正在加载三维视口…", "三维加载占位文案不对");
+expect(VIEWPORT_LOAD_FAILED_TEXT.includes("三维视口没有载入") && VIEWPORT_LOAD_FAILED_TEXT.includes("已保留文字、表格与 SVG 视图可供查阅"), "三维加载失败文案没有保留表图回退");
+expect(WEBGL_UNAVAILABLE_TEXT.includes("当前环境无法创建 WebGL 渲染上下文") && WEBGL_UNAVAILABLE_TEXT.includes("已保留文字、表格与 SVG 视图可供查阅"), "WebGL 不可用文案没有写明上下文与表图回退");
+expect(WEBGL_CONTEXT_LOST_TEXT.includes("WebGL 渲染上下文已丢失") && WEBGL_CONTEXT_LOST_TEXT.includes("已保留文字、表格与 SVG 视图可供查阅"), "上下文丢失文案没有写明暂停与表图回退");
+
+const gate = createLoadGate();
+const firstToken = gate.begin();
+expect(gate.isCurrent(firstToken), "首次加载代次没有生效");
+gate.cancel();
+expect(!gate.isCurrent(firstToken), "取消后旧加载代次仍有效");
+const secondToken = gate.begin();
+expect(gate.isCurrent(secondToken) && !gate.isCurrent(firstToken), "新加载没有作废上一次切页前的代次");
+const thirdToken = gate.begin();
+expect(!gate.isCurrent(secondToken) && gate.isCurrent(thirdToken), "快速再次进入没有作废进行中的加载");
+
+expect(reduceGpuPhase("idle", { type: "start-load" }) === "loading", "开始加载没有进入 loading");
+expect(reduceGpuPhase("loading", { type: "cancel" }) === "idle", "切页取消没有回到 idle");
+expect(reduceGpuPhase("idle", { type: "load-ok" }) === "idle", "取消后的过期 load-ok 仍挂上了视口");
+expect(reduceGpuPhase("loading", { type: "load-ok" }) === "ready", "加载成功没有进入 ready");
+expect(reduceGpuPhase("loading", { type: "load-failed" }) === "load-failed", "动态导入失败没有进入 load-failed");
+expect(reduceGpuPhase("idle", { type: "load-failed" }) === "idle", "取消后的过期失败仍改写了状态");
+expect(reduceGpuPhase("loading", { type: "webgl-unavailable" }) === "webgl-unavailable", "WebGL 不可用没有进入降级");
+expect(reduceGpuPhase("ready", { type: "context-lost" }) === "context-lost", "上下文丢失没有暂停视口");
+expect(reduceGpuPhase("context-lost", { type: "context-lost" }) === "context-lost", "重复丢失事件没有保持暂停");
+expect(reduceGpuPhase("context-lost", { type: "context-restored" }) === "ready", "上下文恢复没有回到 ready");
+expect(reduceGpuPhase("ready", { type: "context-restored" }) === "ready", "未丢失时的恢复事件改写了 ready");
+expect(reduceGpuPhase("loading", { type: "context-lost" }) === "loading", "尚未就绪时的丢失事件打断了加载态");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts and provenance summary");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load and WebGL fallback");

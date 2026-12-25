@@ -887,12 +887,27 @@ pre {
   border-color: var(--accent);
 }
 .viewport {
+  position: relative;
   height: 320px;
   margin: 8px 0;
   background: var(--bg);
   border-radius: 8px;
   overflow: hidden;
 }
+.viewport-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  color: var(--text);
+  background: var(--bg);
+  pointer-events: none;
+}
+.viewport[data-fallback] canvas { visibility: hidden; }
 .viewport-large {
   height: min(68vh, 720px);
   min-height: 420px;

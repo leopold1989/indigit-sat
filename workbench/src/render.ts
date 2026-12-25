@@ -23,7 +23,7 @@ import {
 } from "./export-view.ts";
 import type { LoadedExportText } from "./export-view.ts";
 import { caseSection, eclipseEnergyTable, factorSection, ledgerCard, quantitySheet, supportingCards, temperatureEnvelopeTable } from "./render-audit.ts";
-import type { GltfMount } from "./gltf-view.ts";
+import type { GltfMount } from "./gltf-mount.ts";
 import type { AccessFirstResult } from "./load-fixture.ts";
 import type { AccessBeat, AccessDocument } from "./parse-access.ts";
 import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
@@ -114,6 +114,7 @@ export interface WorkbenchView {
   fillSweep: (altitude: SweepReport, ltan: SweepReport) => void;
   failSweep: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
+  subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
 export function renderLoadError(root: HTMLElement, message: string): void {
@@ -574,6 +575,7 @@ export function renderWorkbench(
   const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。Shift+/ 打开快捷键表。" });
   const shortcuts = mountShortcutMap();
   let currentView: TreeView | null = null;
+  const treeViewListeners: Array<(view: TreeView) => void> = [];
   let leaveTimer = 0;
 
   const crumbButtons = (view: TreeView): HTMLElement[] => {
@@ -601,6 +603,7 @@ export function renderWorkbench(
     for (const node of views[view]) stage.append(node);
     currentView = view;
     path.replaceChildren(...crumbButtons(view));
+    for (const listener of treeViewListeners) listener(view);
   };
 
   const showTree = (view: TreeView, animateEnter: boolean): void => {
@@ -868,6 +871,9 @@ export function renderWorkbench(
       syncProvenanceSummary();
     },
     accessPlayback,
+    subscribeTreeView: (listener) => {
+      treeViewListeners.push(listener);
+    },
   };
 }
 

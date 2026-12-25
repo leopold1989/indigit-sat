@@ -267,9 +267,26 @@ expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.incl
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
 expect(appJs.includes("sweep-trend-power-margin") && appJs.includes("温度上下界包络") && appJs.includes("role=\"img\"") && appJs.includes("折线断开"), "业务 JS 没有扫频纯 SVG 趋势图或断线说明");
-expect(appJs.includes("three-vendor"), "业务 JS 没有引用 three-vendor chunk");
 expect(vendorJs.length > 0 && !vendorJs.includes("复制 Markdown 简报") && !vendorJs.includes("检索单因素"), "three-vendor 混进了业务文案");
 expect(bundledJs.includes("未验证") && bundledJs.includes("fixtures/compare.txt"), "打包后的 JS 丢掉了工作台标记或夹具路径");
+expect(appJs.includes("正在加载三维视口") && appJs.includes("当前环境无法创建 WebGL 渲染上下文") && appJs.includes("已保留文字、表格与 SVG 视图可供查阅"), "业务 JS 没有三维加载占位或 WebGL 中文降级");
+
+function staticImportThreeVendor(text: string): boolean {
+  return /(?:from|import)\s*["'][^"']*three-vendor[^"']*["']/.test(text);
+}
+
+const entryName = jsAssets.find((name) => name.startsWith("index-") && name.endsWith(".js"));
+expect(entryName !== undefined, "dist/assets 没有主入口 index-*.js");
+if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
+  const html = readFileSync(join(dist, "index.html"), "utf8");
+  const entryJs = readFileSync(join(assetsDir, entryName), "utf8");
+  expect(!html.includes("three-vendor"), "dist/index.html 仍引用 three-vendor");
+  expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
+  expect(!entryJs.includes('from"./gltf-view') && !entryJs.includes('from "./gltf-view') && !entryJs.includes('from"./access-view') && !entryJs.includes('from "./access-view'), "主入口仍静态拉入三维视口模块");
+  const lazyThree = jsBodies.filter((item) => item.name !== entryName && !item.name.startsWith("three-vendor") && item.text.includes("three-vendor"));
+  expect(lazyThree.length > 0, "懒加载 3D chunk 没有引用 three-vendor");
+  expect(lazyThree.some((item) => staticImportThreeVendor(item.text) || item.text.includes("three-vendor")), "懒加载 3D chunk 没有接上 three-vendor");
+}
 
 const viteConfig = readFileSync(join(workbench, "vite.config.js"), "utf8");
 expect(viteConfig.includes('base: "./"'), "vite.config.js 没有把 base 设为 ./");
@@ -287,4 +304,8 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+const sizeLine = jsAssets
+  .map((name) => `${name} ${String(statSync(join(assetsDir, name)).size)}`)
+  .join(", ");
 console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${String(jsAssets.length)} js, ${String(cssAssets.length)} css`);
+console.log(`js chunks: ${sizeLine}`);
