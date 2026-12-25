@@ -129,16 +129,17 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		return Result{}, err
 	}
 	baseHeat := thermal.Request{
-		Surfaces:          surfaces,
-		Estimate:          est,
-		Solar:             solar,
-		Albedo:            s.Assumptions.Albedo.Value,
-		EarthIR:           s.Assumptions.EarthIRWM2.Value,
-		BusLoad:           load,
-		Samples:           baseGrid.Count,
-		Pointing:          pointing,
-		ArrayBodyWPerK:    arrayBody,
-		BodyRadiatorWPerK: conductance,
+		Surfaces:           surfaces,
+		Estimate:           est,
+		Solar:              solar,
+		Albedo:             s.Assumptions.Albedo.Value,
+		EarthIR:            s.Assumptions.EarthIRWM2.Value,
+		BusLoad:            load,
+		Samples:            baseGrid.Count,
+		Pointing:           pointing,
+		ArrayBodyWPerK:     arrayBody,
+		BodyRadiatorWPerK:  conductance,
+		ArrayRadiatorWPerK: arrayRadiator,
 	}
 	fineHeat := baseHeat
 	fineHeat.Samples = fineN
@@ -153,29 +154,11 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 		if err != nil {
 			return Result{}, err
 		}
-	} else if arrayRadiator > 0 {
-		// 一次电修正：所读温度是该样本上网络求解后的帆板节点。
-		// 修正后的效率仍不写回直射残差，也不再解一次温度。
-		baseTemps, err := thermal.NetworkArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance, arrayRadiator)
-		if err != nil {
-			return Result{}, err
-		}
-		generated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, baseGrid.Count, pointing, arrayNodeSamples(baseTemps))
-		if err != nil {
-			return Result{}, err
-		}
-		fineTemps, err := thermal.NetworkArraySampleTemperatures(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance, arrayRadiator)
-		if err != nil {
-			return Result{}, err
-		}
-		fineGenerated, err = power.OrbitAverageCorrectedN(surfaces, est, solar, fineN, pointing, arrayNodeSamples(fineTemps))
-		if err != nil {
-			return Result{}, err
-		}
 	} else {
 		// 一次电修正：温度来自常效率残差，不把修正后的效率写回热账，也不再解温度。
 		// 帆板到本体导热为 0 时，所读温度仍是孤立帆板节点。
 		// 导热为正时，所读温度是该样本上耦合后的帆板节点。
+		// 帆板到散热面导热为正时，所读温度是该样本上网络求解后的帆板节点。
 		baseTemps, err := heat.ArraySamples(baseHeat)
 		if err != nil {
 			return Result{}, err
@@ -193,26 +176,13 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 			return Result{}, err
 		}
 	}
-	var nodes thermal.Nodes
-	var fineNodes thermal.Nodes
-	if arrayRadiator > 0 {
-		nodes, err = thermal.SteadyNetwork(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, baseGrid.Count, pointing, arrayBody, conductance, arrayRadiator)
-		if err != nil {
-			return Result{}, err
-		}
-		fineNodes, err = thermal.SteadyNetwork(surfaces, est, solar, s.Assumptions.Albedo.Value, s.Assumptions.EarthIRWM2.Value, load, fineN, pointing, arrayBody, conductance, arrayRadiator)
-		if err != nil {
-			return Result{}, err
-		}
-	} else {
-		nodes, err = heat.Steady(baseHeat)
-		if err != nil {
-			return Result{}, err
-		}
-		fineNodes, err = heat.Steady(fineHeat)
-		if err != nil {
-			return Result{}, err
-		}
+	nodes, err := heat.Steady(baseHeat)
+	if err != nil {
+		return Result{}, err
+	}
+	fineNodes, err := heat.Steady(fineHeat)
+	if err != nil {
+		return Result{}, err
 	}
 	baseEclipse, err := environment.SampledEclipseFraction(est.EclipseHalfAngleRad, baseGrid.Count)
 	if err != nil {

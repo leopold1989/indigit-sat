@@ -45,4 +45,25 @@ func TestRequireAuthoritativeAcceptsOnlyTheNamedFirstParty(t *testing.T) {
 	if err := RequireAuthoritative(stub{id: IlluminationID, role: RoleAuthoritative}, ""); err == nil {
 		t.Fatal("空标识不得发表")
 	}
+	if err := RequireAuthoritative(stub{id: ThermalEnvelopeID, role: RoleAuthoritative}, ThermalEnvelopeID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequireAuthoritative(stub{id: PowerLedgerID, role: RoleAuthoritative}, PowerLedgerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequireAuthoritative(stub{id: ThermalEnvelopeID, role: RoleReference}, ThermalEnvelopeID); err == nil {
+		t.Fatal("热包络标成 reference 时不得发表")
+	}
+	if err := RequireAuthoritative(stub{id: PowerLedgerID, role: RoleReference}, PowerLedgerID); err == nil {
+		t.Fatal("功率账本标成 reference 时不得发表")
+	}
+	if err := RequireAuthoritative(stub{id: "thermal.other", role: RoleAuthoritative}, ThermalEnvelopeID); err == nil {
+		t.Fatal("其他热包络名字不得发表")
+	}
+	if err := RequireAuthoritative(stub{id: "ledger.other", role: RoleAuthoritative}, PowerLedgerID); err == nil {
+		t.Fatal("其他账本名字不得发表")
+	}
+	if err := RequireAuthoritative(stub{id: IlluminationID, role: ""}, IlluminationID); err == nil {
+		t.Fatal("空角色不得发表")
+	}
 }
