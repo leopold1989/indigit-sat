@@ -27,7 +27,8 @@ import {
 } from "./ui/sweep-grid-markdown.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
-import { applyCopyStatus, bindCopyButton, copyText } from "./clipboard.ts";
+import { bindCompareCopyFeedback } from "./ui/compare-copy-feedback.ts";
+import { compareDeltaFocusLabel, formatCompareDeltaMarkdown } from "./ui/compare-delta-markdown.ts";
 import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
 import {
   SCHEME_INPUT_DIFF_HONESTY,
@@ -76,6 +77,7 @@ import {
   COMPARE_TABLE_METRICS,
   applyCompareFocus,
   compareMetricDimension,
+  type CompareFocusId,
   type CompareTableMetric,
 } from "./ui/compare-focus.ts";
 import {
@@ -265,7 +267,7 @@ function schemeInputDiffCard(compare: ParsedCompare, fixture: ScreenFixture): HT
     text: "复制参数差异 Markdown",
     attrs: { type: "button", id: "scheme-input-diff-copy-markdown", "aria-label": "复制参数差异 Markdown" },
   });
-  bindCopyButton(copy, copyStatus, () => formatSchemeInputDiffMarkdown(report, view), "已复制参数差异 Markdown");
+  bindCompareCopyFeedback(copy, copyStatus, () => formatSchemeInputDiffMarkdown(report, view), { okText: "已复制参数差异 Markdown" });
   const applyView = (): void => {
     for (const button of buttons) {
       const pressed = button.getAttribute("data-scheme-input-diff-view") === view;
@@ -409,7 +411,7 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
     text: "下载多方案 CSV",
     attrs: { type: "button", id: "batch-compare-download-csv", "aria-label": "下载多方案 CSV" },
   });
-  bindCopyButton(copy, status, () => formatBatchCompareMarkdown(report));
+  bindCompareCopyFeedback(copy, status, () => formatBatchCompareMarkdown(report));
   bindDownload(download, status, BATCH_COMPARE_CSV_FILENAME, () => formatBatchCompareCsv(report), "text/csv");
   return h("div", { className: "compare-brief" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download]),
@@ -444,7 +446,7 @@ function batchPairDiffHost(report: BatchCompareReport): HTMLElement {
     attrs: { type: "button", id: "batch-pair-diff-copy-markdown", "aria-label": "复制该对方案差值 Markdown" },
   });
   const currentReport = (): BatchPairDiffReport => buildBatchPairDiff(report, baseId, compareId);
-  bindCopyButton(copy, copyStatus, () => formatBatchPairDiffMarkdown(currentReport()), "已复制该对方案差值 Markdown");
+  bindCompareCopyFeedback(copy, copyStatus, () => formatBatchPairDiffMarkdown(currentReport()), { okText: "已复制该对方案差值 Markdown" });
   const applyPair = (): void => {
     baseSelect.value = baseId;
     compareSelect.value = compareId;
@@ -992,7 +994,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
   tableHost.addEventListener("keydown", (event) => {
     onNavKey(event, true);
   });
-  bindCopyButton(copyMarkdown, status, () => formatSweepFocusMarkdown(current), "已复制当前扫频 Markdown");
+  bindCompareCopyFeedback(copyMarkdown, status, () => formatSweepFocusMarkdown(current), { okText: "已复制当前扫频 Markdown" });
   bindDownload(download, status, () => sweepCsvFilename(current.param), () => formatSweepCsv(current), "text/csv");
   show(altitude);
   const details = h("details", { className: "card-fold sweep-preview-fold", attrs: { open: "open" } }, [
@@ -1177,13 +1179,13 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       show(id);
     });
   }
-  bindCopyButton(
+  bindCompareCopyFeedback(
     copyMarkdown,
     status,
     () => formatSweepGridCopyMarkdown(report, current, selectedX, selectedY),
-    "已复制当前矩阵 Markdown",
+    { okText: "已复制当前矩阵 Markdown" },
   );
-  bindCopyButton(copy, status, () => formatSweepGridCsv(report), "已复制 CSV");
+  bindCompareCopyFeedback(copy, status, () => formatSweepGridCsv(report), { okText: "已复制 CSV" });
   bindDownload(download, status, SWEEP_GRID_CSV_FILENAME, () => formatSweepGridCsv(report), "text/csv");
   show(current);
   const details = h("details", { className: "card-fold sweep-grid-fold", attrs: { open: "open" } }, [
@@ -1418,9 +1420,9 @@ function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): H
       window.print();
     }
   });
-  bindCopyButton(copy, status, () => formatCompareBrief(compare));
+  bindCompareCopyFeedback(copy, status, () => formatCompareBrief(compare));
   bindDownload(download, status, COMPARE_BRIEF_FILENAME, () => formatCompareBrief(compare), "text/markdown");
-  bindCopyButton(copyFull, status, readFullBrief);
+  bindCompareCopyFeedback(copyFull, status, readFullBrief);
   bindDownload(downloadFull, status, FULL_BRIEF_FILENAME, readFullBrief, "text/markdown");
   return h("div", { className: "compare-brief compare-brief-bar" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download, printBrief, copyFull, downloadFull]),
@@ -1434,11 +1436,30 @@ function keyDeltaCard(compare: ParsedCompare): HTMLElement {
   const sideA = schemeSideLabel(compare.differenceClass, "a");
   const sideB = schemeSideLabel(compare.differenceClass, "b");
   const differenceLabel = differenceColumnLabel(compare.differenceClass);
+  const copyStatus = liveStatus("compare-brief-status metric-copy-status key-delta-copy-status");
+  const copy = h("button", {
+    className: "ghost",
+    text: "复制差值摘要（Markdown）",
+    attrs: {
+      type: "button",
+      id: "compare-copy-delta-markdown",
+      "aria-label": "复制差值摘要（Markdown）",
+    },
+  });
+  bindCompareCopyFeedback(
+    copy,
+    copyStatus,
+    () => formatCompareDeltaMarkdown(compare, currentCompareDeltaFocus()),
+    { okText: () => `已复制差值摘要 Markdown（${compareDeltaFocusLabel(currentCompareDeltaFocus())}）` },
+  );
   return h("article", { className: "card key-deltas" }, [
-    h("h2", { text: "关键差值" }),
+    h("div", { className: "lead-card-head" }, [
+      h("h2", { text: "关键差值" }),
+      h("span", { className: "metric-copy-controls" }, [copy, copyStatus]),
+    ]),
     h("p", {
       className: "card-note",
-      text: "日照分数、地影时长、发电、功率裕度和温度包络。数字是命令行原文。方向只读已发表差值的正负，不重算，也不把结论涂成通过或失败。",
+      text: "日照分数、地影时长、发电、功率裕度和温度包络。数字是命令行原文。方向只读已发表差值的正负，不重算，也不把结论涂成通过或失败。复制摘要随当前维度聚焦筛选，只转写当前范围的已发表直读项。",
     }),
     h(
       "div",
@@ -1446,6 +1467,11 @@ function keyDeltaCard(compare: ParsedCompare): HTMLElement {
       COMPARE_BRIEF_KEY_NAMES.map((name) => keyDeltaRow(compare, name, unchanged, sideA, sideB, differenceLabel)),
     ),
   ]);
+}
+
+function currentCompareDeltaFocus(): CompareFocusId {
+  if (typeof location === "undefined") return COMPARE_FOCUS_ALL;
+  return parseCompareViewState(location.hash).focus;
 }
 
 function keyDeltaRow(
@@ -1658,19 +1684,18 @@ function metricCopyButton(label: string, status: HTMLElement, readText: () => st
     text: "复制",
     attrs: { type: "button", "aria-label": `复制${label}` },
   });
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    void copyText(readText()).then((result) => {
-      if (typeof document !== "undefined") {
-        for (const node of document.querySelectorAll(".metric-copy-status")) {
-          if (node !== status) {
-            node.textContent = "";
-            node.classList.remove("mark-gap");
-          }
+  bindCompareCopyFeedback(button, status, readText, {
+    okText: `已复制${label}`,
+    stopPropagation: true,
+    beforeStatus: () => {
+      if (typeof document === "undefined") return;
+      for (const node of document.querySelectorAll(".metric-copy-status")) {
+        if (node !== status) {
+          node.textContent = "";
+          node.classList.remove("mark-gap");
         }
       }
-      applyCopyStatus(status, result, `已复制${label}`);
-    });
+    },
   });
   return button;
 }

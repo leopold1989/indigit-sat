@@ -117,6 +117,13 @@ import {
   compareMetricVisible,
 } from "./ui/compare-focus.ts";
 import {
+  COMPARE_DELTA_FOCUS_ATTITUDE,
+  COMPARE_DELTA_MARKDOWN_HONESTY,
+  COMPARE_DELTA_MARKDOWN_MISSING,
+  compareDeltaKeyNames,
+  formatCompareDeltaMarkdown,
+} from "./ui/compare-delta-markdown.ts";
+import {
   BATCH_COMPARE_SORT_ASCENDING,
   BATCH_COMPARE_SORT_DEFAULT,
   BATCH_COMPARE_SORT_DESCENDING,
@@ -1264,9 +1271,59 @@ expect(formatBatchPairDiffMarkdown(pairAto6u) === pairMarkdown, "同一份两两
 const missingPairMarkdown = formatBatchPairDiffMarkdown(pairAtoB);
 expect(missingPairMarkdown.includes("| 帆板温度包络低值 | K | 305.188877 | 缺失 | 缺失 |"), "两两差值 Markdown 没有把缺失帆板温度低值保持为缺失");
 
+const deltaAll = formatCompareDeltaMarkdown(compare, COMPARE_FOCUS_ALL);
+expect(deltaAll.startsWith("# 关键差值摘要 · 全部\n"), "关键差值摘要标题没有写明全部范围");
+expect(deltaAll.includes("- 维度范围: 全部"), "关键差值摘要没有写明全部维度范围");
+expect(deltaAll.includes(identityPrefix(SCHEME_A_ID)) && deltaAll.includes(identityPrefix(SCHEME_B_ID)), "关键差值摘要丢掉了方案 A 或方案 B 冻结身份前缀");
+expect(compareDeltaKeyNames(COMPARE_FOCUS_ALL).join(",") === COMPARE_BRIEF_KEY_NAMES.join(","), "全部范围没有覆盖全部 8 项关键差值");
+expect(COMPARE_BRIEF_KEY_NAMES.every((name) => deltaAll.includes(`\`${name}\``)), "全部范围摘要没有列出全部 8 项关键差值");
+expect(deltaAll.includes("1.000000") && deltaAll.includes("0.644458") && deltaAll.includes("-0.355542"), "全部范围摘要没有抄下已发表日照分数");
+expect(deltaAll.includes("2062.580341") && deltaAll.includes("43.728951") && deltaAll.includes("10.774676"), "全部范围摘要没有抄下已发表地影时长或发电");
+expect(deltaAll.includes("13.728951") && deltaAll.includes("-19.225324") && deltaAll.includes("-32.954275"), "全部范围摘要没有抄下已发表功率裕度");
+expect(deltaAll.includes("305.188877 | missing | missing"), "全部范围摘要没有把帆板温度低值保持为 missing");
+expect(deltaAll.includes("方案 B 低于方案 A") && deltaAll.includes("方案 B 高于方案 A"), "全部范围摘要没有沿用既有差值方向文案");
+expect(deltaAll.includes("`simulated`") && deltaAll.includes("`unverified`"), "关键差值摘要丢掉了 simulated 或 unverified");
+expect(deltaAll.includes("SAT-REQ-007: not_satisfied") && deltaAll.includes("Stage F: not_met") && deltaAll.includes("不是科学验收"), "关键差值摘要没有写下阶段边界或不是科学验收");
+expect(deltaAll.includes(COMPARE_DELTA_MARKDOWN_HONESTY), "关键差值摘要丢掉了诚实声明");
+expect(!deltaAll.includes("measured") && !deltaAll.includes("已验证") && !deltaAll.includes("最佳方案") && !deltaAll.includes("评分"), "关键差值摘要把仿真写成了测量、已验证或排名");
+expect(formatCompareDeltaMarkdown(compare, COMPARE_FOCUS_ALL) === deltaAll, "同一份关键差值摘要两次格式化结果不一致");
+
+const deltaOrbit = formatCompareDeltaMarkdown(compare, COMPARE_FOCUS_ORBIT);
+expect(deltaOrbit.includes("- 维度范围: 轨道") && deltaOrbit.startsWith("# 关键差值摘要 · 轨道\n"), "轨道聚焦摘要没有写明轨道范围");
+expect(deltaOrbit.includes("`illumination_sunlit_fraction`") && deltaOrbit.includes("`eclipse_duration_s`"), "轨道聚焦摘要没有列出日照分数或地影时长");
+expect(!deltaOrbit.includes("`power_margin_w`") && !deltaOrbit.includes("`array_generation_w`") && !deltaOrbit.includes("`body_temperature_envelope_low_k`"), "轨道聚焦摘要列出了其他维度的直读项");
+expect(compareDeltaKeyNames(COMPARE_FOCUS_ORBIT).join(",") === "illumination_sunlit_fraction,eclipse_duration_s", "轨道聚焦没有只保留轨道直读项");
+
+const deltaEnergy = formatCompareDeltaMarkdown(compare, COMPARE_FOCUS_ENERGY);
+expect(deltaEnergy.includes("- 维度范围: 能源") && deltaEnergy.includes("`array_generation_w`") && deltaEnergy.includes("`power_margin_w`"), "能源聚焦摘要没有列出发电或功率裕度");
+expect(!deltaEnergy.includes("`illumination_sunlit_fraction`") && !deltaEnergy.includes("`body_temperature_envelope_low_k`"), "能源聚焦摘要列出了其他维度的直读项");
+
+const deltaThermal = formatCompareDeltaMarkdown(compare, COMPARE_FOCUS_THERMAL);
+expect(deltaThermal.includes("- 维度范围: 热") && deltaThermal.includes("`body_temperature_envelope_low_k`") && deltaThermal.includes("`array_temperature_envelope_high_k`"), "热聚焦摘要没有列出温度包络");
+expect(!deltaThermal.includes("`illumination_sunlit_fraction`") && !deltaThermal.includes("`power_margin_w`"), "热聚焦摘要列出了其他维度的直读项");
+expect(deltaThermal.includes("missing"), "热聚焦摘要没有把缺值保持为 missing");
+
+const deltaAttitude = formatCompareDeltaMarkdown(compare, COMPARE_DELTA_FOCUS_ATTITUDE);
+expect(deltaAttitude.includes("- 维度范围: 姿态") && deltaAttitude.startsWith("# 关键差值摘要 · 姿态\n"), "姿态聚焦摘要没有写明姿态范围");
+expect(compareDeltaKeyNames(COMPARE_DELTA_FOCUS_ATTITUDE).length === 0, "姿态聚焦仍列出了关键差值直读项");
+expect(deltaAttitude.includes("当前维度范围没有关键差值直读项。"), "姿态聚焦摘要没有给出当前范围空状态");
+expect(!COMPARE_BRIEF_KEY_NAMES.some((name) => deltaAttitude.includes(`\`${name}\``)), "姿态聚焦摘要列出了轨道、能源或热的直读项");
+expect(deltaAttitude.includes(identityPrefix(SCHEME_A_ID)) && deltaAttitude.includes("不是科学验收"), "姿态聚焦摘要丢掉了冻结身份前缀或诚实边界");
+
+const missingDeltaCompare = parseCompare(readFileSync(join(fixtures, "compare.txt"), "utf8"));
+const missingMarginRow = missingDeltaCompare.rows.find((row) => row.name === "power_margin_w");
+if (missingMarginRow !== undefined) {
+  missingMarginRow.schemeA = { raw: "missing", present: false };
+  missingMarginRow.schemeB = { raw: "missing", present: false };
+  missingMarginRow.difference = { raw: "missing", present: false };
+}
+const missingDeltaMarkdown = formatCompareDeltaMarkdown(missingDeltaCompare, COMPARE_FOCUS_ENERGY);
+expect(missingDeltaMarkdown.includes(`| 功率裕度 \`power_margin_w\` | W | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | 缺失 |`), "缺值功率裕度没有保持 missing");
+expect(!missingDeltaMarkdown.includes("0.000000 | 缺失 |") && !/power_margin_w[^\n]*0 W/.test(missingDeltaMarkdown), "缺值功率裕度被写成了 0");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
