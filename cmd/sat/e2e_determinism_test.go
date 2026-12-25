@@ -96,6 +96,23 @@ func TestValidateJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestDiffSchemeMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+	})
+}
+
+func TestDiffSchemeJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"diff-scheme",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--head", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	})
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",
