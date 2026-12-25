@@ -77,7 +77,21 @@ type refCase struct {
 // FormatEclipseReference 把已发表的圆柱本影地影时长和一份记录下来的参考时长并排打印。
 // 它不改方案，不改 Run 的光照、地影或能量账，也不把参考值写回这些量。
 // 这份夹具是单独标记的参考记录，authority 为 false。它不实现光照端口。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func FormatEclipseReference(s core.Scheme, sourceSHA256 string, fixture []byte) (string, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return "", err
+	}
+	return FormatEclipseReferenceWithPorts(s, sourceSHA256, fixture, ports)
+}
+
+// FormatEclipseReferenceWithPorts 用调用方给出的内核端口读取已发表地影时长。
+// 参考夹具仍不实现光照端口。空端口字段按既有契约立刻拒绝。
+func FormatEclipseReferenceWithPorts(s core.Scheme, sourceSHA256 string, fixture []byte, ports Ports) (string, error) {
+	if err := requirePorts(ports); err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(fixture)
 	got := hex.EncodeToString(sum[:])
 	if got != EclipseReferenceSHA256 {
@@ -97,7 +111,7 @@ func FormatEclipseReference(s core.Scheme, sourceSHA256 string, fixture []byte) 
 	if err != nil {
 		return "", err
 	}
-	result, err := Run(s, sourceSHA256)
+	result, err := RunWithPorts(s, sourceSHA256, ports)
 	if err != nil {
 		return "", err
 	}

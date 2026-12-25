@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -9,17 +10,45 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
 
+// flagHelpPrinted 表示已经把帮助写到 stdout，调用方应返回 0。
+const flagHelpPrinted = -1
+
 func commandFlagSet(name string, stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	// 子命令帮助统一走中文「用法:」，不把 flag 包的英文 Usage 写到 stderr。
+	fs.Usage = func() {}
 	return fs
 }
 
-func parseCommandFlags(fs *flag.FlagSet, args []string) int {
+func parseCommandFlags(fs *flag.FlagSet, args []string, stdout io.Writer) int {
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			usage(stdout)
+			return flagHelpPrinted
+		}
 		return 2
 	}
 	return 0
+}
+
+func stopAfterFlagParse(code int) (int, bool) {
+	if code == flagHelpPrinted {
+		return 0, true
+	}
+	if code != 0 {
+		return code, true
+	}
+	return 0, false
+}
+
+func wantsHelp(args []string) bool {
+	for _, arg := range args {
+		if arg == "-h" || arg == "--help" || arg == "help" {
+			return true
+		}
+	}
+	return false
 }
 
 func rejectUnexpectedArgs(fs *flag.FlagSet, command string, stderr io.Writer) int {
