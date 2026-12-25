@@ -6,9 +6,12 @@ import {
   buildSweepGridMatrix,
   formatSweepGridCellDetail,
   formatSweepGridCsv,
+  formatSweepGridMetricMarkdown,
   isSweepGridMetricId,
   moveSweepGridSelection,
+  sweepGridCrosshairKind,
   sweepGridExtremaLabel,
+  sweepGridHeaderCrosshair,
   sweepGridMetricLabel,
   type SweepGridExtremaMark,
   type SweepGridMetricId,
@@ -2194,6 +2197,10 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     className: "compare-brief-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
+  const copyMarkdown = h("button", {
+    text: "复制当前指标 Markdown",
+    attrs: { type: "button", id: "sweep-grid-copy-markdown", "aria-label": "复制当前指标 Markdown" },
+  });
   const copy = h("button", {
     text: "复制 CSV",
     attrs: { type: "button", id: "sweep-grid-copy-csv", "aria-label": "复制二维权衡矩阵 CSV" },
@@ -2233,6 +2240,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       show(id);
     });
   }
+  bindCopyButton(copyMarkdown, status, () => formatSweepGridMetricMarkdown(report, current), "已复制当前指标 Markdown");
   bindCopyButton(copy, status, () => formatSweepGridCsv(report), "已复制 CSV");
   bindDownload(download, status, SWEEP_GRID_CSV_FILENAME, () => formatSweepGridCsv(report), "text/csv");
   show(current);
@@ -2240,7 +2248,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     h("summary", { text: "二维权衡矩阵（Go 预计算 · 方案 A）" }),
     h("p", {
       className: "card-note",
-      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。最小与最大只标当前指标的中立极值。点选或用方向键、Enter、Space 选中格子后，下方详情条列出该点已发表原文。",
+      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。最小与最大只标当前指标的中立极值。点选或用方向键、Enter、Space 选中格子后，对应行首、列首与同行同列给出柔和十字引导，下方详情条列出该点已发表原文。可复制当前指标的 Markdown 表。",
     }),
     h("p", {
       className: "card-note",
@@ -2258,7 +2266,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
     }, buttons),
     metricLine,
     h("div", { className: "compare-brief" }, [
-      h("div", { className: "compare-brief-actions" }, [copy, download]),
+      h("div", { className: "compare-brief-actions" }, [copyMarkdown, copy, download]),
       status,
     ]),
     tableHost,
@@ -2284,7 +2292,16 @@ function sweepGridTable(
   const matrix = buildSweepGridMatrix(report, metric);
   const header = h("tr", {}, [
     h("th", { text: `${matrix.yParam} \\ ${matrix.xParam}` }),
-    ...matrix.xValues.map((value) => h("th", { text: value })),
+    ...matrix.xValues.map((value, xIndex) => {
+      const th = h("th", {
+        text: value,
+        attrs: { "data-x-index": String(xIndex) },
+      });
+      if (sweepGridHeaderCrosshair("column", xIndex, selectedX, selectedY)) {
+        th.classList.add("sweep-grid-cross-header");
+      }
+      return th;
+    }),
   ]);
   return h("table", {
     className: "sweep-grid-table",
@@ -2292,23 +2309,35 @@ function sweepGridTable(
   }, [
     h("caption", { className: "sweep-grid-caption", text: `${sweepGridMetricLabel(metric)} · ${metric}` }),
     h("thead", {}, [header]),
-    h("tbody", {}, matrix.yValues.map((yValue, yIndex) => h("tr", {}, [
-      h("th", { className: "sweep-grid-axis", text: yValue }),
-      ...(matrix.cells[yIndex] ?? []).map((value, xIndex) => sweepGridCell({
-        value,
-        intensity: matrix.intensities[yIndex]?.[xIndex] ?? null,
-        equalFinite: matrix.equalFinite,
-        extrema: matrix.extrema[yIndex]?.[xIndex] ?? null,
-        selected: xIndex === selectedX && yIndex === selectedY,
-        xIndex,
-        yIndex,
-        xValue: matrix.xValues[xIndex] ?? "missing",
-        yValue,
-        xSteps: matrix.xValues.length,
-        ySteps: matrix.yValues.length,
-        onSelect,
-      })),
-    ]))),
+    h("tbody", {}, matrix.yValues.map((yValue, yIndex) => {
+      const axis = h("th", {
+        className: "sweep-grid-axis",
+        text: yValue,
+        attrs: { "data-y-index": String(yIndex) },
+      });
+      if (sweepGridHeaderCrosshair("row", yIndex, selectedX, selectedY)) {
+        axis.classList.add("sweep-grid-cross-header");
+      }
+      return h("tr", {}, [
+        axis,
+        ...(matrix.cells[yIndex] ?? []).map((value, xIndex) => sweepGridCell({
+          value,
+          intensity: matrix.intensities[yIndex]?.[xIndex] ?? null,
+          equalFinite: matrix.equalFinite,
+          extrema: matrix.extrema[yIndex]?.[xIndex] ?? null,
+          selected: xIndex === selectedX && yIndex === selectedY,
+          selectedX,
+          selectedY,
+          xIndex,
+          yIndex,
+          xValue: matrix.xValues[xIndex] ?? "missing",
+          yValue,
+          xSteps: matrix.xValues.length,
+          ySteps: matrix.yValues.length,
+          onSelect,
+        })),
+      ]);
+    })),
   ]);
 }
 
@@ -2318,6 +2347,8 @@ function sweepGridCell(input: {
   equalFinite: boolean;
   extrema: SweepGridExtremaMark | null;
   selected: boolean;
+  selectedX: number;
+  selectedY: number;
   xIndex: number;
   yIndex: number;
   xValue: string;
@@ -2351,6 +2382,7 @@ function sweepGridCell(input: {
       cell.style.setProperty("--sweep-grid-t", String(input.intensity));
     }
   }
+  applySweepGridCrosshairClass(cell, input.xIndex, input.yIndex, input.selectedX, input.selectedY);
   cell.addEventListener("click", () => {
     input.onSelect(input.xIndex, input.yIndex, true);
   });
@@ -2375,12 +2407,44 @@ function sweepGridCellLabel(xValue: string, yValue: string, shown: string, extre
   return `轨道高度 ${xValue} m，升交点地方时 LTAN ${yValue} h，当前指标 ${shown}${extrema}`;
 }
 
+function applySweepGridCrosshairClass(
+  cell: HTMLElement,
+  xIndex: number,
+  yIndex: number,
+  selectedX: number,
+  selectedY: number,
+): void {
+  cell.classList.remove("sweep-grid-cross-row", "sweep-grid-cross-col");
+  const kind = sweepGridCrosshairKind(xIndex, yIndex, selectedX, selectedY);
+  if (kind === "row") cell.classList.add("sweep-grid-cross-row");
+  if (kind === "column") cell.classList.add("sweep-grid-cross-col");
+}
+
 function syncSweepGridSelection(host: HTMLElement, xIndex: number, yIndex: number, focusCell: boolean): void {
   for (const cell of host.querySelectorAll<HTMLElement>(".sweep-grid-cell")) {
     const selected = cell.dataset.xIndex === String(xIndex) && cell.dataset.yIndex === String(yIndex);
     cell.tabIndex = selected ? 0 : -1;
     cell.setAttribute("aria-selected", selected ? "true" : "false");
+    applySweepGridCrosshairClass(
+      cell,
+      Number(cell.dataset.xIndex),
+      Number(cell.dataset.yIndex),
+      xIndex,
+      yIndex,
+    );
     if (selected && focusCell) cell.focus();
+  }
+  for (const header of host.querySelectorAll<HTMLElement>("thead th[data-x-index]")) {
+    header.classList.toggle(
+      "sweep-grid-cross-header",
+      sweepGridHeaderCrosshair("column", Number(header.dataset.xIndex), xIndex, yIndex),
+    );
+  }
+  for (const header of host.querySelectorAll<HTMLElement>("th.sweep-grid-axis[data-y-index]")) {
+    header.classList.toggle(
+      "sweep-grid-cross-header",
+      sweepGridHeaderCrosshair("row", Number(header.dataset.yIndex), xIndex, yIndex),
+    );
   }
 }
 
