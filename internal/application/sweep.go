@@ -260,22 +260,21 @@ func applySweepValue(s *core.Scheme, param string, value float64) error {
 }
 
 func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPoint, error) {
-	published, err := extractPublishedRunQuantities(result)
+	published, err := extractSweepPublishedCells(result)
 	if err != nil {
 		return SweepPoint{}, err
 	}
-	tempMin, tempMax := envelopeCelsius(result)
 	return SweepPoint{
 		Index:                         index,
 		ParamValue:                    cell(true, paramValue),
-		FrozenIdentity:                prefixedSHA256(result.FrozenIdentity),
+		FrozenIdentity:                published.FrozenIdentity,
 		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
 		EclipseDurationS:              published.EclipseDurationS,
 		ArrayGenerationW:              published.ArrayGenerationW,
 		BusLoadW:                      published.BusLoadW,
 		PowerMarginW:                  published.PowerMarginW,
-		TempMinC:                      tempMin,
-		TempMaxC:                      tempMax,
+		TempMinC:                      published.TempMinC,
+		TempMaxC:                      published.TempMaxC,
 		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
 		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
 		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
@@ -352,16 +351,13 @@ func sweepMarkedValue(rows []Marked, name string) (float64, bool, bool) {
 
 // FormatSweepReport 按格式写出扫频报告。未知格式拒绝。
 func FormatSweepReport(report SweepReport, format string) (string, error) {
-	switch format {
-	case ReportFormatMarkdown, "":
-		return FormatSweepReportMarkdown(report), nil
-	case ReportFormatJSON:
+	return formatTabularReport(format, func() string {
+		return FormatSweepReportMarkdown(report)
+	}, func() (string, error) {
 		return FormatSweepReportJSON(report)
-	case ReportFormatCSV:
+	}, func() (string, error) {
 		return FormatSweepReportCSV(report)
-	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown、json 或 csv"}
-	}
+	})
 }
 
 // FormatSweepReportMarkdown 写出简洁的中文工程表。
@@ -369,18 +365,7 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 	var b strings.Builder
 	b.Grow(768 + 192*len(report.Points) + len(report.Honesty.Note))
 	b.WriteString("# 参数扫频报告\n\n")
-	writeMarkdownQuotedField(&b, "- 命令: ", report.Headline)
-	writeMarkdownQuotedField(&b, "- 模型: ", report.ModelID)
-	writeMarkdownQuotedField(&b, "- 科学状态: ", report.ScientificStatus)
-	writeMarkdownQuotedField(&b, "- 输出标记: ", report.OutputMarking)
-	writeMarkdownQuotedField(&b, "- 节点地方时: ", report.NodeKind)
-	b.WriteString("- 基线方案: `")
-	b.WriteString(report.BaselineName)
-	b.WriteString("`（`")
-	b.WriteString(report.BaselineID)
-	b.WriteString("`）\n")
-	writeMarkdownQuotedField(&b, "- 基线冻结身份: ", report.BaselineFrozenIdentity)
-	writeMarkdownQuotedField(&b, "- 基线源 SHA-256: ", report.BaselineSourceSHA256)
+	writeSweepBaselineMarkdown(&b, report.Headline, report.ModelID, report.ScientificStatus, report.OutputMarking, report.NodeKind, report.BaselineName, report.BaselineID, report.BaselineFrozenIdentity, report.BaselineSourceSHA256)
 	writeMarkdownQuotedField(&b, "- 扫频参数: ", report.Param)
 	b.WriteString("- 范围: ")
 	b.WriteString(report.From)
@@ -458,10 +443,7 @@ func FormatSweepReportCSV(report SweepReport) (string, error) {
 		row[10] = point.BodyTemperatureEnvelopeHighK
 		row[11] = point.ArrayTemperatureEnvelopeLowK
 		row[12] = point.ArrayTemperatureEnvelopeHighK
-		row[13] = report.Honesty.OutputMarking
-		row[14] = report.Honesty.ScientificStatus
-		row[15] = report.Honesty.SatReq007
-		row[16] = report.Honesty.StageF
+		writeHonestyCSV(row, 13, report.Honesty)
 	})
 }
 

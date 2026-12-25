@@ -540,18 +540,13 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		if err != nil {
 			return TradePack{}, fmt.Errorf("compare 估算未完成: %w", err)
 		}
-		md, err := FormatCompareReport(report, ReportFormatMarkdown)
+		formatted, err := tradePackMarkdownJSON(tradePackCompareMD, tradePackCompareJSON, func(format string) (string, error) {
+			return FormatCompareReport(report, format)
+		})
 		if err != nil {
 			return TradePack{}, err
 		}
-		js, err := FormatCompareReport(report, ReportFormatJSON)
-		if err != nil {
-			return TradePack{}, err
-		}
-		subFiles = append(subFiles,
-			TradePackFile{Name: tradePackCompareMD, Bytes: []byte(md)},
-			TradePackFile{Name: tradePackCompareJSON, Bytes: []byte(js)},
-		)
+		subFiles = append(subFiles, formatted...)
 		addScheme(left)
 		addScheme(right)
 	}
@@ -575,23 +570,13 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		if err != nil {
 			return TradePack{}, fmt.Errorf("batch_compare 估算未完成: %w", err)
 		}
-		md, err := FormatBatchCompareReport(report, ReportFormatMarkdown)
+		formatted, err := tradePackMarkdownJSONCSV(tradePackBatchMD, tradePackBatchJSON, tradePackBatchCSV, func(format string) (string, error) {
+			return FormatBatchCompareReport(report, format)
+		})
 		if err != nil {
 			return TradePack{}, err
 		}
-		js, err := FormatBatchCompareReport(report, ReportFormatJSON)
-		if err != nil {
-			return TradePack{}, err
-		}
-		csvText, err := FormatBatchCompareReport(report, ReportFormatCSV)
-		if err != nil {
-			return TradePack{}, err
-		}
-		subFiles = append(subFiles,
-			TradePackFile{Name: tradePackBatchMD, Bytes: []byte(md)},
-			TradePackFile{Name: tradePackBatchJSON, Bytes: []byte(js)},
-			TradePackFile{Name: tradePackBatchCSV, Bytes: []byte(csvText)},
-		)
+		subFiles = append(subFiles, formatted...)
 		for _, loaded := range loadedBatch {
 			addScheme(loaded)
 		}
@@ -613,23 +598,18 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d] 估算未完成: %w", i, err)
 		}
-		md, err := FormatSweepReport(report, ReportFormatMarkdown)
-		if err != nil {
-			return TradePack{}, err
-		}
-		js, err := FormatSweepReport(report, ReportFormatJSON)
-		if err != nil {
-			return TradePack{}, err
-		}
-		csvText, err := FormatSweepReport(report, ReportFormatCSV)
-		if err != nil {
-			return TradePack{}, err
-		}
-		subFiles = append(subFiles,
-			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".md", Bytes: []byte(md)},
-			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".json", Bytes: []byte(js)},
-			TradePackFile{Name: tradePackSweepFilePref + sweep.ID + ".csv", Bytes: []byte(csvText)},
+		formatted, err := tradePackMarkdownJSONCSV(
+			tradePackSweepFilePref+sweep.ID+".md",
+			tradePackSweepFilePref+sweep.ID+".json",
+			tradePackSweepFilePref+sweep.ID+".csv",
+			func(format string) (string, error) {
+				return FormatSweepReport(report, format)
+			},
 		)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles, formatted...)
 		addScheme(loaded)
 	}
 
@@ -653,30 +633,26 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweep_grids[%d] 估算未完成: %w", i, err)
 		}
-		md, err := FormatSweepGridReport(report, ReportFormatMarkdown)
-		if err != nil {
-			return TradePack{}, err
-		}
-		js, err := FormatSweepGridReport(report, ReportFormatJSON)
-		if err != nil {
-			return TradePack{}, err
-		}
-		csvText, err := FormatSweepGridReport(report, ReportFormatCSV)
-		if err != nil {
-			return TradePack{}, err
-		}
-		subFiles = append(subFiles,
-			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".md", Bytes: []byte(md)},
-			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".json", Bytes: []byte(js)},
-			TradePackFile{Name: tradePackSweepGridFilePref + grid.ID + ".csv", Bytes: []byte(csvText)},
+		formatted, err := tradePackMarkdownJSONCSV(
+			tradePackSweepGridFilePref+grid.ID+".md",
+			tradePackSweepGridFilePref+grid.ID+".json",
+			tradePackSweepGridFilePref+grid.ID+".csv",
+			func(format string) (string, error) {
+				return FormatSweepGridReport(report, format)
+			},
 		)
+		if err != nil {
+			return TradePack{}, err
+		}
+		subFiles = append(subFiles, formatted...)
 		addScheme(loaded)
 	}
 
-	honestyNote := reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表和扫频，不另写求解器。这不是科学验收。"
+	reuse := "对照、权衡表和扫频"
 	if spec.SweepGrids != nil {
-		honestyNote = reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的对照、权衡表、扫频和二维网格，不另写求解器。这不是科学验收。"
+		reuse = "对照、权衡表、扫频和二维网格"
 	}
+	honestyNote := reportHonestyLead + "这些数字不是测量，也不是独立验证参考。资料包只复用已经发表的" + reuse + "，不另写求解器。这不是科学验收。"
 	honesty := defaultReportHonesty(honestyNote)
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
@@ -708,6 +684,33 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		Readme:   readme,
 		Honesty:  honesty,
 	}, nil
+}
+
+func tradePackMarkdownJSON(mdName, jsonName string, format func(string) (string, error)) ([]TradePackFile, error) {
+	md, err := format(ReportFormatMarkdown)
+	if err != nil {
+		return nil, err
+	}
+	js, err := format(ReportFormatJSON)
+	if err != nil {
+		return nil, err
+	}
+	return []TradePackFile{
+		{Name: mdName, Bytes: []byte(md)},
+		{Name: jsonName, Bytes: []byte(js)},
+	}, nil
+}
+
+func tradePackMarkdownJSONCSV(mdName, jsonName, csvName string, format func(string) (string, error)) ([]TradePackFile, error) {
+	files, err := tradePackMarkdownJSON(mdName, jsonName, format)
+	if err != nil {
+		return nil, err
+	}
+	csvText, err := format(ReportFormatCSV)
+	if err != nil {
+		return nil, err
+	}
+	return append(files, TradePackFile{Name: csvName, Bytes: []byte(csvText)}), nil
 }
 
 func loadTradePackScheme(cache map[string]loadedTradePackScheme, path string) (loadedTradePackScheme, error) {

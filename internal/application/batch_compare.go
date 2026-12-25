@@ -182,16 +182,13 @@ func batchCompareRowFromResult(index int, input BatchSchemeInput, result Result)
 
 // FormatBatchCompareReport 按格式写出多方案权衡报告。未知格式拒绝。
 func FormatBatchCompareReport(report BatchCompareReport, format string) (string, error) {
-	switch format {
-	case ReportFormatMarkdown, "":
-		return FormatBatchCompareReportMarkdown(report), nil
-	case ReportFormatJSON:
+	return formatTabularReport(format, func() string {
+		return FormatBatchCompareReportMarkdown(report)
+	}, func() (string, error) {
 		return FormatBatchCompareReportJSON(report)
-	case ReportFormatCSV:
+	}, func() (string, error) {
 		return FormatBatchCompareReportCSV(report)
-	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown、json 或 csv"}
-	}
+	})
 }
 
 // FormatBatchCompareReportMarkdown 写出简洁的中文工程表。
@@ -290,10 +287,7 @@ func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
 		row[15] = item.BodyTemperatureEnvelopeHighK
 		row[16] = item.ArrayTemperatureEnvelopeLowK
 		row[17] = item.ArrayTemperatureEnvelopeHighK
-		row[18] = report.Honesty.OutputMarking
-		row[19] = report.Honesty.ScientificStatus
-		row[20] = report.Honesty.SatReq007
-		row[21] = report.Honesty.StageF
+		writeHonestyCSV(row, 18, report.Honesty)
 	})
 }
 

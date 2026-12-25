@@ -189,11 +189,9 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 			return failRun(err, stderr)
 		}
 	}
-	text, err := application.FormatCompareReport(report, *format)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatCompareReport(report, *format)
+	}, failRun, *out, stdout, stderr)
 }
 
 func cmdSweep(args []string, stdout, stderr io.Writer) int {
@@ -214,20 +212,17 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 	if rejectReportFormat(*format, true, stderr) {
 		return 2
 	}
-	from, err := parseSweepFloat("from", *fromRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 1
+	from, code := parseSweepFloatCode("from", *fromRaw, 1, stderr)
+	if code != 0 {
+		return code
 	}
-	to, err := parseSweepFloat("to", *toRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 1
+	to, code := parseSweepFloatCode("to", *toRaw, 1, stderr)
+	if code != 0 {
+		return code
 	}
-	step, err := parseSweepFloat("step", *stepRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 1
+	step, code := parseSweepFloatCode("step", *stepRaw, 1, stderr)
+	if code != 0 {
+		return code
 	}
 	scheme, hash, err := loadScheme(*schemePath, stderr)
 	if err != nil {
@@ -244,11 +239,9 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	text, err := application.FormatSweepReport(report, *format)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatSweepReport(report, *format)
+	}, failRun, *out, stdout, stderr)
 }
 
 func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
@@ -273,35 +266,29 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	if rejectReportFormat(*format, true, stderr) {
 		return 2
 	}
-	xMin, err := parseSweepFloat("x-min", *xMinRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	xMin, code := parseSweepGridFloat("x-min", *xMinRaw, stderr)
+	if code != 0 {
+		return code
 	}
-	xMax, err := parseSweepFloat("x-max", *xMaxRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	xMax, code := parseSweepGridFloat("x-max", *xMaxRaw, stderr)
+	if code != 0 {
+		return code
 	}
-	xSteps, err := parseSweepGridInt("x-steps", *xStepsRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	xSteps, code := parseSweepGridSteps("x-steps", *xStepsRaw, stderr)
+	if code != 0 {
+		return code
 	}
-	yMin, err := parseSweepFloat("y-min", *yMinRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	yMin, code := parseSweepGridFloat("y-min", *yMinRaw, stderr)
+	if code != 0 {
+		return code
 	}
-	yMax, err := parseSweepFloat("y-max", *yMaxRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	yMax, code := parseSweepGridFloat("y-max", *yMaxRaw, stderr)
+	if code != 0 {
+		return code
 	}
-	ySteps, err := parseSweepGridInt("y-steps", *yStepsRaw)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 2
+	ySteps, code := parseSweepGridSteps("y-steps", *yStepsRaw, stderr)
+	if code != 0 {
+		return code
 	}
 	scheme, hash, err := loadScheme(*schemePath, stderr)
 	if err != nil {
@@ -322,11 +309,9 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failSweepGrid(err, stderr)
 	}
-	text, err := application.FormatSweepGridReport(report, *format)
-	if err != nil {
-		return failSweepGrid(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatSweepGridReport(report, *format)
+	}, failSweepGrid, *out, stdout, stderr)
 }
 
 func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
@@ -360,11 +345,9 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	text, err := application.FormatBatchCompareReport(report, *format)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatBatchCompareReport(report, *format)
+	}, failRun, *out, stdout, stderr)
 }
 
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
@@ -434,66 +417,42 @@ func cmdTradePack(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdDiffPack(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("diff-pack", stderr)
-	base := fs.String("base", "", "基线资料包目录")
-	head := fs.String("head", "", "对照资料包目录")
-	format := fs.String("format", "md", "md 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
-	if code, stop := prepareCommand(fs, args, "diff-pack", stdout, stderr); stop {
+	base, head, textFormat, out, code, stop := parseBaseHeadReportFlags(
+		args, "diff-pack", "基线资料包目录", "对照资料包目录", "md", "md 或 json", "md 或 json",
+		doctorOutputFormat, stdout, stderr,
+	)
+	if stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, strings.TrimSpace(*base) == "" || strings.TrimSpace(*head) == ""); code != 0 {
-		return code
-	}
-	textFormat, ok := requireNamedFormat(*format, doctorOutputFormat, "md 或 json", stderr)
-	if !ok {
-		return 2
-	}
-	diff, err := application.DiffTradePacks(*base, *head)
+	diff, err := application.DiffTradePacks(base, head)
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
+	return publishMarkdownJSON(textFormat, out, func() (string, error) {
 		body, formatErr := application.FormatTradePackDiffJSON(diff)
 		return string(body), formatErr
 	}, func() string {
 		return application.FormatTradePackDiffMarkdown(diff)
-	}, stderr)
-	if code != 0 {
-		return code
-	}
-	return publish(text, *out, stdout, stderr)
+	}, stdout, stderr)
 }
 
 func cmdDiffScheme(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("diff-scheme", stderr)
-	base := fs.String("base", "", "基线方案 JSON")
-	head := fs.String("head", "", "对照方案 JSON")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
-	if code, stop := prepareCommand(fs, args, "diff-scheme", stdout, stderr); stop {
+	base, head, textFormat, out, code, stop := parseBaseHeadReportFlags(
+		args, "diff-scheme", "基线方案 JSON", "对照方案 JSON", application.ReportFormatMarkdown, "markdown 或 json", "markdown 或 json",
+		schemeDiffOutputFormat, stdout, stderr,
+	)
+	if stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, strings.TrimSpace(*base) == "" || strings.TrimSpace(*head) == ""); code != 0 {
-		return code
-	}
-	textFormat, ok := requireNamedFormat(*format, schemeDiffOutputFormat, "markdown 或 json", stderr)
-	if !ok {
-		return 2
-	}
-	report, err := application.DiffSchemes(*base, *head)
+	report, err := application.DiffSchemes(base, head)
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
+	return publishMarkdownJSON(textFormat, out, func() (string, error) {
 		return application.FormatSchemeDiffReport(report, application.ReportFormatJSON)
 	}, func() string {
 		return application.FormatSchemeDiffReportMarkdown(report)
-	}, stderr)
-	if code != 0 {
-		return code
-	}
-	return publish(text, *out, stdout, stderr)
+	}, stdout, stderr)
 }
 
 func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
@@ -668,6 +627,41 @@ func parseSweepGridInt(name, raw string) (int, error) {
 		return 0, fmt.Errorf("%s: 必须是整数", name)
 	}
 	return value, nil
+}
+
+func parseSweepFloatCode(name, raw string, failCode int, stderr io.Writer) (float64, int) {
+	value, err := parseSweepFloat(name, raw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 0, failCode
+	}
+	return value, 0
+}
+
+func parseSweepGridFloat(name, raw string, stderr io.Writer) (float64, int) {
+	return parseSweepFloatCode(name, raw, 2, stderr)
+}
+
+func parseSweepGridSteps(name, raw string, stderr io.Writer) (int, int) {
+	value, err := parseSweepGridInt(name, raw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 0, 2
+	}
+	return value, 0
+}
+
+func publishFormattedReport(
+	format func() (string, error),
+	fail func(error, io.Writer) int,
+	outPath string,
+	stdout, stderr io.Writer,
+) int {
+	text, err := format()
+	if err != nil {
+		return fail(err, stderr)
+	}
+	return publish(text, outPath, stdout, stderr)
 }
 
 func failSweepGrid(err error, stderr io.Writer) int {

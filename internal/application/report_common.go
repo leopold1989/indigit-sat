@@ -13,6 +13,73 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
+func formatMarkdownJSONReport(format string, markdown func() string, jsonText func() (string, error)) (string, error) {
+	switch format {
+	case ReportFormatMarkdown, "":
+		return markdown(), nil
+	case ReportFormatJSON:
+		return jsonText()
+	default:
+		return "", &core.InputError{Path: "format", Reason: "只能是 markdown 或 json"}
+	}
+}
+
+func formatTabularReport(format string, markdown func() string, jsonText func() (string, error), csvText func() (string, error)) (string, error) {
+	switch format {
+	case ReportFormatMarkdown, "":
+		return markdown(), nil
+	case ReportFormatJSON:
+		return jsonText()
+	case ReportFormatCSV:
+		return csvText()
+	default:
+		return "", &core.InputError{Path: "format", Reason: "只能是 markdown、json 或 csv"}
+	}
+}
+
+func writeHonestyCSV(row []string, start int, honesty ReportHonesty) {
+	row[start] = honesty.OutputMarking
+	row[start+1] = honesty.ScientificStatus
+	row[start+2] = honesty.SatReq007
+	row[start+3] = honesty.StageF
+}
+
+func writeSweepBaselineMarkdown(b *strings.Builder, headline, modelID, scientificStatus, outputMarking, nodeKind, baselineName, baselineID, frozenIdentity, sourceSHA256 string) {
+	writeMarkdownQuotedField(b, "- 命令: ", headline)
+	writeMarkdownQuotedField(b, "- 模型: ", modelID)
+	writeMarkdownQuotedField(b, "- 科学状态: ", scientificStatus)
+	writeMarkdownQuotedField(b, "- 输出标记: ", outputMarking)
+	writeMarkdownQuotedField(b, "- 节点地方时: ", nodeKind)
+	b.WriteString("- 基线方案: `")
+	b.WriteString(baselineName)
+	b.WriteString("`（`")
+	b.WriteString(baselineID)
+	b.WriteString("`）\n")
+	writeMarkdownQuotedField(b, "- 基线冻结身份: ", frozenIdentity)
+	writeMarkdownQuotedField(b, "- 基线源 SHA-256: ", sourceSHA256)
+}
+
+type sweepPublishedCells struct {
+	FrozenIdentity string
+	publishedRunQuantities
+	TempMinC string
+	TempMaxC string
+}
+
+func extractSweepPublishedCells(result Result) (sweepPublishedCells, error) {
+	published, err := extractPublishedRunQuantities(result)
+	if err != nil {
+		return sweepPublishedCells{}, err
+	}
+	tempMin, tempMax := envelopeCelsius(result)
+	return sweepPublishedCells{
+		FrozenIdentity:         prefixedSHA256(result.FrozenIdentity),
+		publishedRunQuantities: published,
+		TempMinC:               tempMin,
+		TempMaxC:               tempMax,
+	}, nil
+}
+
 const reportMissing = "missing"
 
 // reportHonestyLead 是报告诚实说明共用的前缀。后半句按命令各自补上，拼出的原文必须与原先逐字节一致。

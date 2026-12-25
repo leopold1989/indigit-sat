@@ -281,14 +281,11 @@ func leafCell(leaves map[string]string, path string) string {
 
 // FormatCompareReport 按格式写出报告。未知格式拒绝。
 func FormatCompareReport(report CompareReport, format string) (string, error) {
-	switch format {
-	case ReportFormatMarkdown, "":
-		return FormatCompareReportMarkdown(report), nil
-	case ReportFormatJSON:
+	return formatMarkdownJSONReport(format, func() string {
+		return FormatCompareReportMarkdown(report)
+	}, func() (string, error) {
 		return FormatCompareReportJSON(report)
-	default:
-		return "", &core.InputError{Path: "format", Reason: "只能是 markdown 或 json"}
-	}
+	})
 }
 
 // FormatCompareReportMarkdown 写出中文 Markdown 报告。
