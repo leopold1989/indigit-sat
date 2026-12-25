@@ -17,7 +17,6 @@ import {
   exportViewFromHash,
 } from "./export-view.ts";
 import type { LoadedExportText } from "./export-view.ts";
-import { ledgerCard, quantitySheet, revealCaseControl, revealFactorControl, supportingCards } from "./render-audit.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import type { AccessFirstResult } from "./load-fixture.ts";
 import type { AccessBeat, AccessDocument } from "./parse-access.ts";
@@ -35,7 +34,6 @@ import { lazyImport } from "./lazy-export-bind.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { CASE_VIEWS, caseKeyFromHash, casePanelId, FACTOR_GROUPS, factorKeyFromHash, factorPanelId, factorView, otherValueRows } from "./partition.ts";
 import { scanFact, scanLine } from "./render-reading.ts";
-import { bindTradeInspect, READING_KICKER, singleCellInspectFacts } from "./trade-inspect.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import { mountShortcutHelp } from "./ui/shortcut-help.ts";
@@ -64,6 +62,8 @@ export interface WorkbenchView {
   failCase: (key: CaseKey, message: string) => void;
   ensureAuditViews: () => Promise<void>;
   auditViewsMounted: () => boolean;
+  ensureAuditRecords: () => Promise<void>;
+  auditRecordsMounted: () => boolean;
   armAccess: () => void;
   fillAccess: (doc: AccessDocument, gltfUrl: string) => AccessMount | null;
   failAccess: (message: string) => void;
@@ -165,8 +165,14 @@ export const AUDIT_VIEWS_LOADING_TEXT = "正在加载工况与只改一项…";
 export const AUDIT_VIEWS_FAILED_TEXT =
   "工况与只改一项没有载入。这里不编造数字，也不写出替代内容。可重试。";
 
+export const AUDIT_RECORDS_LOADING_TEXT = "正在加载账本与记录…";
+export const AUDIT_RECORDS_FAILED_TEXT =
+  "账本与记录没有载入。这里不编造数字，也不写出替代内容。可重试。";
+
 const loadSecondaryAudit = lazyImport(() => import("./render-secondary.ts"));
 const loadAuditViews = lazyImport(() => import("./render-audit-views.ts"));
+const loadRenderAudit = lazyImport(() => import("./render-audit.ts"));
+const loadTradeInspect = lazyImport(() => import("./trade-inspect.ts"));
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
@@ -487,26 +493,15 @@ export function renderWorkbench(
   const pendingFactorFails: Array<{ key: FactorKey; message: string }> = [];
   const pendingCaseFills: Array<{ key: CaseKey; fixture: CaseFixture }> = [];
   const pendingCaseFails: Array<{ key: CaseKey; message: string }> = [];
-  const valueCards = [
-    h("section", { className: "card card-span-3" }, [
-      quantitySheet(
-        "对照量",
-        "命令行 value 段里除温度包络以外的行。温度在温度包络卡片。列入 unchanged_quantities 的差值写成不变。标记列是命令行原文。",
-        otherValueRows(compare.rows),
-        compare,
-        "h2",
-      ),
-    ]),
-    h("section", { className: "card card-span-3" }, [
-      quantitySheet(
-        "辅助输出",
-        "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。",
-        compare.auxiliary,
-        compare,
-        "h2",
-      ),
-    ]),
-  ];
+  let ledgerNode = recordsPlaceholder("ledger", "瓦特账本", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-6");
+  let unchangedNode = recordsPlaceholder("unchanged", "不变的量", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-6");
+  let domainsNode = recordsPlaceholder("domains", "适用域", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-6");
+  let refinementNode = recordsPlaceholder("refinement", "一轨采样与时间细化", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-6");
+  let otherValueNode = recordsPlaceholder("value-other", "对照量", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-3");
+  let auxiliaryNode = recordsPlaceholder("value-auxiliary", "辅助输出", "打开账本与记录时读取已经发表的对照表。", "pending", "card-span-3");
+  let auditRecordsReady = false;
+  let auditRecordsJob: Promise<void> | undefined;
+  let auditRecordsGeneration = 0;
   const notesCard = h("section", { className: "card card-span-6" }, [
     h("h2", { text: "命令行注释" }),
     h(
@@ -677,7 +672,7 @@ export function renderWorkbench(
     "conductance-network": [networkNode],
     isl: [islNode],
     validation: [validationNode],
-    records: [ledgerCard(compare), referenceNode, ...supportingCards(compare), ...valueCards, notesCard, modelCard, workspace],
+    records: [ledgerNode, referenceNode, unchangedNode, domainsNode, refinementNode, otherValueNode, auxiliaryNode, notesCard, modelCard, workspace],
     basis: [provenanceSection, evidenceSection, validationDoor],
     geometry: [geometry],
   };
@@ -801,8 +796,15 @@ export function renderWorkbench(
   const revealAuditHash = (): void => {
     const factor = factorKeyFromHash(location.hash);
     const analysisCase = caseKeyFromHash(location.hash);
-    if (factor !== undefined) revealFactorControl(factor);
-    else if (analysisCase !== undefined) revealCaseControl(analysisCase);
+    if (factor === undefined && analysisCase === undefined) return;
+    const requested = location.hash;
+    void loadRenderAudit()
+      .then((mod) => {
+        if (location.hash !== requested) return;
+        if (factor !== undefined) mod.revealFactorControl(factor);
+        else if (analysisCase !== undefined) mod.revealCaseControl(analysisCase);
+      })
+      .catch(() => undefined);
   };
 
   const failAuditViews = (): void => {
@@ -850,6 +852,98 @@ export function renderWorkbench(
     return auditViewsJob;
   };
 
+  const replaceRecordsChild = (current: HTMLElement, next: HTMLElement): void => {
+    const index = views.records.indexOf(current);
+    current.replaceWith(next);
+    if (index >= 0) views.records[index] = next;
+  };
+
+  const failAuditRecords = (): void => {
+    const retry = (): void => {
+      auditRecordsJob = undefined;
+      void ensureAuditRecords();
+    };
+    const nextLedger = failedShell("ledger", "瓦特账本", AUDIT_RECORDS_FAILED_TEXT, "card-span-6", retry);
+    const nextUnchanged = failedShell("unchanged", "不变的量", AUDIT_RECORDS_FAILED_TEXT, "card-span-6", retry);
+    const nextDomains = failedShell("domains", "适用域", AUDIT_RECORDS_FAILED_TEXT, "card-span-6", retry);
+    const nextRefinement = failedShell("refinement", "一轨采样与时间细化", AUDIT_RECORDS_FAILED_TEXT, "card-span-6", retry);
+    const nextOther = failedShell("value-other", "对照量", AUDIT_RECORDS_FAILED_TEXT, "card-span-3", retry);
+    const nextAuxiliary = failedShell("value-auxiliary", "辅助输出", AUDIT_RECORDS_FAILED_TEXT, "card-span-3", retry);
+    replaceRecordsChild(ledgerNode, nextLedger);
+    replaceRecordsChild(unchangedNode, nextUnchanged);
+    replaceRecordsChild(domainsNode, nextDomains);
+    replaceRecordsChild(refinementNode, nextRefinement);
+    replaceRecordsChild(otherValueNode, nextOther);
+    replaceRecordsChild(auxiliaryNode, nextAuxiliary);
+    ledgerNode = nextLedger;
+    unchangedNode = nextUnchanged;
+    domainsNode = nextDomains;
+    refinementNode = nextRefinement;
+    otherValueNode = nextOther;
+    auxiliaryNode = nextAuxiliary;
+  };
+
+  const ensureAuditRecords = (): Promise<void> => {
+    if (auditRecordsReady) return Promise.resolve();
+    if (auditRecordsJob !== undefined) return auditRecordsJob;
+    const generation = ++auditRecordsGeneration;
+    ledgerNode = replaceRecordsPlaceholder(ledgerNode, "ledger", "瓦特账本", AUDIT_RECORDS_LOADING_TEXT, "card-span-6", replaceRecordsChild);
+    unchangedNode = replaceRecordsPlaceholder(unchangedNode, "unchanged", "不变的量", AUDIT_RECORDS_LOADING_TEXT, "card-span-6", replaceRecordsChild);
+    domainsNode = replaceRecordsPlaceholder(domainsNode, "domains", "适用域", AUDIT_RECORDS_LOADING_TEXT, "card-span-6", replaceRecordsChild);
+    refinementNode = replaceRecordsPlaceholder(refinementNode, "refinement", "一轨采样与时间细化", AUDIT_RECORDS_LOADING_TEXT, "card-span-6", replaceRecordsChild);
+    otherValueNode = replaceRecordsPlaceholder(otherValueNode, "value-other", "对照量", AUDIT_RECORDS_LOADING_TEXT, "card-span-3", replaceRecordsChild);
+    auxiliaryNode = replaceRecordsPlaceholder(auxiliaryNode, "value-auxiliary", "辅助输出", AUDIT_RECORDS_LOADING_TEXT, "card-span-3", replaceRecordsChild);
+    auditRecordsJob = loadRenderAudit()
+      .then((mod) => {
+        if (generation !== auditRecordsGeneration) return;
+        const nextLedger = mod.ledgerCard(compare);
+        const supporting = mod.supportingCards(compare);
+        const nextUnchanged = supporting[0];
+        const nextDomains = supporting[1];
+        const nextRefinement = supporting[2];
+        if (nextUnchanged === undefined || nextDomains === undefined || nextRefinement === undefined) {
+          throw new Error(AUDIT_RECORDS_FAILED_TEXT);
+        }
+        const nextOther = h("section", { className: "card card-span-3" }, [
+          mod.quantitySheet(
+            "对照量",
+            "命令行 value 段里除温度包络以外的行。温度在温度包络卡片。列入 unchanged_quantities 的差值写成不变。标记列是命令行原文。",
+            otherValueRows(compare.rows),
+            compare,
+            "h2",
+          ),
+        ]);
+        const nextAuxiliary = h("section", { className: "card card-span-3" }, [
+          mod.quantitySheet(
+            "辅助输出",
+            "命令行 auxiliary 段。差值仍是方案 B 减方案 A。辅助输出不加入账本合计。列入 unchanged_quantities 的差值写成不变。",
+            compare.auxiliary,
+            compare,
+            "h2",
+          ),
+        ]);
+        replaceRecordsChild(ledgerNode, nextLedger);
+        replaceRecordsChild(unchangedNode, nextUnchanged);
+        replaceRecordsChild(domainsNode, nextDomains);
+        replaceRecordsChild(refinementNode, nextRefinement);
+        replaceRecordsChild(otherValueNode, nextOther);
+        replaceRecordsChild(auxiliaryNode, nextAuxiliary);
+        ledgerNode = nextLedger;
+        unchangedNode = nextUnchanged;
+        domainsNode = nextDomains;
+        refinementNode = nextRefinement;
+        otherValueNode = nextOther;
+        auxiliaryNode = nextAuxiliary;
+        auditRecordsReady = true;
+      })
+      .catch(() => {
+        if (generation !== auditRecordsGeneration) return;
+        auditRecordsJob = undefined;
+        failAuditRecords();
+      });
+    return auditRecordsJob;
+  };
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (shortcuts.isOpen()) {
@@ -891,6 +985,7 @@ export function renderWorkbench(
   syncExport(location.hash);
   openFold(location.hash);
   if (treeViewFromHash(location.hash) === "compare") void ensureAuditViews();
+  if (treeViewFromHash(location.hash) === "records") void ensureAuditRecords();
 
   return {
     gltf: [mountA.mount, mountB.mount],
@@ -973,6 +1068,8 @@ export function renderWorkbench(
     },
     ensureAuditViews,
     auditViewsMounted: () => auditViewsReady,
+    ensureAuditRecords,
+    auditRecordsMounted: () => auditRecordsReady,
     armAccess: () => {
       setShellStatus(accessNode, "access-status", "正在读取成像访问原文…");
     },
@@ -1228,6 +1325,36 @@ function auditViewsPlaceholder(
     stateLine(kind === "loading" ? "正在读取" : "待读取", message, kind),
     h("p", { className: "card-note", text: "这里只呈现已经发表的夹具。浏览器不求解。" }),
   ]);
+}
+
+function recordsPlaceholder(
+  id: string,
+  title: string,
+  message: string,
+  kind: "pending" | "loading",
+  span: "card-span-3" | "card-span-6",
+): HTMLElement {
+  return h("section", {
+    className: `card ${span} state-shell`,
+    attrs: { id, "aria-busy": kind === "loading" ? "true" : "false", "data-state": kind },
+  }, [
+    h("h2", { text: title }),
+    stateLine(kind === "loading" ? "正在读取" : "待读取", message, kind),
+    h("p", { className: "card-note", text: "这里只呈现已经发表的夹具。浏览器不求解。" }),
+  ]);
+}
+
+function replaceRecordsPlaceholder(
+  current: HTMLElement,
+  id: string,
+  title: string,
+  message: string,
+  span: "card-span-3" | "card-span-6",
+  replace: (current: HTMLElement, next: HTMLElement) => void,
+): HTMLElement {
+  const next = recordsPlaceholder(id, title, message, "loading", span);
+  replace(current, next);
+  return next;
 }
 
 function replaceAuditPlaceholder(
@@ -1518,7 +1645,11 @@ function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA
     h("strong", { text: displayCliNumber(cell.raw, cell.present), attrs: { title: `${cell.raw} · ${row.marking}` } }),
   ]);
   if (quiet.length > 0) line.append(h("small", { text: quiet }));
-  bindTradeInspect(line, READING_KICKER, singleCellInspectFacts(label, cell, row.unit));
+  void loadTradeInspect()
+    .then((mod) => {
+      mod.bindTradeInspect(line, mod.READING_KICKER, mod.singleCellInspectFacts(label, cell, row.unit));
+    })
+    .catch(() => undefined);
   return line;
 }
 

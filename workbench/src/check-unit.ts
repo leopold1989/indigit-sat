@@ -2482,11 +2482,17 @@ expect(secondarySource.includes('from "./parse-launch.ts"') && secondarySource.i
 expect(renderSource.includes("SECONDARY_AUDIT_LOADING_TEXT") && renderSource.includes("SECONDARY_AUDIT_FAILED_TEXT") && mainSource.includes("failLaunch") && mainSource.includes("void loadLaunchInto(view)"), "次级审计加载失败没有诚实降级或重试入口");
 const auditViewsSource = readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8");
 const auditSharedSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
-expect(renderSource.includes('import("./render-audit-views.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && renderSource.includes('from "./render-audit.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,"), "工况与只改一项没有用字符串字面量按需动态加载");
+expect(renderSource.includes('import("./render-audit-views.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,"), "工况与只改一项没有用字符串字面量按需动态加载");
 expect(!mainSource.includes('from "./render-audit-views.ts"') && mainSource.includes("ensureAuditViews") && mainSource.includes('tree === "compare"'), "主入口仍静态依赖工况或只改一项，或没有在对照层按需加载");
 expect(auditViewsSource.includes("export function caseSection") && auditViewsSource.includes("export function factorSection") && auditViewsSource.includes("factor-filter") && auditViewsSource.includes("formatCasesExportMarkdown") && auditViewsSource.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
-expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了首屏与对照共用的表辅助");
+expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了对照与账本共用的表辅助");
 expect(renderSource.includes("AUDIT_VIEWS_LOADING_TEXT") && renderSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
+expect(renderSource.includes('import("./render-audit.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-audit.ts"') && renderSource.includes("ensureAuditRecords") && renderSource.includes("AUDIT_RECORDS_LOADING_TEXT") && renderSource.includes("AUDIT_RECORDS_FAILED_TEXT"), "账本审计没有用字符串字面量按需动态加载，或加载失败没有诚实降级");
+expect(!mainSource.includes('from "./render-audit.ts"') && mainSource.includes('import("./render-audit.ts")') && mainSource.includes("ensureAuditRecords") && mainSource.includes('tree === "records"') && mainSource.includes("lazyImport"), "主入口仍静态依赖账本审计，或没有在账本与记录层按需加载");
+const accessRenderSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
+expect(accessRenderSource.includes('import("./ui/access-export.ts")') && accessRenderSource.includes("lazyImport") && !accessRenderSource.includes('from "./ui/access-export.ts"') && !accessRenderSource.includes('from "../csv.ts"') && !accessRenderSource.includes("summary-export-format"), "过境摘要没有按需动态加载，或首屏渲染仍静态依赖 CSV / 共享摘要格式");
+expect(accessRenderSource.includes("过境摘要没有载入") && accessRenderSource.includes("不写出替代内容"), "过境摘要加载失败没有可读中文提示");
+expect(mainSource.includes('import("./trade-inspect.ts")') && !mainSource.includes('from "./trade-inspect.ts"') && renderSource.includes('import("./trade-inspect.ts")') && !renderSource.includes('from "./trade-inspect.ts"'), "对照悬停没有按需动态加载");
 
 await (async () => {
   let loads = 0;

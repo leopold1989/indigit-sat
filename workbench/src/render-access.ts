@@ -1,14 +1,12 @@
-import { bindCopyButton } from "./clipboard.ts";
+import { applyCopyStatus, copyText } from "./clipboard.ts";
 import { h } from "./dom.ts";
 import { downloadFixtureFile } from "./download.ts";
+import { lazyImport } from "./lazy-export-bind.ts";
 import { ORBIT_VIEWPORT_HONESTY_NOTE } from "./labels.ts";
 import type { AccessDocument } from "./parse-access.ts";
-import {
-  accessExportCsvFilename,
-  accessExportMarkdownFilename,
-  formatAccessExportCsv,
-  formatAccessExportMarkdown,
-} from "./ui/access-export.ts";
+
+const ACCESS_EXPORT_FAILED_TEXT = "过境摘要没有载入。这里不编造数字，也不写出替代内容。";
+const loadAccessExport = lazyImport(() => import("./ui/access-export.ts"));
 
 export interface AccessMount {
   canvas: HTMLCanvasElement;
@@ -227,18 +225,53 @@ function accessExportBar(published: unknown): HTMLElement {
     className: "access-export-status summary-export-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
-  bindCopyButton(copySummary, status, () => formatAccessExportMarkdown(published), "已复制摘要 Markdown");
+  const failAccessExport = (): void => {
+    status.textContent = ACCESS_EXPORT_FAILED_TEXT;
+    status.classList.add("mark-gap");
+  };
+  copySummary.addEventListener("click", () => {
+    const host = status;
+    void loadAccessExport()
+      .then(async (mod) => {
+        if (!copySummary.isConnected || status !== host) return;
+        const result = await copyText(mod.formatAccessExportMarkdown(published));
+        if (!copySummary.isConnected || status !== host) return;
+        applyCopyStatus(status, result, "已复制摘要 Markdown");
+      })
+      .catch(() => {
+        if (!copySummary.isConnected || status !== host) return;
+        failAccessExport();
+      });
+  });
   downloadMarkdown.addEventListener("click", () => {
-    const name = accessExportMarkdownFilename();
-    downloadFixtureFile(name, formatAccessExportMarkdown(published), "text/markdown");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
+    const host = status;
+    void loadAccessExport()
+      .then((mod) => {
+        if (!downloadMarkdown.isConnected || status !== host) return;
+        const name = mod.accessExportMarkdownFilename();
+        downloadFixtureFile(name, mod.formatAccessExportMarkdown(published), "text/markdown");
+        status.textContent = `已下载 ${name}`;
+        status.classList.remove("mark-gap");
+      })
+      .catch(() => {
+        if (!downloadMarkdown.isConnected || status !== host) return;
+        failAccessExport();
+      });
   });
   downloadCsv.addEventListener("click", () => {
-    const name = accessExportCsvFilename();
-    downloadFixtureFile(name, formatAccessExportCsv(published), "text/csv");
-    status.textContent = `已下载 ${name}`;
-    status.classList.remove("mark-gap");
+    const host = status;
+    void loadAccessExport()
+      .then((mod) => {
+        if (!downloadCsv.isConnected || status !== host) return;
+        const name = mod.accessExportCsvFilename();
+        downloadFixtureFile(name, mod.formatAccessExportCsv(published), "text/csv");
+        status.textContent = `已下载 ${name}`;
+        status.classList.remove("mark-gap");
+      })
+      .catch(() => {
+        if (!downloadCsv.isConnected || status !== host) return;
+        failAccessExport();
+      });
   });
   return h("div", { className: "access-export summary-export" }, [
     h("div", { className: "access-export-actions summary-export-actions", attrs: { role: "group", "aria-label": "过境只读摘要导出" } }, [

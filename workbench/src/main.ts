@@ -7,9 +7,7 @@ import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import { hashNeedsCompareLead, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId, hashRouteSelector } from "./ui/hash-route.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
-import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
 import { COMPARE_LEAD_FAILED_TEXT, renderLoadError, renderWorkbench } from "./render.ts";
-import { mountTradeInspect } from "./trade-inspect.ts";
 import type { CompareLeadModule, DeferredRequest, WorkbenchView } from "./render.ts";
 import type { CaseFixture, FactorFixture } from "./types.ts";
 import {
@@ -42,6 +40,8 @@ let batchCompareJob: Promise<void> | undefined;
 let sweepJob: Promise<void> | undefined;
 let sweepGridJob: Promise<void> | undefined;
 let compareLeadModule: Promise<CompareLeadModule> | undefined;
+const loadRenderAudit = lazyImport(() => import("./render-audit.ts"));
+const loadTradeInspect = lazyImport(() => import("./trade-inspect.ts"));
 let remountLaunchExport = (): void => undefined;
 let remountCoverageExport = (): void => undefined;
 let remountISLExport = (): void => undefined;
@@ -64,7 +64,11 @@ try {
   markFirstPaintDrawn(root);
   await paintFrame();
   const view = renderWorkbench(root, first.screen, request, first.access);
-  mountTradeInspect();
+  void loadTradeInspect()
+    .then((mod) => {
+      mod.mountTradeInspect();
+    })
+    .catch(() => undefined);
   const syncThree = bindThreeViewports(view);
   const syncProvenanceExport = bindProvenanceExport(view);
   const syncLaunchExport = bindLaunchExport(view);
@@ -89,6 +93,7 @@ try {
     syncValidationExport(tree);
     syncConductanceNetworkExport(tree);
     if (tree === "compare") void view.ensureAuditViews();
+    if (tree === "records") void view.ensureAuditRecords();
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -112,29 +117,41 @@ try {
   openDeferred(view, hash);
   if (treeViewFromHash(hash) === "compare") {
     void view.ensureAuditViews().then(() => {
-      revealAuditHash(hash);
+      void revealAuditHash(hash);
+    });
+  } else if (treeViewFromHash(hash) === "records") {
+    void view.ensureAuditRecords().then(() => {
+      void revealAuditHash(hash);
     });
   } else {
-    revealAuditHash(hash);
+    void revealAuditHash(hash);
   }
   window.addEventListener("hashchange", () => {
     if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
     openDeferred(view, location.hash);
     if (treeViewFromHash(location.hash) === "compare") void view.ensureAuditViews();
+    if (treeViewFromHash(location.hash) === "records") void view.ensureAuditRecords();
   });
 } catch (error) {
   const message = error instanceof Error ? error.message : "无法读取显示夹具";
   renderLoadError(root, message);
 }
 
-function revealAuditHash(hash: string): void {
+async function revealAuditHash(hash: string): Promise<void> {
   const factor = factorKeyFromHash(hash);
   const analysisCase = caseKeyFromHash(hash);
-  if (factor !== undefined) {
-    revealFactorControl(factor);
-  } else if (analysisCase !== undefined) {
-    revealCaseControl(analysisCase);
-  } else if (hash.length > 1) {
+  if (factor !== undefined || analysisCase !== undefined) {
+    try {
+      const mod = await loadRenderAudit();
+      if (location.hash !== hash) return;
+      if (factor !== undefined) mod.revealFactorControl(factor);
+      else if (analysisCase !== undefined) mod.revealCaseControl(analysisCase);
+    } catch {
+      // 账本滚动辅助没有载入。保留当前视图，不编造位置。
+    }
+    return;
+  }
+  if (hash.length > 1) {
     const selector = hashRouteSelector(hash);
     if (selector.length > 0) document.querySelector(selector)?.scrollIntoView();
   }
@@ -376,6 +393,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
     void loadCompareLeadInto(view);
   }
   if (treeViewFromHash(hash) === "compare") void view.ensureAuditViews();
+  if (treeViewFromHash(hash) === "records") void view.ensureAuditRecords();
 }
 
 function loadCompareModule(): Promise<CompareLeadModule> {
