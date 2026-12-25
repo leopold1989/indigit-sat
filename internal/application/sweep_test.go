@@ -601,3 +601,68 @@ func TestRunSweepWithPortsParityForNewParams(t *testing.T) {
 		t.Fatal("RunSweepWithPorts 的 CSV 与 RunSweep 不一致")
 	}
 }
+
+func TestSweepWorkbenchFixtureMatchesRun(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	cases := []struct {
+		file   string
+		param  string
+		from   float64
+		to     float64
+		step   float64
+		points int
+	}{
+		{
+			file:   "../../workbench/public/fixtures/sweep-altitude.json",
+			param:  SweepParamAltitudeM,
+			from:   450000,
+			to:     650000,
+			step:   25000,
+			points: 9,
+		},
+		{
+			file:   "../../workbench/public/fixtures/sweep-ltan.json",
+			param:  SweepParamLTANHours,
+			from:   6,
+			to:     12,
+			step:   1,
+			points: 7,
+		},
+	}
+	for _, item := range cases {
+		report, err := RunSweep(SweepParams{
+			Scheme:       scheme,
+			SourceSHA256: hash,
+			Param:        item.param,
+			From:         item.from,
+			To:           item.to,
+			Step:         item.step,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		js, err := FormatSweepReportJSON(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		published, err := os.ReadFile(item.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(published) != js {
+			t.Fatalf("%s 与 RunSweep 的 JSON 不一致", item.file)
+		}
+		if report.Param != item.param || report.PointCount != item.points || len(report.Points) != item.points {
+			t.Fatalf("%s 参数或点数 = %s %d", item.file, report.Param, report.PointCount)
+		}
+		if report.BaselineFrozenIdentity != "sha256:"+schemeAIdentity {
+			t.Fatalf("%s 方案 A 冻结身份 = %s", item.file, report.BaselineFrozenIdentity)
+		}
+		if report.Honesty.OutputMarking != "simulated" || report.Honesty.ScientificStatus != "unverified" {
+			t.Fatalf("%s 诚实标记 = %#v", item.file, report.Honesty)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			t.Fatalf("%s 阶段边界 = %#v", item.file, report.Honesty)
+		}
+	}
+}

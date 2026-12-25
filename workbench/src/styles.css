@@ -221,7 +221,8 @@ summary:focus-visible,
 .factor-nav a:focus-visible,
 .factor-filter-pill:focus-visible,
 .factor-filter-search:focus-visible,
-.factor-tabs button:focus-visible {
+.factor-tabs button:focus-visible,
+.sweep-toggle button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -568,6 +569,61 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   word-break: break-all;
 }
 .batch-compare-name {
+  display: block;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sweep-preview { min-width: 0; max-width: 100%; }
+.sweep-preview-fold { margin-top: 8px; min-width: 0; max-width: 100%; }
+.sweep-preview .card-note,
+.sweep-preview .hash {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sweep-preview .hash { word-break: break-all; }
+.sweep-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.sweep-toggle button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sweep-preview-table {
+  width: max-content;
+  min-width: 100%;
+  table-layout: auto;
+}
+.sweep-preview-table th,
+.sweep-preview-table td { padding: 6px 6px; }
+.sweep-preview-table .num { font-size: 13px; white-space: nowrap; }
+.sweep-preview-table td.mark-gap,
+.sweep-preview-table .num.mark-gap { color: var(--warn); }
+.sweep-preview-table th.sweep-preview-param,
+.sweep-preview-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 12rem;
+  max-width: 16rem;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--border);
+}
+.sweep-preview-table .hash {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.sweep-preview-value {
   display: block;
   font-weight: 700;
   white-space: nowrap;

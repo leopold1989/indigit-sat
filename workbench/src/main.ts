@@ -2,7 +2,7 @@ import { mountAccess } from "./access-view.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { mountGltf } from "./gltf-view.ts";
 import { h } from "./dom.ts";
-import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, publicUrl } from "./load-fixture.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepReports, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import { treeViewFromHash } from "./tree.ts";
@@ -28,6 +28,7 @@ let launchJob: Promise<void> | undefined;
 let networkJob: Promise<void> | undefined;
 let validationJob: Promise<void> | undefined;
 let batchCompareJob: Promise<void> | undefined;
+let sweepJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -86,7 +87,10 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "conductance-network") void loadNetworkInto(view);
   if (id === "isl") void loadISLInto(view);
   if (id === "validation") void loadValidationInto(view);
-  if (treeViewFromHash(hash) === "compare") void loadBatchCompareInto(view);
+  if (treeViewFromHash(hash) === "compare") {
+    void loadBatchCompareInto(view);
+    void loadSweepInto(view);
+  }
 }
 
 async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {
@@ -102,6 +106,21 @@ async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {
       view.failBatchCompare(message);
     });
   return batchCompareJob;
+}
+
+async function loadSweepInto(view: WorkbenchView): Promise<void> {
+  if (sweepJob !== undefined) return sweepJob;
+  view.armSweep();
+  sweepJob = loadSweepReports()
+    .then((loaded) => {
+      view.fillSweep(loaded.altitude, loaded.ltan);
+    })
+    .catch((error: unknown) => {
+      sweepJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取参数扫频预览";
+      view.failSweep(message);
+    });
+  return sweepJob;
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
