@@ -103,7 +103,7 @@
 | `cases` | 列出三份命名工况 |
 | `apply-case` | 套用命名工况并写出对照 |
 | `access` | 成像访问采样序列 JSON |
-| `export-gltf` | 参数方案导出 glTF |
+| `export-gltf` | 参数方案或内置预设导出 glTF |
 | `reference-eclipse` | 可选圆柱/圆锥地影参考并排 |
 | `launch-constraint` | 发射约束与入轨一致性 |
 | `coverage` | 多星成像覆盖与重访（至少两份访问） |
@@ -200,6 +200,7 @@ go run ./cmd/sat apply-case --case coldest --base configs/schemes/scheme-a.json
 go run ./cmd/sat apply-case --case unpowered --base configs/schemes/scheme-b.json
 go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf
+go run ./cmd/sat export-gltf --preset scheme-a --out /tmp/scheme-a.gltf
 go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-a.json --reference configs/reference/orekit-eclipse-umbra.json
 go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-b.json --reference configs/reference/orekit-eclipse-umbra.json
 go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.json
@@ -248,6 +249,8 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 `configs/schemes/scheme-6u-dd.json` 与 `scheme-6u-am.json` 是公开教材量级的 6U 立方星太阳同步早期权衡预设。晨昏轨是 520000 m、LTAN 6 h；上午轨是同一高度、LTAN 10.5 h。本体 0.30 m × 0.10 m × 0.20 m 是圆整示意包络。两份方案的来源词全部是 `assumed`。方案合同不接受 `literature`。这些数不是任何真实型号的飞行遥测、实测或专有航天器数据，也不是已登记文献抄进方案的数值。对照命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。上午轨在当前圆柱本影里地影时长大于 0。输出标记 simulated，科学状态 unverified。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。授权因素仍是三十项。
 
 `sat run` 读取一份方案并走现有 `Run`。命令是 `go run ./cmd/sat run --scheme configs/schemes/scheme-a.json`，或 `go run ./cmd/sat run --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--out` 写出文件，stdout 仍打印同一份运行文本。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset` 或多余位置参数返回 2，且不创建或改写 `--out`。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
+
+`sat export-gltf` 把一份方案的参数化几何写成 glTF。命令是 `go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/scheme-a.gltf`，或 `go run ./cmd/sat export-gltf --preset scheme-a --out /tmp/scheme-a.gltf`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 写出的 glTF 与原先逐字节一致。几何权威仍是带单位的方案参数，不是网格文件。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset`、缺少 `--out` 或多余位置参数返回 2，且不写出不完整的目标文件。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
 `sat validation-record` 把方案 A 与方案 B 已经发表的对照量、辅助量、能量账和地影焦耳抄成验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度是 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input。方案 A 的功率裕度仍是 13.728951 W。方案 B 的帆板节点低值仍是 missing。方案 A 的冻结身份不变。授权因素仍是三十项。能量账和轨道输入不改写。输出不把仿真写成测量，也不把仿真当作 SAT-REQ-007 的参考。`sat_req_007` 是 not_satisfied，`stage_f_exit` 是 not_met。精度门仍等所有者与领域评审。这是阶段 F 的第一刀，因为科学验收不再是开工条件。SAT-REQ-007 仍未满足，阶段 F 仍未退出。
 

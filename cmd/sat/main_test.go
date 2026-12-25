@@ -5542,6 +5542,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
 		"sat batch-compare (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--format markdown|json|csv] [--out 报告]",
 		"sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]",
+		"sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -5564,6 +5565,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep-grid --preset scheme-a",
 			"batch-compare --preset scheme-a",
 			"run --preset scheme-a",
+			"export-gltf --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",
@@ -7049,6 +7051,139 @@ func TestRunCLIRejectsPresetFlagConflicts(t *testing.T) {
 	}
 	if !strings.Contains(helpOut.String(), "--preset") {
 		t.Fatalf("run --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
+func TestExportGLTFCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	dir := t.TempDir()
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		fileOut := filepath.Join(dir, id+"-file.gltf")
+		presetOut := filepath.Join(dir, id+"-preset.gltf")
+		var fileStdout, fileStderr bytes.Buffer
+		if code := Execute([]string{"export-gltf", "--scheme", path, "--out", fileOut}, &fileStdout, &fileStderr); code != 0 {
+			t.Fatalf("%s --scheme exit %d\n%s", id, code, fileStderr.String())
+		}
+		var presetStdout, presetStderr bytes.Buffer
+		if code := Execute([]string{"export-gltf", "--preset", id, "--out", presetOut}, &presetStdout, &presetStderr); code != 0 {
+			t.Fatalf("%s --preset exit %d\n%s", id, code, presetStderr.String())
+		}
+		fileBytes, err := os.ReadFile(fileOut)
+		if err != nil {
+			t.Fatal(err)
+		}
+		presetBytes, err := os.ReadFile(presetOut)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(fileBytes, presetBytes) {
+			t.Fatalf("%s --preset glTF 应与 --scheme 磁盘文件逐字节一致", id)
+		}
+		for _, want := range []string{"simulated", "unverified", "parametric_scheme"} {
+			if !strings.Contains(presetStdout.String(), want) {
+				t.Fatalf("%s --preset 缺少 %q", id, want)
+			}
+		}
+	}
+
+	baselineOut := filepath.Join(dir, "scheme-a-baseline.gltf")
+	var baselineStdout, baselineStderr bytes.Buffer
+	if code := Execute([]string{"export-gltf", "--scheme", "../../configs/schemes/scheme-a.json", "--out", baselineOut}, &baselineStdout, &baselineStderr); code != 0 {
+		t.Fatalf("方案 A 基线 exit %d\n%s", code, baselineStderr.String())
+	}
+	baselineBytes, err := os.ReadFile(baselineOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Chdir("/tmp")
+	tmpOut := filepath.Join(t.TempDir(), "scheme-a-tmp.gltf")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"export-gltf", "--preset", "scheme-a", "--out", tmpOut}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --preset exit %d\n%s", code, stderr.String())
+	}
+	tmpBytes, err := os.ReadFile(tmpOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(tmpBytes, baselineBytes) {
+		t.Fatal("跨目录 --preset glTF 应与方案 A 基线逐字节一致")
+	}
+}
+
+func TestExportGLTFCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.gltf")
+	cases := [][]string{
+		{"export-gltf", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", out},
+		{"export-gltf", "--out", out},
+		{"export-gltf", "--preset", "scheme-unknown", "--out", out},
+		{"export-gltf", "--preset", "a", "--out", out},
+		{"export-gltf", "--preset", "", "--out", out},
+		{"export-gltf", "--preset", "   ", "--out", out},
+		{"export-gltf", "--preset", "../scheme-a", "--out", out},
+		{"export-gltf", "--preset", "scheme-a/../../etc/passwd", "--out", out},
+		{"export-gltf", "--preset", "scheme-a"},
+		{"export-gltf", "--preset", "scheme-a", "extra", "--out", out},
+		{"export-gltf", "--scheme", "../../configs/schemes/scheme-a.json", "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"export-gltf", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("export-gltf --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("export-gltf --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
+func TestExportGLTFCLISchemePathByteIdenticalToBaseline(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "scheme-a.gltf")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"export-gltf",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("../../workbench/public/fixtures/scheme-a.gltf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("既有 --scheme 导出应与已发表 scheme-a.gltf 夹具逐字节一致")
+	}
+	text := stdout.String()
+	for _, wantLine := range []string{
+		"indigit-sat export-gltf",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"geometry_authority: parametric_scheme",
+		"scheme_id: scheme-a",
+	} {
+		if !strings.Contains(text, wantLine) {
+			t.Fatalf("stdout 缺少 %q\n%s", wantLine, text)
+		}
 	}
 }
 
