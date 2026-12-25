@@ -2928,6 +2928,55 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat trade-pack") {
 		t.Fatal("帮助文本缺少 sat trade-pack")
 	}
+	if !strings.Contains(stdout.String(), "sat diff-pack") {
+		t.Fatal("帮助文本缺少 sat diff-pack")
+	}
+}
+
+func TestDiffPackCLIRejectsBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"diff-pack"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "用法:") {
+		t.Fatalf("缺参数时应打印用法: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", "a", "--head", "b", "--format", "csv"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "md 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"diff-pack", "--base", "a", "--head", "b", "extra"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+}
+
+func TestDiffPackCLIFailureDoesNotWriteOut(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "diff.md")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"diff-pack",
+		"--base", filepath.Join(dir, "missing-base"),
+		"--head", filepath.Join(dir, "missing-head"),
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺失目录应失败，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
 }
 
 func TestTradePackCLIDefaultPack(t *testing.T) {
