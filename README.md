@@ -106,7 +106,7 @@
 | `export-gltf` | 参数方案或内置预设导出 glTF |
 | `reference-eclipse` | 可选圆柱/圆锥地影参考并排。`--scheme` 与 `--preset` 二选一 |
 | `launch-constraint` | 发射约束与入轨一致性 |
-| `coverage` | 多星成像覆盖与重访（至少两份访问） |
+| `coverage` | 多星成像覆盖与重访（至少两份访问）。`--scheme` 与 `--preset` 可混用 |
 | `isl` | 两至三轨星间几何视线 |
 | `validation-record` | 验证台账（参考测量仍为 missing） |
 
@@ -216,6 +216,7 @@ go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.
 go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-mismatch.json
 go run ./cmd/sat launch-constraint --preset scheme-a
 go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access configs/access/imaging-access-a.json --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json
+go run ./cmd/sat coverage --preset scheme-a --access configs/access/imaging-access-a.json --preset scheme-b --access configs/access/imaging-access-b.json
 go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 ```
@@ -226,7 +227,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat launch-constraint` 只打印方案里已经写下的质量、矩形包络和入轨假定，以及这些入轨数相对方案轨道高度和升交点地方时 LTAN 的一致性结论。命令是 `go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.json`，或 `go run ./cmd/sat launch-constraint --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset` 或多余位置参数返回 2，且不创建或改写 `--out`。高度和 LTAN 仍是方案输入。质量、包络和入轨假定不进入能量账，也不是授权因素。JSON 缺省没有 `launch` 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。四套嵌入预设当前都没有 `launch` 字段，`--preset` 与对应 `--scheme configs/schemes/<preset>.json` 一样拒绝。示例是 assumed：质量 8 kg，包络 0.3 m、0.2 m、0.4 m。一份与方案轨道一致，结论是 consistent。另一份方案轨道仍是 500000 m 和 6 h，入轨假定是 600000 m 和 10.5 h，结论是 inconsistent。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 
-`sat coverage` 读取至少两份已经写下的成像访问。沿轨角和跨轨角必须相同，这才是同一个假定区域，在各自的轨道几何帧里。方案 B 用已有访问。方案 A 补一份 assumed 访问，角度相同。命令只抄已发表序列的几何可达和光照结论。两份都是 covered，判定都是 target_eclipse。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。重访间隔没有发表，写成 missing。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
+`sat coverage` 读取至少两份已经写下的成像访问。命令是 `go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access configs/access/imaging-access-a.json --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json`，或 `go run ./cmd/sat coverage --preset scheme-a --access configs/access/imaging-access-a.json --preset scheme-b --access configs/access/imaging-access-b.json`。`--scheme` 与 `--preset` 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列，第 n 个来源配第 n 个 `--access`。至少两份来源，来源数必须等于 `--access` 数。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--preset scheme-a` 配 `imaging-access-a.json`、`--preset scheme-b` 配 `imaging-access-b.json` 时，输出与对应磁盘方案路径逐字节一致。访问夹具绑定 `scheme_id`；6U 预设配方案 A 或方案 B 的访问夹具时，与对应磁盘 JSON 一样拒绝。同一份覆盖报告里方案不能重复。未知 `--preset`、来源不足两份、来源数与 `--access` 数不一致、缺少 `--access` 或多余位置参数返回 2，且不创建或改写 `--out`。沿轨角和跨轨角必须相同，这才是同一个假定区域，在各自的轨道几何帧里。方案 B 用已有访问。方案 A 补一份 assumed 访问，角度相同。命令只抄已发表序列的几何可达和光照结论。两份都是 covered，判定都是 target_eclipse。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。重访间隔没有发表，写成 missing。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是星座运行台，也不是星历预报，也不是星间链路。
 
 `sat isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的几何视线。方案没有沿轨相位，所以 ψ 写成 0，来源 assumed。历元和地名保持 missing。地球半径和太阳赤纬必须相同。示例两侧都是 6378137 m 和 0 rad，来源 assumed。方案 A 半长轴 6878137.000000 m，倾角 1.699982 rad。方案 B 半长轴 6978137.000000 m，倾角 1.706716 rad。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted。这些数标记 simulated。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。方案 A 的冻结身份不变。输出标记 simulated，科学状态 unverified。这一问最多三份方案。这不是星座运行台，也不是路由或调度，也不读取 TLE。
 
