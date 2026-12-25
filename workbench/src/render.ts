@@ -90,6 +90,20 @@ import {
   compareMetricDimension,
   type CompareTableMetric,
 } from "./ui/compare-focus.ts";
+import {
+  BATCH_COMPARE_SORT_DEFAULT,
+  batchCompareAriaSort,
+  batchCompareRowFocusAnnouncement,
+  batchCompareSortAnnouncement,
+  batchCompareSortMark,
+  isBatchCompareDefaultOrder,
+  isBatchCompareSortableMetric,
+  nextBatchCompareSort,
+  restoreBatchCompareSort,
+  sortBatchCompareRows,
+  toggleBatchCompareRowFocus,
+  type BatchCompareSortState,
+} from "./ui/batch-compare-sort.ts";
 import { stateLine } from "./state-line.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
@@ -1759,14 +1773,43 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
 
 function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
   const table = batchCompareTable(report);
+  const sortStatus = h("p", {
+    className: "compare-brief-status batch-compare-sort-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+  });
+  const restore = h("button", {
+    className: "ghost",
+    text: "恢复默认顺序",
+    attrs: {
+      type: "button",
+      id: "batch-compare-restore-order",
+      "aria-label": "恢复默认顺序",
+      disabled: "disabled",
+    },
+  });
   const host = h("div", { className: "compare-focus-host", attrs: { "data-compare-focus": COMPARE_FOCUS_ALL } }, [
     compareFocusBar(),
     h("p", {
       className: "card-note",
       text: "维度聚焦只改变对照表的阅读范围。数值、单位与 simulated / unverified 标识保持原文。完整工程简报始终导出全部维度。",
     }),
+    h("div", { className: "batch-compare-sort-bar" }, [
+      h("p", {
+        className: "card-note",
+        text: "列排序只改变阅读顺序。仅解析 Go 已发表数字文本；missing 排在末位。不排名。复制 Markdown 与下载 CSV 仍按原始发表顺序。",
+      }),
+      restore,
+      sortStatus,
+    ]),
     tableScroll("多方案权衡表，可横向滚动", [table]),
   ]);
+  let sortState: BatchCompareSortState = BATCH_COMPARE_SORT_DEFAULT;
+  let focusedSchemeId: string | null = null;
+  const applyTableView = (): void => {
+    renderBatchCompareBody(table, report, sortState, focusedSchemeId);
+    applyBatchCompareSortChrome(table, restore, sortState);
+    applyCompareFocus(host, parseCompareViewState(location.hash).focus);
+  };
   const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>("button[data-compare-focus]"));
   for (const button of buttons) {
     button.addEventListener("click", () => {
@@ -1778,7 +1821,36 @@ function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
       replaceViewHash(serializeCompareViewHash(focus));
     });
   }
-  applyCompareFocus(host, parseCompareViewState(location.hash).focus);
+  host.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const sortButton = target.closest<HTMLButtonElement>("button[data-compare-sort]");
+    if (sortButton !== null && host.contains(sortButton)) {
+      const metric = sortButton.dataset.compareSort ?? "";
+      if (!isBatchCompareSortableMetric(metric)) return;
+      sortState = nextBatchCompareSort(sortState, metric);
+      applyTableView();
+      sortStatus.textContent = batchCompareSortAnnouncement(sortState, batchCompareMetricLabel(metric));
+      sortButton.focus();
+      return;
+    }
+    const rowButton = target.closest<HTMLButtonElement>("button.batch-compare-row-focus");
+    if (rowButton !== null && host.contains(rowButton)) {
+      const schemeId = rowButton.dataset.schemeId ?? "";
+      const schemeName = rowButton.dataset.schemeName ?? schemeId;
+      focusedSchemeId = toggleBatchCompareRowFocus(focusedSchemeId, schemeId);
+      applyTableView();
+      sortStatus.textContent = batchCompareRowFocusAnnouncement(schemeName, focusedSchemeId === schemeId);
+      host.querySelector<HTMLButtonElement>(`button.batch-compare-row-focus[data-scheme-id="${schemeId}"]`)?.focus();
+    }
+  });
+  restore.addEventListener("click", () => {
+    if (isBatchCompareDefaultOrder(sortState)) return;
+    sortState = restoreBatchCompareSort();
+    applyTableView();
+    sortStatus.textContent = batchCompareSortAnnouncement(sortState, "");
+  });
+  applyTableView();
   window.addEventListener("hashchange", () => {
     if (hashRouteId(location.hash) !== "compare") return;
     applyCompareFocus(host, parseCompareViewState(location.hash).focus);
@@ -1805,41 +1877,117 @@ function compareFocusBar(): HTMLElement {
   }));
 }
 
+const BATCH_COMPARE_METRIC_LABELS: Record<CompareTableMetric, string> = {
+  scheme: "方案",
+  altitude_m: "高度 m",
+  ltan_hours: "LTAN h",
+  illumination_sunlit_fraction: "日照分数",
+  eclipse_duration_s: "地影时长 s",
+  array_generation_w: "发电 W",
+  bus_load_w: "母线负载 W",
+  power_margin_w: "功率裕度 W",
+  eclipse_verdict: "地影结论",
+  body_temperature_envelope_low_k: "本体低 K",
+  body_temperature_envelope_high_k: "本体高 K",
+  array_temperature_envelope_low_k: "帆板低 K",
+  array_temperature_envelope_high_k: "帆板高 K",
+};
+
+function batchCompareMetricLabel(metric: CompareTableMetric): string {
+  return BATCH_COMPARE_METRIC_LABELS[metric];
+}
+
 function batchCompareTable(report: BatchCompareReport): HTMLElement {
   const header = h("tr", {}, [
-    batchCompareHeader("scheme", "方案"),
-    batchCompareHeader("altitude_m", "高度 m"),
-    batchCompareHeader("ltan_hours", "LTAN h"),
-    batchCompareHeader("illumination_sunlit_fraction", "日照分数"),
-    batchCompareHeader("eclipse_duration_s", "地影时长 s"),
-    batchCompareHeader("array_generation_w", "发电 W"),
-    batchCompareHeader("bus_load_w", "母线负载 W"),
-    batchCompareHeader("power_margin_w", "功率裕度 W"),
-    batchCompareHeader("eclipse_verdict", "地影结论"),
-    batchCompareHeader("body_temperature_envelope_low_k", "本体低 K"),
-    batchCompareHeader("body_temperature_envelope_high_k", "本体高 K"),
-    batchCompareHeader("array_temperature_envelope_low_k", "帆板低 K"),
-    batchCompareHeader("array_temperature_envelope_high_k", "帆板高 K"),
+    batchCompareHeader("scheme"),
+    batchCompareHeader("altitude_m"),
+    batchCompareHeader("ltan_hours"),
+    batchCompareHeader("illumination_sunlit_fraction"),
+    batchCompareHeader("eclipse_duration_s"),
+    batchCompareHeader("array_generation_w"),
+    batchCompareHeader("bus_load_w"),
+    batchCompareHeader("power_margin_w"),
+    batchCompareHeader("eclipse_verdict"),
+    batchCompareHeader("body_temperature_envelope_low_k"),
+    batchCompareHeader("body_temperature_envelope_high_k"),
+    batchCompareHeader("array_temperature_envelope_low_k"),
+    batchCompareHeader("array_temperature_envelope_high_k"),
   ]);
   return h("table", { className: "batch-compare-table" }, [
     h("thead", {}, [header]),
-    h("tbody", {}, report.rows.map((row) => batchCompareTableRow(row))),
+    h("tbody", {}, report.rows.map((row) => batchCompareTableRow(row, false))),
   ]);
 }
 
-function batchCompareHeader(metric: CompareTableMetric, text: string): HTMLElement {
-  const cell = h("th", { text });
+function batchCompareHeader(metric: CompareTableMetric): HTMLElement {
+  const text = batchCompareMetricLabel(metric);
+  const cell = h("th");
   tagCompareMetric(cell, metric);
+  if (!isBatchCompareSortableMetric(metric)) {
+    cell.textContent = text;
+    return cell;
+  }
+  cell.setAttribute("aria-sort", "none");
+  const button = h("button", {
+    className: "ghost batch-compare-sort",
+    attrs: { type: "button", "aria-label": `按 ${text} 排序` },
+  }, [
+    h("span", { className: "batch-compare-sort-label", text }),
+    h("span", { className: "batch-compare-sort-mark", attrs: { "aria-hidden": "true" } }),
+  ]);
+  button.dataset.compareSort = metric;
+  cell.append(button);
   return cell;
 }
 
-function batchCompareTableRow(row: BatchCompareRow): HTMLElement {
-  const scheme = h("th", { className: "batch-compare-scheme" }, [
+function renderBatchCompareBody(
+  table: HTMLElement,
+  report: BatchCompareReport,
+  sortState: BatchCompareSortState,
+  focusedSchemeId: string | null,
+): void {
+  const tbody = table.querySelector("tbody");
+  if (tbody === null) return;
+  const ordered = sortBatchCompareRows(report.rows, sortState);
+  tbody.replaceChildren(...ordered.map((row) => batchCompareTableRow(row, focusedSchemeId === row.scheme_id)));
+}
+
+function applyBatchCompareSortChrome(
+  table: HTMLElement,
+  restore: HTMLButtonElement,
+  sortState: BatchCompareSortState,
+): void {
+  for (const header of table.querySelectorAll<HTMLTableCellElement>("th[aria-sort]")) {
+    const metric = header.dataset.compareMetric ?? "";
+    const direction = isBatchCompareSortableMetric(metric)
+      ? batchCompareAriaSort(sortState, metric)
+      : "none";
+    header.setAttribute("aria-sort", direction);
+    const mark = header.querySelector(".batch-compare-sort-mark");
+    if (mark !== null) mark.textContent = batchCompareSortMark(direction);
+  }
+  restore.disabled = isBatchCompareDefaultOrder(sortState);
+}
+
+function batchCompareTableRow(row: BatchCompareRow, focused: boolean): HTMLElement {
+  const focus = h("button", {
+    className: "ghost batch-compare-row-focus",
+    attrs: {
+      type: "button",
+      "aria-pressed": focused ? "true" : "false",
+      "aria-label": `参照高亮 ${row.scheme_name}`,
+    },
+  }, [
     h("span", { className: "batch-compare-name", text: `${row.scheme_name} · ${row.scheme_id}` }),
+  ]);
+  focus.dataset.schemeId = row.scheme_id;
+  focus.dataset.schemeName = row.scheme_name;
+  const scheme = h("th", { className: "batch-compare-scheme" }, [
+    focus,
     h("span", { className: "hash", text: row.frozen_identity }),
   ]);
   tagCompareMetric(scheme, "scheme");
-  return h("tr", {}, [
+  const tr = h("tr", focused ? { className: "batch-compare-row-focused" } : {}, [
     scheme,
     batchCompareCell(row.altitude_m, "altitude_m"),
     batchCompareCell(row.ltan_hours, "ltan_hours"),
@@ -1854,6 +2002,8 @@ function batchCompareTableRow(row: BatchCompareRow): HTMLElement {
     batchCompareCell(row.array_temperature_envelope_low_k, "array_temperature_envelope_low_k"),
     batchCompareCell(row.array_temperature_envelope_high_k, "array_temperature_envelope_high_k"),
   ]);
+  tr.dataset.schemeId = row.scheme_id;
+  return tr;
 }
 
 function tagCompareMetric(cell: HTMLElement, metric: CompareTableMetric): void {

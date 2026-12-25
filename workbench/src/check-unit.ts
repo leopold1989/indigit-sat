@@ -96,6 +96,20 @@ import {
   compareMetricVisible,
 } from "./ui/compare-focus.ts";
 import {
+  BATCH_COMPARE_SORT_ASCENDING,
+  BATCH_COMPARE_SORT_DEFAULT,
+  BATCH_COMPARE_SORT_DESCENDING,
+  BATCH_COMPARE_SORT_NONE,
+  batchCompareAriaSort,
+  batchCompareSortAnnouncement,
+  isBatchCompareDefaultOrder,
+  nextBatchCompareSort,
+  parseBatchComparePublishedNumber,
+  restoreBatchCompareSort,
+  sortBatchCompareRows,
+  toggleBatchCompareRowFocus,
+} from "./ui/batch-compare-sort.ts";
+import {
   SHORTCUT_BINDINGS,
   decideShortcutHelpAction,
   isEditableShortcutTarget,
@@ -251,6 +265,47 @@ expect(missingCsv.split("\n")[1]?.includes(",missing,carries,") === true, "CSV �
 const againMarkdown = formatBatchCompareMarkdown(batch);
 const againCsv = formatBatchCompareCsv(batch);
 expect(againMarkdown === batchMarkdown && againCsv === batchCsv, "同一份多方案权衡两次格式化结果不一致");
+
+expect(parseBatchComparePublishedNumber("13.728951") === 13.728951 && parseBatchComparePublishedNumber("-19.225324") === -19.225324, "权衡表排序没有按已发表数字原文解析");
+expect(parseBatchComparePublishedNumber("missing") === null && parseBatchComparePublishedNumber("") === null && parseBatchComparePublishedNumber("NaN") === null && parseBatchComparePublishedNumber("Infinity") === null && parseBatchComparePublishedNumber("carries") === null, "missing 或非有限值没有保持为空");
+
+let sortState = BATCH_COMPARE_SORT_DEFAULT;
+expect(isBatchCompareDefaultOrder(sortState) && batchCompareAriaSort(sortState, "altitude_m") === BATCH_COMPARE_SORT_NONE, "默认顺序没有保持 aria-sort none");
+sortState = nextBatchCompareSort(sortState, "altitude_m");
+expect(sortState.metric === "altitude_m" && sortState.direction === BATCH_COMPARE_SORT_ASCENDING && batchCompareAriaSort(sortState, "altitude_m") === BATCH_COMPARE_SORT_ASCENDING && batchCompareAriaSort(sortState, "ltan_hours") === BATCH_COMPARE_SORT_NONE, "第一次点击高度列没有进入升序");
+sortState = nextBatchCompareSort(sortState, "altitude_m");
+expect(sortState.direction === BATCH_COMPARE_SORT_DESCENDING && batchCompareAriaSort(sortState, "altitude_m") === BATCH_COMPARE_SORT_DESCENDING, "第二次点击高度列没有进入降序");
+sortState = nextBatchCompareSort(sortState, "altitude_m");
+expect(isBatchCompareDefaultOrder(sortState) && sortState.metric === null, "第三次点击高度列没有回到默认预设顺序");
+sortState = nextBatchCompareSort(sortState, "power_margin_w");
+expect(sortState.metric === "power_margin_w" && sortState.direction === BATCH_COMPARE_SORT_ASCENDING, "改点功率裕度列没有从升序开始");
+sortState = nextBatchCompareSort(sortState, "eclipse_verdict");
+expect(sortState.metric === "power_margin_w" && sortState.direction === BATCH_COMPARE_SORT_ASCENDING, "非数值列改变了当前排序");
+sortState = restoreBatchCompareSort();
+expect(isBatchCompareDefaultOrder(sortState) && batchCompareAriaSort(sortState, "power_margin_w") === BATCH_COMPARE_SORT_NONE, "恢复默认顺序没有回到预设排列");
+
+const defaultIds = batch.rows.map((row) => row.scheme_id).join(",");
+expect(sortBatchCompareRows(batch.rows, BATCH_COMPARE_SORT_DEFAULT).map((row) => row.scheme_id).join(",") === defaultIds, "默认顺序没有保持四套预设发表顺序");
+expect(sortBatchCompareRows(batch.rows, { metric: "altitude_m", direction: BATCH_COMPARE_SORT_ASCENDING }).map((row) => row.scheme_id).join(",") === "scheme-a,scheme-6u-dd,scheme-6u-am,scheme-b", "高度升序没有按已发表数字排列，或相等高度没有保持原始顺序");
+expect(sortBatchCompareRows(batch.rows, { metric: "altitude_m", direction: BATCH_COMPARE_SORT_DESCENDING }).map((row) => row.scheme_id).join(",") === "scheme-b,scheme-6u-dd,scheme-6u-am,scheme-a", "高度降序没有按已发表数字排列，或相等高度没有保持原始顺序");
+expect(sortBatchCompareRows(batch.rows, { metric: "ltan_hours", direction: BATCH_COMPARE_SORT_ASCENDING }).map((row) => row.scheme_id).join(",") === "scheme-a,scheme-6u-dd,scheme-b,scheme-6u-am", "LTAN 升序没有在相等值上保持原始预设顺序");
+expect(sortBatchCompareRows(batch.rows, { metric: "array_temperature_envelope_low_k", direction: BATCH_COMPARE_SORT_ASCENDING }).map((row) => row.scheme_id).join(",") === "scheme-6u-dd,scheme-a,scheme-b,scheme-6u-am", "帆板低值升序没有把 missing 放在末位，或 missing 之间没有保持原始顺序");
+expect(sortBatchCompareRows(batch.rows, { metric: "array_temperature_envelope_low_k", direction: BATCH_COMPARE_SORT_DESCENDING }).map((row) => row.scheme_id).join(",") === "scheme-a,scheme-6u-dd,scheme-b,scheme-6u-am", "帆板低值降序没有把 missing 放在末位，或 missing 之间没有保持原始顺序");
+
+const missingLowRows = batch.rows.map((row, index) => index === 2 ? { ...row, array_temperature_envelope_low_k: "NaN" } : row);
+expect(sortBatchCompareRows(missingLowRows, { metric: "array_temperature_envelope_low_k", direction: BATCH_COMPARE_SORT_ASCENDING }).map((row) => row.scheme_id).join(",") === "scheme-a,scheme-b,scheme-6u-dd,scheme-6u-am", "非有限帆板低值在升序下没有排在末位");
+expect(sortBatchCompareRows(missingLowRows, { metric: "array_temperature_envelope_low_k", direction: BATCH_COMPARE_SORT_DESCENDING }).map((row) => row.scheme_id).join(",") === "scheme-a,scheme-b,scheme-6u-dd,scheme-6u-am", "非有限帆板低值在降序下没有排在末位");
+
+const sortedMarkdown = formatBatchCompareMarkdown({ ...batch, rows: sortBatchCompareRows(batch.rows, { metric: "altitude_m", direction: BATCH_COMPARE_SORT_DESCENDING }) });
+expect(formatBatchCompareMarkdown(batch) === batchMarkdown && formatBatchCompareCsv(batch) === batchCsv, "展示层排序改写了原始发表顺序的导出");
+expect(sortedMarkdown !== batchMarkdown, "对照用的降序行序没有改变 Markdown，无法核对接出契约");
+expect(batchMarkdown.indexOf("scheme-a") < batchMarkdown.indexOf("scheme-b") && batchCsv.split("\n")[1]?.includes("scheme-a") === true, "导出没有保持方案 A 在方案 B 之前的发表顺序");
+expect(!batchCompareSortAnnouncement({ metric: "altitude_m", direction: BATCH_COMPARE_SORT_ASCENDING }, "高度 m").includes("最优") && !batchCompareSortAnnouncement({ metric: "altitude_m", direction: BATCH_COMPARE_SORT_ASCENDING }, "高度 m").includes("推荐") && batchCompareSortAnnouncement(BATCH_COMPARE_SORT_DEFAULT, "").includes("默认预设顺序"), "排序播报写成了主观排名，或没有恢复默认顺序");
+
+expect(toggleBatchCompareRowFocus(null, "scheme-a") === "scheme-a", "首次参照高亮没有选中该行");
+expect(toggleBatchCompareRowFocus("scheme-a", "scheme-b") === "scheme-b", "切换参照高亮没有改到另一行");
+expect(toggleBatchCompareRowFocus("scheme-b", "scheme-b") === null, "再次触发同一行没有取消参照高亮");
+expect(toggleBatchCompareRowFocus("scheme-a", "") === "scheme-a", "空方案编号改写了当前参照高亮");
 
 const altitudeSweep = parseSweep(readFileSync(join(fixtures, "sweep-altitude.json"), "utf8"));
 const ltanSweep = parseSweep(readFileSync(join(fixtures, "sweep-ltan.json"), "utf8"));
@@ -897,4 +952,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, sweep-grid parse/matrix/csv/normalize/detail, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep-grid parse/matrix/csv/normalize/detail, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
