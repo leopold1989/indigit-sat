@@ -118,6 +118,23 @@ export interface WorkbenchView {
   fillSweepGrid: (report: SweepGridReport) => void;
   failSweepGrid: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
+  geometryExportHost: HTMLElement;
+  geometryExport: {
+    scheme_a: {
+      scheme: unknown;
+      id: string;
+      frozen_identity: string;
+      source_sha256: string;
+      gltf_path: string;
+    };
+    scheme_b: {
+      scheme: unknown;
+      id: string;
+      frozen_identity: string;
+      source_sha256: string;
+      gltf_path: string;
+    };
+  };
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -364,9 +381,11 @@ export function renderWorkbench(
 
   const mountA = viewport("方案 A", compare.schemeA.id, publicUrl(fixture.gltf.scheme_a));
   const mountB = viewport("方案 B", compare.schemeB.id, publicUrl(fixture.gltf.scheme_b));
+  const geometryExportHost = h("div", { className: "geometry-export-host", attrs: { id: "geometry-export" } });
   const geometry = h("section", { className: "card card-span-6", attrs: { id: "geometry" } }, [
     h("h2", { text: "方案几何" }),
     h("p", { text: geometryRelation(fixture.scheme_a, fixture.scheme_b) }),
+    geometryExportHost,
     h("div", { className: "viewports" }, [mountA.article, mountB.article]),
     h("details", { className: "card-fold" }, [
       h("summary", { text: "export-gltf 原文" }),
@@ -779,6 +798,23 @@ export function renderWorkbench(
 
   return {
     gltf: [mountA.mount, mountB.mount],
+    geometryExportHost,
+    geometryExport: {
+      scheme_a: {
+        scheme: fixture.scheme_a,
+        id: compare.schemeA.id,
+        frozen_identity: compare.schemeA.frozenIdentity,
+        source_sha256: compare.schemeA.sourceSha256,
+        gltf_path: fixture.gltf.scheme_a,
+      },
+      scheme_b: {
+        scheme: fixture.scheme_b,
+        id: compare.schemeB.id,
+        frozen_identity: compare.schemeB.frozenIdentity,
+        source_sha256: compare.schemeB.sourceSha256,
+        gltf_path: fixture.gltf.scheme_b,
+      },
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);

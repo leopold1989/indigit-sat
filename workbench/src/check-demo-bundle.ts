@@ -95,6 +95,7 @@ const CHUNK_LIMIT_BYTES = 800 * 1000;
 const ENTRY_JS_BUDGET_BYTES = 200 * 1024;
 const MAIN_CSS_BUDGET_BYTES = 45 * 1024;
 const THREE_VENDOR_BUDGET_BYTES = 700 * 1024;
+const ISSUE_ENTRY_JS_BUDGET_BYTES = 94_000;
 
 function assetSize(name: string): number {
   return statSync(join(assetsDir, name)).size;
@@ -126,6 +127,7 @@ const budgetCssBytes = budgetCssName === undefined ? 0 : assetSize(budgetCssName
 const budgetVendorBytes = budgetVendorName === undefined ? 0 : assetSize(budgetVendorName);
 const budgetCompareBytes = budgetCompareName === undefined ? 0 : assetSize(budgetCompareName);
 expectBudget("主入口 JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES);
+expectBudget("主入口 JS（议题体积护栏）", budgetEntryName, budgetEntryBytes, ISSUE_ENTRY_JS_BUDGET_BYTES);
 expectBudget("主 CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES);
 expectBudget("懒加载 three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES);
 
@@ -303,6 +305,7 @@ expect(appJs.includes("./") || appJs.includes("`./"), "业务 JS 没有相对 ba
 expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs.includes("重置视角"), "业务 JS 没有成像过境视口视角按钮");
 expect(appJs.includes("复制摘要 Markdown") && appJs.includes("下载 Markdown") && appJs.includes("下载 CSV") && appJs.includes("indigit-sat-access.md") && appJs.includes("indigit-sat-access.csv") && appJs.includes("成像过境只读摘要"), "业务 JS 没有成像过境只读摘要复制或下载");
 expect(appJs.includes("indigit-sat-cases.md") && appJs.includes("indigit-sat-cases.csv") && appJs.includes("命名工况只读摘要") && appJs.includes("difference_class: named_case"), "业务 JS 没有命名工况只读摘要复制或下载");
+expect(appJs.includes("indigit-sat-geometry.md") && appJs.includes("indigit-sat-geometry.csv") && appJs.includes("方案几何只读摘要") && appJs.includes("parametric_scheme") && appJs.includes("非 CAD/FreeCAD 详细结构件"), "业务 JS 没有方案几何只读摘要复制或下载");
 expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
 expect(appJs.includes("复制差值摘要（Markdown）") && appJs.includes("已复制差值摘要 Markdown"), "业务 JS 没有关键差值摘要复制");
@@ -338,6 +341,8 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
   expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
   expect(!entryJs.includes('from"./gltf-view') && !entryJs.includes('from "./gltf-view') && !entryJs.includes('from"./access-view') && !entryJs.includes('from "./access-view'), "主入口仍静态拉入三维视口模块");
+  expect(!entryJs.includes("方案几何只读摘要") && !entryJs.includes("indigit-sat-geometry.md"), "主入口仍静态拉入方案几何摘要模块");
+  expect(entryJs.includes("geometry-export-bar"), "主入口没有按需引用方案几何摘要懒块");
   const lazyThree = jsBodies.filter((item) => item.name !== entryName && !item.name.startsWith("three-vendor") && item.text.includes("three-vendor"));
   expect(lazyThree.length > 0, "懒加载 3D chunk 没有引用 three-vendor");
   expect(lazyThree.some((item) => staticImportThreeVendor(item.text) || item.text.includes("three-vendor")), "懒加载 3D chunk 没有接上 three-vendor");
