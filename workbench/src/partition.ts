@@ -1,5 +1,6 @@
 import { displayCliNumber, quantityLabel } from "./labels.ts";
 import type { CompareCell, CompareRow, LedgerRow, ParsedCompare } from "./types.ts";
+import { hashRouteId } from "./ui/hash-route.ts";
 
 /** 授权单因素。浏览器不派生新因素。页面按 FACTOR_GROUPS 分组浏览。 */
 export const FACTOR_VIEWS = [
@@ -63,7 +64,7 @@ export function caseTabId(key: CaseKey): string {
 }
 
 export function caseKeyFromHash(hash: string): CaseKey | undefined {
-  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  const id = hashRouteId(hash);
   return CASE_VIEWS.find((view) => casePanelId(view.key) === id)?.key;
 }
 
@@ -109,7 +110,7 @@ export function factorTabId(key: FactorKey): string {
 }
 
 export function factorKeyFromHash(hash: string): FactorKey | undefined {
-  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  const id = hashRouteId(hash);
   return FACTOR_VIEWS.find((view) => factorPanelId(view.key) === id)?.key;
 }
 

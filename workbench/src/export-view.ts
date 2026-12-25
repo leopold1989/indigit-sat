@@ -1,6 +1,7 @@
 import { CASE_VIEWS, casePanelId, caseView, FACTOR_VIEWS, factorPanelId, factorView, caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import type { DisplayFixture } from "./types.ts";
+import { hashRouteId } from "./ui/hash-route.ts";
 
 /**
  * 当前锚点对应哪一份已经加载的夹具。
@@ -172,7 +173,7 @@ export function currentNavHref(view: ExportView, hash = ""): string {
 }
 
 function hashId(hash: string): string {
-  return hash.startsWith("#") ? hash.slice(1) : hash;
+  return hashRouteId(hash);
 }
 
 function isAccessExportId(id: string): boolean {

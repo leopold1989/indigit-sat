@@ -19,6 +19,7 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "Escape", label: "关闭快捷键帮助，并把焦点归还顶栏按钮", scope: "帮助面板打开时", group: "通用" },
   { keys: "Escape", label: "返回上一层", scope: "不在根层，且焦点不在输入框里", group: "视图切换" },
   { keys: "Escape", label: "清空「只改一项」检索词", scope: "焦点在 #factors 的关键词输入框里，且检索词不是空的", group: "视图切换" },
+  { keys: "Enter", label: "聚焦第一条命中的只改一项", scope: "焦点在 #factors 的关键词输入框里，且当前筛选有命中", group: "视图切换" },
   { keys: "Enter", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片", group: "视图切换" },
   { keys: "Space", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片", group: "视图切换" },
   { keys: "← → ↑ ↓", label: "在当前这一组标签里切换", scope: "焦点在「只改一项」或「命名工况」里", group: "视图切换" },

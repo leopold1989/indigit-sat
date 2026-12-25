@@ -82,6 +82,17 @@ import {
   tableScrollAttrs,
   tableScrollLabel,
 } from "./ui/table-scroll.ts";
+import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
+import { hashRouteId, hashRouteSelector, parseViewHash, serializeViewHash } from "./ui/hash-route.ts";
+import {
+  parseCompareViewState,
+  parseFactorsViewState,
+  serializeCompareViewHash,
+  serializeFactorsViewHash,
+} from "./ui/view-hash.ts";
+import { exportViewFromHash } from "./export-view.ts";
+import { treeViewFromHash } from "./tree.ts";
+import { factorKeyFromHash } from "./partition.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -599,9 +610,93 @@ expect(factorScroll.role === "region" && factorScroll["aria-label"]?.includes("�
 const emptyScroll = tableScrollAttrs("");
 expect(emptyScroll.role === "region" && emptyScroll.tabindex === "0" && emptyScroll["aria-label"] === TABLE_SCROLL_FALLBACK_LABEL, "空标签滚动容器没有保住区域语义");
 
+const unfilteredSummary = formatFactorFilterSummaryMarkdown({
+  query: { domain: FACTOR_FILTER_ALL, keyword: "" },
+  hits: catalog,
+});
+expect(unfilteredSummary.startsWith("# 只改一项筛选摘要\n"), "筛选摘要标题不是中文只改一项筛选摘要");
+expect(unfilteredSummary.includes("- 筛选词: missing"), "空筛选词没有保持 missing");
+expect(unfilteredSummary.includes("- 分组: 全部"), "未分组筛选摘要没有写下全部");
+expect(unfilteredSummary.includes("- 命中: 30 / 30 项"), "未筛选摘要没有写下 30 / 30");
+expect(unfilteredSummary.includes("`altitude`") && unfilteredSummary.includes("轨道高度") && unfilteredSummary.includes("只改轨道高度"), "筛选摘要没有抄下已发表的轨道高度字段");
+expect(unfilteredSummary.includes("`array_body_conductance`") && unfilteredSummary.includes("热控"), "筛选摘要没有抄下已发表的末项因素");
+expect(unfilteredSummary.includes("`simulated`") && unfilteredSummary.includes("`unverified`"), "筛选摘要丢掉了 simulated 或 unverified");
+expect(unfilteredSummary.includes("SAT-REQ-007: not_satisfied") && unfilteredSummary.includes("Stage F: not_met"), "筛选摘要没有写下阶段边界");
+expect(!unfilteredSummary.includes("measured") && !unfilteredSummary.includes("已验证"), "筛选摘要把仿真写成了测量或已验证");
+expect(!unfilteredSummary.includes("go run") && !unfilteredSummary.includes("compare-factor"), "筛选摘要路径调用了 sat");
+
+const altitudeHits = filterFactors(catalog, { domain: FACTOR_FILTER_ALL, keyword: "高度" });
+const altitudeSummary = formatFactorFilterSummaryMarkdown({
+  query: { domain: FACTOR_FILTER_ALL, keyword: "高度" },
+  hits: altitudeHits,
+});
+expect(altitudeSummary.includes("- 筛选词: 高度") && altitudeSummary.includes("- 命中: 1 / 30 项"), "关键词筛选摘要没有写下筛选词或命中条数");
+expect(altitudeSummary.includes("`altitude`") && !altitudeSummary.includes("`ltan`"), "关键词筛选摘要没有只列出命中因素");
+expect(altitudeSummary.includes("SAT-REQ-007: not_satisfied") && altitudeSummary.includes("Stage F: not_met"), "关键词筛选摘要丢掉了阶段边界");
+
+const emptyHits = filterFactors(catalog, { domain: "姿态与指向", keyword: "高度" });
+const emptySummary = formatFactorFilterSummaryMarkdown({
+  query: { domain: "姿态与指向", keyword: "高度" },
+  hits: emptyHits,
+});
+expect(emptyHits.length === 0 && emptySummary.includes("- 命中: 0 / 30 项") && emptySummary.includes("当前筛选没有命中因素。"), "零命中摘要没有诚实写出空结果");
+expect(emptySummary.includes("`simulated`") && emptySummary.includes("- 筛选词: 高度") && emptySummary.includes("- 分组: 姿态与指向"), "零命中摘要丢掉了筛选词、分组或诚实边界");
+expect(emptySummary.includes("SAT-REQ-007: not_satisfied") && emptySummary.includes("Stage F: not_met"), "零命中摘要没有写下阶段边界");
+
+const missingFieldSummary = formatFactorFilterSummaryMarkdown({
+  query: { domain: "", keyword: "   " },
+  hits: [{ key: "altitude", label: "", title: "只改轨道高度", domain: "轨道与光照" }],
+});
+expect(missingFieldSummary.includes("- 筛选词: missing") && missingFieldSummary.includes("- 分组: 全部"), "空筛选词没有保持 missing，或空分组没有回到全部");
+expect(missingFieldSummary.includes("| `altitude` | missing | 只改轨道高度 | 轨道与光照 |"), "缺名称没有保持 missing");
+expect(formatFactorFilterSummaryMarkdown({
+  query: { domain: FACTOR_FILTER_ALL, keyword: "" },
+  hits: catalog,
+}) === unfilteredSummary, "同一份筛选摘要两次格式化结果不一致");
+
+expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
+expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
+expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
+expect(hashRouteSelector("#factors?q=IAM") === "#factors", "带查询参数的 hash 没有收成可查询锚点");
+expect(hashRouteId("") === "" && hashRouteId("#") === "", "空哈希没有保持空路由");
+expect(parseViewHash("#factors").params.q === undefined && Object.keys(parseViewHash("#compare").params).length === 0, "纯 hash 路由被写入了查询参数");
+expect(serializeViewHash("factors") === "#factors" && serializeViewHash("compare", { focus: "thermal" }) === "#compare?focus=thermal", "hash 序列化没有保持纯路由或对照聚焦");
+
+expect(parseFactorsViewState("#factors").q === "" && parseFactorsViewState("#factors").group === FACTOR_FILTER_ALL, "#factors 默认视图没有回到全部");
+expect(parseFactorsViewState("#factors?q=高度&group=轨道与光照").q === "高度" && parseFactorsViewState("#factors?q=高度&group=轨道与光照").group === "轨道与光照", "合法因素筛选参数没有恢复");
+expect(parseFactorsViewState("#factors?q=IAM&group=array-power").group === "帆板发电", "分组别名没有还原到现有领域");
+expect(parseFactorsViewState("#factors?group=未知分组").group === FACTOR_FILTER_ALL, "未知分组没有回退全部");
+expect(parseFactorsViewState(`#factors?q=${"高".repeat(80)}`).q === "", "超长检索词没有被忽略");
+expect(parseFactorsViewState("#factors?q=高度&foo=1&group=热控").q === "高度" && parseFactorsViewState("#factors?q=高度&foo=1&group=热控").group === "热控", "未知查询参数没有被安全忽略");
+expect(parseFactorsViewState("#compare?q=高度").q === "" && parseFactorsViewState("").group === FACTOR_FILTER_ALL, "非因素路由没有回到默认筛选");
+expect(parseFactorsViewState("#factors?q=%E9%AB%98%E5%BA%A6").q === "高度", "百分号编码的检索词没有还原");
+expect(serializeFactorsViewHash({ q: "", group: FACTOR_FILTER_ALL }) === "#factors", "默认因素视图没有序列化成纯 #factors");
+expect(serializeFactorsViewHash({ q: "高度", group: "热控" }) === "#factors?q=%E9%AB%98%E5%BA%A6&group=%E7%83%AD%E6%8E%A7", "因素筛选没有序列化成精简 hash 查询");
+expect(serializeFactorsViewHash({ q: "高度", group: FACTOR_FILTER_ALL }, "factor-altitude") === "#factor-altitude?q=%E9%AB%98%E5%BA%A6", "已打开的单因素没有保住检索词");
+
+expect(parseCompareViewState("#compare").focus === COMPARE_FOCUS_ALL, "#compare 默认聚焦不是全部");
+expect(parseCompareViewState("#compare?focus=orbit-eclipse").focus === COMPARE_FOCUS_ORBIT, "轨道与地影聚焦没有从 hash 恢复");
+expect(parseCompareViewState("#compare?focus=energy-power").focus === COMPARE_FOCUS_ENERGY, "能源与功率聚焦没有从 hash 恢复");
+expect(parseCompareViewState("#compare?focus=thermal").focus === COMPARE_FOCUS_THERMAL, "热控包络聚焦没有从 hash 恢复");
+expect(parseCompareViewState("#compare?focus=unknown").focus === COMPARE_FOCUS_ALL, "未知聚焦没有回退全部");
+expect(parseCompareViewState("#compare?focus=thermalthermalthermalthermalthermal").focus === COMPARE_FOCUS_ALL, "超长聚焦没有回退全部");
+expect(parseCompareViewState("#factors?focus=thermal").focus === COMPARE_FOCUS_ALL, "非对照路由没有回到默认聚焦");
+expect(serializeCompareViewHash(COMPARE_FOCUS_ALL) === "#compare", "全部聚焦没有序列化成纯 #compare");
+expect(serializeCompareViewHash(COMPARE_FOCUS_THERMAL) === "#compare?focus=thermal", "热控聚焦没有序列化成精简 hash 查询");
+
+expect(hashRouteId("not a hash") === "" && hashRouteId("#???") === "" && parseViewHash("#factors?q=\u0000").id === "factors", "非法 hash 没有安全回退");
+expect(parseFactorsViewState("#factors?q=\u0001高度").q === "", "含控制字符的检索词没有被忽略");
+expect(hashRouteId(`#${"a".repeat(600)}`) === "", "超长纯路由没有回退空视图");
+expect(treeViewFromHash("#factors?q=高度") === "compare" && treeViewFromHash("#compare?focus=thermal") === "compare", "带查询参数的因素或对照 hash 没有展到方案对照");
+expect(treeViewFromHash("#validation") === "validation" && treeViewFromHash("#access") === "playback" && treeViewFromHash("#overview") === "root", "既有纯 hash 路由行为被改写");
+expect(factorKeyFromHash("#factor-altitude?q=高度") === "altitude", "带查询参数的单因素锚点没有指向轨道高度");
+expect(exportViewFromHash("#factors?q=高度").kind === "compare" && exportViewFromHash("#factor-ltan?q=LTAN").kind === "factor", "带查询参数的导出锚点不再指向主对照或单因素");
+expect(!hashNeedsThree("#compare?focus=thermal") && !hashNeedsThree("#factors?q=高度") && hashNeedsThree("#access"), "带查询参数的纯表图视图被当成需要 Three.js");
+expect(SHORTCUT_BINDINGS.some((item) => item.keys === "Enter" && item.label.includes("第一条命中")), "快捷键清单没有登记因素检索回车聚焦");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy and table scroll");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary and view hash");

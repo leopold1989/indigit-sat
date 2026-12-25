@@ -34,6 +34,14 @@ import {
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { bindTradeInspect, clearTradeInspect, READING_KICKER, refinementInspectFacts, SWEEP_KICKER, sweepInspectFacts, visibleRowInspectFacts, readingInspectFacts } from "./trade-inspect.ts";
 import type { CaseFactorLine, CaseFixture, CompareCell, CompareRow, EclipseEnergyRow, FactorFixture, LedgerRow, ParsedCompare } from "./types.ts";
+import { copyText } from "./clipboard.ts";
+import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
+import { hashRouteId } from "./ui/hash-route.ts";
+import {
+  parseFactorsViewState,
+  replaceViewHash,
+  serializeFactorsViewHash,
+} from "./ui/view-hash.ts";
 
 const UNCHANGED_EMPTY = "这一对照的命令行没有列出 unchanged_quantities。没有被点名的差值仍显示命令行原文；原文为 0 也不在这里改写成不变。";
 const OTHER_INTRO = "命令行 value 段里除温度包络以外的行。温度在上面的分区。列入 unchanged_quantities 的差值写成不变。";
@@ -249,8 +257,9 @@ export function factorSection(request: (key: FactorKey) => void): {
   const catalog = factorFilterCatalog();
   const groups: HTMLButtonElement[][] = [];
   const groupNodes: HTMLElement[] = [];
-  let filterDomain = FACTOR_FILTER_ALL;
-  let filterKeyword = "";
+  const restored = parseFactorsViewState(location.hash);
+  let filterDomain = restored.group;
+  let filterKeyword = restored.q;
   let selectedKey: FactorKey | undefined;
 
   const visibleKeys = (): Set<string> => {
@@ -286,7 +295,7 @@ export function factorSection(request: (key: FactorKey) => void): {
       moveWithinGroup(event, visibleTabs, (key, tab) => {
         // 选中状态写在这一次按键里。随后的 hashchange 再写一次，并更新侧栏当前项。
         select(key);
-        const next = `#${factorPanelId(key)}`;
+        const next = serializeFactorsViewHash({ q: filterKeyword, group: filterDomain }, factorPanelId(key));
         if (location.hash !== next) location.hash = next;
         tab.focus();
       });
@@ -315,12 +324,22 @@ export function factorSection(request: (key: FactorKey) => void): {
       autocomplete: "off",
     },
   });
+  search.value = filterKeyword;
   const reset = h("button", {
     className: "ghost",
     text: "清空筛选",
     attrs: { type: "button", id: "factor-filter-reset", "aria-label": "清空筛选" },
   });
   reset.hidden = true;
+  const copySummary = h("button", {
+    className: "ghost",
+    text: "复制当前筛选摘要",
+    attrs: { type: "button", id: "factor-filter-copy-summary", "aria-label": "复制当前筛选摘要" },
+  });
+  const copyStatus = h("p", {
+    className: "factor-filter-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+  });
   const pills = factorFilterDomains().map((domain) => {
     const pill = h("button", {
       className: "factor-filter-pill",
@@ -343,9 +362,18 @@ export function factorSection(request: (key: FactorKey) => void): {
     search,
     counter,
     reset,
+    copySummary,
+    copyStatus,
   ]);
 
-  const applyFilter = (): void => {
+  const persistFilterHash = (): void => {
+    const id = hashRouteId(location.hash);
+    if (!factorsHashWritable(id)) return;
+    const route = id.startsWith("factor-") ? id : "factors";
+    replaceViewHash(serializeFactorsViewHash({ q: filterKeyword, group: filterDomain }, route));
+  };
+
+  const applyFilter = (persist = true): void => {
     const shown = visibleKeys();
     const query = { domain: filterDomain, keyword: filterKeyword };
     for (const pill of pills) {
@@ -372,6 +400,7 @@ export function factorSection(request: (key: FactorKey) => void): {
         for (const tab of groupTabs) tab.tabIndex = tab === firstVisible ? 0 : -1;
       }
     }
+    if (persist) persistFilterHash();
   };
 
   const select = (key: FactorKey): void => {
@@ -401,6 +430,13 @@ export function factorSection(request: (key: FactorKey) => void): {
     applyFilter();
   });
   search.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const first = firstVisibleFactorTab(groups, visibleKeys());
+      if (first === undefined) return;
+      focusFactorTab(first);
+      return;
+    }
     if (event.key !== "Escape") return;
     if (search.value.length === 0 && filterKeyword.length === 0) return;
     event.preventDefault();
@@ -415,6 +451,17 @@ export function factorSection(request: (key: FactorKey) => void): {
     search.value = "";
     applyFilter();
     search.focus();
+  });
+  copySummary.addEventListener("click", () => {
+    const hits = filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword });
+    const markdown = formatFactorFilterSummaryMarkdown({
+      query: { domain: filterDomain, keyword: filterKeyword },
+      hits,
+    });
+    void copyText(markdown).then((result) => {
+      copyStatus.textContent = result.ok ? "已复制当前筛选摘要" : result.reason;
+      copyStatus.classList.toggle("mark-gap", !result.ok);
+    });
   });
 
   const fill = (key: FactorKey, fixture: FactorFixture): void => {
@@ -433,7 +480,19 @@ export function factorSection(request: (key: FactorKey) => void): {
     if (tab !== undefined) clearTradeInspect(tab);
   };
 
+  const restoreFilterFromHash = (hash: string): void => {
+    const id = hashRouteId(hash);
+    if (id !== "factors" && !id.startsWith("factor-")) return;
+    const next = parseFactorsViewState(hash);
+    if (next.group === filterDomain && next.q === filterKeyword && search.value === next.q) return;
+    filterDomain = next.group;
+    filterKeyword = next.q;
+    search.value = next.q;
+    applyFilter(false);
+  };
+
   const showFromHash = (hash: string, scroll: boolean): void => {
+    restoreFilterFromHash(hash);
     const key = factorKeyFromHash(hash);
     if (key === undefined) return;
     if (!visibleKeys().has(key)) {
@@ -451,7 +510,7 @@ export function factorSection(request: (key: FactorKey) => void): {
     tab.addEventListener("click", () => {
       const key = tab.dataset.factor;
       if (!isFactorKey(key)) return;
-      const next = `#${factorPanelId(key)}`;
+      const next = serializeFactorsViewHash({ q: filterKeyword, group: filterDomain }, factorPanelId(key));
       if (location.hash === next) {
         select(key);
         return;
@@ -465,8 +524,10 @@ export function factorSection(request: (key: FactorKey) => void): {
   });
 
   const initial = factorKeyFromHash(location.hash);
-  if (initial !== undefined) select(initial);
-  else applyFilter();
+  if (initial !== undefined) {
+    applyFilter(false);
+    select(initial);
+  } else applyFilter(hashRouteId(location.hash) === "factors" || restored.q.length > 0 || restored.group !== FACTOR_FILTER_ALL);
 
   const section = h("section", { className: "card card-span-6", attrs: { id: "factors" } }, [
     h("h2", { text: "只改一项" }),
@@ -476,6 +537,32 @@ export function factorSection(request: (key: FactorKey) => void): {
     ...panels,
   ]);
   return { section, fill, fail };
+}
+
+function factorsHashWritable(id: string): boolean {
+  return id === "compare" || id === "factors" || id === "cases" || id.startsWith("factor-") || id.startsWith("case-");
+}
+
+function firstVisibleFactorTab(
+  groups: readonly (readonly HTMLButtonElement[])[],
+  shown: ReadonlySet<string>,
+): HTMLButtonElement | undefined {
+  for (const groupTabs of groups) {
+    for (const tab of groupTabs) {
+      const key = tab.dataset.factor;
+      if (key !== undefined && shown.has(key) && !tab.hidden) return tab;
+    }
+  }
+  return undefined;
+}
+
+function focusFactorTab(tab: HTMLButtonElement): void {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const header = document.querySelector("header.top");
+  const headerBottom = header instanceof HTMLElement ? header.getBoundingClientRect().bottom : 0;
+  tab.style.scrollMarginTop = `${Math.ceil(headerBottom + 12)}px`;
+  tab.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
+  tab.focus();
 }
 
 function emptyPanel(id: string, labelledBy: string, datasetKey: "case" | "factor", datasetValue: string): HTMLElement {

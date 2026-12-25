@@ -4,6 +4,7 @@ import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen,
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import { treeViewFromHash, type TreeView } from "./tree.ts";
+import { hashRouteId, hashRouteSelector } from "./ui/hash-route.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
@@ -77,7 +78,8 @@ try {
   } else if (analysisCase !== undefined) {
     revealCaseControl(analysisCase);
   } else if (hash.length > 1) {
-    document.querySelector(hash)?.scrollIntoView();
+    const selector = hashRouteSelector(hash);
+    if (selector.length > 0) document.querySelector(selector)?.scrollIntoView();
   }
   window.addEventListener("hashchange", () => {
     openDeferred(view, location.hash);
@@ -209,7 +211,7 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
 }
 
 function openDeferred(view: WorkbenchView, hash: string): void {
-  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
   if (id === "launch") void loadLaunchInto(view);
   if (id === "coverage") void loadCoverageInto(view);

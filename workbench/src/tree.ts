@@ -1,4 +1,5 @@
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
+import { hashRouteId } from "./ui/hash-route.ts";
 
 /** 树最多三层：根、子卡、再进一层。 */
 export type TreeView = "root" | "imaging" | "playback" | "compare" | "records" | "basis" | "geometry" | "launch" | "coverage" | "conductance-network" | "isl" | "validation";
@@ -16,7 +17,7 @@ export interface TreeCrumb {
 
 /** 空哈希停在四张根卡。深链接把树展到对应节点。 */
 export function treeViewFromHash(hash: string): TreeView {
-  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  const id = hashRouteId(hash);
   if (id === "access") return "playback";
   if (id === "access-region" || id === "access-pass" || id === "access-bus") return "imaging";
   if (id === "coverage") return "coverage";
