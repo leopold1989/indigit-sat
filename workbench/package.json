@@ -9,9 +9,11 @@
     "tsc": "node ./node_modules/typescript/bin/tsc --noEmit --pretty false",
     "eslint": "node --import ./tools/register-typescript6-hook.mjs ./node_modules/eslint/bin/eslint.js .",
     "check-fixtures": "node --experimental-strip-types src/check-fixtures.ts",
+    "check-demo-bundle": "node --experimental-strip-types src/check-demo-bundle.ts",
     "write-fixture": "node --experimental-strip-types src/write-fixture.ts",
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
+    "build:demo": "vite build && npm run check-demo-bundle",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort"
   },
   "dependencies": {

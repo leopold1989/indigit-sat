@@ -21,6 +21,16 @@ npm run dev
 
 `npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。`typescript` 依赖保持这一版，`npm run tsc` 调用这一版的 `tsc`。ESLint 的解析器仍需要 TypeScript 6 的编译器接口，因此 lint 进程把 `typescript` 这个导入指到 `@typescript/typescript6`。那个包会带进另一份带 `tsc` 命令的 TypeScript 6；安装后的 `tools/link-tsc.mjs` 把 `node_modules/.bin/tsc` 指回 7.0.2。
 
+静态演示包用一条命令构建并校验：
+
+```bash
+npm run build:demo
+```
+
+`npm run build:demo` 先执行 `vite build`，再执行 `npm run check-demo-bundle`。`vite.config.js` 把 `base` 设为 `./`，因此 `dist/index.html`、打包后的 JS/CSS，以及运行时读取的夹具、glTF、地球贴图和字体都走相对路径。把 `workbench/dist/` 整目录交给任意静态 HTTP 服务即可打开，根路径 `/` 和子路径 `/demo/` 都可以。子路径的地址要带末尾 `/`。展示机不需要 Go，也不需要 Vite 开发服务器。`npm run preview` 仍可用于本机预览已经写出的 `dist/`。`dist/` 不提交进仓库。
+
+演示包只呈现已经发表的夹具。光照、地影、功率裕度、温度包络和 glTF 仍是 simulated，科学状态仍是 unverified。打开演示不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。顶栏「未验证」和「仿真」保持原样。
+
 重新生成夹具时，在仓库根运行：
 
 ```bash
