@@ -4827,6 +4827,13 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "cases-help", args: []string{"cases", "--help"}, wantCode: 0, help: true},
 		{name: "cases-unknown-flag", args: []string{"cases", "--unknown"}, wantCode: 2},
 		{name: "cases-extra", args: []string{"cases", "extra"}, wantCode: 2},
+
+		{name: "apply-case-help", args: []string{"apply-case", "--help"}, wantCode: 0, help: true},
+		{name: "apply-case-unknown-flag", args: []string{"apply-case", "--unknown"}, wantCode: 2},
+		{name: "apply-case-missing", args: []string{"apply-case"}, wantCode: 2},
+		{name: "apply-case-both", args: []string{"apply-case", "--case", "hottest", "--base", schemeA, "--preset", "scheme-a", "--out", outFile("apply-case-both.txt")}, wantCode: 2, outPath: outFile("apply-case-both.txt")},
+		{name: "apply-case-unknown-preset", args: []string{"apply-case", "--case", "hottest", "--preset", "scheme-unknown", "--out", outFile("apply-case-unknown-preset.txt")}, wantCode: 2, outPath: outFile("apply-case-unknown-preset.txt")},
+		{name: "apply-case-extra", args: []string{"apply-case", "--case", "hottest", "--base", schemeA, "extra", "--out", outFile("apply-case-extra.txt")}, wantCode: 2, outPath: outFile("apply-case-extra.txt")},
 	}
 
 	for _, item := range cases {
@@ -5542,6 +5549,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat sweep-grid (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]",
 		"sat batch-compare (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) ...] [--format markdown|json|csv] [--out 报告]",
 		"sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]",
+		"sat apply-case --case hottest|coldest|unpowered (--base 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 工况.txt]",
 		"sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf",
 	}
 	for _, needle := range flagNeedles {
@@ -5565,6 +5573,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep-grid --preset scheme-a",
 			"batch-compare --preset scheme-a",
 			"run --preset scheme-a",
+			"apply-case --case hottest --preset scheme-a",
 			"export-gltf --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
@@ -5637,6 +5646,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat show-pack",
+			"sat apply-case",
+			"apply-case --preset",
 			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
@@ -7183,6 +7194,143 @@ func TestExportGLTFCLISchemePathByteIdenticalToBaseline(t *testing.T) {
 	} {
 		if !strings.Contains(text, wantLine) {
 			t.Fatalf("stdout 缺少 %q\n%s", wantLine, text)
+		}
+	}
+}
+
+func TestApplyCaseCLIPresetMatchesBaseFileAndWorksFromTempDir(t *testing.T) {
+	success := []struct {
+		preset string
+		caseID string
+	}{
+		{"scheme-a", "hottest"},
+		{"scheme-a", "coldest"},
+		{"scheme-b", "unpowered"},
+	}
+	for _, item := range success {
+		path := "../../configs/schemes/" + item.preset + ".json"
+		var fileOut, fileErr bytes.Buffer
+		if code := Execute([]string{"apply-case", "--case", item.caseID, "--base", path}, &fileOut, &fileErr); code != 0 {
+			t.Fatalf("%s %s --base exit %d\n%s", item.preset, item.caseID, code, fileErr.String())
+		}
+		var presetOut, presetErr bytes.Buffer
+		if code := Execute([]string{"apply-case", "--case", item.caseID, "--preset", item.preset}, &presetOut, &presetErr); code != 0 {
+			t.Fatalf("%s %s --preset exit %d\n%s", item.preset, item.caseID, code, presetErr.String())
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s %s --preset 文本应与 --base 磁盘文件逐字节一致", item.preset, item.caseID)
+		}
+		for _, want := range []string{"simulated", "unverified", "difference_class: named_case"} {
+			if !strings.Contains(presetOut.String(), want) {
+				t.Fatalf("%s %s --preset 缺少 %q", item.preset, item.caseID, want)
+			}
+		}
+	}
+
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		var fileOut, fileErr bytes.Buffer
+		fileCode := Execute([]string{"apply-case", "--case", "hottest", "--base", path}, &fileOut, &fileErr)
+		var presetOut, presetErr bytes.Buffer
+		presetCode := Execute([]string{"apply-case", "--case", "hottest", "--preset", id}, &presetOut, &presetErr)
+		if fileCode != presetCode {
+			t.Fatalf("%s hottest --preset 退出码 %d 应与 --base 的 %d 一致", id, presetCode, fileCode)
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s hottest --preset stdout 应与 --base 逐字节一致", id)
+		}
+		if fileErr.String() != presetErr.String() {
+			t.Fatalf("%s hottest --preset stderr 应与 --base 逐字节一致\nfile=%q\npreset=%q", id, fileErr.String(), presetErr.String())
+		}
+	}
+
+	var baselineOut, baselineErr bytes.Buffer
+	if code := Execute([]string{"apply-case", "--case", "hottest", "--base", "../../configs/schemes/scheme-a.json"}, &baselineOut, &baselineErr); code != 0 {
+		t.Fatalf("方案 A 基线 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"apply-case", "--preset", "scheme-a", "--case", "hottest"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --preset exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineOut.String() {
+		t.Fatal("跨目录 --preset 文本应与方案 A 基线逐字节一致")
+	}
+
+	out := filepath.Join(t.TempDir(), "apply-case-preset.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"apply-case", "--preset", "scheme-a", "--case", "hottest", "--out", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨目录 --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("--preset --out 文件与 stdout 不一致")
+	}
+}
+
+func TestApplyCaseCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	cases := [][]string{
+		{"apply-case", "--case", "hottest", "--base", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--out", out},
+		{"apply-case", "--case", "hottest", "--out", out},
+		{"apply-case", "--case", "hottest", "--preset", "scheme-unknown", "--out", out},
+		{"apply-case", "--case", "hottest", "--preset", "a", "--out", out},
+		{"apply-case", "--case", "hottest", "--preset", "", "--out", out},
+		{"apply-case", "--case", "hottest", "--preset", "scheme-a", "extra", "--out", out},
+		{"apply-case", "--case", "hottest", "--base", "../../configs/schemes/scheme-a.json", "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"apply-case", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("apply-case --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("apply-case --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
+func TestApplyCaseCLIBasePathByteIdenticalToPublishedFixtures(t *testing.T) {
+	cases := []struct {
+		caseID string
+		base   string
+		want   string
+	}{
+		{"hottest", "../../configs/schemes/scheme-a.json", "../../workbench/public/fixtures/case-hottest.txt"},
+		{"coldest", "../../configs/schemes/scheme-a.json", "../../workbench/public/fixtures/case-coldest.txt"},
+		{"unpowered", "../../configs/schemes/scheme-b.json", "../../workbench/public/fixtures/case-unpowered.txt"},
+	}
+	for _, item := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute([]string{"apply-case", "--case", item.caseID, "--base", item.base}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s --base exit %d\n%s", item.caseID, code, stderr.String())
+		}
+		want, err := os.ReadFile(item.want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stdout.String() != string(want) {
+			t.Fatalf("既有 --base %s 应与已发表夹具逐字节一致", item.caseID)
 		}
 	}
 }
