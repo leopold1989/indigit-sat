@@ -302,6 +302,7 @@ expect(appJs.includes("fixtures/compare.txt") && appJs.includes("earth/land-ocea
 expect(appJs.includes("./") || appJs.includes("`./"), "业务 JS 没有相对 base");
 expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs.includes("重置视角"), "业务 JS 没有成像过境视口视角按钮");
 expect(appJs.includes("复制摘要 Markdown") && appJs.includes("下载 Markdown") && appJs.includes("下载 CSV") && appJs.includes("indigit-sat-access.md") && appJs.includes("indigit-sat-access.csv") && appJs.includes("成像过境只读摘要"), "业务 JS 没有成像过境只读摘要复制或下载");
+expect(appJs.includes("indigit-sat-cases.md") && appJs.includes("indigit-sat-cases.csv") && appJs.includes("命名工况只读摘要") && appJs.includes("difference_class: named_case"), "业务 JS 没有命名工况只读摘要复制或下载");
 expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
 expect(appJs.includes("复制差值摘要（Markdown）") && appJs.includes("已复制差值摘要 Markdown"), "业务 JS 没有关键差值摘要复制");

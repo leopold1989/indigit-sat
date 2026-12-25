@@ -110,7 +110,7 @@
 
 三份工况来自 Go 的 `sat apply-case`，不是浏览器套出来的。按钮是最热、最冷、整轨断电。锚点是 `#case-hottest`、`#case-coldest`、`#case-unpowered`。它们不占二十八个单因素按钮。`#factor-*` 与 `#access` 仍按原锚点工作。
 
-对照列写成初态和工况，差值列写成工况差值。`difference_class` 是 `named_case`。因素和假定值读命令行 `case_factors`，来源保持 assumed。浏览器不把这些值写进方案，不重算温度包络、发电或地影焦耳。最热和最冷的初态是方案 A。整轨断电的初态是方案 B，只显示日照负载和地影负载都改为 0 W 之后的夹具；发电仍是命令行给出的原值。科学状态保持未验证。写进这里不等于议题 [#56](https://github.com/leopold1989/indigit-sat/issues/56) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
+对照列写成初态和工况，差值列写成工况差值。`difference_class` 是 `named_case`。因素和假定值读命令行 `case_factors`，来源保持 assumed。浏览器不把这些值写进方案，不重算温度包络、发电或地影焦耳。最热和最冷的初态是方案 A。整轨断电的初态是方案 B，只显示日照负载和地影负载都改为 0 W 之后的夹具；发电仍是命令行给出的原值。`#cases` 可复制只读摘要 Markdown，或下载 `indigit-sat-cases.md` / `indigit-sat-cases.csv`，只转写已发表字段并写明 `difference_class: named_case`（非单因素结论、非方案差值）以及 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。缺值保持 `missing`。科学状态保持未验证。写进这里不等于议题 [#56](https://github.com/leopold1989/indigit-sat/issues/56) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
 ## 成像过境
 
