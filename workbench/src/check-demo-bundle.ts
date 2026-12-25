@@ -218,6 +218,7 @@ expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: 
 expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
+expect(appJs.includes("sweep-trend-power-margin") && appJs.includes("温度上下界包络") && appJs.includes("role=\"img\"") && appJs.includes("折线断开"), "业务 JS 没有扫频纯 SVG 趋势图或断线说明");
 expect(appJs.includes("three-vendor"), "业务 JS 没有引用 three-vendor chunk");
 expect(vendorJs.length > 0 && !vendorJs.includes("复制 Markdown 简报") && !vendorJs.includes("检索单因素"), "three-vendor 混进了业务文案");
 expect(bundledJs.includes("未验证") && bundledJs.includes("fixtures/compare.txt"), "打包后的 JS 丢掉了工作台标记或夹具路径");

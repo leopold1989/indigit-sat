@@ -1,5 +1,6 @@
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { formatSweepCsv, sweepCsvFilename } from "./sweep-export.ts";
+import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
@@ -197,7 +198,7 @@ export function renderWorkbench(
     h("p", { text: "星间视线在方案对照的下一层，锚点是 #isl。页面只显示已经发表的轨道正午距离和地球遮挡。浏览器不求解视线、距离或遮挡，也不根据星历目录预测下一次建链。" }),
     h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
     h("p", { text: "多方案权衡汇总在 #compare 里，读取 Go 预计算的 batch-compare.json。页面只显示四套冻结预设方案已经发表的高度、升交点地方时 LTAN、日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
-    h("p", { text: "参数扫频预览在 #compare 里，读取 Go 预计算的 sweep-altitude.json 与 sweep-ltan.json。页面只显示方案 A 沿轨道高度或升交点地方时 LTAN 已经发表的日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
+    h("p", { text: "参数扫频预览在 #compare 里，读取 Go 预计算的 sweep-altitude.json 与 sweep-ltan.json。页面只显示方案 A 沿轨道高度或升交点地方时 LTAN 已经发表的日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。趋势图只映射这些已发表点位。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -1678,6 +1679,7 @@ function sweepFailed(message: string): HTMLElement {
 function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
   let current = altitude;
   const tableHost = h("div", { className: "sheet-scroll" });
+  const chartHost = h("div", { className: "sweep-trend-host" });
   const honestyLine = h("p", { className: "card-note" });
   const note = h("p", { className: "card-note" });
   const rangeLine = h("p", { className: "card-note" });
@@ -1706,6 +1708,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
     baselineLine.textContent = `基线冻结身份 ${report.baseline_frozen_identity}`;
     honestyLine.textContent = `output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status} · SAT-REQ-007: ${report.honesty.sat_req_007} · Stage F: ${report.honesty.stage_f}`;
     note.textContent = report.honesty.note;
+    chartHost.innerHTML = renderSweepTrendCharts(report);
     tableHost.replaceChildren(sweepTable(report));
     status.textContent = "";
     status.classList.remove("mark-gap");
@@ -1727,7 +1730,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
     h("summary", { text: "参数扫频预览（Go 预计算 · 方案 A）" }),
     h("p", {
       className: "card-note",
-      text: "方案 A 沿轨道高度或升交点地方时 LTAN 的已发表日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。数字来自 Go 的 sat sweep。浏览器不重算，不排名，也不把地影结论涂成通过或失败。缺值保持 missing。",
+      text: "方案 A 沿轨道高度或升交点地方时 LTAN 的已发表日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。数字来自 Go 的 sat sweep。浏览器不重算，不排名，也不把地影结论涂成通过或失败。缺值保持 missing。趋势图只映射已发表点位，missing 处折线断开。",
     }),
     h("div", {
       className: "sweep-toggle",
@@ -1736,6 +1739,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
     rangeLine,
     baselineLine,
     honestyLine,
+    chartHost,
     h("div", { className: "compare-brief" }, [
       h("div", { className: "compare-brief-actions" }, [download]),
       status,

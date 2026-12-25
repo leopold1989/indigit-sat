@@ -24,6 +24,15 @@ import {
 } from "./factor-filter.ts";
 import { FACTOR_GROUPS, FACTOR_VIEWS } from "./partition.ts";
 import { parseCompare } from "./parse-compare.ts";
+import {
+  buildSweepTrendChartModel,
+  parsePublishedFinite,
+  renderSweepTrendCharts,
+  renderSweepTrendSvg,
+  svgHasNonFinite,
+  sweepTrendChartsFromReport,
+  SWEEP_TREND_EMPTY_TEXT,
+} from "./ui/sweep-trend-chart.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -191,9 +200,115 @@ const againAltitudeCsv = formatSweepCsv(altitudeSweep);
 const againLtanCsv = formatSweepCsv(ltanSweep);
 expect(againAltitudeCsv === altitudeCsv && againLtanCsv === ltanCsv, "同一份扫频两次格式化结果不一致");
 
+expect(parsePublishedFinite("13.728951") === 13.728951 && parsePublishedFinite("-17.420750") === -17.42075, "已发表有限数字没有按原文解析");
+expect(parsePublishedFinite("missing") === null && parsePublishedFinite("") === null && parsePublishedFinite("NaN") === null && parsePublishedFinite("Infinity") === null, "missing 或非有限值没有保持为空");
+
+const altitudeCharts = sweepTrendChartsFromReport(altitudeSweep);
+const ltanCharts = sweepTrendChartsFromReport(ltanSweep);
+expect(altitudeCharts.length === 3 && ltanCharts.length === 3, "扫频趋势图不是三张并列小图");
+expect(altitudeCharts[0]?.id === "sweep-trend-power-margin" && altitudeCharts[1]?.id === "sweep-trend-generation" && altitudeCharts[2]?.id === "sweep-trend-temperature", "扫频趋势图顺序不对");
+expect(altitudeCharts.every((chart) => !chart.empty && chart.series.some((series) => series.validCount >= 1)), "高度扫频趋势图没有映射已发表点");
+expect(altitudeCharts[0]?.series[0]?.points.length === 9 && altitudeCharts[0]?.series[0]?.segments.length === 1, "高度扫频功率裕度没有连成一段已发表折线");
+expect(altitudeCharts[0]?.series[0]?.points[2]?.yRaw === "13.728951" && altitudeCharts[0]?.series[0]?.points[2]?.xRaw === "500000.000000", "高度扫频趋势图没有抄下方案 A 已发表功率裕度");
+expect(ltanCharts[2]?.series[0]?.segments.length === 1 && ltanCharts[2]?.series[0]?.points.length === 2, "LTAN 温度低值没有在 missing 之后停止连线");
+expect(ltanCharts[2]?.series[1]?.points.length === 6 && ltanCharts[2]?.series[1]?.segments.length === 1, "LTAN 温度高值没有按已发表有效点计数");
+expect(ltanCharts[0]?.zeroBaselineY !== null, "LTAN 功率裕度跨过 0 时没有 0 基准线");
+expect(altitudeCharts.every((chart) => chart.series.every((series) => series.points.every((point) => Number.isFinite(point.sx) && Number.isFinite(point.sy)))), "高度扫频趋势图坐标不是有限值");
+
+const altitudeHtml = renderSweepTrendCharts(altitudeSweep);
+const ltanHtml = renderSweepTrendCharts(ltanSweep);
+expect(altitudeHtml.includes('role="img"') && altitudeHtml.includes("aria-label=") && altitudeHtml.includes("<title>"), "趋势图没有无障碍 role、aria-label 或 title");
+expect(altitudeHtml.includes("13.747319") && altitudeHtml.includes("13.668758") && altitudeHtml.includes("13.728951") && altitudeHtml.includes("功率裕度") && altitudeHtml.includes("温度上下界包络"), "趋势图没有写出已发表功率裕度或温度包络");
+expect(altitudeHtml.includes("<title>") && altitudeHtml.includes("sweep-trend-values"), "趋势图没有点位 title 或已发表数值行");
+expect(ltanHtml.includes("sweep-trend-series-dash") && ltanHtml.includes("8.000000 missing") && !ltanHtml.includes(">missing<"), "温度高值没有用虚线，或数值行没有把缺失保持为 missing");
+expect(ltanHtml.includes("折线断开") && ltanHtml.includes("Wh") && ltanHtml.includes("missing") && altitudeHtml.includes("SAT-REQ-007: not_satisfied"), "趋势图丢掉了断线说明或未发表量的 missing 边界");
+expect(!svgHasNonFinite(altitudeHtml) && !svgHasNonFinite(ltanHtml), "已发表扫频趋势图输出含有 NaN 或 Infinity");
+expect(altitudeHtml.includes("<polyline") && (ltanHtml.match(/<polyline /g) ?? []).length >= 3, "趋势图没有按段写出折线");
+
+const equalModel = buildSweepTrendChartModel({
+  id: "equal",
+  title: "等值",
+  xLabel: "x",
+  yLabel: "y",
+  points: [
+    { index: 0, xRaw: "1.000000", values: { y: "4.000000" } },
+    { index: 1, xRaw: "2.000000", values: { y: "4.000000" } },
+    { index: 2, xRaw: "3.000000", values: { y: "4.000000" } },
+  ],
+  series: [{ key: "y", label: "等值", unit: "1" }],
+});
+expect(!equalModel.empty && equalModel.yZeroSpan && equalModel.series[0]?.points.every((point) => point.sy === equalModel.series[0]?.points[0]?.sy) === true, "等值序列没有走零跨度退化");
+expect(!svgHasNonFinite(renderSweepTrendSvg(equalModel)), "等值序列 SVG 含有 NaN 或 Infinity");
+
+const gapModel = buildSweepTrendChartModel({
+  id: "gap",
+  title: "断线",
+  xLabel: "x",
+  yLabel: "y",
+  points: [
+    { index: 0, xRaw: "1.000000", values: { y: "1.000000" } },
+    { index: 1, xRaw: "2.000000", values: { y: "2.000000" } },
+    { index: 2, xRaw: "3.000000", values: { y: "missing" } },
+    { index: 3, xRaw: "4.000000", values: { y: "4.000000" } },
+    { index: 4, xRaw: "5.000000", values: { y: "5.000000" } },
+  ],
+  series: [{ key: "y", label: "断线", unit: "1" }],
+});
+expect(gapModel.series[0]?.segments.length === 2 && gapModel.series[0]?.segments[0]?.points.length === 2 && gapModel.series[0]?.segments[1]?.points.length === 2, "中间 missing 没有把折线断成两段");
+expect(gapModel.series[0]?.points.every((point) => point.yRaw !== "missing" && point.y !== 0) === true, "missing 点被连进折线或补成了 0");
+const gapSvg = renderSweepTrendSvg(gapModel);
+expect((gapSvg.match(/<polyline /g) ?? []).length === 2 && !gapSvg.includes("NaN") && !gapSvg.includes("Infinity"), "断线 SVG 没有两段折线，或写出了非有限坐标");
+
+const singleModel = buildSweepTrendChartModel({
+  id: "single",
+  title: "单点",
+  xLabel: "x",
+  yLabel: "y",
+  points: [{ index: 0, xRaw: "8.000000", values: { y: "-1.500000" } }],
+  series: [{ key: "y", label: "单点", unit: "1" }],
+  includeZeroBaseline: true,
+});
+expect(!singleModel.empty && singleModel.series[0]?.validCount === 1 && singleModel.series[0]?.segments[0]?.points.length === 1, "单点没有作为有效点保留");
+expect((renderSweepTrendSvg(singleModel).match(/<polyline /g) ?? []).length === 0 && renderSweepTrendSvg(singleModel).includes("<circle"), "单点不应画出折线，但仍应有圆点");
+expect(!svgHasNonFinite(renderSweepTrendSvg(singleModel)), "单点 SVG 含有 NaN 或 Infinity");
+
+const emptyModel = buildSweepTrendChartModel({
+  id: "empty",
+  title: "全缺失",
+  xLabel: "x",
+  yLabel: "y",
+  points: [
+    { index: 0, xRaw: "1.000000", values: { y: "missing" } },
+    { index: 1, xRaw: "2.000000", values: { y: "NaN" } },
+    { index: 2, xRaw: "missing", values: { y: "3.000000" } },
+  ],
+  series: [{ key: "y", label: "全缺失", unit: "1" }],
+});
+expect(emptyModel.empty && emptyModel.emptyText === SWEEP_TREND_EMPTY_TEXT, "全缺失没有给出诚实空态");
+const emptySvg = renderSweepTrendSvg(emptyModel);
+expect(emptySvg.includes(SWEEP_TREND_EMPTY_TEXT) && !emptySvg.includes("<svg") && !svgHasNonFinite(emptySvg), "全缺失空态仍产出了 SVG 或非有限坐标");
+
+const nonFiniteGap = buildSweepTrendChartModel({
+  id: "nonfinite",
+  title: "非有限",
+  xLabel: "x",
+  yLabel: "y",
+  points: [
+    { index: 0, xRaw: "1.000000", values: { y: "1.000000" } },
+    { index: 1, xRaw: "2.000000", values: { y: "Infinity" } },
+    { index: 2, xRaw: "3.000000", values: { y: "3.000000" } },
+  ],
+  series: [{ key: "y", label: "非有限", unit: "1" }],
+});
+expect(nonFiniteGap.series[0]?.segments.length === 2 && nonFiniteGap.series[0]?.points.length === 2, "非有限值没有按断线处理");
+expect(!svgHasNonFinite(renderSweepTrendSvg(nonFiniteGap)), "非有限断线 SVG 含有 NaN 或 Infinity");
+
+const missingSweepCharts = sweepTrendChartsFromReport(missingSweep);
+expect(missingSweepCharts[0]?.series[0]?.points.length === 8 && missingSweepCharts[0]?.series[0]?.segments.length === 1, "夹具首点功率裕度改成 missing 后仍把缺失点连进折线");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export and sweep export");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export and sweep trend charts");
