@@ -380,15 +380,8 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	if !flagPassed(fs, "preset") {
 		return runBatchCompareFromSchemePaths(sources.paths(), *format, *out, stdout, stderr)
 	}
-	if code := rejectMissingFlags(stderr, len(sources) < 2); code != 0 {
+	if code := rejectBatchCompareCountAndFormat(len(sources), *format, stderr); code != 0 {
 		return code
-	}
-	if rejectReportFormat(*format, true, stderr) {
-		return 2
-	}
-	if len(sources) > application.MaxBatchCompareSchemes {
-		fmt.Fprintf(stderr, "拒绝输入: scheme: 方案数 %d 超过上限 %d\n", len(sources), application.MaxBatchCompareSchemes)
-		return 2
 	}
 	resolved := make([]application.BatchCompareSource, 0, len(sources))
 	for _, src := range sources {
@@ -413,15 +406,8 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 }
 
 func runBatchCompareFromSchemePaths(schemes []string, format, out string, stdout, stderr io.Writer) int {
-	if code := rejectMissingFlags(stderr, len(schemes) < 2); code != 0 {
+	if code := rejectBatchCompareCountAndFormat(len(schemes), format, stderr); code != 0 {
 		return code
-	}
-	if rejectReportFormat(format, true, stderr) {
-		return 2
-	}
-	if len(schemes) > application.MaxBatchCompareSchemes {
-		fmt.Fprintf(stderr, "拒绝输入: scheme: 方案数 %d 超过上限 %d\n", len(schemes), application.MaxBatchCompareSchemes)
-		return 2
 	}
 	inputs := make([]application.BatchSchemeInput, 0, len(schemes))
 	for _, path := range schemes {
@@ -442,6 +428,20 @@ func runBatchCompareFromSchemePaths(schemes []string, format, out string, stdout
 	return publishFormattedReport(func() (string, error) {
 		return application.FormatBatchCompareReport(report, format)
 	}, failRun, out, stdout, stderr)
+}
+
+func rejectBatchCompareCountAndFormat(count int, format string, stderr io.Writer) int {
+	if code := rejectMissingFlags(stderr, count < 2); code != 0 {
+		return code
+	}
+	if rejectReportFormat(format, true, stderr) {
+		return 2
+	}
+	if count > application.MaxBatchCompareSchemes {
+		fmt.Fprintf(stderr, "拒绝输入: scheme: 方案数 %d 超过上限 %d\n", count, application.MaxBatchCompareSchemes)
+		return 2
+	}
+	return 0
 }
 
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
