@@ -3,10 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { COMPARE_BRIEF_FILENAME, COMPARE_BRIEF_KEY_NAMES, formatCompareBrief } from "./compare-export.ts";
+import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown } from "./ui/full-brief.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { parseSweep } from "./parse-sweep.ts";
 import {
   formatSweepCsv,
+  formatSweepMarkdown,
   publishedSweepCell,
   SWEEP_ALTITUDE_CSV_FILENAME,
   SWEEP_CSV_HEADER,
@@ -200,6 +202,70 @@ const againAltitudeCsv = formatSweepCsv(altitudeSweep);
 const againLtanCsv = formatSweepCsv(ltanSweep);
 expect(againAltitudeCsv === altitudeCsv && againLtanCsv === ltanCsv, "同一份扫频两次格式化结果不一致");
 
+const altitudeMarkdown = formatSweepMarkdown(altitudeSweep);
+const ltanMarkdown = formatSweepMarkdown(ltanSweep);
+expect(altitudeMarkdown.startsWith("# 参数扫频报告\n") && ltanMarkdown.startsWith("# 参数扫频报告\n"), "扫频 Markdown 标题不对");
+expect(altitudeMarkdown.includes(SCHEME_A_ID) && altitudeMarkdown.includes("43.728951") && altitudeMarkdown.includes("13.728951"), "高度扫频 Markdown 没有抄下方案 A 已发表发电或功率裕度");
+expect(ltanMarkdown.includes("| missing |") && ltanMarkdown.includes("missing"), "LTAN 扫频 Markdown 没有把缺失格子保持为 missing");
+expect(altitudeMarkdown.includes("不排名") && !altitudeMarkdown.includes("最佳方案") && !ltanMarkdown.includes("评分"), "扫频 Markdown 写成了主观排名");
+expect(altitudeMarkdown.includes("SAT-REQ-007: not_satisfied") && ltanMarkdown.includes("Stage F: not_met"), "扫频 Markdown 没有写下阶段边界");
+expect(!altitudeMarkdown.includes("go run") && !ltanMarkdown.includes("go run"), "扫频 Markdown 路径调用了 sat");
+expect(formatSweepMarkdown(altitudeSweep) === altitudeMarkdown && formatSweepMarkdown(ltanSweep) === ltanMarkdown, "同一份扫频两次 Markdown 格式化结果不一致");
+
+expect(FULL_BRIEF_FILENAME === "indigit-sat-full-brief.md", "完整简报文件名不是 indigit-sat-full-brief.md");
+
+const fullBrief = formatFullEngineeringBriefMarkdown({
+  compare,
+  batchCompare: { status: "loaded", value: batch },
+  sweepAltitude: { status: "loaded", value: altitudeSweep },
+  sweepLtan: { status: "loaded", value: ltanSweep },
+});
+expect(fullBrief.startsWith("# 完整离线工程简报\n"), "完整简报标题不是中文完整离线工程简报");
+expect(fullBrief.includes("## 主方案对照") && fullBrief.includes("# 方案对比简报"), "完整简报没有复用主对照简报");
+expect(fullBrief.includes("## 四套冻结预设方案权衡表") && fullBrief.includes("# 多方案权衡汇总"), "完整简报没有复用四方案权衡表 Markdown");
+expect(fullBrief.includes("## 方案 A 轨道高度扫频") && fullBrief.includes("## 方案 A 升交点地方时扫频"), "完整简报没有列入两份方案 A 扫频摘要");
+expect(fullBrief.includes(SCHEME_A_ID) && fullBrief.includes(SCHEME_B_ID), "完整简报丢掉了方案 A 或方案 B 的冻结身份");
+expect(fullBrief.includes("43.728951") && fullBrief.includes("13.728951") && fullBrief.includes("2062.580341"), "完整简报没有抄下已发表数值");
+expect(fullBrief.includes("missing"), "完整简报没有把缺失保持为 missing");
+expect(fullBrief.includes("`simulated`") && fullBrief.includes("`unverified`"), "完整简报丢掉了 simulated 或 unverified");
+expect(fullBrief.includes("SAT-REQ-007: not_satisfied") && fullBrief.includes("Stage F: not_met"), "完整简报没有写下阶段边界");
+expect(fullBrief.includes("不排名") && !fullBrief.includes("最佳方案") && !fullBrief.includes("评分"), "完整简报写成了主观排名");
+expect(!fullBrief.includes("go run") && !fullBrief.includes("batch-compare --scheme") && !fullBrief.includes("sweep --scheme"), "完整简报路径调用了 sat");
+expect(!/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(fullBrief) && !fullBrief.includes("生成时间") && !fullBrief.includes("导出时间"), "完整简报写入了时间戳");
+expect(fullBrief.trimEnd().endsWith("浏览器只组装已经加载的 Go 预计算夹具，不重算、不插值、不排名。"), "完整简报尾部没有保留诚实口径");
+expect(formatFullEngineeringBriefMarkdown({
+  compare,
+  batchCompare: { status: "loaded", value: batch },
+  sweepAltitude: { status: "loaded", value: altitudeSweep },
+  sweepLtan: { status: "loaded", value: ltanSweep },
+}) === fullBrief, "同一份完整简报两次格式化结果不一致");
+
+const pendingBrief = formatFullEngineeringBriefMarkdown({
+  compare,
+  batchCompare: { status: "pending" },
+  sweepAltitude: { status: "pending" },
+  sweepLtan: { status: "loaded", value: ltanSweep },
+});
+expect(pendingBrief.includes("## 四套冻结预设方案权衡表") && pendingBrief.includes("待读取") && pendingBrief.includes("`batch-compare.json` 尚未加载完成"), "多方案权衡待读取时完整简报没有诚实降级");
+expect(pendingBrief.includes("## 方案 A 轨道高度扫频") && pendingBrief.includes("`sweep-altitude.json` 尚未加载完成"), "高度扫频待读取时完整简报没有诚实降级");
+expect(pendingBrief.includes("# 方案对比简报") && pendingBrief.includes("43.728951"), "部分夹具待读取时完整简报丢掉了已加载的主对照");
+expect(pendingBrief.includes("# 参数扫频报告") && pendingBrief.includes("`ltan_hours`"), "一份扫频已加载时完整简报没有保留该份摘要");
+expect(!pendingBrief.includes("scheme-6u-dd") && !pendingBrief.includes("450000.000000"), "待读取小节编造了多方案或高度扫频数据");
+expect(pendingBrief.includes("SAT-REQ-007: not_satisfied") && pendingBrief.includes("Stage F: not_met"), "待读取完整简报丢掉了阶段边界");
+
+const failedBrief = formatFullEngineeringBriefMarkdown({
+  compare,
+  batchCompare: { status: "failed", reason: "无法读取 fixtures/batch-compare.json（404）" },
+  sweepAltitude: { status: "failed", reason: "无法读取 fixtures/sweep-altitude.json" },
+  sweepLtan: { status: "pending" },
+});
+expect(failedBrief.includes("读取失败：无法读取 fixtures/batch-compare.json（404）"), "多方案权衡读取失败时完整简报没有写出原因");
+expect(failedBrief.includes("读取失败：无法读取 fixtures/sweep-altitude.json"), "高度扫频读取失败时完整简报没有写出原因");
+expect(failedBrief.includes("`sweep-ltan.json` 尚未加载完成") && failedBrief.includes("待读取"), "LTAN 扫频待读取时完整简报没有诚实降级");
+expect(!failedBrief.includes("scheme-6u-am") && !failedBrief.includes("450000.000000") && !failedBrief.includes("`ltan_hours`"), "读取失败或待读取小节编造了权衡或扫频数据");
+expect(failedBrief.includes("`simulated`") && failedBrief.includes("`unverified`"), "读取失败完整简报丢掉了 simulated 或 unverified");
+expect(failedBrief.includes("# 方案对比简报") && failedBrief.includes("13.728951"), "夹具读取失败时完整简报丢掉了已加载的主对照");
+
 expect(parsePublishedFinite("13.728951") === 13.728951 && parsePublishedFinite("-17.420750") === -17.42075, "已发表有限数字没有按原文解析");
 expect(parsePublishedFinite("missing") === null && parsePublishedFinite("") === null && parsePublishedFinite("NaN") === null && parsePublishedFinite("Infinity") === null, "missing 或非有限值没有保持为空");
 
@@ -311,4 +377,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export and sweep trend charts");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief and sweep trend charts");

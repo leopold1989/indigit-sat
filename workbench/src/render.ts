@@ -1,5 +1,6 @@
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { formatSweepCsv, sweepCsvFilename } from "./sweep-export.ts";
+import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
@@ -450,6 +451,15 @@ export function renderWorkbench(
   let sweepNode = sweepPending();
   sweepNode.classList.remove("card-span-3");
   sweepNode.classList.add("card-span-6");
+  let batchCompareBrief: FullBriefFixtureState<BatchCompareReport> = { status: "pending" };
+  let sweepAltitudeBrief: FullBriefFixtureState<SweepReport> = { status: "pending" };
+  let sweepLtanBrief: FullBriefFixtureState<SweepReport> = { status: "pending" };
+  const readFullBrief = () => formatFullEngineeringBriefMarkdown({
+    compare,
+    batchCompare: batchCompareBrief,
+    sweepAltitude: sweepAltitudeBrief,
+    sweepLtan: sweepLtanBrief,
+  });
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
@@ -522,7 +532,7 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare, batchCompareNode, sweepNode), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
+    compare: [leadTrades(compare, batchCompareNode, sweepNode, readFullBrief), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
@@ -799,11 +809,13 @@ export function renderWorkbench(
       setShellStatus(batchCompareNode, "batch-compare-status", "正在读取多方案权衡汇总…");
     },
     fillBatchCompare: (report) => {
+      batchCompareBrief = { status: "loaded", value: report };
       const built = batchCompareLoaded(report);
       batchCompareNode.replaceWith(built);
       batchCompareNode = built;
     },
     failBatchCompare: (message) => {
+      batchCompareBrief = { status: "failed", reason: message };
       const built = batchCompareFailed(message);
       batchCompareNode.replaceWith(built);
       batchCompareNode = built;
@@ -812,11 +824,15 @@ export function renderWorkbench(
       setShellStatus(sweepNode, "sweep-preview-status", "正在读取参数扫频预览…");
     },
     fillSweep: (altitude, ltan) => {
+      sweepAltitudeBrief = { status: "loaded", value: altitude };
+      sweepLtanBrief = { status: "loaded", value: ltan };
       const built = sweepLoaded(altitude, ltan);
       sweepNode.replaceWith(built);
       sweepNode = built;
     },
     failSweep: (message) => {
+      sweepAltitudeBrief = { status: "failed", reason: message };
+      sweepLtanBrief = { status: "failed", reason: message };
       const built = sweepFailed(message);
       sweepNode.replaceWith(built);
       sweepNode = built;
@@ -1525,9 +1541,14 @@ function publishedBool(value: boolean): string {
   return value ? "true" : "false";
 }
 
-function leadTrades(compare: ParsedCompare, batchCompare: HTMLElement, sweepPreview: HTMLElement): HTMLElement {
+function leadTrades(
+  compare: ParsedCompare,
+  batchCompare: HTMLElement,
+  sweepPreview: HTMLElement,
+  readFullBrief: () => string,
+): HTMLElement {
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
-    compareBriefBar(compare),
+    compareBriefBar(compare, readFullBrief),
     keyDeltaCard(compare),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),
@@ -1809,8 +1830,8 @@ function publishedSweepShown(value: string): string {
   return value.length === 0 || value === "missing" ? "missing" : value;
 }
 
-/** 只格式化已经加载的主对照。复制和下载都不调用 sat，也不重算。 */
-function compareBriefBar(compare: ParsedCompare): HTMLElement {
+/** 只格式化已经加载的主对照。完整简报在点击时读取当前夹具状态。复制和下载都不调用 sat，也不重算。 */
+function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): HTMLElement {
   const status = h("p", {
     className: "compare-brief-status",
     attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
@@ -1826,6 +1847,14 @@ function compareBriefBar(compare: ParsedCompare): HTMLElement {
   const printBrief = h("button", {
     text: "打印简报",
     attrs: { type: "button", id: "compare-print-brief", "aria-label": "打印工程简报" },
+  });
+  const copyFull = h("button", {
+    text: "复制完整简报（Markdown）",
+    attrs: { type: "button", id: "compare-copy-full-brief", "aria-label": "复制完整简报（Markdown）" },
+  });
+  const downloadFull = h("button", {
+    text: "下载完整简报（.md）",
+    attrs: { type: "button", id: "compare-download-full-brief", "aria-label": "下载完整简报（.md）" },
   });
   printBrief.addEventListener("click", () => {
     if (typeof window !== "undefined" && typeof window.print === "function") {
@@ -1844,8 +1873,20 @@ function compareBriefBar(compare: ParsedCompare): HTMLElement {
     status.textContent = `已下载 ${COMPARE_BRIEF_FILENAME}`;
     status.classList.remove("mark-gap");
   });
+  copyFull.addEventListener("click", () => {
+    const markdown = readFullBrief();
+    void copyText(markdown).then((result) => {
+      status.textContent = result.ok ? "已复制" : result.reason;
+      status.classList.toggle("mark-gap", !result.ok);
+    });
+  });
+  downloadFull.addEventListener("click", () => {
+    downloadFixtureFile(FULL_BRIEF_FILENAME, readFullBrief(), "text/markdown");
+    status.textContent = `已下载 ${FULL_BRIEF_FILENAME}`;
+    status.classList.remove("mark-gap");
+  });
   return h("div", { className: "compare-brief compare-brief-bar" }, [
-    h("div", { className: "compare-brief-actions" }, [copy, download, printBrief]),
+    h("div", { className: "compare-brief-actions" }, [copy, download, printBrief, copyFull, downloadFull]),
     status,
   ]);
 }
