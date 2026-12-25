@@ -151,6 +151,7 @@ export interface WorkbenchView {
     output_marking: string;
     scientific_status: string;
   };
+  launchExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -849,6 +850,10 @@ export function renderWorkbench(
       output_marking: compare.outputMarking,
       scientific_status: compare.scientificStatus,
     },
+    launchExportHost: () => {
+      const host = launchNode.querySelector("#launch-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1157,6 +1162,7 @@ function launchLoaded(text: string): HTMLElement {
       text: "已发表的质量、包络和入轨假定。浏览器不求解运载能力，不重算入轨，也不改写轨道高度或升交点地方时 LTAN。这不是火箭飞行，也不是运载选型。",
     }),
     readingMarks(first?.scientificStatus ?? "", first?.outputMarking ?? ""),
+    h("div", { className: "launch-export-host", attrs: { id: "launch-export" } }),
     h("div", { className: "lead-trades" }, reports.map((report) => launchCard(report))),
   ]);
 }

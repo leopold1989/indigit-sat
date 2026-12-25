@@ -41,6 +41,7 @@ let batchCompareJob: Promise<void> | undefined;
 let sweepJob: Promise<void> | undefined;
 let sweepGridJob: Promise<void> | undefined;
 let compareLeadModule: Promise<CompareLeadModule> | undefined;
+let remountLaunchExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -58,16 +59,20 @@ try {
   await paintFrame();
   const view = renderWorkbench(root, first.screen, request, first.access);
   mountTradeInspect();
-  openDeferred(view, window.location.hash);
   const syncThree = bindThreeViewports(view);
   const syncProvenanceExport = bindProvenanceExport(view);
+  const syncLaunchExport = bindLaunchExport(view);
+  remountLaunchExport = () => syncLaunchExport("launch");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
+    syncLaunchExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
   syncProvenanceExport(initialTree);
+  syncLaunchExport(initialTree);
+  openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
   };
@@ -265,6 +270,33 @@ function bindProvenanceExport(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
+function bindLaunchExport(view: WorkbenchView): (tree: TreeView) => void {
+  let launchExportModule: Promise<typeof import("./ui/launch-export-bar.ts")> | undefined;
+  const loadLaunchExportModule = (): Promise<typeof import("./ui/launch-export-bar.ts")> => {
+    launchExportModule ??= import("./ui/launch-export-bar.ts").catch((error: unknown) => {
+      launchExportModule = undefined;
+      throw error;
+    });
+    return launchExportModule;
+  };
+  const ensureLaunchExport = async (): Promise<void> => {
+    const host = view.launchExportHost();
+    const text = view.loaded.launchText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadLaunchExportModule();
+      const current = view.launchExportHost();
+      if (current !== host || view.loaded.launchText !== text) return;
+      mod.mountLaunchExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "launch") void ensureLaunchExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -417,7 +449,10 @@ async function loadReferenceInto(view: WorkbenchView): Promise<void> {
 }
 
 async function loadLaunchInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.launchText !== undefined) return;
+  if (view.loaded.launchText !== undefined) {
+    remountLaunchExport();
+    return;
+  }
   if (launchJob !== undefined) return launchJob;
   view.armLaunch();
   launchJob = fetchFixtureText("fixtures/launch-constraint.txt")
@@ -425,6 +460,7 @@ async function loadLaunchInto(view: WorkbenchView): Promise<void> {
       view.loaded.launchText = text;
       view.fillLaunch(text);
       view.syncExport();
+      remountLaunchExport();
     })
     .catch((error: unknown) => {
       launchJob = undefined;
