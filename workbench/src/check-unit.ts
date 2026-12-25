@@ -52,6 +52,20 @@ import {
   WEBGL_CONTEXT_LOST_TEXT,
   WEBGL_UNAVAILABLE_TEXT,
 } from "./viewport-load.ts";
+import {
+  ACCESS_DEFAULT_CAMERA_PRESET,
+  VIEWPORT_RESET_ANNOUNCEMENT,
+  cameraPosesEqual,
+  defaultGeometryCameraPose,
+  geometryFitRadius,
+  resetAccessCameraPreset,
+  resetCameraPose,
+  shouldResetViewportOnKey,
+} from "./viewport-camera.ts";
+import {
+  GEOMETRY_VIEWPORT_HONESTY_NOTE,
+  ORBIT_VIEWPORT_HONESTY_NOTE,
+} from "./labels.ts";
 import { reduceGpuPhase } from "./webgl-guard.ts";
 import {
   COMPARE_FOCUS_ALL,
@@ -533,7 +547,8 @@ expect(SHORTCUT_BINDINGS.some((item) => item.keys === "?" && item.label.includes
 expect(SHORTCUT_BINDINGS.some((item) => item.keys === "Escape" && item.label.includes("关闭快捷键帮助")), "快捷键清单没有登记 Escape 关闭帮助");
 expect(SHORTCUT_BINDINGS.some((item) => item.label.includes("播放或暂停成像过境")), "快捷键清单没有登记成像过境播放");
 expect(SHORTCUT_BINDINGS.some((item) => item.label.includes("按已发表样本前后各走一步")), "快捷键清单没有登记样本步进");
-expect(!SHORTCUT_BINDINGS.some((item) => item.label.includes("镜头") || item.keys.includes("WASD")), "快捷键清单写入了未核对的镜头键");
+expect(!SHORTCUT_BINDINGS.some((item) => item.keys.includes("WASD")), "快捷键清单写入了未核对的 WASD 镜头键");
+expect(SHORTCUT_BINDINGS.some((item) => item.keys === "R" && item.label.includes("重置默认视角")), "快捷键清单没有登记视口聚焦按 R 重置视角");
 expect(isHelpToggleKey({ key: "?" }) && isHelpToggleKey({ key: "/", code: "Slash", shiftKey: true }), "? 或 Shift+/ 没有识别为帮助开关键");
 expect(!isHelpToggleKey({ key: "/", code: "Slash", shiftKey: false }), "未按 Shift 的 / 被当成了帮助键");
 expect(isEditableShortcutTarget({ tagName: "INPUT" }) && isEditableShortcutTarget({ tagName: "TEXTAREA" }) && isEditableShortcutTarget({ tagName: "SELECT" }), "输入控件没有被识别为可编辑目标");
@@ -694,9 +709,98 @@ expect(exportViewFromHash("#factors?q=高度").kind === "compare" && exportViewF
 expect(!hashNeedsThree("#compare?focus=thermal") && !hashNeedsThree("#factors?q=高度") && hashNeedsThree("#access"), "带查询参数的纯表图视图被当成需要 Three.js");
 expect(SHORTCUT_BINDINGS.some((item) => item.keys === "Enter" && item.label.includes("第一条命中")), "快捷键清单没有登记因素检索回车聚焦");
 
+const fitRadius = geometryFitRadius({ x: 0.4, y: 0.2, z: 0.3 });
+expect(fitRadius === 0.2, "方案几何默认取景半径没有按包围盒最长边的一半");
+const defaultPose = defaultGeometryCameraPose({ x: 1, y: 2, z: 3 }, fitRadius);
+expect(defaultPose.target.x === 1 && defaultPose.target.y === 2 && defaultPose.target.z === 3, "默认相机目标点没有落在包围盒中心");
+expect(
+  defaultPose.position.x === 1 + 0.2 * 3.2 &&
+    defaultPose.position.y === 2 + 0.2 * 2.1 &&
+    defaultPose.position.z === 3 + 0.2 * 3.5,
+  "默认相机位置没有沿用既有取景偏移",
+);
+const movedPose = {
+  position: { x: 9, y: 8, z: 7 },
+  target: { x: 0, y: 0, z: 0 },
+};
+const resetOnce = resetCameraPose(movedPose, defaultPose);
+const resetTwice = resetCameraPose(resetOnce, defaultPose);
+expect(cameraPosesEqual(resetOnce, defaultPose), "重置没有恢复默认相机位置与目标点");
+expect(cameraPosesEqual(resetTwice, resetOnce) && cameraPosesEqual(resetTwice, defaultPose), "重复重置默认视角不是幂等的");
+expect(resetAccessCameraPreset("wide") === ACCESS_DEFAULT_CAMERA_PRESET, "成像过境重置没有回到当前拍默认视点");
+expect(resetAccessCameraPreset("satellite") === "beat" && resetAccessCameraPreset("beat") === "beat", "成像过境重复重置不是幂等的");
+expect(VIEWPORT_RESET_ANNOUNCEMENT === "已重置默认视角", "重置视角提示文案不对");
+
+const viewportTarget = { tagName: "DIV", isContentEditable: false };
+expect(shouldResetViewportOnKey({
+  key: "R",
+  target: viewportTarget,
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "视口聚焦时按 R 没有允许重置");
+expect(shouldResetViewportOnKey({
+  key: "r",
+  target: viewportTarget,
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "视口聚焦时按 r 没有允许重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  target: { tagName: "INPUT" },
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "输入框内按 R 仍触发了重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  target: { tagName: "TEXTAREA" },
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "文本框内按 R 仍触发了重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  target: viewportTarget,
+  viewportFocused: false,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "视口未聚焦时按 R 仍触发了重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  ctrlKey: true,
+  target: viewportTarget,
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: true,
+}), "Ctrl+R 仍触发了视口重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  target: viewportTarget,
+  viewportFocused: true,
+  shortcutDialogOpen: true,
+  interactive: true,
+}), "快捷键帮助打开时按 R 仍触发了重置");
+expect(!shouldResetViewportOnKey({
+  key: "R",
+  target: viewportTarget,
+  viewportFocused: true,
+  shortcutDialogOpen: false,
+  interactive: false,
+}), "WebGL 降级时按 R 仍触发了重置");
+
+expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("轨道系示意"), "轨道视口说明没有写明轨道系示意");
+expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("已发表太阳光照方向") && ORBIT_VIEWPORT_HONESTY_NOTE.includes("晨昏线"), "轨道视口说明没有写明已发表太阳方向与晨昏线");
+expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("非 ECEF") && ORBIT_VIEWPORT_HONESTY_NOTE.includes("不编造历元"), "轨道视口说明没有写明非 ECEF 或不编造历元");
+expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("只读仿真示意") && ORBIT_VIEWPORT_HONESTY_NOTE.includes("simulated") && ORBIT_VIEWPORT_HONESTY_NOTE.includes("unverified"), "轨道视口说明没有保持只读仿真与未验证");
+expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("SAT-REQ-007: not_satisfied") && ORBIT_VIEWPORT_HONESTY_NOTE.includes("Stage F: not_met"), "轨道视口说明没有写下阶段边界");
+expect(!ORBIT_VIEWPORT_HONESTY_NOTE.includes("measured") && !ORBIT_VIEWPORT_HONESTY_NOTE.includes("已验证"), "轨道视口说明把仿真写成了测量或已验证");
+expect(GEOMETRY_VIEWPORT_HONESTY_NOTE.includes("不是轨道光照估算") && GEOMETRY_VIEWPORT_HONESTY_NOTE.includes("SAT-REQ-007: not_satisfied"), "方案几何视口说明没有保持显示光与阶段边界");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary and view hash");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");

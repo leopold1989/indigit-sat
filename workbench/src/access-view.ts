@@ -6,6 +6,12 @@ import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout, writeSampleStatus } from "./render-access.ts";
+import {
+  VIEWPORT_RESET_ANNOUNCEMENT,
+  resetAccessCameraPreset,
+  shouldResetViewportOnKey,
+} from "./viewport-camera.ts";
+import { isEditableShortcutTarget } from "./ui/shortcut-help.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import {
   WEBGL_CONTEXT_LOST_TEXT,
@@ -15,6 +21,7 @@ import {
   messageOf,
   mountStillCurrent,
   replaceCanvas,
+  setViewportResetAvailable,
   showViewportFallback,
   viewportHost,
   type MountOptions,
@@ -271,19 +278,53 @@ export async function mountAccess(
       draw();
     }, { signal: abort.signal });
   });
+  let interactive = true;
   const setCamera = (preset: CameraPreset): void => {
+    if (disposed || paused || !interactive) return;
     cameraPreset = preset;
     draw();
   };
+  const resetCamera = (): void => {
+    if (disposed || paused || !interactive || mount.cameraReset.hidden || mount.cameraReset.disabled) return;
+    try {
+      setCamera(resetAccessCameraPreset(cameraPreset));
+      mount.resetStatus.textContent = VIEWPORT_RESET_ANNOUNCEMENT;
+    } catch {
+      // 降级模式下保持只读，不抛到页面。
+    }
+  };
   mount.cameraWide.addEventListener("click", () => setCamera("wide"), { signal: abort.signal });
   mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"), { signal: abort.signal });
-  mount.cameraReset.addEventListener("click", () => setCamera("beat"), { signal: abort.signal });
+  mount.cameraReset.addEventListener("click", resetCamera, { signal: abort.signal });
   const keysRoot = mount.playbackKeys;
+  const shortcutTarget = (event: KeyboardEvent) => {
+    const node = event.target;
+    if (!(node instanceof HTMLElement)) return null;
+    return {
+      tagName: node.tagName,
+      isContentEditable: node.isContentEditable || node.closest("[contenteditable=''], [contenteditable='true']") !== null,
+    };
+  };
   const onAccessKey = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (shortcutDialogOpen()) return;
-    if (isTypingTarget(event.target)) return;
+    if (isTypingTarget(event.target) || isEditableShortcutTarget(shortcutTarget(event))) return;
     const active = document.activeElement;
+    const viewportFocused = active === mount.viewport || mount.viewport.contains(active);
+    if (shouldResetViewportOnKey({
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      target: shortcutTarget(event),
+      viewportFocused,
+      shortcutDialogOpen: shortcutDialogOpen(),
+      interactive: interactive && !paused && !disposed,
+    })) {
+      event.preventDefault();
+      resetCamera();
+      return;
+    }
     if (!(active instanceof Node) || (!keysRoot.contains(active) && active !== mount.viewport && !mount.viewport.contains(active))) return;
     if (event.key === " " || event.code === "Space") {
       if (active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement) return;
@@ -351,10 +392,14 @@ export async function mountAccess(
       resumePlay = clock.playing;
       pause();
       paused = true;
+      interactive = false;
+      setViewportResetAvailable(mount.cameraGroup, false);
       if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
     },
     onRestored: () => {
       paused = false;
+      interactive = true;
+      setViewportResetAvailable(mount.cameraGroup, true);
       if (host) clearViewportFallback(host);
       resize();
       if (resumePlay) play();
@@ -381,6 +426,7 @@ export async function mountAccess(
     disposeObject3D(scene);
     renderer.dispose();
     if (host) clearViewportFallback(host);
+    mount.resetStatus.textContent = "";
     mount.canvas = replaceCanvas(mount.canvas);
   };
 
@@ -389,6 +435,7 @@ export async function mountAccess(
 
 function showWebGLUnavailable(mount: AccessMount, host: HTMLElement | null): void {
   markReadout(mount.status, "error", WEBGL_UNAVAILABLE_TEXT);
+  setViewportResetAvailable(mount.cameraGroup, false);
   if (host) showViewportFallback(host, WEBGL_UNAVAILABLE_TEXT, "error");
 }
 

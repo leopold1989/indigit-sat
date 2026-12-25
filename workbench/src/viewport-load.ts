@@ -74,6 +74,17 @@ export function viewportHost(canvas: HTMLCanvasElement): HTMLElement | null {
   return canvas.parentElement;
 }
 
+/** WebGL 降级时收起重置控件，避免留下点了也不工作的按钮。 */
+export function setViewportResetAvailable(control: HTMLElement, available: boolean): void {
+  control.hidden = !available;
+  if (control instanceof HTMLButtonElement) {
+    control.disabled = !available;
+  }
+  for (const button of control.querySelectorAll("button")) {
+    button.disabled = !available;
+  }
+}
+
 export function idleViewportHandle(canvas: HTMLCanvasElement): ViewportHandle {
   return {
     dispose() {

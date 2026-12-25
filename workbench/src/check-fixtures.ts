@@ -1506,7 +1506,7 @@ function checkEarthSchematic(): void {
   expect(textureSource.includes("LinearMipmapLinearFilter") && textureSource.includes("anisotropy"), "地球贴图没有做远景过滤");
   expect(accessView.includes("fill.position.copy(sunDirection)") && accessView.includes("sunLight.position.copy(sunDirection)") && textureSource.includes("TERMINATOR_LO") && textureSource.includes("NIGHT_FILL"), "轨道视口的灯没有沿已发表太阳方向，或地球终止器被换掉了");
   expect(
-    renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向") && renderAccess.includes("不是谷歌地球") && renderAccess.includes("不使用谷歌影像或商标") && renderAccess.includes("不是地固坐标") && renderAccess.includes("不是 ECEF") && renderAccess.includes("没有历元") && renderAccess.includes("不标地名") && renderAccess.includes("自然色"),
+    renderAccess.includes("示意") && renderAccess.includes("simulated") && renderAccess.includes("未验证") && renderAccess.includes("不是温度") && renderAccess.includes("不是地球红外") && renderAccess.includes("温度包络") && renderAccess.includes("已发表的太阳方向") && renderAccess.includes("不是谷歌地球") && renderAccess.includes("不使用谷歌影像或商标") && renderAccess.includes("不是地固坐标") && renderAccess.includes("不是 ECEF") && renderAccess.includes("没有历元") && renderAccess.includes("不编造历元") && renderAccess.includes("晨昏线") && renderAccess.includes("不标地名") && renderAccess.includes("自然色"),
     "过境视口没有写明自然色地球是示意",
   );
 }
@@ -1641,6 +1641,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(auditSource.includes('"aria-label": group.label') && auditSource.includes('"aria-label": "命名工况"'), "单因素组或工况没有可访问名称");
   expect(accessSource.includes("aria-pressed") && accessSource.includes('"aria-label": "成像过境播放"'), "成像过境播放控件没有按下状态或名称");
   expect(accessSource.includes("默认全景") && accessSource.includes("贴近卫星") && accessSource.includes("重置视角") && accessSource.includes('"aria-label": "视口视角"'), "成像过境没有视口视角按钮");
+  expect(accessSource.includes('"aria-live": "polite"') && accessSource.includes("ORBIT_VIEWPORT_HONESTY_NOTE") && accessSource.includes("重置成像过境默认视角"), "成像过境没有重置提示、诚实说明或重置按钮名称");
+  expect(renderSource.includes("重置视角") && renderSource.includes('"aria-live": "polite"') && renderSource.includes("GEOMETRY_VIEWPORT_HONESTY_NOTE") && renderSource.includes("按 R 重置默认视角"), "方案几何没有重置视角、读屏提示或诚实说明");
   expect(accessSource.includes("writeSampleStatus") && accessSource.includes("样本 "), "成像过境没有当前样本读数");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
@@ -1719,7 +1721,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes(".viewport-fallback") && cssSource.includes("background: var(--bg)"), "视口降级没有沿用锁定底色");
   expect(loadGltfSource.includes("event.lengthComputable") && accessViewSource.includes("byteMeter") && gltfViewSource.includes("byteMeter"), "共享 glTF 加载丢掉了诚实字节进度");
   expect(shortcutsSource.includes("if (closing)") && shortcutsSource.includes("finishClose(closeToken)"), "快捷键表关闭过渡期间 Escape 仍会空操作");
-  expect(shortcutsSource.includes("播放或暂停成像过境") && shortcutsSource.includes("按已发表样本前后各走一步"), "快捷键表没有登记成像过境的播放和样本步进");
+  expect(shortcutsSource.includes("播放或暂停成像过境") && shortcutsSource.includes("按已发表样本前后各走一步") && shortcutsSource.includes("重置默认视角"), "快捷键表没有登记成像过境的播放、样本步进或视口重置");
+  expect(accessViewSource.includes("shouldResetViewportOnKey") && gltfViewSource.includes("shouldResetViewportOnKey") && accessViewSource.includes("setViewportResetAvailable") && gltfViewSource.includes("setViewportResetAvailable"), "三维视口没有接上 R 重置或 WebGL 降级收起重置控件");
+  expect(cssSource.includes(".viewport:focus-visible") && cssSource.includes(".viewport-reset:focus-visible") && cssSource.includes(".access-camera button:focus-visible"), "三维视口或重置按钮没有可见键盘焦点样式");
   expect(shortcutsSource.includes('aria-haspopup": "dialog"') && shortcutsSource.includes('aria-modal": "true"') && shortcutsSource.includes("restoreTriggerFocus"), "快捷键帮助没有对话框语义或关闭后归还焦点");
   expect(renderSource.includes("mountShortcutHelp") && renderSource.includes("shortcuts.trigger") && renderSource.includes("batchCompareFocusHost"), "顶栏没有快捷键入口，或对照表没有维度聚焦");
   expect(compareFocusSource.includes("轨道与地影") && compareFocusSource.includes("能源与功率") && compareFocusSource.includes("热控包络") && compareFocusSource.includes("compareMetricVisible"), "对照维度聚焦纯函数或按钮文案不在");
