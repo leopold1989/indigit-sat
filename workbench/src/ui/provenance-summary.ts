@@ -19,7 +19,7 @@ export interface ProvenanceIdentityView {
 }
 
 export interface ProvenanceFixtureView {
-  key: "compare" | "batch-compare" | "sweep-altitude" | "sweep-ltan";
+  key: "compare" | "batch-compare" | "sweep-altitude" | "sweep-ltan" | "sweep-grid";
   filename: string;
   label: string;
   status: ProvenanceLoadStatus;
@@ -58,6 +58,7 @@ export interface ProvenanceSummaryInput {
   batchCompare: ProvenanceFixtureLoad;
   sweepAltitude: ProvenanceFixtureLoad;
   sweepLtan: ProvenanceFixtureLoad;
+  sweepGrid: ProvenanceFixtureLoad;
 }
 
 const HONESTY: ProvenanceHonesty = {
@@ -72,6 +73,7 @@ const FIXTURES = [
   { key: "batch-compare", filename: "batch-compare.json", label: "多方案权衡" },
   { key: "sweep-altitude", filename: "sweep-altitude.json", label: "轨道高度扫频" },
   { key: "sweep-ltan", filename: "sweep-ltan.json", label: "升交点地方时扫频" },
+  { key: "sweep-grid", filename: "sweep-grid-altitude-ltan.json", label: "二维权衡网格" },
 ] as const;
 
 /** 冻结身份前缀。完整 `sha256:...` 仍由调用方另行展示。 */
@@ -124,13 +126,14 @@ function fixtureView(
   };
 }
 
-/** 把方案冻结身份、三十项授权因素和四份夹具读取状态收成可单测的摘要。 */
+/** 把方案冻结身份、三十项授权因素和五份夹具读取状态收成可单测的摘要。 */
 export function buildProvenanceSummary(input: ProvenanceSummaryInput): ProvenanceSummary {
   const loads: Record<(typeof FIXTURES)[number]["key"], ProvenanceFixtureLoad> = {
     compare: input.compare,
     "batch-compare": input.batchCompare,
     "sweep-altitude": input.sweepAltitude,
     "sweep-ltan": input.sweepLtan,
+    "sweep-grid": input.sweepGrid,
   };
   return {
     title: PROVENANCE_SUMMARY_TITLE,

@@ -72,6 +72,8 @@ import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { parseSweep } from "./parse-sweep.ts";
 import { formatSweepCsv, SWEEP_ALTITUDE_CSV_FILENAME, SWEEP_LTAN_CSV_FILENAME } from "./sweep-export.ts";
+import { parseSweepGrid } from "./parse-sweep-grid.ts";
+import { formatSweepGridCsv, SWEEP_GRID_CSV_FILENAME, SWEEP_GRID_CSV_HEADER } from "./sweep-grid-export.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import {
@@ -966,6 +968,7 @@ expect(FACTOR_VIEWS.length === 30, "授权因素不是三十项");
 checkNamedCases(fixture);
 checkBatchCompareFixture();
 checkSweepFixtures();
+checkSweepGridFixture();
 checkTradeInspect(parsed, arrayBodyConductanceOnly, bodyRadiatorConductanceOnly);
 expect(parsed.analysisCase === "" && parsed.caseFactors.length === 0 && parsed.differenceClass === "scheme", "主对照被写成了命名工况");
 expect(differenceColumnLabel("named_case") === "工况差值" && differenceColumnLabel("scheme") === "方案差值" && differenceColumnLabel("single_factor") === "单因素差值", "差值列标题不对");
@@ -1055,7 +1058,7 @@ const compareJsonBytes = statSync(join(fixtures, "compare.json")).size;
 const firstPaintFiles = ["compare.txt", "scheme-a.json", "scheme-b.json", "export-a.txt", "export-b.txt", "imaging-access.json"];
 const firstPaintBytes = firstPaintFiles.reduce((sum, name) => sum + statSync(join(fixtures, name)).size, 0);
 expect(compareJsonBytes > 1_000_000, "compare.json 应仍是构建与测试用的大夹具");
-expect(firstPaintFiles.includes("imaging-access.json") && !firstPaintFiles.includes("compare.json") && !firstPaintFiles.includes("reference-eclipse.txt") && !firstPaintFiles.includes("batch-compare.json") && !firstPaintFiles.includes("sweep-altitude.json") && !firstPaintFiles.includes("sweep-ltan.json"), "首屏读取清单不对");
+expect(firstPaintFiles.includes("imaging-access.json") && !firstPaintFiles.includes("compare.json") && !firstPaintFiles.includes("reference-eclipse.txt") && !firstPaintFiles.includes("batch-compare.json") && !firstPaintFiles.includes("sweep-altitude.json") && !firstPaintFiles.includes("sweep-ltan.json") && !firstPaintFiles.includes("sweep-grid-altitude-ltan.json"), "首屏读取清单不对");
 expect(firstPaintBytes < 500_000 && firstPaintBytes < compareJsonBytes, "首屏原文没有小于 compare.json");
 
 const provenance = buildProvenance(fixture);
@@ -1652,7 +1655,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
   expect(cssSource.includes(".factor-filter-search:focus-visible") && cssSource.includes("--focus: #1F3D5C") && cssSource.includes("--focus: #8FA8C4"), "检索框焦点没有沿用锁定配色");
   expect(cssSource.includes(".tree-path button:focus-visible") && cssSource.includes(".tree-card:focus-visible") && cssSource.includes(".factor-filter-pill:focus-visible"), "路径、树卡或领域筛选没有 :focus-visible");
-  expect(!loadSource.replaceAll("batch-compare.json", "").replaceAll("sweep-altitude.json", "").replaceAll("sweep-ltan.json", "").includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
+  expect(!loadSource.replaceAll("batch-compare.json", "").replaceAll("sweep-altitude.json", "").replaceAll("sweep-ltan.json", "").replaceAll("sweep-grid-altitude-ltan.json", "").includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
   expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json") && loadSource.includes("fixtures/imaging-access.json"), "首屏没有读取主对照、方案和成像过境原文");
   const renderCall = mainSource.indexOf("renderWorkbench(");
   const loadCall = mainSource.indexOf("loadFirstScreen(");
@@ -1695,7 +1698,14 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderSource.includes('role: "status"') && renderSource.includes('"aria-live": "polite"') && renderSource.includes("sweep-download-csv"), "扫频 CSV 下载状态没有对读屏可见");
   expect(loadSource.includes("fixtures/sweep-altitude.json") && loadSource.includes("fixtures/sweep-ltan.json") && loadSource.includes("loadSweepReports"), "数据加载器没有读取预计算的扫频夹具");
   expect(mainSource.includes("loadSweepReports") && mainSource.includes("fillSweep"), "工作台没有在打开方案对照时读取扫频夹具");
-  expect(!firstScreenLoader.includes("sweep-altitude.json") && !firstScreenLoader.includes("sweep-ltan.json"), "首屏读取了扫频夹具");
+  expect(!firstScreenLoader.includes("sweep-altitude.json") && !firstScreenLoader.includes("sweep-ltan.json") && !firstScreenLoader.includes("sweep-grid-altitude-ltan.json"), "首屏读取了扫频夹具");
+  expect(loadSource.includes("fixtures/sweep-grid-altitude-ltan.json") && loadSource.includes("loadSweepGrid"), "数据加载器没有读取预计算的二维网格夹具");
+  expect(mainSource.includes("loadSweepGrid") && mainSource.includes("fillSweepGrid"), "工作台没有在打开方案对照时读取二维网格夹具");
+  expect(renderSource.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && renderSource.includes("复制 CSV") && renderSource.includes("下载 CSV") && renderSource.includes("formatSweepGridCsv") && renderSource.includes("SWEEP_GRID_CSV_FILENAME"), "方案对照没有二维权衡矩阵、指标切换或 CSV 复制下载");
+  expect(renderSource.includes("sweep-grid-copy-csv") && renderSource.includes("sweep-grid-download-csv") && renderSource.includes('"aria-label": "复制二维权衡矩阵 CSV"') && renderSource.includes('"aria-label": "下载二维权衡矩阵 CSV"'), "二维权衡矩阵导出按钮没有可访问名称");
+  expect(renderSource.includes("illumination_sunlit_fraction") && renderSource.includes("eclipse_duration_s") && renderSource.includes("power_margin_w") && renderSource.includes("body_temperature_envelope_low_k") && renderSource.includes("array_temperature_envelope_low_k"), "二维权衡矩阵没有列出要求的五项指标");
+  expect(renderSource.includes("基础方案源 SHA-256") && renderSource.includes("SAT-REQ-007: not_satisfied") && renderSource.includes("Stage F: not_met"), "二维权衡矩阵没有写下源哈希或阶段边界");
+  expect(cssSource.includes(".sweep-grid-table") && cssSource.includes(".sweep-grid-toggle button:focus-visible") && cssSource.includes(".sweep-grid-band-low") && cssSource.includes("@media print"), "二维权衡矩阵没有沿用锁定配色、焦点或打印样式");
   expect(cssSource.includes(".sweep-preview-table") && cssSource.includes(".sweep-toggle button:focus-visible") && cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "扫频预览没有沿用锁定配色或焦点样式");
   const sweepTrendSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart.ts"), "utf8");
   expect(renderSource.includes("renderSweepTrendCharts") && renderSource.includes("sweep-trend-host") && sweepTrendSource.includes("buildSweepTrendChartModel") && sweepTrendSource.includes("renderSweepTrendSvg"), "扫频预览没有接入纯 SVG 趋势图");
@@ -1989,6 +1999,35 @@ function checkSweepFixtures(): void {
   expect(ltanCsv.includes(",missing,") && ltanCsv.split("\n").slice(1, -1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "LTAN 扫频 CSV 没有保持 missing 或每行诚实列");
   expect(altitudeCsv.split("\n").slice(1, -1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "高度扫频 CSV 没有在每一行写下诚实列");
   expect(FACTOR_VIEWS.length === 30, "扫频预览不能变成第三十一个因素");
+}
+
+function checkSweepGridFixture(): void {
+  const SCHEME_A_ID = "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92";
+  const SCHEME_A_SOURCE = "sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47";
+  const text = readFileSync(join(fixtures, "sweep-grid-altitude-ltan.json"), "utf8");
+  const report = parseSweepGrid(text);
+  expect(report.headline === "indigit-sat sweep-grid", "二维网格夹具命令名不对");
+  expect(report.scientific_status === "unverified" && report.output_marking === "simulated", "二维网格夹具丢掉了 unverified 或 simulated");
+  expect(report.node_kind === "ltan", "二维网格夹具的节点地方时不是 ltan");
+  expect(report.baseline_id === "scheme-a" && report.baseline_frozen_identity === SCHEME_A_ID, "二维网格夹具的方案 A 冻结身份变了");
+  expect(report.baseline_source_sha256 === SCHEME_A_SOURCE, "二维网格夹具的方案 A 源 SHA-256 变了");
+  expect(report.x_param === "altitude_m" && report.x_min === "500000.000000" && report.x_max === "600000.000000" && report.x_steps === 5, "二维网格夹具的高度轴不对");
+  expect(report.y_param === "ltan_hours" && report.y_min === "6.000000" && report.y_max === "12.000000" && report.y_steps === 5, "二维网格夹具的 LTAN 轴不对");
+  expect(report.point_count === 25 && report.points.length === 25, "二维网格夹具不是 25 点");
+  expect(report.x_values.join(",") === "500000.000000,525000.000000,550000.000000,575000.000000,600000.000000", "二维网格夹具的高度轴取值不对");
+  expect(report.y_values.join(",") === "6.000000,7.500000,9.000000,10.500000,12.000000", "二维网格夹具的 LTAN 轴取值不对");
+  expect(report.points[0]?.frozen_identity === SCHEME_A_ID && report.points[0]?.array_generation_w === "43.728951" && report.points[0]?.power_margin_w === "13.728951", "二维网格夹具没有保留方案 A 已发表发电或功率裕度");
+  expect(report.points[5]?.array_temperature_envelope_low_k === "missing" && report.points[24]?.array_temperature_envelope_high_k === "missing", "二维网格夹具没有把缺失帆板温度保持为 missing");
+  expect(report.honesty.output_marking === "simulated" && report.honesty.scientific_status === "unverified", "二维网格诚实标记不对");
+  expect(report.honesty.sat_req_007 === "not_satisfied" && report.honesty.stage_f === "not_met", "二维网格夹具改写了 SAT-REQ-007 或 Stage F");
+  expect(report.honesty.note.includes("SAT-REQ-007: not_satisfied") && report.honesty.note.includes("Stage F: not_met") && report.honesty.note.includes("缺失保持缺失"), "二维网格诚实说明不完整");
+  expect(!text.includes("measured") && !text.includes("calibrated"), "二维网格夹具把仿真写成了测量或校准");
+  const csv = formatSweepGridCsv(report);
+  expect(SWEEP_GRID_CSV_FILENAME === "indigit-sat-sweep-grid-altitude-ltan.csv", "二维网格 CSV 文件名不对");
+  expect(csv.startsWith(`${SWEEP_GRID_CSV_HEADER.join(",")}\n`), "二维网格 CSV 表头与 sat sweep-grid --format csv 不一致");
+  expect(csv.split("\n").slice(1, -1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "二维网格 CSV 没有在每一行写下诚实列");
+  expect(csv.includes(",missing,"), "二维网格 CSV 没有保持 missing");
+  expect(FACTOR_VIEWS.length === 30, "二维权衡矩阵不能变成第三十一个因素");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {

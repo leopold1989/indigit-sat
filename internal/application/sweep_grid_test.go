@@ -516,3 +516,45 @@ func assertSweepGridMatchesRun(t *testing.T, point SweepGridPoint, result Result
 		t.Fatalf("地影结论 %s 与 Run %s 不一致", point.EclipseEnergyVerdict, result.Eclipse.Verdict)
 	}
 }
+
+func TestSweepGridWorkbenchFixtureMatchesRun(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	report, err := RunSweepGrid(SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         600000,
+		XSteps:       5,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         12,
+		YSteps:       5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := FormatSweepGridReportJSON(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/sweep-grid-altitude-ltan.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(published) != js {
+		t.Fatal("sweep-grid-altitude-ltan.json 与 RunSweepGrid 的 JSON 不一致")
+	}
+	if report.PointCount != 25 || len(report.Points) != 25 {
+		t.Fatalf("网格点数 = %d", report.PointCount)
+	}
+	if report.BaselineFrozenIdentity != "sha256:"+schemeAIdentity {
+		t.Fatalf("方案 A 冻结身份 = %s", report.BaselineFrozenIdentity)
+	}
+	if report.Honesty.OutputMarking != "simulated" || report.Honesty.ScientificStatus != "unverified" {
+		t.Fatalf("诚实标记 = %#v", report.Honesty)
+	}
+	if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+		t.Fatalf("阶段边界 = %#v", report.Honesty)
+	}
+}

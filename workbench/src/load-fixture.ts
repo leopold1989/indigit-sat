@@ -3,7 +3,8 @@ import { parseAccessDocument, type AccessDocument } from "./parse-access.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { parseSweep } from "./parse-sweep.ts";
-import type { BatchCompareReport, ScreenFixture, SweepReport } from "./types.ts";
+import { parseSweepGrid } from "./parse-sweep-grid.ts";
+import type { BatchCompareReport, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
 
 /**
  * 首屏并行读取主对照原文、两份方案原文、两份 export 原文，以及成像访问原文。
@@ -114,6 +115,21 @@ export async function loadSweepReports(): Promise<{ altitude: SweepReport; ltan:
   if (altitude.param !== "altitude_m") throw new Error("高度扫频夹具的参数不是 altitude_m");
   if (ltan.param !== "ltan_hours") throw new Error("LTAN 扫频夹具的参数不是 ltan_hours");
   return { altitude, ltan };
+}
+
+export const SWEEP_GRID_FIXTURE = "fixtures/sweep-grid-altitude-ltan.json";
+
+/**
+ * 读取 Go 预计算的方案 A 二维网格 JSON。只解析已发表字段，不重算光照、地影、功率或温度。
+ * 调用方导出时使用解析后的原文格子，不重新求解。
+ */
+export async function loadSweepGrid(): Promise<{ text: string; report: SweepGridReport }> {
+  const text = await fetchFixtureText(SWEEP_GRID_FIXTURE);
+  const report = parseSweepGrid(text);
+  if (report.x_param !== "altitude_m" || report.y_param !== "ltan_hours") {
+    throw new Error("二维网格夹具的两轴不是 altitude_m 与 ltan_hours");
+  }
+  return { text, report };
 }
 
 /** 取回夹具原文。调用方导出时使用这个字符串，不重新序列化。 */

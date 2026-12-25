@@ -1,6 +1,6 @@
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { h } from "./dom.ts";
-import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepReports, publicUrl } from "./load-fixture.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepGrid, loadSweepReports, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
 import { treeViewFromHash, type TreeView } from "./tree.ts";
@@ -39,6 +39,7 @@ let networkJob: Promise<void> | undefined;
 let validationJob: Promise<void> | undefined;
 let batchCompareJob: Promise<void> | undefined;
 let sweepJob: Promise<void> | undefined;
+let sweepGridJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -221,6 +222,7 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (treeViewFromHash(hash) === "compare") {
     void loadBatchCompareInto(view);
     void loadSweepInto(view);
+    void loadSweepGridInto(view);
   }
 }
 
@@ -252,6 +254,21 @@ async function loadSweepInto(view: WorkbenchView): Promise<void> {
       view.failSweep(message);
     });
   return sweepJob;
+}
+
+async function loadSweepGridInto(view: WorkbenchView): Promise<void> {
+  if (sweepGridJob !== undefined) return sweepGridJob;
+  view.armSweepGrid();
+  sweepGridJob = loadSweepGrid()
+    .then((loaded) => {
+      view.fillSweepGrid(loaded.report);
+    })
+    .catch((error: unknown) => {
+      sweepGridJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取二维权衡矩阵";
+      view.failSweepGrid(message);
+    });
+  return sweepGridJob;
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {
