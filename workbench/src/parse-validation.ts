@@ -55,6 +55,7 @@ export interface ValidationRecord {
   orbitInputs: string;
   schemeCount: string;
   quantityCount: string;
+  note: string;
   schemes: ValidationScheme[];
 }
 
@@ -97,6 +98,7 @@ export function parseValidationRecord(text: string): ValidationRecord {
     orbitInputs: read("orbit_inputs"),
     schemeCount: read("scheme_count"),
     quantityCount: read("quantity_count"),
+    note: read("note"),
     schemes: parts.slice(1).map((part) => schemeFromBlock(part)),
   };
 }

@@ -1384,7 +1384,7 @@ for (const phrase of [
 }
 expect(!validationText.includes("measured") && !validationText.includes("calibrated") && !validationText.includes("2053.227009") && !validationText.includes("sat_req_007: satisfied") && !validationText.includes("stage_f_exit: met"), "验证清单写成了测量、校准、地影参考或已满足");
 const validationRecord = parseValidationRecord(validationText);
-expect(validationRecord.satReq007 === "not_satisfied" && validationRecord.stageFExit === "not_met" && validationRecord.literatureRole === "input" && validationRecord.quantityCount === "68" && validationRecord.schemes.length === 2, "验证清单没有按原文读出");
+expect(validationRecord.satReq007 === "not_satisfied" && validationRecord.stageFExit === "not_met" && validationRecord.literatureRole === "input" && validationRecord.quantityCount === "68" && validationRecord.schemes.length === 2 && validationRecord.note.includes("不是科学验收"), "验证清单没有按原文读出");
 expect(validationRecord.schemes[0]?.schemeId === "scheme-a" && validationRecord.schemes[0].frozenIdentity.includes("ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "方案 A 的冻结身份没有按原文读出");
 const schemeBLow = validationRecord.schemes[1]?.rows.find((row) => row.quantity === "array_temperature_envelope_low_k" && row.group === "value");
 expect(schemeBLow?.modelOutput === "missing" && schemeBLow.outputMarking === "simulated" && schemeBLow.scientificStatus === "unverified", "方案 B 的帆板低值没有保持缺失");
@@ -1722,6 +1722,17 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('tree === "records"') && mainSource.includes("bindReferenceEclipseExport"), "地影参考摘要没有在账本与记录视图按需加载");
   expect(!referenceEclipseExportBarSource.includes("three") && !referenceEclipseExportBarSource.includes("gltf-view") && !referenceEclipseExportSource.includes("three"), "地影参考摘要导出把三维库拉进了业务模块");
   expect(!referenceEclipseExportSource.includes("parseFloat") && !referenceEclipseExportSource.includes("Number(") && !referenceEclipseExportSource.includes("Math."), "地影参考摘要把原文再解析成了浮点数");
+  const validationExportSource = readFileSync(join(workbench, "src/ui/validation-export.ts"), "utf8");
+  const validationExportBarSource = readFileSync(join(workbench, "src/ui/validation-export-bar.ts"), "utf8");
+  expect(validationExportBarSource.includes("复制摘要 Markdown") && validationExportBarSource.includes("下载 Markdown") && validationExportBarSource.includes("下载 CSV") && validationExportBarSource.includes("formatValidationExportMarkdown") && validationExportBarSource.includes("formatValidationExportCsv") && validationExportBarSource.includes("downloadFixtureFile") && validationExportBarSource.includes("bindCopyButton"), "验证清单没有只读摘要复制或 Markdown / CSV 下载");
+  expect(validationExportBarSource.includes('"aria-label": "复制验证清单摘要 Markdown"') && validationExportBarSource.includes('"aria-label": "下载验证清单 Markdown 摘要"') && validationExportBarSource.includes('"aria-label": "下载验证清单 CSV 摘要"') && validationExportBarSource.includes('role: "status"') && validationExportBarSource.includes('"aria-live": "polite"'), "验证清单导出按钮没有可访问名称或状态反馈");
+  expect(validationExportSource.includes("formatValidationExportMarkdown") && validationExportSource.includes("formatValidationExportCsv") && validationExportSource.includes("csvField") && validationExportSource.includes("parseValidationRecord") && validationExportSource.includes("SAT-REQ-007: not_satisfied") && validationExportSource.includes("这份台账不是科学验收") && validationExportSource.includes("浏览器不计算误差、残差或验证") && validationExportSource.includes("不声称 SAT-REQ-007 或 Stage F 通过") && !validationExportSource.includes("document."), "验证清单摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  expect(cssSource.includes(".validation-export") && cssSource.includes(".validation-export-actions") && cssSource.includes("@media print") && cssSource.includes(".validation-export-status"), "验证清单摘要导出没有换行样式或打印隐藏");
+  expect(renderSource.includes('id: "validation-export"') && renderSource.includes("validationExportHost") && renderSource.includes('id: "validation"'), "验证清单没有导出操作栏挂载点");
+  expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && !mainSource.includes('from "./ui/validation-export-bar.ts"') && !mainSource.includes('from "./ui/validation-export.ts"'), "验证清单摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('tree === "validation"') && mainSource.includes("bindValidationExport"), "验证清单摘要没有在验证清单视图按需加载");
+  expect(!validationExportBarSource.includes("three") && !validationExportBarSource.includes("gltf-view") && !validationExportSource.includes("three"), "验证清单摘要导出把三维库拉进了业务模块");
+  expect(!validationExportSource.includes("parseFloat") && !validationExportSource.includes("Number(") && !validationExportSource.includes("Math."), "验证清单摘要把原文再解析成了浮点数");
   const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
   const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
   expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");
