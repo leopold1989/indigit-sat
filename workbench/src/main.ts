@@ -206,9 +206,31 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     }
   };
 
+  let geometryExportMounted = false;
+  let geometryExportModule: Promise<typeof import("./ui/geometry-export-bar.ts")> | undefined;
+  const loadGeometryExportModule = (): Promise<typeof import("./ui/geometry-export-bar.ts")> => {
+    geometryExportModule ??= import("./ui/geometry-export-bar.ts").catch((error: unknown) => {
+      geometryExportModule = undefined;
+      throw error;
+    });
+    return geometryExportModule;
+  };
+  const ensureGeometryExport = async (): Promise<void> => {
+    if (geometryExportMounted) return;
+    try {
+      const mod = await loadGeometryExportModule();
+      mod.mountGeometryExportBar(view.geometryExportHost, view.geometryExport);
+      geometryExportMounted = true;
+    } catch {
+      geometryExportMounted = false;
+    }
+  };
+
   return (tree: TreeView): void => {
-    if (treeViewNeedsGltf(tree)) void ensureGltf();
-    else releaseGltf();
+    if (treeViewNeedsGltf(tree)) {
+      void ensureGltf();
+      void ensureGeometryExport();
+    } else releaseGltf();
     if (treeViewNeedsAccess(tree)) void ensureAccess();
     else releaseAccess();
   };
