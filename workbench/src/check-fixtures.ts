@@ -1178,7 +1178,7 @@ for (const phrase of [
 }
 expect(!referenceText.includes("unchanged_quantities: eclipse_duration_s"), "地影参考把地影时长写成了不变");
 expect(!referenceText.includes("unchanged_quantities: illumination_sunlit_fraction"), "地影参考把日照分数写成了不变");
-const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
 const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
@@ -1628,7 +1628,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
-  const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
   const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
@@ -1666,6 +1666,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(loadCall !== -1 && renderCall > loadCall, "绘制没有等首屏读取");
   expect(bindThree > renderCall && gltfImport !== -1 && accessImport !== -1, "三维没有在文字卡片绘制之后按需动态加载");
   expect(!mainSource.includes('from "./gltf-view.ts"') && !mainSource.includes('from "./access-view.ts"') && !mainSource.includes('from "three"'), "主入口仍静态依赖三维视口或 three");
+  expect(mainSource.includes('import("./render-compare.ts")') && !mainSource.includes('from "./render-compare.ts"'), "方案对照没有按需动态加载，或主入口仍静态依赖对照渲染");
+  expect(mainSource.includes("hashNeedsCompareLead") && mainSource.includes("compareLeadGate") && mainSource.includes("createLoadGate"), "方案对照按需加载没有用路由或加载代次保护");
+  expect(mainSource.indexOf("const compareLeadGate = createLoadGate()") !== -1 && mainSource.indexOf("const compareLeadGate = createLoadGate()") < mainSource.indexOf("openDeferred(view, window.location.hash)"), "方案对照加载代次没有在首次深链接打开前就绪");
   expect(mainSource.includes("createLoadGate") && mainSource.includes("subscribeTreeView") && mainSource.includes("treeViewNeedsGltf") && mainSource.includes("treeViewNeedsAccess"), "三维按需加载没有用树视图或加载代次保护");
   expect(referenceCall > renderCall, "地影参考在首次绘制之前读取");
   expect(!mainSource.includes("loadAccess("), "成像 JSON 仍留到打开锚点才读");
@@ -1923,7 +1926,7 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(!fineFacts.some((fact) => fact.label === "粗"), "细化悬停重复了已经等于原文的粗样本");
   const inspectSource = readFileSync(join(workbench, "src/trade-inspect.ts"), "utf8");
   const auditSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
-  const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
   const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
   const workbenchDoc = readFileSync(join(repo, "docs/WORKBENCH.md"), "utf8");

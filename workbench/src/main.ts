@@ -3,13 +3,13 @@ import { h } from "./dom.ts";
 import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepGrid, loadSweepReports, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
-import { treeViewFromHash, type TreeView } from "./tree.ts";
+import { hashNeedsCompareLead, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId, hashRouteSelector } from "./ui/hash-route.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
-import { renderLoadError, renderWorkbench } from "./render.ts";
+import { COMPARE_LEAD_FAILED_TEXT, renderLoadError, renderWorkbench } from "./render.ts";
 import { mountTradeInspect } from "./trade-inspect.ts";
-import type { DeferredRequest, WorkbenchView } from "./render.ts";
+import type { CompareLeadModule, DeferredRequest, WorkbenchView } from "./render.ts";
 import type { CaseFixture, FactorFixture } from "./types.ts";
 import {
   VIEWPORT_LOAD_FAILED_TEXT,
@@ -40,6 +40,8 @@ let validationJob: Promise<void> | undefined;
 let batchCompareJob: Promise<void> | undefined;
 let sweepJob: Promise<void> | undefined;
 let sweepGridJob: Promise<void> | undefined;
+let compareLeadModule: Promise<CompareLeadModule> | undefined;
+const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -83,6 +85,7 @@ try {
     if (selector.length > 0) document.querySelector(selector)?.scrollIntoView();
   }
   window.addEventListener("hashchange", () => {
+    if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
     openDeferred(view, location.hash);
   });
 } catch (error) {
@@ -219,11 +222,35 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "conductance-network") void loadNetworkInto(view);
   if (id === "isl") void loadISLInto(view);
   if (id === "validation") void loadValidationInto(view);
-  if (treeViewFromHash(hash) === "compare") {
-    void loadBatchCompareInto(view);
-    void loadSweepInto(view);
-    void loadSweepGridInto(view);
+  if (hashNeedsCompareLead(hash)) {
+    void loadCompareLeadInto(view);
   }
+}
+
+function loadCompareModule(): Promise<CompareLeadModule> {
+  compareLeadModule ??= import("./render-compare.ts").catch((error: unknown) => {
+    compareLeadModule = undefined;
+    throw error;
+  });
+  return compareLeadModule;
+}
+
+async function loadCompareLeadInto(view: WorkbenchView): Promise<void> {
+  const token = compareLeadGate.begin();
+  if (!view.compareLeadMounted()) view.armCompareLead();
+  try {
+    const module = await loadCompareModule();
+    if (!compareLeadGate.isCurrent(token) || !hashNeedsCompareLead(location.hash)) return;
+    if (!view.compareLeadMounted()) view.mountCompareLead(module);
+  } catch {
+    if (!compareLeadGate.isCurrent(token) || !hashNeedsCompareLead(location.hash)) return;
+    view.failCompareLead(COMPARE_LEAD_FAILED_TEXT);
+    return;
+  }
+  if (!compareLeadGate.isCurrent(token) || !hashNeedsCompareLead(location.hash) || !view.compareLeadMounted()) return;
+  void loadBatchCompareInto(view);
+  void loadSweepInto(view);
+  void loadSweepGridInto(view);
 }
 
 async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {

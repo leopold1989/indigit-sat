@@ -88,7 +88,8 @@ expect(jsAssets.length > 0, "dist/assets 没有编译后的 JS");
 expect(cssAssets.length > 0, "dist/assets 没有编译后的 CSS");
 expect(mapAssets.length === 0, `dist/ 仍有 sourcemap：${mapAssets.join(", ")}`);
 expect(jsAssets.some((name) => name.startsWith("three-vendor")), "dist/assets 没有独立的 three-vendor chunk");
-expect(jsAssets.length >= 2, "dist/assets 没有把 three 与业务代码拆开");
+expect(jsAssets.some((name) => name.startsWith("render-compare-") && name.endsWith(".js")), "dist/assets 没有独立的 #compare 懒加载 chunk");
+expect(jsAssets.length >= 3, "dist/assets 没有把 three、#compare 与主入口拆开");
 
 const CHUNK_LIMIT_BYTES = 800 * 1000;
 const ENTRY_JS_BUDGET_BYTES = 200 * 1024;
@@ -119,9 +120,11 @@ for (const name of [...jsAssets, ...cssAssets]) {
 const budgetEntryName = jsAssets.find((name) => name.startsWith("index-") && name.endsWith(".js") && !name.startsWith("three-vendor"));
 const budgetCssName = cssAssets.find((name) => name.startsWith("index-") && name.endsWith(".css"));
 const budgetVendorName = jsAssets.find((name) => name.startsWith("three-vendor-") && name.endsWith(".js"));
+const budgetCompareName = jsAssets.find((name) => name.startsWith("render-compare-") && name.endsWith(".js"));
 const budgetEntryBytes = budgetEntryName === undefined ? 0 : assetSize(budgetEntryName);
 const budgetCssBytes = budgetCssName === undefined ? 0 : assetSize(budgetCssName);
 const budgetVendorBytes = budgetVendorName === undefined ? 0 : assetSize(budgetVendorName);
+const budgetCompareBytes = budgetCompareName === undefined ? 0 : assetSize(budgetCompareName);
 expectBudget("主入口 JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES);
 expectBudget("主 CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES);
 expectBudget("懒加载 three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES);
@@ -326,7 +329,10 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   const html = readFileSync(join(dist, "index.html"), "utf8");
   const entryJs = readFileSync(join(assetsDir, entryName), "utf8");
   expect(!html.includes("three-vendor"), "dist/index.html 仍引用 three-vendor");
+  expect(!html.includes("render-compare"), "dist/index.html 仍引用 #compare 懒块");
   expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
+  expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
+  expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
   expect(!entryJs.includes('from"./gltf-view') && !entryJs.includes('from "./gltf-view') && !entryJs.includes('from"./access-view') && !entryJs.includes('from "./access-view'), "主入口仍静态拉入三维视口模块");
   const lazyThree = jsBodies.filter((item) => item.name !== entryName && !item.name.startsWith("three-vendor") && item.text.includes("three-vendor"));
   expect(lazyThree.length > 0, "懒加载 3D chunk 没有引用 three-vendor");
@@ -355,5 +361,5 @@ const sizeLine = jsAssets
 console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${String(jsAssets.length)} js, ${String(cssAssets.length)} css`);
 console.log(`js chunks: ${sizeLine}`);
 console.log(
-  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}`,
+  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}`,
 );
