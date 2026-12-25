@@ -1,14 +1,14 @@
 import { publishedCell } from "../published.ts";
 import { formatSweepMarkdown } from "../sweep-export.ts";
 import type { SweepPoint, SweepReport } from "../types.ts";
+import { SWEEP_DETAIL_HONESTY } from "./sweep-detail-honesty.ts";
 
 /**
  * 一维扫频逐点聚焦的纯逻辑。
  * 只读已发表格子。不插值、不补算、不排名，也不依赖 DOM。
  */
 
-export const SWEEP_POINT_DETAIL_HONESTY =
-  "simulated，unverified，SAT-REQ-007: not_satisfied，Stage F: not_met。浏览器不重算，不排名。";
+export const SWEEP_POINT_DETAIL_HONESTY = SWEEP_DETAIL_HONESTY;
 
 export const SWEEP_POINT_DETAIL_IDLE =
   "未选中工况点。点击趋势图数据点或表格行，或用左右方向键、Home、End 选择已发表点。Escape 或重置选中恢复未选中。";

@@ -1,6 +1,7 @@
 import { csvField } from "./csv.ts";
 import { parsePublishedFinite, publishedCell } from "./published.ts";
 import type { SweepGridPoint, SweepGridReport } from "./types.ts";
+import { SWEEP_DETAIL_HONESTY } from "./ui/sweep-detail-honesty.ts";
 
 export const SWEEP_GRID_CSV_FILENAME = "indigit-sat-sweep-grid-altitude-ltan.csv";
 
@@ -38,8 +39,7 @@ export type SweepGridMetricId = (typeof SWEEP_GRID_METRICS)[number]["id"];
 export type SweepGridExtremaMark = "min" | "max";
 export type SweepGridCrosshairKind = "selected" | "row" | "column" | "none";
 
-export const SWEEP_GRID_DETAIL_HONESTY =
-  "simulated，unverified，SAT-REQ-007: not_satisfied，Stage F: not_met。浏览器不重算，不排名。";
+export const SWEEP_GRID_DETAIL_HONESTY = SWEEP_DETAIL_HONESTY;
 
 /** 已发表格子保持原文。空串写成 missing，不填 0。 */
 export function publishedSweepGridCell(value: string): string {
