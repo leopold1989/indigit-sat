@@ -241,6 +241,18 @@ import {
   provenanceExportMarkdownFilename,
 } from "./ui/provenance-export.ts";
 import {
+  LAUNCH_EXPORT_CSV_FILENAME,
+  LAUNCH_EXPORT_CSV_HEADER,
+  LAUNCH_EXPORT_HONESTY,
+  LAUNCH_EXPORT_MARKDOWN_FILENAME,
+  LAUNCH_EXPORT_MISSING,
+  LAUNCH_EXPORT_SCOPE_NOTE,
+  formatLaunchExportCsv,
+  formatLaunchExportMarkdown,
+  launchExportCsvFilename,
+  launchExportMarkdownFilename,
+} from "./ui/launch-export.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -1572,6 +1584,65 @@ expect(escapedProvenanceCsv.includes("\"500\"\"km\n第二行\""), "来源 CSV �
 expect(escapedProvenanceCsv.includes("honesty,只读摘要,"), "来源 CSV 转义后没有保留诚实说明行");
 expect(splitCsvLine(escapedProvenanceCsv.split("\n")[0] ?? "").length === PROVENANCE_EXPORT_CSV_HEADER.length, "来源 CSV 转义表头列数不对");
 
+const launchPublished = readFileSync(join(fixtures, "launch-constraint.txt"), "utf8");
+expect(launchExportMarkdownFilename() === LAUNCH_EXPORT_MARKDOWN_FILENAME && LAUNCH_EXPORT_MARKDOWN_FILENAME === "indigit-sat-launch-constraint.md", "发射约束 Markdown 下载文件名不是 indigit-sat-launch-constraint.md");
+expect(launchExportCsvFilename() === LAUNCH_EXPORT_CSV_FILENAME && LAUNCH_EXPORT_CSV_FILENAME === "indigit-sat-launch-constraint.csv", "发射约束 CSV 下载文件名不是 indigit-sat-launch-constraint.csv");
+const launchMarkdown = formatLaunchExportMarkdown(launchPublished);
+const launchCsv = formatLaunchExportCsv(launchPublished);
+expect(launchMarkdown.startsWith("# 发射约束只读摘要\n"), "发射约束 Markdown 标题不对");
+expect(launchMarkdown.includes("## scheme-launch-match") && launchMarkdown.includes("## scheme-launch-mismatch"), "发射约束 Markdown 没有抄下已发表方案标识");
+expect(launchMarkdown.includes("sha256:cacfcff9213c214ff4b42531b34858a13be06e1fd4c22438d69aaefcbb8f0958") && launchMarkdown.includes("sha256:1256e16d4d707d8f010e9b29cea0011b76fefbe86fe19450934fc20e0ab395e4"), "发射约束 Markdown 没有抄下已发表冻结身份");
+expect(launchMarkdown.includes("| `mass_kg` | 8.000000 | kg | assumed |") && launchMarkdown.includes("| `envelope_x_m` | 0.300000 | m | assumed |") && launchMarkdown.includes("| `envelope_z_m` | 0.400000 | m | assumed |"), "发射约束 Markdown 没有抄下已发表质量或包络");
+expect(launchMarkdown.includes("| `injection_consistency` | consistent |") && launchMarkdown.includes("| `injection_consistency` | inconsistent |") && launchMarkdown.includes("| `disagreement` | altitude_m,ltan |"), "发射约束 Markdown 没有抄下已发表一致性结论");
+expect(launchMarkdown.includes("| `energy_ledger` | not_entered |") && launchMarkdown.includes("| `authorized_factors` | not_added |") && launchMarkdown.includes("| `mass_properties` | missing |"), "发射约束 Markdown 没有保持能量账、授权因素或质量属性原文");
+expect(launchMarkdown.includes("`simulated`") && launchMarkdown.includes("`unverified`") && launchMarkdown.includes("SAT-REQ-007: not_satisfied") && launchMarkdown.includes("Stage F: not_met"), "发射约束 Markdown 丢掉了诚实边界");
+expect(launchMarkdown.includes(LAUNCH_EXPORT_SCOPE_NOTE) && launchMarkdown.includes(LAUNCH_EXPORT_HONESTY) && launchMarkdown.includes("不进入能量账") && launchMarkdown.includes("不是授权单因素") && launchMarkdown.includes("不是火箭飞行") && launchMarkdown.includes("不是运载选型"), "发射约束 Markdown 丢掉了质量/包络范围说明");
+expect(!launchMarkdown.includes("measured") && !launchMarkdown.includes("已验证"), "发射约束 Markdown 写成了测量或已验证");
+expect(!/\d{4}-\d{2}-\d{2}/.test(launchMarkdown) && !launchMarkdown.includes("/agent") && !launchMarkdown.includes("workbench/public"), "发射约束 Markdown 写入了时间戳或绝对路径");
+expect(launchCsv.startsWith(`${LAUNCH_EXPORT_CSV_HEADER.join(",")}\n`), "发射约束 CSV 表头不对");
+expect(launchCsv.includes("scheme,scheme-launch-match,sha256:cacfcff9213c214ff4b42531b34858a13be06e1fd4c22438d69aaefcbb8f0958,") && launchCsv.includes("scheme,scheme-launch-mismatch,sha256:1256e16d4d707d8f010e9b29cea0011b76fefbe86fe19450934fc20e0ab395e4,"), "发射约束 CSV 没有抄下方案标识或冻结身份");
+expect(launchCsv.includes(",8.000000,kg,assumed,0.300000,0.200000,0.400000,m,assumed,") && launchCsv.includes("\"altitude_m,ltan\""), "发射约束 CSV 没有抄下质量包络，或没有按 RFC 4180 转义 disagreement");
+expect(launchCsv.includes(",not_entered,not_added,missing,") && launchCsv.includes("honesty,只读摘要,"), "发射约束 CSV 没有保持能量账原文或诚实说明行");
+expect(launchCsv.includes(LAUNCH_EXPORT_SCOPE_NOTE) && launchCsv.includes("SAT-REQ-007: not_satisfied") && launchCsv.includes("Stage F: not_met"), "发射约束 CSV 没有诚实说明行");
+expect(launchCsv.includes(",simulated,unverified,not_satisfied,not_met"), "发射约束 CSV 没有诚实列");
+expect(launchCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === LAUNCH_EXPORT_CSV_HEADER.length), "发射约束 CSV 有行列数与表头不一致");
+expect(formatLaunchExportMarkdown(launchPublished) === launchMarkdown, "同一份发射约束 Markdown 两次格式化结果不一致");
+expect(formatLaunchExportCsv(launchPublished) === launchCsv, "同一份发射约束 CSV 两次格式化结果不一致");
+expect(formatLaunchExportMarkdown({ text: launchPublished }) === launchMarkdown, "发射约束 Markdown 没有从已发表原文转写");
+
+const emptyLaunchMarkdown = formatLaunchExportMarkdown(null);
+const emptyLaunchCsv = formatLaunchExportCsv({});
+expect(emptyLaunchMarkdown.includes(`## ${LAUNCH_EXPORT_MISSING}`) && emptyLaunchMarkdown.includes(`- scheme_id: ${LAUNCH_EXPORT_MISSING}`) && emptyLaunchMarkdown.includes(`| \`mass_kg\` | ${LAUNCH_EXPORT_MISSING} |`), "空发射约束 Markdown 没有把缺值保持 missing");
+expect(emptyLaunchMarkdown.includes(LAUNCH_EXPORT_HONESTY) && emptyLaunchMarkdown.includes("SAT-REQ-007: not_satisfied") && emptyLaunchMarkdown.includes("Stage F: not_met"), "空发射约束 Markdown 丢掉了诚实边界");
+expect(!emptyLaunchMarkdown.includes("scheme-launch-match") && !emptyLaunchMarkdown.includes("8.000000") && !emptyLaunchMarkdown.includes("sha256:cacfcff9213c214ff4b42531b34858a13be06e1fd4c22438d69aaefcbb8f0958"), "空发射约束 Markdown 编造了未发表方案标识、质量或冻结身份");
+expect(emptyLaunchCsv.startsWith(`${LAUNCH_EXPORT_CSV_HEADER.join(",")}\n`) && emptyLaunchCsv.includes("honesty,只读摘要,"), "空发射约束 CSV 没有保留表头或诚实说明");
+expect(emptyLaunchCsv.includes(`scheme,${LAUNCH_EXPORT_MISSING},${LAUNCH_EXPORT_MISSING},${LAUNCH_EXPORT_MISSING},`), "空发射约束 CSV 没有把未发表身份保持 missing");
+expect(emptyLaunchCsv.includes("simulated") && emptyLaunchCsv.includes("unverified") && emptyLaunchCsv.includes("not_satisfied") && emptyLaunchCsv.includes("not_met"), "空发射约束 CSV 丢掉了诚实列");
+expect(emptyLaunchCsv.trimEnd().split("\n").every((line) => splitCsvLine(line).length === LAUNCH_EXPORT_CSV_HEADER.length), "空发射约束 CSV 行列数与表头不一致");
+
+const missingLaunch = {
+  reports: [{ scheme_id: "scheme-launch-gap", mass_kg: "缺失", mass_source: "assumed", injection_consistency: "consistent" }],
+};
+const missingLaunchMarkdown = formatLaunchExportMarkdown(missingLaunch);
+const missingLaunchCsv = formatLaunchExportCsv(missingLaunch);
+expect(missingLaunchMarkdown.includes("- scheme_id: scheme-launch-gap") && missingLaunchMarkdown.includes("- 冻结身份: missing") && missingLaunchMarkdown.includes("| `mass_kg` | missing | missing | assumed |") && missingLaunchMarkdown.includes("| `injection_consistency` | consistent |"), "缺值发射约束 Markdown 没有保持 missing 或抄下已发表来源");
+expect(missingLaunchCsv.includes("scheme,scheme-launch-gap,missing,missing,missing,missing,assumed,"), "缺值发射约束 CSV 没有保持 missing 或抄下已发表来源");
+expect(!missingLaunchMarkdown.includes("8.000000") && !missingLaunchCsv.includes("0.300000") && !missingLaunchMarkdown.includes("sha256:cacfcff9213c214ff4b42531b34858a13be06e1fd4c22438d69aaefcbb8f0958"), "缺值发射约束导出编造了未发表质量、包络或冻结身份");
+
+const pipeLaunchMarkdown = formatLaunchExportMarkdown({
+  reports: [{ scheme_id: "scheme|gap", mass_kg: "8|kg", disagreement: "altitude|ltan" }],
+});
+expect(pipeLaunchMarkdown.includes("scheme\\|gap") && pipeLaunchMarkdown.includes("8\\|kg") && pipeLaunchMarkdown.includes("altitude\\|ltan"), "发射约束 Markdown 没有转义管道符");
+expect(!pipeLaunchMarkdown.includes("| `mass_kg` | 8|kg |"), "发射约束 Markdown 管道符把表格列拆开了");
+
+const escapedLaunchCsv = formatLaunchExportCsv({
+  reports: [{ scheme_id: "scheme,gap", mass_kg: "8\"kg\n第二行", disagreement: "altitude_m,ltan" }],
+});
+expect(escapedLaunchCsv.includes("\"scheme,gap\"") && escapedLaunchCsv.includes("\"altitude_m,ltan\""), "发射约束 CSV 没有按 RFC 4180 转义逗号");
+expect(escapedLaunchCsv.includes("\"8\"\"kg\n第二行\""), "发射约束 CSV 没有按 RFC 4180 转义双引号或换行");
+expect(escapedLaunchCsv.includes("honesty,只读摘要,"), "发射约束 CSV 转义后没有保留诚实说明行");
+expect(splitCsvLine(escapedLaunchCsv.split("\n")[0] ?? "").length === LAUNCH_EXPORT_CSV_HEADER.length, "发射约束 CSV 转义表头列数不对");
+
 expect(hashRouteId("#factors") === "factors" && hashRouteId("#compare") === "compare" && hashRouteId("#overview") === "overview", "纯 hash 路由 id 被改写");
 expect(hashRouteId("#factors?q=高度&group=热控") === "factors", "带查询参数的 #factors 没有保住路由 id");
 expect(hashRouteId("#compare?focus=thermal") === "compare", "带查询参数的 #compare 没有保住路由 id");
@@ -1879,4 +1950,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

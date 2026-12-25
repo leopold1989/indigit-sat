@@ -4,6 +4,9 @@
  */
 export interface LaunchReport {
   schemeId: string;
+  frozenIdentity: string;
+  sourceSha256: string;
+  role: string;
   massKg: string;
   massUnit: string;
   massSource: string;
@@ -61,6 +64,9 @@ function reportFromBlock(block: string): LaunchReport {
   const read = (key: string): string => fields[key] ?? "";
   return {
     schemeId: read("scheme_id"),
+    frozenIdentity: read("frozen_identity"),
+    sourceSha256: read("source_sha256"),
+    role: read("role"),
     massKg: read("mass_kg"),
     massUnit: read("mass_unit"),
     massSource: read("mass_source"),
