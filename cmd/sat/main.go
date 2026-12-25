@@ -48,6 +48,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdVerifyPack(args[1:], stdout, stderr)
 	case "validate":
 		return cmdValidate(args[1:], stdout, stderr)
+	case "init-scheme":
+		return cmdInitScheme(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -91,6 +93,7 @@ func usage(w io.Writer) {
   sat diff-pack --base 资料包目录 --head 资料包目录 [--format md|json] [--out 报告]
   sat verify-pack --dir 资料包目录 [--format text|json]
   sat validate --scheme 方案.json [--format text|json]
+  sat init-scheme --out 方案.json [--from scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am] [--id 编号] [--name 名称] [--force]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat cases
@@ -120,6 +123,7 @@ sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照�
 sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base 与 --head 必填。默认格式是 md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取两侧 manifest.json，核对清单相对路径与磁盘字节及 SHA-256，再按方案编号和相对路径列出 unchanged、changed、added 或 removed。不改 --base 或 --head 目录内的任何文件。失败时返回非 0，不写出 --out，也不产出半份报告。报告只记录逻辑身份、清单元信息与相对路径，不含时间戳、主机名或绝对磁盘路径。它只反映离线仿真资料包的字节与清单差异。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0。报告不含时间戳或绝对磁盘路径。这不是科学验收。
 sat validate 只读校验一份方案 JSON。--scheme 必填。默认格式是 text。JSON 用 --format json。它复用既有方案解析、core.Validate 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误或文件无法读取时把中文错误写到 stderr 并返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
+sat init-scheme 从仓库四套预设克隆一份干净的方案 JSON。--out 必填。默认 --from scheme-a。--from 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，也接受不带 scheme- 前缀的 a、b、6u-dd、6u-am。--id 与 --name 若提供则只替换这两项，其余参数与结构保持预设原文。写出前经 schemejson.Decode 与 core.Validate 校验。目标已存在且未传 --force 时拒绝覆盖，不改原文件。成功时在 stdout 打印模板来源、方案 ID、名称、source_sha256、frozen_identity 和诚实边界。输出不含时间戳、主机名或绝对磁盘路径。生成文件仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -427,6 +431,39 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 	if !report.OK {
 		return 1
 	}
+	return 0
+}
+
+func cmdInitScheme(args []string, stdout, stderr io.Writer) int {
+	fs := commandFlagSet("init-scheme", stderr)
+	out := fs.String("out", "", "新方案 JSON 输出路径")
+	from := fs.String("from", "scheme-a", "scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	id := fs.String("id", "", "可选的新方案 ID")
+	name := fs.String("name", "", "可选的新方案名称")
+	force := fs.Bool("force", false, "目标已存在时允许覆盖")
+	if code, stop := stopAfterFlagParse(parseCommandFlags(fs, args, stdout)); stop {
+		return code
+	}
+	if code := rejectUnexpectedArgs(fs, "init-scheme", stderr); code != 0 {
+		return code
+	}
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*out) == ""); code != 0 {
+		return code
+	}
+	if _, err := application.ResolveInitSchemeFrom(*from); err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	result, err := application.InitScheme(*out, *force, application.InitSchemeRequest{
+		From: *from,
+		ID:   *id,
+		Name: *name,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 1
+	}
+	fmt.Fprint(stdout, application.FormatInitSchemeSummary(result))
 	return 0
 }
 
