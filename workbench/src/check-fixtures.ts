@@ -1689,6 +1689,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes("loadSweepReports") && mainSource.includes("fillSweep"), "工作台没有在打开方案对照时读取扫频夹具");
   expect(!firstScreenLoader.includes("sweep-altitude.json") && !firstScreenLoader.includes("sweep-ltan.json"), "首屏读取了扫频夹具");
   expect(cssSource.includes(".sweep-preview-table") && cssSource.includes(".sweep-toggle button:focus-visible") && cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "扫频预览没有沿用锁定配色或焦点样式");
+  const sweepTrendSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart.ts"), "utf8");
+  expect(renderSource.includes("renderSweepTrendCharts") && renderSource.includes("sweep-trend-host") && sweepTrendSource.includes("buildSweepTrendChartModel") && sweepTrendSource.includes("renderSweepTrendSvg"), "扫频预览没有接入纯 SVG 趋势图");
+  expect(sweepTrendSource.includes("missing") && sweepTrendSource.includes("role=\"img\"") && sweepTrendSource.includes("aria-label") && !sweepTrendSource.includes("echarts") && !sweepTrendSource.includes("chart.js"), "趋势图没有保持 missing 断线、无障碍属性，或引入了图表库");
+  expect(cssSource.includes(".sweep-trend-svg") && cssSource.includes("width: 100%") && cssSource.includes(".sweep-trend-series-dash") && cssSource.includes("@media print"), "趋势图没有自适应 SVG 宽度、虚线温度高值或打印样式");
   const publishedSource = readFileSync(join(workbench, "src/compare-published.ts"), "utf8");
   expect(renderSource.includes("关键差值") && renderSource.includes("COMPARE_BRIEF_KEY_NAMES") && renderSource.includes("publishedScanDirection") && publishedSource.includes("illumination_sunlit_fraction") && publishedSource.includes("eclipse_duration_s") && publishedSource.includes("array_generation_w"), "方案对照没有列出已发表关键差值");
   expect(auditSource.includes('className: "card card-span-6", attrs: { id: "factors" }') && auditSource.includes('className: "card card-span-6", attrs: { id: "cases" }'), "只改一项或工况没有铺满对照层，窄列会挤破长标识符");
