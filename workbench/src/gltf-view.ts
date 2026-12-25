@@ -13,7 +13,7 @@ import {
   shouldResetViewportOnKey,
   type CameraPose,
 } from "./viewport-camera.ts";
-import { isEditableShortcutTarget } from "./ui/shortcut-help.ts";
+import { isEditableShortcutTarget, shortcutDialogOpen, shortcutTargetFromEvent } from "./ui/shortcut-help.ts";
 import { byteMeter, markReadout, stateLine } from "./state-line.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
@@ -199,13 +199,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     }
   };
   const onViewportKey = (event: KeyboardEvent): void => {
-    const node = event.target;
-    const target = node instanceof HTMLElement
-      ? {
-          tagName: node.tagName,
-          isContentEditable: node.isContentEditable || node.closest("[contenteditable=''], [contenteditable='true']") !== null,
-        }
-      : null;
+    const target = shortcutTargetFromEvent(event);
     if (!shouldResetViewportOnKey({
       key: event.key,
       ctrlKey: event.ctrlKey,
@@ -460,11 +454,6 @@ function failMount(mount: GltfMount, message: string): void {
   markReadout(mount.status, "error", `读取失败。${message}`);
   mount.nodes.replaceChildren(stateLine("读取失败", message, "error"));
   setViewportResetAvailable(mount.reset, false);
-}
-
-function shortcutDialogOpen(): boolean {
-  const layer = document.querySelector(".shortcut-layer");
-  return layer instanceof HTMLElement && layer.hidden === false;
 }
 
 function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: OrbitControls): () => void {

@@ -15,6 +15,23 @@ import (
 
 const reportMissing = "missing"
 
+// reportHonestyLead 是报告诚实说明共用的前缀。后半句按命令各自补上，拼出的原文必须与原先逐字节一致。
+const reportHonestyLead = "计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。"
+
+func reportOverallWord(ok bool) string {
+	if ok {
+		return "通过"
+	}
+	return "未通过"
+}
+
+func emptyAsMissing(value string) string {
+	if value == "" {
+		return reportMissing
+	}
+	return value
+}
+
 // publishedRunQuantities 是一次 Run 已经发表、扫频和多方案权衡都会抄出的核心量。
 // 格子是六位小数或 missing。温度包络只抄已发表的开尔文值。
 type publishedRunQuantities struct {

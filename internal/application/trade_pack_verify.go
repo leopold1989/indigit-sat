@@ -171,7 +171,7 @@ func VerifyTradePack(dir string) (*TradePackVerifyReport, error) {
 		PackName:   manifest.Title,
 		SpecSHA256: manifest.SpecSHA256,
 		Checks:     checks,
-		Honesty:    defaultReportHonesty("本报告只核验离线仿真资料包的完整性、防篡改哈希与诚实边界。计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些核对不是测量，也不是独立验证参考。这不是科学验收。"),
+		Honesty:    defaultReportHonesty("本报告只核验离线仿真资料包的完整性、防篡改哈希与诚实边界。" + reportHonestyLead + "这些核对不是测量，也不是独立验证参考。这不是科学验收。"),
 	}, nil
 }
 
@@ -185,7 +185,7 @@ func FormatTradePackVerifyText(report *TradePackVerifyReport) string {
 	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Command)
 	fmt.Fprintf(&b, "- 资料包: `%s`\n", report.PackName)
 	fmt.Fprintf(&b, "- spec_sha256: `%s`\n", report.SpecSHA256)
-	fmt.Fprintf(&b, "- 总体: %s\n", tradePackVerifyOverallWord(report.OK))
+	fmt.Fprintf(&b, "- 总体: %s\n", reportOverallWord(report.OK))
 	fmt.Fprintf(&b, "- 通过: %d\n", report.Passed)
 	fmt.Fprintf(&b, "- 失败: %d\n", report.Failed)
 	fmt.Fprintf(&b, "- 合计: %d\n\n", report.Total)
@@ -564,13 +564,6 @@ func sortTradePackVerifyChecks(checks []TradePackVerifyCheck) {
 		}
 		return checks[i].ID < checks[j].ID
 	})
-}
-
-func tradePackVerifyOverallWord(ok bool) string {
-	if ok {
-		return "通过"
-	}
-	return "未通过"
 }
 
 func tradePackVerifyCheckWord(ok bool) string {

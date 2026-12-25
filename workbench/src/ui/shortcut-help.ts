@@ -102,7 +102,7 @@ function focusablesIn(root: HTMLElement): HTMLElement[] {
   );
 }
 
-function targetFromEvent(event: KeyboardEvent): ShortcutTargetLike | null {
+export function shortcutTargetFromEvent(event: KeyboardEvent): ShortcutTargetLike | null {
   const node = event.target;
   if (!(node instanceof HTMLElement)) return null;
   const editable = node.closest("[contenteditable=''], [contenteditable='true']");
@@ -110,6 +110,12 @@ function targetFromEvent(event: KeyboardEvent): ShortcutTargetLike | null {
     tagName: node.tagName,
     isContentEditable: node.isContentEditable || editable !== null,
   };
+}
+
+export function shortcutDialogOpen(): boolean {
+  if (typeof document === "undefined") return false;
+  const layer = document.querySelector(".shortcut-layer");
+  return layer instanceof HTMLElement && layer.hidden === false;
 }
 
 function groupedRows(): HTMLElement[] {
@@ -303,7 +309,7 @@ export function mountShortcutHelp(): ShortcutHelp {
         metaKey: event.metaKey,
         altKey: event.altKey,
       },
-      target: targetFromEvent(event),
+      target: shortcutTargetFromEvent(event),
       dialogOpen: layer.hidden === false,
     });
     if (action === "ignore") return;

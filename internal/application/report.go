@@ -180,7 +180,7 @@ func BuildCompareReport(aScheme, bScheme core.Scheme, cmp Comparison) (CompareRe
 		VerdictA:      cmp.VerdictA,
 		VerdictB:      cmp.VerdictB,
 		Unchanged:     unchanged,
-		Honesty:       defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。差值为 0 的量写成不变。方向只由已发表差值的符号决定。"),
+		Honesty:       defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。缺失保持缺失。差值为 0 的量写成不变。方向只由已发表差值的符号决定。"),
 		Notes:         notes,
 	}, nil
 }

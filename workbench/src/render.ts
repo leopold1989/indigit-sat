@@ -8,7 +8,7 @@ import {
   type ProvenanceSummary,
 } from "./ui/provenance-summary.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
-import { copyText } from "./clipboard.ts";
+import { applyCopyStatus, bindCopyButton, copyText } from "./clipboard.ts";
 import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
 import { tableScroll, tableScrollAttrs, TABLE_SCROLL_CLASS } from "./ui/table-scroll.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
@@ -1708,7 +1708,7 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
     text: "下载多方案 CSV",
     attrs: { type: "button", id: "batch-compare-download-csv", "aria-label": "下载多方案 CSV" },
   });
-  bindCopy(copy, status, () => formatBatchCompareMarkdown(report));
+  bindCopyButton(copy, status, () => formatBatchCompareMarkdown(report));
   bindDownload(download, status, BATCH_COMPARE_CSV_FILENAME, () => formatBatchCompareCsv(report), "text/csv");
   return h("div", { className: "compare-brief" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download]),
@@ -1970,15 +1970,6 @@ function sweepCell(value: string): HTMLElement {
   ]);
 }
 
-function bindCopy(button: HTMLElement, status: HTMLElement, readText: () => string): void {
-  button.addEventListener("click", () => {
-    void copyText(readText()).then((result) => {
-      status.textContent = result.ok ? "已复制" : result.reason;
-      status.classList.toggle("mark-gap", !result.ok);
-    });
-  });
-}
-
 function bindDownload(
   button: HTMLElement,
   status: HTMLElement,
@@ -2025,9 +2016,9 @@ function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): H
       window.print();
     }
   });
-  bindCopy(copy, status, () => formatCompareBrief(compare));
+  bindCopyButton(copy, status, () => formatCompareBrief(compare));
   bindDownload(download, status, COMPARE_BRIEF_FILENAME, () => formatCompareBrief(compare), "text/markdown");
-  bindCopy(copyFull, status, readFullBrief);
+  bindCopyButton(copyFull, status, readFullBrief);
   bindDownload(downloadFull, status, FULL_BRIEF_FILENAME, readFullBrief, "text/markdown");
   return h("div", { className: "compare-brief compare-brief-bar" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download, printBrief, copyFull, downloadFull]),
@@ -2272,8 +2263,7 @@ function metricCopyButton(label: string, status: HTMLElement, readText: () => st
           }
         }
       }
-      status.textContent = result.ok ? `已复制${label}` : result.reason;
-      status.classList.toggle("mark-gap", !result.ok);
+      applyCopyStatus(status, result, `已复制${label}`);
     });
   });
   return button;

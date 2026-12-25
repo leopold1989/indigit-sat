@@ -159,7 +159,7 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 		Step:                   cell(true, params.Step),
 		PointCount:             len(points),
 		Points:                 points,
-		Honesty:                defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。每个采样点只改指定参数，并走现有 Run。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。"),
+		Honesty:                defaultReportHonesty(reportHonestyLead + "这些数字不是测量，也不是独立验证参考。缺失保持缺失。每个采样点只改指定参数，并走现有 Run。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。"),
 		Notes: []string{
 			"这是一维参数扫频，不是单因素对照，也不是方案差值。",
 			"基线方案文件不被改写。每个采样点克隆输入方案，只改指定参数。",

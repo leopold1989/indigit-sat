@@ -1,5 +1,7 @@
+export type CopyResult = { ok: true } | { ok: false; reason: string };
+
 /** 把已经格式化的文本写入剪贴板。剪贴板不可用时走选区复制，再不行就返回失败。 */
-export async function copyText(text: string): Promise<{ ok: true } | { ok: false; reason: string }> {
+export async function copyText(text: string): Promise<CopyResult> {
   if (typeof navigator !== "undefined" && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === "function") {
     try {
       await navigator.clipboard.writeText(text);
@@ -30,5 +32,23 @@ function fallbackCopy(text: string): boolean {
   }
   area.remove();
   return copied;
+}
+
+export function applyCopyStatus(status: HTMLElement, result: CopyResult, okText: string): void {
+  status.textContent = result.ok ? okText : result.reason;
+  status.classList.toggle("mark-gap", !result.ok);
+}
+
+export function bindCopyButton(
+  button: HTMLElement,
+  status: HTMLElement,
+  readText: () => string,
+  okText = "已复制",
+): void {
+  button.addEventListener("click", () => {
+    void copyText(readText()).then((result) => {
+      applyCopyStatus(status, result, okText);
+    });
+  });
 }
 

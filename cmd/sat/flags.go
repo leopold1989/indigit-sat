@@ -99,6 +99,26 @@ func rejectFormat(stderr io.Writer, allowed string) int {
 	return 2
 }
 
+func requireNamedFormat(format string, parse func(string) (string, bool), allowed string, stderr io.Writer) (string, bool) {
+	textFormat, ok := parse(format)
+	if !ok {
+		rejectFormat(stderr, allowed)
+		return "", false
+	}
+	return textFormat, true
+}
+
+func formatMarkdownOrJSON(kind string, jsonText func() (string, error), markdownText func() string, stderr io.Writer) (string, int) {
+	if kind == "json" {
+		text, err := jsonText()
+		if err != nil {
+			return "", failEstimate(err, stderr)
+		}
+		return text, 0
+	}
+	return markdownText(), 0
+}
+
 func failLoad(err error, stderr io.Writer) {
 	var pathErr *os.PathError
 	if errors.As(err, &pathErr) {

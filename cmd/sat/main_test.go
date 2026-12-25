@@ -4364,6 +4364,73 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			t.Errorf("README.md 缺少 %q", needle)
 		}
 	}
+
+	flagNeedles := []string{
+		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
+		"sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]",
+		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
+	}
+	for _, needle := range flagNeedles {
+		if !strings.Contains(usageText, needle) {
+			t.Errorf("usage() 缺少新标志说明 %q", needle)
+		}
+	}
+
+	docs := []struct {
+		path    string
+		needles []string
+	}{
+		{"README.md", []string{
+			"validate --scheme configs/schemes/scheme-a.json --format json --out",
+			"doctor --dist workbench/dist",
+			"compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json --sweep",
+			"#factors",
+			"重置视角",
+			"按 `R`",
+		}},
+		{filepath.Join("docs", "BUILD.md"), []string{
+			"doctor --dist workbench/dist",
+			"validate --scheme configs/schemes/scheme-a.json",
+			"--format json",
+			"compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json",
+			"--sweep",
+		}},
+		{filepath.Join("docs", "WORKBENCH.md"), []string{
+			"#factors",
+			"#factors?q=",
+			"筛选摘要",
+			"重置视角",
+			"按 `R`",
+		}},
+		{filepath.Join("docs", "CAPABILITIES.md"), []string{
+			"草案",
+			"compare-report",
+			"--sweep",
+			"sat validate --scheme",
+			"--format json",
+			"--out",
+			"sat doctor",
+			"--dist",
+			"#factors",
+			"重置视角",
+			"按 `R`",
+			"SAT-REQ-007",
+			"simulated",
+			"unverified",
+		}},
+	}
+	for _, doc := range docs {
+		raw, err := os.ReadFile(filepath.Join("..", "..", doc.path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(raw)
+		for _, needle := range doc.needles {
+			if !strings.Contains(text, needle) {
+				t.Errorf("%s 缺少 %q", doc.path, needle)
+			}
+		}
+	}
 }
 
 func leftoverTemps(t *testing.T, dir string) []string {
