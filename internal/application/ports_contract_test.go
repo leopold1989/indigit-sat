@@ -238,6 +238,38 @@ func TestDefaultPortsMatchPublishedRunAndSweep(t *testing.T) {
 	if wantJSON != gotJSON {
 		t.Fatal("RunSweepWithPorts 使用默认端口时与 RunSweep 的输出不一致")
 	}
+
+	gridParams := SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}
+	wantGrid, err := RunSweepGrid(gridParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotGrid, err := RunSweepGridWithPorts(gridParams, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantGridJSON, err := FormatSweepGridReportJSON(wantGrid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotGridJSON, err := FormatSweepGridReportJSON(gotGrid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wantGridJSON != gotGridJSON {
+		t.Fatal("RunSweepGridWithPorts 使用默认端口时与 RunSweepGrid 的输出不一致")
+	}
 }
 
 func TestStubPortsAssembleDeterministicResultWithoutDefaultSolvers(t *testing.T) {
@@ -419,6 +451,52 @@ func TestRunSweepWithPortsCopiesStubPublishedValues(t *testing.T) {
 	}
 }
 
+func TestRunSweepGridWithPortsCopiesStubPublishedValues(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	ports := mustSuccessfulStubPorts()
+	report, err := RunSweepGridWithPorts(SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.PointCount != 4 || len(report.Points) != 4 {
+		t.Fatalf("点数 = %d", report.PointCount)
+	}
+	if report.BaselineFrozenIdentity != "sha256:"+schemeAIdentity {
+		t.Fatalf("基线冻结身份 = %s", report.BaselineFrozenIdentity)
+	}
+	if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+		t.Fatalf("阶段边界 = %#v", report.Honesty)
+	}
+	for _, point := range report.Points {
+		if point.IlluminationSunlitFraction != "0.600000" {
+			t.Fatalf("网格日照分数 = %s", point.IlluminationSunlitFraction)
+		}
+		if point.EclipseDurationS != "2000.000000" {
+			t.Fatalf("网格地影时长 = %s", point.EclipseDurationS)
+		}
+		if point.PowerMarginW != "90.000000" {
+			t.Fatalf("网格功率裕度 = %s", point.PowerMarginW)
+		}
+		if point.FrozenIdentity == "" {
+			t.Fatal("网格点缺少冻结身份")
+		}
+	}
+	if report.Points[0].FrozenIdentity == report.Points[1].FrozenIdentity {
+		t.Fatal("不同高度的网格点应有不同冻结身份")
+	}
+}
+
 func TestEachPortErrorStopsWithZeroResult(t *testing.T) {
 	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
 	coeffScheme, coeffHash := load(t, "../../configs/schemes/scheme-array-efficiency-temperature-coeff.json")
@@ -558,6 +636,46 @@ func TestRunSweepPortErrorReturnsZeroReport(t *testing.T) {
 		t.Fatalf("扫频账本错误 = %v", err)
 	}
 	assertZeroSweepReport(t, report)
+}
+
+func TestRunSweepGridPortErrorReturnsZeroReport(t *testing.T) {
+	scheme, hash := load(t, "../../configs/schemes/scheme-a.json")
+	params := SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}
+
+	ports, light, _, _ := successfulStubPorts(&portCallLog{})
+	light.err = errStubIllumination
+	report, err := RunSweepGridWithPorts(params, ports)
+	if !errors.Is(err, errStubIllumination) {
+		t.Fatalf("二维网格错误 = %v", err)
+	}
+	assertZeroSweepGridReport(t, report)
+
+	ports, _, heat, _ := successfulStubPorts(&portCallLog{})
+	heat.err = errStubThermal
+	report, err = RunSweepGridWithPorts(params, ports)
+	if !errors.Is(err, errStubThermal) {
+		t.Fatalf("二维网格热包络错误 = %v", err)
+	}
+	assertZeroSweepGridReport(t, report)
+
+	ports, _, _, book := successfulStubPorts(&portCallLog{})
+	book.err = errStubLedger
+	report, err = RunSweepGridWithPorts(params, ports)
+	if !errors.Is(err, errStubLedger) {
+		t.Fatalf("二维网格账本错误 = %v", err)
+	}
+	assertZeroSweepGridReport(t, report)
 }
 
 func TestConcurrentRunAndSweepStayByteIdentical(t *testing.T) {
@@ -1068,5 +1186,15 @@ func assertZeroSweepReport(t *testing.T, report SweepReport) {
 	}
 	if report.Honesty.SatReq007 != "" || report.Honesty.StageF != "" {
 		t.Fatal("失败后仍带回扫频诚实字段")
+	}
+}
+
+func assertZeroSweepGridReport(t *testing.T, report SweepGridReport) {
+	t.Helper()
+	if report.Headline != "" || report.BaselineFrozenIdentity != "" || report.PointCount != 0 || len(report.Points) != 0 {
+		t.Fatalf("失败后仍带回半份二维网格报告: %+v", report)
+	}
+	if report.Honesty.SatReq007 != "" || report.Honesty.StageF != "" {
+		t.Fatal("失败后仍带回二维网格诚实字段")
 	}
 }

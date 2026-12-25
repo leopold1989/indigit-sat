@@ -146,6 +146,38 @@ func TestDefaultPortsMatchRemainingPublishedEntries(t *testing.T) {
 		t.Fatal("RunSweepWithPorts 使用默认端口时与 RunSweep 的输出不一致")
 	}
 
+	gridParams := SweepGridParams{
+		Scheme:       schemeA,
+		SourceSHA256: hashA,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}
+	wantGrid, err := RunSweepGrid(gridParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotGrid, err := RunSweepGridWithPorts(gridParams, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantGridJSON, err := FormatSweepGridReportJSON(wantGrid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotGridJSON, err := FormatSweepGridReportJSON(gotGrid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wantGridJSON != gotGridJSON {
+		t.Fatal("RunSweepGridWithPorts 使用默认端口时与 RunSweepGrid 的输出不一致")
+	}
+
 	wantFactor, err := CompareFactor(schemeA, schemeB, hashA, FactorAltitude)
 	if err != nil {
 		t.Fatal(err)
@@ -249,6 +281,25 @@ func TestRemainingWithPortsInjectCustomPorts(t *testing.T) {
 		t.Fatalf("扫频没有采用桩端口发表量: %#v", stubSweep.Points[0])
 	}
 
+	stubGrid, err := RunSweepGridWithPorts(SweepGridParams{
+		Scheme:       schemeA,
+		SourceSHA256: hashA,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}, mustSuccessfulStubPorts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stubGrid.Points[0].IlluminationSunlitFraction != "0.600000" || stubGrid.Points[0].PowerMarginW != "90.000000" {
+		t.Fatalf("二维网格没有采用桩端口发表量: %#v", stubGrid.Points[0])
+	}
+
 	stubFactor, err := CompareFactorWithPorts(schemeA, schemeB, hashA, FactorAltitude, mustSuccessfulStubPorts())
 	if err != nil {
 		t.Fatal(err)
@@ -330,6 +381,21 @@ func TestRemainingWithPortsRejectEmptyAndPropagateErrors(t *testing.T) {
 	if _, err := RunSweepWithPorts(params, empty); err == nil || !strings.Contains(err.Error(), kernel.IlluminationID) {
 		t.Fatalf("空端口扫频 = %v", err)
 	}
+	gridParams := SweepGridParams{
+		Scheme:       schemeA,
+		SourceSHA256: hashA,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}
+	if _, err := RunSweepGridWithPorts(gridParams, empty); err == nil || !strings.Contains(err.Error(), kernel.IlluminationID) {
+		t.Fatalf("空端口二维网格 = %v", err)
+	}
 	if cmp, err := CompareFactorWithPorts(schemeA, schemeB, hashA, FactorAltitude, empty); err == nil || cmp.Class != "" {
 		t.Fatalf("空端口单因素 = %v %#v", err, cmp)
 	}
@@ -347,6 +413,9 @@ func TestRemainingWithPortsRejectEmptyAndPropagateErrors(t *testing.T) {
 	}
 	if report, err := RunSweepWithPorts(params, ports); !errors.Is(err, errStubIllumination) || report.Headline != "" {
 		t.Fatalf("扫频端口错误 = %v %#v", err, report)
+	}
+	if report, err := RunSweepGridWithPorts(gridParams, ports); !errors.Is(err, errStubIllumination) || report.Headline != "" {
+		t.Fatalf("二维网格端口错误 = %v %#v", err, report)
 	}
 	if cmp, err := CompareFactorWithPorts(schemeA, schemeB, hashA, FactorAltitude, ports); !errors.Is(err, errStubIllumination) || cmp.Class != "" {
 		t.Fatalf("单因素端口错误 = %v %#v", err, cmp)
@@ -392,6 +461,26 @@ func TestConcurrentRemainingWithPortsStayByteIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	gridParams := SweepGridParams{
+		Scheme:       schemeA,
+		SourceSHA256: hashA,
+		XParam:       SweepParamAltitudeM,
+		XMin:         500000,
+		XMax:         550000,
+		XSteps:       2,
+		YParam:       SweepParamLTANHours,
+		YMin:         6,
+		YMax:         7.5,
+		YSteps:       2,
+	}
+	wantGrid, err := RunSweepGridWithPorts(gridParams, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantGridJSON, err := FormatSweepGridReportJSON(wantGrid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	wantFactor, err := CompareFactorWithPorts(schemeA, schemeB, hashA, FactorAltitude, ports)
 	if err != nil {
 		t.Fatal(err)
@@ -412,7 +501,7 @@ func TestConcurrentRemainingWithPortsStayByteIdentical(t *testing.T) {
 
 	const workers = 8
 	var wg sync.WaitGroup
-	errCh := make(chan error, workers*6)
+	errCh := make(chan error, workers*7)
 	for worker := 0; worker < workers; worker++ {
 		wg.Add(1)
 		go func() {
@@ -444,6 +533,20 @@ func TestConcurrentRemainingWithPortsStayByteIdentical(t *testing.T) {
 			}
 			if sweepJS != wantSweepJSON {
 				errCh <- fmt.Errorf("并发 RunSweepWithPorts 输出与基线不一致")
+				return
+			}
+			grid, err := RunSweepGridWithPorts(gridParams, ports)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			gridJS, err := FormatSweepGridReportJSON(grid)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if gridJS != wantGridJSON {
+				errCh <- fmt.Errorf("并发 RunSweepGridWithPorts 输出与基线不一致")
 				return
 			}
 			factor, err := CompareFactorWithPorts(schemeA, schemeB, hashA, FactorAltitude, ports)

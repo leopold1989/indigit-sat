@@ -35,6 +35,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdCompareReport(args[1:], stdout, stderr)
 	case "sweep":
 		return cmdSweep(args[1:], stdout, stderr)
+	case "sweep-grid":
+		return cmdSweepGrid(args[1:], stdout, stderr)
 	case "batch-compare":
 		return cmdBatchCompare(args[1:], stdout, stderr)
 	case "doctor":
@@ -86,6 +88,7 @@ func usage(w io.Writer) {
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
   sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]
   sat sweep --scheme 方案.json --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
+  sat sweep-grid --scheme 方案.json --x-param 参数 --x-min 值 --x-max 值 --x-steps 整数 --y-param 参数 --y-min 值 --y-max 值 --y-steps 整数 [--format markdown|json|csv] [--out 报告]
   sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
   sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]
   sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
@@ -116,6 +119,7 @@ sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+sat sweep-grid 读取一份方案，在两个不同的已授权扫频参数上做二维网格。每轴用 min、max 和 steps。两轴参数必须不同，且都在 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w、eclipse_load_w 之内。每轴步数必须在 2 到 11 之间，总网格点数不超过 64。每个网格点克隆方案并只改两轴参数，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行是一个 (x, y) 网格点，并带 output_marking、scientific_status、sat_req_007 和 stage_f。缺值保持 missing。参数非法时返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。可选 --dist 只读核验离线静态演示包的入口、资源目录、体积预算与关键夹具逐字节一致性。不传 --dist 时输出与原先逐字节一致。不改仓库文件，也不改演示包目录。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡和一维扫频，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare 或 sweeps 之一。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -239,6 +243,84 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 	text, err := application.FormatSweepReport(report, *format)
 	if err != nil {
 		return failRun(err, stderr)
+	}
+	return publish(text, *out, stdout, stderr)
+}
+
+func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
+	fs := commandFlagSet("sweep-grid", stderr)
+	schemePath := fs.String("scheme", "", "方案 JSON")
+	xParam := fs.String("x-param", "", "X 轴参数")
+	xMinRaw := fs.String("x-min", "", "X 轴最小值")
+	xMaxRaw := fs.String("x-max", "", "X 轴最大值")
+	xStepsRaw := fs.String("x-steps", "", "X 轴步数，2 到 11")
+	yParam := fs.String("y-param", "", "Y 轴参数")
+	yMinRaw := fs.String("y-min", "", "Y 轴最小值")
+	yMaxRaw := fs.String("y-max", "", "Y 轴最大值")
+	yStepsRaw := fs.String("y-steps", "", "Y 轴步数，2 到 11")
+	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
+	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	if code, stop := prepareCommand(fs, args, "sweep-grid", stdout, stderr); stop {
+		return code
+	}
+	if code := rejectMissingFlags(stderr, *schemePath == "" || *xParam == "" || *xMinRaw == "" || *xMaxRaw == "" || *xStepsRaw == "" || *yParam == "" || *yMinRaw == "" || *yMaxRaw == "" || *yStepsRaw == ""); code != 0 {
+		return code
+	}
+	if rejectReportFormat(*format, true, stderr) {
+		return 2
+	}
+	xMin, err := parseSweepFloat("x-min", *xMinRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	xMax, err := parseSweepFloat("x-max", *xMaxRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	xSteps, err := parseSweepGridInt("x-steps", *xStepsRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	yMin, err := parseSweepFloat("y-min", *yMinRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	yMax, err := parseSweepFloat("y-max", *yMaxRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	ySteps, err := parseSweepGridInt("y-steps", *yStepsRaw)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	scheme, hash, err := loadScheme(*schemePath, stderr)
+	if err != nil {
+		return 1
+	}
+	report, err := application.RunSweepGrid(application.SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       *xParam,
+		XMin:         xMin,
+		XMax:         xMax,
+		XSteps:       xSteps,
+		YParam:       *yParam,
+		YMin:         yMin,
+		YMax:         yMax,
+		YSteps:       ySteps,
+	})
+	if err != nil {
+		return failSweepGrid(err, stderr)
+	}
+	text, err := application.FormatSweepGridReport(report, *format)
+	if err != nil {
+		return failSweepGrid(err, stderr)
 	}
 	return publish(text, *out, stdout, stderr)
 }
@@ -532,6 +614,24 @@ func parseSweepFloat(name, raw string) (float64, error) {
 		return 0, fmt.Errorf("%s: 必须是有限数", name)
 	}
 	return value, nil
+}
+
+func parseSweepGridInt(name, raw string) (int, error) {
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, fmt.Errorf("%s: 必须是整数", name)
+	}
+	return value, nil
+}
+
+func failSweepGrid(err error, stderr io.Writer) int {
+	var input *core.InputError
+	if errors.As(err, &input) {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return 2
+	}
+	fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+	return 1
 }
 
 func cmdFactor(args []string, stdout, stderr io.Writer) int {
