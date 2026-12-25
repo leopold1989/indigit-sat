@@ -4,6 +4,15 @@ import { fileURLToPath } from "node:url";
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { COMPARE_BRIEF_FILENAME, COMPARE_BRIEF_KEY_NAMES, formatCompareBrief } from "./compare-export.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
+import { parseSweep } from "./parse-sweep.ts";
+import {
+  formatSweepCsv,
+  publishedSweepCell,
+  SWEEP_ALTITUDE_CSV_FILENAME,
+  SWEEP_CSV_HEADER,
+  SWEEP_LTAN_CSV_FILENAME,
+  sweepCsvFilename,
+} from "./sweep-export.ts";
 import {
   FACTOR_FILTER_ALL,
   FACTOR_FILTER_TOTAL,
@@ -143,9 +152,48 @@ const againMarkdown = formatBatchCompareMarkdown(batch);
 const againCsv = formatBatchCompareCsv(batch);
 expect(againMarkdown === batchMarkdown && againCsv === batchCsv, "同一份多方案权衡两次格式化结果不一致");
 
+const altitudeSweep = parseSweep(readFileSync(join(fixtures, "sweep-altitude.json"), "utf8"));
+const ltanSweep = parseSweep(readFileSync(join(fixtures, "sweep-ltan.json"), "utf8"));
+const altitudeCsv = formatSweepCsv(altitudeSweep);
+const ltanCsv = formatSweepCsv(ltanSweep);
+const sweepHeader = SWEEP_CSV_HEADER.join(",");
+
+expect(SWEEP_ALTITUDE_CSV_FILENAME === "indigit-sat-sweep-altitude.csv" && SWEEP_LTAN_CSV_FILENAME === "indigit-sat-sweep-ltan.csv", "扫频 CSV 文件名不对");
+expect(sweepCsvFilename("altitude_m") === SWEEP_ALTITUDE_CSV_FILENAME && sweepCsvFilename("ltan_hours") === SWEEP_LTAN_CSV_FILENAME, "扫频 CSV 文件名没有按当前参数选择");
+expect(SWEEP_CSV_HEADER.length === 17, "扫频 CSV 不是 17 列");
+expect(altitudeSweep.point_count === 9 && ltanSweep.point_count === 7, "扫频夹具点数不对");
+expect(altitudeSweep.baseline_frozen_identity === SCHEME_A_ID && ltanSweep.baseline_frozen_identity === SCHEME_A_ID, "扫频夹具丢掉了方案 A 冻结身份");
+expect(publishedSweepCell("missing") === "missing" && publishedSweepCell("") === "missing" && publishedSweepCell("13.728951") === "13.728951", "扫频格子没有把缺失保持为 missing");
+
+const altitudeLines = altitudeCsv.trimEnd().split("\n");
+const ltanLines = ltanCsv.trimEnd().split("\n");
+expect(altitudeLines.length === 10 && ltanLines.length === 8, "扫频 CSV 行数不是表头加采样点");
+expect(altitudeLines[0] === sweepHeader && ltanLines[0] === sweepHeader, "扫频 CSV 表头与 sat sweep --format csv 不一致");
+expect(sweepHeader === "param_name,param_value,frozen_identity,illumination_sunlit_fraction,eclipse_duration_s,array_generation_w,bus_load_w,power_margin_w,eclipse_verdict,body_temperature_envelope_low_k,body_temperature_envelope_high_k,array_temperature_envelope_low_k,array_temperature_envelope_high_k,output_marking,scientific_status,sat_req_007,stage_f", "扫频 CSV 表头列名不对");
+expect(altitudeLines[3]?.includes("altitude_m,500000.000000") === true && altitudeLines[3]?.includes("43.728951") === true, "高度扫频 CSV 没有抄下方案 A 已发表发电");
+expect(ltanLines[3]?.includes("ltan_hours,8.000000") === true && ltanLines[3]?.includes(",missing,294.409187,simulated,unverified,not_satisfied,not_met") === true, "LTAN 扫频 CSV 没有把帆板低值保持为 missing，或丢掉了诚实列");
+expect(ltanLines[7]?.includes(",missing,missing,simulated,unverified,not_satisfied,not_met") === true, "LTAN 扫频 CSV 没有把 12 h 帆板两端保持为 missing");
+expect(altitudeLines.slice(1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "高度扫频 CSV 没有在每一行写下诚实列");
+expect(ltanLines.slice(1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "LTAN 扫频 CSV 没有在每一行写下诚实列");
+expect(altitudeSweep.honesty.output_marking === "simulated" && altitudeSweep.honesty.scientific_status === "unverified", "扫频导出丢掉了 simulated 或 unverified");
+expect(altitudeSweep.honesty.sat_req_007 === "not_satisfied" && altitudeSweep.honesty.stage_f === "not_met", "扫频导出改写了 SAT-REQ-007 或 Stage F");
+expect(!altitudeCsv.includes("go run") && !ltanCsv.includes("go run"), "扫频 CSV 路径调用了 sat");
+
+const missingSweep = parseSweep(JSON.stringify({
+  ...JSON.parse(readFileSync(join(fixtures, "sweep-altitude.json"), "utf8")) as Record<string, unknown>,
+  points: altitudeSweep.points.map((point, index) => index === 0 ? { ...point, power_margin_w: "missing" } : point),
+}));
+const missingSweepCsv = formatSweepCsv(missingSweep);
+expect(missingSweepCsv.split("\n")[1]?.includes(",missing,carries,") === true, "扫频 CSV 没有把缺失功率裕度保持为 missing");
+expect(!missingSweepCsv.split("\n")[1]?.includes(",0.000000,carries,"), "缺失功率裕度被填成了 0");
+
+const againAltitudeCsv = formatSweepCsv(altitudeSweep);
+const againLtanCsv = formatSweepCsv(ltanSweep);
+expect(againAltitudeCsv === altitudeCsv && againLtanCsv === ltanCsv, "同一份扫频两次格式化结果不一致");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter and batch-compare export");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export and sweep export");

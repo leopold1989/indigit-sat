@@ -1,6 +1,6 @@
 # 第一切片工作台
 
-浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，并可离线复制 Markdown 或下载 CSV。工作台不重算扫频或多方案权衡。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
+浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，并可离线复制 Markdown 或下载 CSV。同一层还读取方案 A 的 `sweep-altitude.json` 与 `sweep-ltan.json`，只呈现中立扫频表，并可离线下载当前扫频 CSV。工作台不重算扫频或多方案权衡。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
 
 科学状态保持 `unverified`。光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 `simulated`。节点地方时是升交点地方时 LTAN，词是 `ltan`。示例常数保持 `assumed`。浏览器不把地影焦耳加进功率裕度。
 
@@ -74,13 +74,15 @@ go run ./cmd/sat access --scheme configs/schemes/scheme-b.json --access configs/
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out workbench/public/fixtures/scheme-a.gltf > workbench/public/fixtures/export-a.txt
 go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-b.json --out workbench/public/fixtures/scheme-b.gltf > workbench/public/fixtures/export-b.txt
 go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json --format json --out workbench/public/fixtures/batch-compare.json
+go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param altitude_m --from 450000 --to 650000 --step 25000 --format json --out workbench/public/fixtures/sweep-altitude.json
+go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1 --format json --out workbench/public/fixtures/sweep-ltan.json
 ```
 
 然后在 `workbench/` 运行 `npm run write-fixture`。`compare.json` 只是命令行文本和方案 JSON 的结构化副本，留给构建和 `check-fixtures`。浏览器首屏不读取它。单因素文本也来自上面的命令，浏览器不派生方案。`write-fixture` 同时把 `configs/schemes/scheme-a.json` 与 `scheme-b.json` 按原字节抄到 `public/fixtures/`，供首屏读取。
 
 ## 阅读对照
 
-打开工作台后，浏览器并行读取主对照原文、两份方案、两份 export 原文和 `imaging-access.json`，然后绘制。`#compare` 可把已加载对照格式化成中文 Markdown 简报并复制或下载，不重算。打开方案对照时再读取 `batch-compare.json`，显示四套预设方案的中立权衡表，并可复制「多方案权衡表（Markdown）」或下载 `indigit-sat-batch-compare.csv`。`#factors` 可按领域和关键词筛选三十项，命中计数不改授权因素登记。这六份按已经读完的份数显示确定进度。不把因素、工况、地影参考、发射约束、覆盖与重访、星间视线和地球影像算进这次读取，也不等待 `compare.json`。单份文本夹具没有分步，仍是待读取、正在读取或读取失败，不画填充条。glTF 和自然色影像只有在浏览器给出可计算字节时才显示确定进度。悬停或焦点落在已经画出的对照读数上时，浮层只补这一行还没写出的已发表字段。因素和工况按钮在夹具读入之前没有浮层。不把已发表的 carries 或 deficit 涂成通过或失败。第一屏是四张根卡：区域成像、方案对照、依据、方案几何。点开区域成像才是区域、过境、这趟母线，只用已发表的成像访问字段。覆盖与重访在下一层，打开 `#coverage` 才读。星间视线在方案对照下一层，打开 `#isl` 才读。过境是这一次已发表的访问，不是星历预报。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本。主对照仍是方案 A 与方案 B，差值标成方案差值，在 `#compare`：先读日照分数、地影时长、发电、功率裕度和温度包络的已发表差值与方向，再看功率裕度、地影能量、温度包络三张卡片。方向只读命令行差值原文的正负，不重算。顶栏常驻「未验证」和「仿真」，说明收在一处。单因素一次看一项，点开才读取那一份原文。过境夹具读失败时，任务卡片显示错误，不编造数字；主对照已读入时 `#compare` 仍可绘制。页面上的按钮和工作区里的「只改一项」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
+打开工作台后，浏览器并行读取主对照原文、两份方案、两份 export 原文和 `imaging-access.json`，然后绘制。`#compare` 可把已加载对照格式化成中文 Markdown 简报并复制或下载，不重算。打开方案对照时再读取 `batch-compare.json`，显示四套预设方案的中立权衡表，并可复制「多方案权衡表（Markdown）」或下载 `indigit-sat-batch-compare.csv`。同一层再读取 `sweep-altitude.json` 与 `sweep-ltan.json`，显示方案 A 的中立扫频表，可切换轨道高度或升交点地方时，并下载 `indigit-sat-sweep-altitude.csv` 或 `indigit-sat-sweep-ltan.csv`。`#factors` 可按领域和关键词筛选三十项，命中计数不改授权因素登记。这六份按已经读完的份数显示确定进度。不把因素、工况、地影参考、发射约束、覆盖与重访、星间视线和地球影像算进这次读取，也不等待 `compare.json`。单份文本夹具没有分步，仍是待读取、正在读取或读取失败，不画填充条。glTF 和自然色影像只有在浏览器给出可计算字节时才显示确定进度。悬停或焦点落在已经画出的对照读数上时，浮层只补这一行还没写出的已发表字段。因素和工况按钮在夹具读入之前没有浮层。不把已发表的 carries 或 deficit 涂成通过或失败。第一屏是四张根卡：区域成像、方案对照、依据、方案几何。点开区域成像才是区域、过境、这趟母线，只用已发表的成像访问字段。覆盖与重访在下一层，打开 `#coverage` 才读。星间视线在方案对照下一层，打开 `#isl` 才读。过境是这一次已发表的访问，不是星历预报。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本。主对照仍是方案 A 与方案 B，差值标成方案差值，在 `#compare`：先读日照分数、地影时长、发电、功率裕度和温度包络的已发表差值与方向，再看功率裕度、地影能量、温度包络三张卡片。方向只读命令行差值原文的正负，不重算。顶栏常驻「未验证」和「仿真」，说明收在一处。单因素一次看一项，点开才读取那一份原文。过境夹具读失败时，任务卡片显示错误，不编造数字；主对照已读入时 `#compare` 仍可绘制。页面上的按钮和工作区里的「只改一项」按子系统分成五组：轨道与光照、姿态与指向、负载与蓄电池、帆板发电、热控。`#access` 成像过境不在这些组里。分组后仍在下面三十份夹具之间切换：
 
 | 按钮 | 夹具 | 命令 |
 |---|---|---|

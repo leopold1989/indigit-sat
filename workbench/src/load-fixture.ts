@@ -2,7 +2,8 @@ import { DISPLAY_FIXTURE_NOTICE, FIXTURE_COMMANDS } from "./labels.ts";
 import { parseAccessDocument, type AccessDocument } from "./parse-access.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { parseCompare } from "./parse-compare.ts";
-import type { BatchCompareReport, ScreenFixture } from "./types.ts";
+import { parseSweep } from "./parse-sweep.ts";
+import type { BatchCompareReport, ScreenFixture, SweepReport } from "./types.ts";
 
 /**
  * 首屏并行读取主对照原文、两份方案原文、两份 export 原文，以及成像访问原文。
@@ -94,6 +95,25 @@ export const BATCH_COMPARE_FIXTURE = "fixtures/batch-compare.json";
 export async function loadBatchCompare(): Promise<{ text: string; report: BatchCompareReport }> {
   const text = await fetchFixtureText(BATCH_COMPARE_FIXTURE);
   return { text, report: parseBatchCompare(text) };
+}
+
+export const SWEEP_ALTITUDE_FIXTURE = "fixtures/sweep-altitude.json";
+export const SWEEP_LTAN_FIXTURE = "fixtures/sweep-ltan.json";
+
+/**
+ * 读取 Go 预计算的方案 A 扫频 JSON。只解析已发表字段，不重算光照、地影、功率或温度。
+ * 调用方导出时使用解析后的原文格子，不重新求解。
+ */
+export async function loadSweepReports(): Promise<{ altitude: SweepReport; ltan: SweepReport }> {
+  const [altitudeText, ltanText] = await Promise.all([
+    fetchFixtureText(SWEEP_ALTITUDE_FIXTURE),
+    fetchFixtureText(SWEEP_LTAN_FIXTURE),
+  ]);
+  const altitude = parseSweep(altitudeText);
+  const ltan = parseSweep(ltanText);
+  if (altitude.param !== "altitude_m") throw new Error("高度扫频夹具的参数不是 altitude_m");
+  if (ltan.param !== "ltan_hours") throw new Error("LTAN 扫频夹具的参数不是 ltan_hours");
+  return { altitude, ltan };
 }
 
 /** 取回夹具原文。调用方导出时使用这个字符串，不重新序列化。 */
