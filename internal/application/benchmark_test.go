@@ -30,6 +30,7 @@ var (
 	benchCompareReportSink    CompareReport
 	benchTradePackVerifySink  TradePackVerifyReport
 	benchSweepFromPresetSink  SweepReport
+	benchBatchPresetSink      BatchCompareReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -225,6 +226,30 @@ func BenchmarkFormatSweepLTAN21(b *testing.B) {
 		To:    12,
 		Step:  0.3,
 	})
+}
+
+func BenchmarkBatchCompareSourcesPresets(b *testing.B) {
+	sources := []BatchCompareSource{
+		{Preset: schemes.PresetSchemeA},
+		{Preset: schemes.PresetSchemeB},
+		{Preset: schemes.PresetScheme6UDD},
+		{Preset: schemes.PresetScheme6UAM},
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := BatchCompareSources(sources)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.SchemeCount != 4 {
+			b.Fatalf("方案数 = %d，期望 4", report.SchemeCount)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("权衡报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		benchBatchPresetSink = report
+	}
 }
 
 func BenchmarkRunBatchCompare(b *testing.B) {
