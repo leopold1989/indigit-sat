@@ -1,6 +1,6 @@
 # 第一切片工作台
 
-浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，并可离线复制 Markdown 或下载 CSV。同一层还读取方案 A 的 `sweep-altitude.json` 与 `sweep-ltan.json`，只呈现中立扫频表，并在表上方用纯 SVG 映射已发表功率裕度、发电和温度包络点位，可离线下载当前扫频 CSV。`#compare` 顶部简报操作栏还可把已经加载的主对照、四方案权衡表和两份扫频摘要组装成完整离线工程简报，复制或下载 `indigit-sat-full-brief.md`。夹具尚未读完或读取失败时，对应小节写明待读取或读取失败原因。工作台不重算扫频或多方案权衡。缺值处折线断开。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
+浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。Three.js 只在打开方案几何或 `#access` 播放时按需载入；首屏与 `#compare` 不下载 `three-vendor`。WebGL 不可用或上下文丢失时，视口内给出中文只读说明，文字、表格与 SVG 仍可查阅。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。`#compare` 读取 Go 预计算的 `batch-compare.json`，只呈现四套冻结预设方案的中立权衡表，并可离线复制 Markdown 或下载 CSV。同一层还读取方案 A 的 `sweep-altitude.json` 与 `sweep-ltan.json`，只呈现中立扫频表，并在表上方用纯 SVG 映射已发表功率裕度、发电和温度包络点位，可离线下载当前扫频 CSV。`#compare` 顶部简报操作栏还可把已经加载的主对照、四方案权衡表和两份扫频摘要组装成完整离线工程简报，复制或下载 `indigit-sat-full-brief.md`。夹具尚未读完或读取失败时，对应小节写明待读取或读取失败原因。工作台不重算扫频或多方案权衡。缺值处折线断开。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
 
 科学状态保持 `unverified`。光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 `simulated`。节点地方时是升交点地方时 LTAN，词是 `ltan`。示例常数保持 `assumed`。浏览器不把地影焦耳加进功率裕度。
 

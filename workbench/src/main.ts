@@ -1,17 +1,26 @@
-import { mountAccess } from "./access-view.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
-import { mountGltf } from "./gltf-view.ts";
 import { h } from "./dom.ts";
 import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepReports, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
-import { treeViewFromHash } from "./tree.ts";
+import { treeViewFromHash, type TreeView } from "./tree.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
 import { mountTradeInspect } from "./trade-inspect.ts";
 import type { DeferredRequest, WorkbenchView } from "./render.ts";
 import type { CaseFixture, FactorFixture } from "./types.ts";
+import {
+  VIEWPORT_LOAD_FAILED_TEXT,
+  VIEWPORT_LOADING_TEXT,
+  clearViewportFallback,
+  createLoadGate,
+  showViewportFallback,
+  treeViewNeedsAccess,
+  treeViewNeedsGltf,
+  viewportHost,
+  type ViewportHandle,
+} from "./viewport-load.ts";
 import "./styles.css";
 
 const root = document.querySelector("#app");
@@ -46,12 +55,11 @@ try {
   const view = renderWorkbench(root, first.screen, request, first.access);
   mountTradeInspect();
   openDeferred(view, window.location.hash);
-  for (const mount of view.gltf) {
-    void mountGltf(mount);
-  }
-  if (view.accessPlayback) {
-    void mountAccess(view.accessPlayback.mount, view.accessPlayback.doc);
-  }
+  const syncThree = bindThreeViewports(view);
+  view.subscribeTreeView((tree) => {
+    syncThree(tree);
+  });
+  syncThree(treeViewFromHash(window.location.hash));
   request.factor = (key) => {
     void loadFactor(view, key);
   };
@@ -77,6 +85,127 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : "无法读取显示夹具";
   renderLoadError(root, message);
+}
+
+function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
+  const gltfGate = createLoadGate();
+  const accessGate = createLoadGate();
+  let gltfHandles: ViewportHandle[] = [];
+  let accessHandle: ViewportHandle | null = null;
+  let gltfMounted = false;
+  let accessMounted = false;
+  let gltfLoading = false;
+  let accessLoading = false;
+  let gltfModule: Promise<typeof import("./gltf-view.ts")> | undefined;
+  let accessModule: Promise<typeof import("./access-view.ts")> | undefined;
+
+  const loadGltfModule = (): Promise<typeof import("./gltf-view.ts")> => {
+    gltfModule ??= import("./gltf-view.ts").catch((error: unknown) => {
+      gltfModule = undefined;
+      throw error;
+    });
+    return gltfModule;
+  };
+  const loadAccessModule = (): Promise<typeof import("./access-view.ts")> => {
+    accessModule ??= import("./access-view.ts").catch((error: unknown) => {
+      accessModule = undefined;
+      throw error;
+    });
+    return accessModule;
+  };
+
+  const paintHosts = (canvases: HTMLCanvasElement[], text: string, kind: "loading" | "error"): void => {
+    for (const canvas of canvases) {
+      const host = viewportHost(canvas);
+      if (host) showViewportFallback(host, text, kind);
+    }
+  };
+  const clearHosts = (canvases: HTMLCanvasElement[]): void => {
+    for (const canvas of canvases) {
+      const host = viewportHost(canvas);
+      if (host) clearViewportFallback(host);
+    }
+  };
+
+  const releaseGltf = (): void => {
+    gltfGate.cancel();
+    for (const handle of gltfHandles) handle.dispose();
+    gltfHandles = [];
+    gltfMounted = false;
+    gltfLoading = false;
+    clearHosts(view.gltf.map((mount) => mount.canvas));
+  };
+  const releaseAccess = (): void => {
+    accessGate.cancel();
+    accessHandle?.dispose();
+    accessHandle = null;
+    accessMounted = false;
+    accessLoading = false;
+    const canvas = view.accessPlayback?.mount.canvas;
+    if (canvas) clearHosts([canvas]);
+  };
+
+  const ensureGltf = async (): Promise<void> => {
+    if (gltfMounted || gltfLoading) return;
+    gltfLoading = true;
+    const token = gltfGate.begin();
+    const canvases = view.gltf.map((mount) => mount.canvas);
+    paintHosts(canvases, VIEWPORT_LOADING_TEXT, "loading");
+    try {
+      const mod = await loadGltfModule();
+      if (!gltfGate.isCurrent(token)) return;
+      const handles: ViewportHandle[] = [];
+      for (const mount of view.gltf) {
+        const handle = await mod.mountGltf(mount, { isCurrent: () => gltfGate.isCurrent(token) });
+        if (!gltfGate.isCurrent(token)) {
+          handle?.dispose();
+          for (const item of handles) item.dispose();
+          return;
+        }
+        if (handle) handles.push(handle);
+      }
+      gltfHandles = handles;
+      gltfMounted = true;
+    } catch {
+      if (!gltfGate.isCurrent(token)) return;
+      paintHosts(view.gltf.map((mount) => mount.canvas), VIEWPORT_LOAD_FAILED_TEXT, "error");
+    } finally {
+      if (gltfGate.isCurrent(token)) gltfLoading = false;
+    }
+  };
+
+  const ensureAccess = async (): Promise<void> => {
+    if (accessMounted || accessLoading || view.accessPlayback === null) return;
+    accessLoading = true;
+    const token = accessGate.begin();
+    paintHosts([view.accessPlayback.mount.canvas], VIEWPORT_LOADING_TEXT, "loading");
+    try {
+      const mod = await loadAccessModule();
+      if (!accessGate.isCurrent(token) || view.accessPlayback === null) return;
+      const handle = await mod.mountAccess(view.accessPlayback.mount, view.accessPlayback.doc, {
+        isCurrent: () => accessGate.isCurrent(token),
+      });
+      if (!accessGate.isCurrent(token)) {
+        handle?.dispose();
+        return;
+      }
+      accessHandle = handle;
+      accessMounted = handle !== null;
+    } catch {
+      if (!accessGate.isCurrent(token)) return;
+      const canvas = view.accessPlayback?.mount.canvas;
+      if (canvas) paintHosts([canvas], VIEWPORT_LOAD_FAILED_TEXT, "error");
+    } finally {
+      if (accessGate.isCurrent(token)) accessLoading = false;
+    }
+  };
+
+  return (tree: TreeView): void => {
+    if (treeViewNeedsGltf(tree)) void ensureGltf();
+    else releaseGltf();
+    if (treeViewNeedsAccess(tree)) void ensureAccess();
+    else releaseAccess();
+  };
 }
 
 function openDeferred(view: WorkbenchView, hash: string): void {

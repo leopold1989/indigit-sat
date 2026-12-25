@@ -1,23 +1,27 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { h } from "./dom.ts";
+import type { GltfMount } from "./gltf-mount.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
 import { loadGltf } from "./load-gltf.ts";
 import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
 import { byteMeter, markReadout, stateLine } from "./state-line.ts";
+import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
+import {
+  WEBGL_CONTEXT_LOST_TEXT,
+  WEBGL_UNAVAILABLE_TEXT,
+  clearViewportFallback,
+  mountStillCurrent,
+  replaceCanvas,
+  showViewportFallback,
+  viewportHost,
+  type MountOptions,
+  type ViewportHandle,
+} from "./viewport-load.ts";
+import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 
-export interface GltfMount {
-  canvas: HTMLCanvasElement;
-  status: HTMLElement;
-  legend: HTMLElement;
-  reset: HTMLButtonElement;
-  url: string;
-  title: HTMLElement;
-  nodes: HTMLElement;
-  prefixNote: HTMLElement;
-  requestedSchemeId: string;
-}
+export type { GltfMount } from "./gltf-mount.ts";
 
 interface NamedPart {
   name: string;
@@ -25,24 +29,34 @@ interface NamedPart {
   button: HTMLButtonElement;
 }
 
-export async function mountGltf(mount: GltfMount): Promise<void> {
+export async function mountGltf(mount: GltfMount, options?: MountOptions): Promise<ViewportHandle | null> {
+  if (!mountStillCurrent(options)) return null;
+
   let meta: GltfMeta;
   try {
     const response = await fetch(mount.url);
     if (!response.ok) throw new Error(`无法读取 ${mount.url}（${String(response.status)}）`);
     meta = readGltfMeta(await response.json());
   } catch (error) {
+    if (!mountStillCurrent(options)) return null;
     failMount(mount, `glTF 没有载入。${messageOf(error)}`);
-    return;
+    return idleHandle(mount);
   }
+  if (!mountStillCurrent(options)) return null;
   applySchemePrefix(mount, meta);
+
+  const host = viewportHost(mount.canvas);
+  if (!probeWebGL()) {
+    showWebGLUnavailable(mount, host);
+    return idleHandle(mount);
+  }
 
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
-  } catch (error) {
-    failMount(mount, `视口没有建立。${messageOf(error)}`);
-    return;
+  } catch {
+    showWebGLUnavailable(mount, host);
+    return idleHandle(mount);
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -59,7 +73,10 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
   const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
   const controls = new OrbitControls(camera, mount.canvas);
   controls.enableDamping = false;
+  let paused = false;
+  let disposed = false;
   const draw = (): void => {
+    if (disposed || paused) return;
     renderer.render(scene, camera);
   };
   controls.addEventListener("change", draw);
@@ -104,6 +121,10 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     material.opacity = 0;
     const start = performance.now();
     const step = (now: number): void => {
+      if (disposed || paused) {
+        highlightFade = 0;
+        return;
+      }
       const t = Math.min(1, (now - start) / 150);
       material.opacity = t;
       draw();
@@ -148,9 +169,18 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
     draw();
   };
 
+  const abort = new AbortController();
   const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
     const gltf = await loadGltf(mount.url, meshMeter.report);
+    if (!mountStillCurrent(options) || disposed) {
+      disposeObject3D(gltf.scene);
+      meshMeter.remove();
+      observer?.disconnect();
+      controls.dispose();
+      renderer.dispose();
+      return null;
+    }
     scene.add(gltf.scene);
     fit = frame(gltf.scene, camera, controls);
     fit();
@@ -167,34 +197,43 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
       const named: NamedPart = { name: part.name, meshes: part.meshes, button };
       button.addEventListener("click", () => {
         selectPart(prefixButton, named);
-      });
+      }, { signal: abort.signal });
       return named;
     });
     prefixButton.addEventListener("click", () => {
       selectPrefix(prefixButton);
-    });
+    }, { signal: abort.signal });
     const children: Node[] = [prefixButton, ...parts.map((part) => part.button)];
     if (parts.length === 0) {
       children.push(h("p", { className: "card-note", text: "没有已发表的命名网格。" }));
     }
     mount.nodes.replaceChildren(...children);
     showReady(mount, meta);
+    if (host) clearViewportFallback(host);
     draw();
     bindPick(mount.canvas, camera, parts, () => {
       selectPrefix(prefixButton);
     }, (part) => {
       selectPart(prefixButton, part);
-    });
+    }, abort.signal);
   } catch (error) {
+    if (!mountStillCurrent(options) || disposed) {
+      meshMeter.remove();
+      observer?.disconnect();
+      controls.dispose();
+      renderer.dispose();
+      return null;
+    }
     failMount(mount, `Three.js 没有显示网格。${messageOf(error)}`);
   } finally {
     meshMeter.remove();
   }
 
-  mount.reset.addEventListener("click", () => {
+  const onReset = (): void => {
     fit();
     draw();
-  });
+  };
+  mount.reset.addEventListener("click", onReset, { signal: abort.signal });
 
   const themeObserver = new MutationObserver(() => {
     if (edgeMaterial) edgeMaterial.color.set(selectionHex());
@@ -202,14 +241,59 @@ export async function mountGltf(mount: GltfMount): Promise<void> {
   });
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
-  window.addEventListener("pagehide", () => {
+  const context = bindWebGLContext(mount.canvas, {
+    onLost: () => {
+      paused = true;
+      stopHighlightFade();
+      if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
+    },
+    onRestored: () => {
+      paused = false;
+      if (host) clearViewportFallback(host);
+      resize();
+    },
+  });
+
+  const onPageHide = (): void => {
+    dispose();
+  };
+  window.addEventListener("pagehide", onPageHide);
+
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    paused = true;
+    abort.abort();
+    window.removeEventListener("pagehide", onPageHide);
+    context.unbind();
     observer?.disconnect();
     themeObserver.disconnect();
     stopHighlightFade();
     clearHighlight();
     controls.dispose();
+    disposeObject3D(scene);
     renderer.dispose();
-  });
+    if (host) clearViewportFallback(host);
+    mount.canvas = replaceCanvas(mount.canvas);
+  };
+
+  return { dispose };
+}
+
+function showWebGLUnavailable(mount: GltfMount, host: HTMLElement | null): void {
+  markReadout(mount.status, "error", WEBGL_UNAVAILABLE_TEXT);
+  mount.nodes.replaceChildren(stateLine("视口不可用", WEBGL_UNAVAILABLE_TEXT, "error"));
+  mount.reset.disabled = true;
+  if (host) showViewportFallback(host, WEBGL_UNAVAILABLE_TEXT, "error");
+}
+
+function idleHandle(mount: GltfMount): ViewportHandle {
+  return {
+    dispose() {
+      const host = viewportHost(mount.canvas);
+      if (host) clearViewportFallback(host);
+    },
+  };
 }
 
 function bindPick(
@@ -218,6 +302,7 @@ function bindPick(
   parts: readonly NamedPart[],
   selectPrefix: () => void,
   selectPart: (part: NamedPart) => void,
+  signal: AbortSignal,
 ): void {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -228,11 +313,11 @@ function bindPick(
     originX = event.clientX;
     originY = event.clientY;
     dragged = false;
-  });
+  }, { signal });
   canvas.addEventListener("pointermove", (event) => {
     if (event.buttons === 0) return;
     if (Math.hypot(event.clientX - originX, event.clientY - originY) > 5) dragged = true;
-  });
+  }, { signal });
   canvas.addEventListener("pointerup", (event) => {
     if (dragged) return;
     const rect = canvas.getBoundingClientRect();
@@ -249,7 +334,7 @@ function bindPick(
     const part = parts.find((item) => item.meshes.includes(hit));
     if (part === undefined) selectPrefix();
     else selectPart(part);
-  });
+  }, { signal });
 }
 
 function collectParts(root: THREE.Object3D): { name: string; meshes: THREE.Mesh[] }[] {

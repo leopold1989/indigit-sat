@@ -6,6 +6,19 @@ import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout, writeSampleStatus } from "./render-access.ts";
+import { disposeObject3D } from "./three-dispose.ts";
+import {
+  WEBGL_CONTEXT_LOST_TEXT,
+  WEBGL_UNAVAILABLE_TEXT,
+  clearViewportFallback,
+  mountStillCurrent,
+  replaceCanvas,
+  showViewportFallback,
+  viewportHost,
+  type MountOptions,
+  type ViewportHandle,
+} from "./viewport-load.ts";
+import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 
 type CameraPreset = "beat" | "wide" | "satellite";
 
@@ -16,17 +29,27 @@ const WIDE_VIEW_FOV_DEG = 36;
 // 样本之间的插值只平滑显示，读数仍用不晚于当前时刻的那一个样本。
 // 地球影像是公开的自然色贴图。明暗只读已发表的太阳方向，陆地不再另染色。
 
-export async function mountAccess(mount: AccessMount, doc: AccessDocument): Promise<void> {
+export async function mountAccess(
+  mount: AccessMount,
+  doc: AccessDocument,
+  options?: MountOptions,
+): Promise<ViewportHandle | null> {
+  if (!mountStillCurrent(options)) return null;
   if (doc.display.axis_map !== FRAME_AXIS_MAP) {
     markReadout(mount.status, "error", "读取失败。帧 F 的显示置换与工作台不一致，没有播放。");
-    return;
+    return idleHandle(mount);
+  }
+  const host = viewportHost(mount.canvas);
+  if (!probeWebGL()) {
+    showWebGLUnavailable(mount, host);
+    return idleHandle(mount);
   }
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: mount.canvas, antialias: true, alpha: true });
-  } catch (error) {
-    markReadout(mount.status, "error", `读取失败。视口没有建立。${messageOf(error)}`);
-    return;
+  } catch {
+    showWebGLUnavailable(mount, host);
+    return idleHandle(mount);
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
@@ -68,6 +91,19 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   } finally {
     textureMeter.remove();
   }
+  if (!mountStillCurrent(options)) {
+    earthGeometry.dispose();
+    const map = earthMaterial instanceof THREE.ShaderMaterial ? earthMaterial.uniforms.map?.value : null;
+    if (map instanceof THREE.Texture) map.dispose();
+    earthMaterial.dispose();
+    if (atmosphere) {
+      atmosphere.geometry.dispose();
+      const shellMaterial = atmosphere.material;
+      if (shellMaterial instanceof THREE.Material) shellMaterial.dispose();
+    }
+    renderer.dispose();
+    return null;
+  }
   const earth = new THREE.Mesh(earthGeometry, earthMaterial);
   scene.add(earth);
   if (atmosphere) scene.add(atmosphere);
@@ -95,8 +131,12 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   const camera = new THREE.PerspectiveCamera(50, 1, 1000, 8e7);
   const clock = { beat: 0, elapsed: 0, playing: false, frame: 0, loop: false, reduceTimer: 0 };
   let cameraPreset: CameraPreset = "beat";
+  let paused = false;
+  let disposed = false;
+  let resumePlay = false;
   const reduceMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const draw = (): void => {
+    if (disposed || paused) return;
     const beat = doc.beats[clock.beat];
     if (!beat) return;
     const orbitT = orbitTime(beat, clock.elapsed);
@@ -146,6 +186,10 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     draw();
   };
   const step = (now: number): void => {
+    if (disposed || paused) {
+      clock.loop = false;
+      return;
+    }
     if (clock.playing && clock.frame !== 0) {
       const dt = Math.min(0.05, (now - clock.frame) / 1000);
       clock.elapsed += dt;
@@ -180,6 +224,7 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     clock.reduceTimer = window.setTimeout(tick, 450);
   };
   const play = (): void => {
+    if (disposed || paused) return;
     const beat = doc.beats[clock.beat];
     const atEnd = beat !== undefined && clock.elapsed >= beat.display_s && clock.beat >= doc.beats.length - 1;
     const atLastSample = currentSampleIndex(doc, clock) >= doc.samples.length - 1;
@@ -208,28 +253,29 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     stepSample(doc, clock, delta);
     draw();
   };
-  mount.play.addEventListener("click", play);
-  mount.pause.addEventListener("click", pause);
+  const abort = new AbortController();
+  mount.play.addEventListener("click", play, { signal: abort.signal });
+  mount.pause.addEventListener("click", pause, { signal: abort.signal });
   mount.replay.addEventListener("click", () => {
     clock.beat = 0;
     clock.elapsed = 0;
     play();
-  });
+  }, { signal: abort.signal });
   mount.beatButtons.forEach((button, index) => {
     button.addEventListener("click", () => {
       pause();
       clock.beat = index;
       clock.elapsed = 0;
       draw();
-    });
+    }, { signal: abort.signal });
   });
   const setCamera = (preset: CameraPreset): void => {
     cameraPreset = preset;
     draw();
   };
-  mount.cameraWide.addEventListener("click", () => setCamera("wide"));
-  mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"));
-  mount.cameraReset.addEventListener("click", () => setCamera("beat"));
+  mount.cameraWide.addEventListener("click", () => setCamera("wide"), { signal: abort.signal });
+  mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"), { signal: abort.signal });
+  mount.cameraReset.addEventListener("click", () => setCamera("beat"), { signal: abort.signal });
   const keysRoot = mount.playbackKeys;
   const onAccessKey = (event: KeyboardEvent): void => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -253,7 +299,7 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
       seekBySample(1);
     }
   };
-  keysRoot.addEventListener("keydown", onAccessKey);
+  keysRoot.addEventListener("keydown", onAccessKey, { signal: abort.signal });
 
   markReadout(mount.status, earthNote.includes("没有载入") ? "error" : "ready", [
     `scientific_status ${doc.scientific_status}`,
@@ -263,36 +309,94 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     doc.display.note,
     earthNote,
   ].join("\n"));
+  if (host) clearViewportFallback(host);
   draw();
 
   const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
     const gltf = await loadGltf(mount.gltfUrl, meshMeter.report);
+    if (!mountStillCurrent(options) || disposed) {
+      disposeObject3D(gltf.scene);
+      meshMeter.remove();
+      abort.abort();
+      observer?.disconnect();
+      stopReduceTimer();
+      disposeObject3D(scene);
+      renderer.dispose();
+      return null;
+    }
     satellite.add(gltf.scene);
     meshReady = true;
     draw();
   } catch (error) {
+    if (!mountStillCurrent(options) || disposed) {
+      meshMeter.remove();
+      abort.abort();
+      observer?.disconnect();
+      stopReduceTimer();
+      disposeObject3D(scene);
+      renderer.dispose();
+      return null;
+    }
     mount.status.dataset.state = "error";
     mount.status.textContent += `\n读取失败。网格没有载入。${messageOf(error)} 轨道和采样仍可播放。`;
   } finally {
     meshMeter.remove();
   }
 
-  window.addEventListener("pagehide", () => {
-    stopReduceTimer();
-    keysRoot.removeEventListener("keydown", onAccessKey);
-    observer?.disconnect();
-    earthGeometry.dispose();
-    const map = earthMaterial instanceof THREE.ShaderMaterial ? earthMaterial.uniforms.map?.value : null;
-    if (map instanceof THREE.Texture) map.dispose();
-    earthMaterial.dispose();
-    if (atmosphere) {
-      atmosphere.geometry.dispose();
-      const shellMaterial = atmosphere.material;
-      if (shellMaterial instanceof THREE.Material) shellMaterial.dispose();
-    }
-    renderer.dispose();
+  const context = bindWebGLContext(mount.canvas, {
+    onLost: () => {
+      resumePlay = clock.playing;
+      pause();
+      paused = true;
+      if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
+    },
+    onRestored: () => {
+      paused = false;
+      if (host) clearViewportFallback(host);
+      resize();
+      if (resumePlay) play();
+      resumePlay = false;
+    },
   });
+
+  const onPageHide = (): void => {
+    dispose();
+  };
+  window.addEventListener("pagehide", onPageHide);
+
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    paused = true;
+    clock.playing = false;
+    clock.loop = false;
+    stopReduceTimer();
+    abort.abort();
+    window.removeEventListener("pagehide", onPageHide);
+    context.unbind();
+    observer?.disconnect();
+    disposeObject3D(scene);
+    renderer.dispose();
+    if (host) clearViewportFallback(host);
+    mount.canvas = replaceCanvas(mount.canvas);
+  };
+
+  return { dispose };
+}
+
+function showWebGLUnavailable(mount: AccessMount, host: HTMLElement | null): void {
+  markReadout(mount.status, "error", WEBGL_UNAVAILABLE_TEXT);
+  if (host) showViewportFallback(host, WEBGL_UNAVAILABLE_TEXT, "error");
+}
+
+function idleHandle(mount: AccessMount): ViewportHandle {
+  return {
+    dispose() {
+      const host = viewportHost(mount.canvas);
+      if (host) clearViewportFallback(host);
+    },
+  };
 }
 
 function arcLines(doc: AccessDocument, eclipse: boolean, color: number): THREE.Line[] {
