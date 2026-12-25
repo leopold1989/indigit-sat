@@ -41,9 +41,10 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 - 查看 **能量/功率账本**：日照分数、地影时长、轨道平均发电、合成母线负载、功率裕度，以及账本旁的地影焦耳收支与 `eclipse_verdict`。
 - 查看 **温度包络**（稳态节点包络，非瞬态飞行预测）。
 - 使用 **命名工况**（`sat cases` / `sat apply-case`）组合已授权因素，理解多参数同时变化时的示意结果；其 `difference_class` 为 `named_case`，不是单因素结论。
-- 在浏览器中浏览 **方案对照、单因素、工况、glTF 几何**；按 [WORKBENCH.md](WORKBENCH.md) 分区查看成像过境演示、发射约束、覆盖与重访、星间几何视线、可选地影参考等 **已发表夹具**。`#factors` 可按领域和关键词筛选，可复制当前筛选摘要，并把检索词与分组写入只读 hash 查询。方案几何与 `#access` 视口提供「重置视角」，视口容器聚焦后按 `R` 做同一件事。浏览器不重算。
+- 用 `sat sweep-grid` 在两个不同的已授权扫频参数上写出二维权衡网格。默认 Markdown，JSON 用 `--format json`，CSV 用 `--format csv`。两轴参数必须不同，每轴步数 2 到 11，总点数不超过 64。每个网格点克隆方案并走现有 `Run`。输出标记 **simulated**，科学状态 **unverified**。这不是科学验收。
+- 在浏览器中浏览 **方案对照、单因素、工况、glTF 几何**；按 [WORKBENCH.md](WORKBENCH.md) 分区查看成像过境演示、发射约束、覆盖与重访、星间几何视线、可选地影参考等 **已发表夹具**。`#compare` 读取已发表的 `sweep-grid-altitude-ltan.json`，只呈现方案 A 的只读二维权衡矩阵。`#factors` 可按领域和关键词筛选，可复制当前筛选摘要，并把检索词与分组写入只读 hash 查询。方案几何与 `#access` 视口提供「重置视角」，视口容器聚焦后按 `R` 做同一件事。浏览器不重算。
 - 用 `export-gltf` 从带单位的参数化方案导出 glTF；**几何权威是方案参数**，不是网格文件或 Three.js 场景图。
-- 用 `sat trade-pack` 按声明式清单一次写出可归档的离线工程资料包，再用 `sat diff-pack --base <dirA> --head <dirB>` 只读对比两份资料包的清单身份、方案集合与逐文件字节差异。默认 Markdown，JSON 用 `--format json`。它不改资料包目录，失败时不写出 `--out`。报告只反映离线仿真资料包的字节与清单差异，标记 **simulated**，科学状态 **unverified**，并写明 SAT-REQ-007 未满足、阶段 F 未退出。这不是科学验收。
+- 用 `sat trade-pack` 按声明式清单一次写出可归档的离线工程资料包。清单可另写可选字段 `sweep_grids`，按项复用二维网格写出 `sweep-grid-<id>` 产物；未写该字段时默认资料包产物保持不变。再用 `sat verify-pack` 只读核验完整性与诚实边界，再用 `sat diff-pack --base <dirA> --head <dirB>` 只读对比两份资料包的清单身份、方案集合与逐文件字节差异。默认 Markdown，JSON 用 `--format json`。它不改资料包目录，失败时不写出 `--out`。报告只反映离线仿真资料包的字节与清单差异，标记 **simulated**，科学状态 **unverified**，并写明 SAT-REQ-007 未满足、阶段 F 未退出。这不是科学验收。
 
 上述能力服务于 **方案权衡与可追溯对照**，不服务于在轨运行或签署级设计签收。
 

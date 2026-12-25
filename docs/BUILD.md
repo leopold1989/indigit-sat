@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate` 与 `sat compare-report` 的入口也在根 README。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate` 与 `sat compare-report` 的入口也在根 README。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -161,7 +161,9 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 开箱后可用 `./build/sat doctor` 做只读自检。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。可选 `--dist <dir>` 再只读核验离线静态演示包。不传 `--dist` 时输出与原先逐字节一致。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及已发表 JSON 与当前 Go 计算结果的逐字节一致性。传入 `--dist` 时还核对演示包 `index.html` 相对路径、`assets/` 无 sourcemap、体积预算，以及关键夹具与仓库 `workbench/public/fixtures/` 逐字节一致。不改仓库文件，也不改演示包目录。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
-需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。清单可另写可选字段 `sweep_grids`，按项复用 `sat sweep-grid` 写出二维网格产物；未写该字段时默认资料包仍是 13 份产物。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
+二维网格可用 `./build/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param altitude_m --x-min 500000 --x-max 600000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 10.5 --y-steps 3`。两轴参数必须不同，步数 2 到 11，总点数不超过 64。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 方案校验可用 `./build/sat validate --scheme configs/schemes/scheme-a.json`。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
 
@@ -171,7 +173,7 @@ leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各�
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate --format json --out` 与 `sat compare-report --sweep` 也在那一节。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat validate --format json --out` 与 `sat compare-report --sweep` 也在那一节。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 
@@ -292,7 +294,7 @@ npm run build:demo
 
 `npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`，生产构建不写出 sourcemap。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
 
-`npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；主入口 `index-*.js` 原始字节不超过 200 KiB，主 CSS `index-*.css` 不超过 45 KiB，懒加载 `three-vendor-*.js` 不超过 700 KiB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。通过时打印 `demo bundle ok: … public files, … js, … css`，并另起一行打印 entry JS、CSS 与 `three-vendor` 的实际字节、预算上限和余量。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
+`npm run build:demo` 先 `vite build`（`base: "./"`，无 sourcemap），再跑 `npm run check-demo-bundle`。校验包括：`dist/` 无 `.map`；各 JS/CSS chunk 小于 800 kB；主入口 `index-*.js` 原始字节不超过 200 KiB，主 CSS `index-*.css` 不超过 45 KiB，懒加载 `three-vendor-*.js` 不超过 700 KiB；`three` 拆成独立 `three-vendor-*` chunk，且 `index.html` 与主入口 **不** 静态引用 `three-vendor`（首屏与 `#compare` 不下载三维库，打开方案几何或 `#access` 时才懒加载）；`index.html` 与打包产物不用 `"/fixtures/"`、`"/assets/"` 等绝对根路径；`public/` 原文（含夹具与地球贴图）与 `dist/` 逐字节一致。打开 `#compare` 后，工作台只呈现已发表的 `sweep-grid-altitude-ltan.json` 二维权衡矩阵，不在浏览器里重算。通过时打印 `demo bundle ok: … public files, … js, … css`，并另起一行打印 entry JS、CSS 与 `three-vendor` 的实际字节、预算上限和余量。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于当次构建。
 
 没有 Node.js 的展示机或低配机器，可在仓库根用 Go 只读核验已经写出的演示包：`go run ./cmd/sat doctor --dist workbench/dist`。不传 `--dist` 时 `sat doctor` 输出与原先逐字节一致。`--dist` 核对 `index.html` 相对路径且不静态引用 `three-vendor`、`assets/` 不含 `.map`、上述三项体积预算（并报出实际字节），以及 `dist/fixtures/` 关键已发表夹具与仓库 `workbench/public/fixtures/` 逐字节一致。它不改演示包目录。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。这不是科学验收。
 
