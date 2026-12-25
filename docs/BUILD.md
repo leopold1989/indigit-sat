@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack`、`sat show-pack`、`sat validate`、`sat show-scheme`、`sat list-presets`、`sat compare-report`、`sat diff-scheme`、`sat init-pack` 与 `sat list-packs` 的入口也在根 README。`cmd/sat` 当前注册 28 个子命令。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack`、`sat show-pack`、`sat validate`、`sat show-scheme`、`sat list-presets`、`sat compare-report`、`sat diff-scheme`、`sat init-pack`、`sat list-packs` 与 `sat pack-diff` 的入口也在根 README。`cmd/sat` 当前注册 29 个子命令。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -179,6 +179,8 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 内置资料包模板索引可用 `./build/sat list-packs`。默认格式是中文文本。Markdown 用 `--format markdown` 或 `--format md`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读列出 `default-sso` 与 `6u-sso` 的结构摘要与 SHA-256 身份，其中 `init_spec_sha256` 与 `sat init-pack` 实测 `source_sha256` 一致。不跑仿真求解，不依赖当前工作目录。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
+资料包目录差异可用 `./build/sat pack-diff --a /tmp/sso-trade-pack --b /tmp/6u-sso-trade-pack`。`--a` 与 `--b` 必填。默认格式是中文文本。Markdown 用 `--format markdown` 或 `--format md`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读解析两侧 `manifest.json`，按产物相对路径列出清单差异，不核验磁盘哈希，不改资料包目录，不依赖当前工作目录。相同目录时 `identical: true`。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
 资料包核验可用 `./build/sat verify-pack --dir /tmp/sso-trade-pack`。`--dir` 必填。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对清单、磁盘字节、SHA-256、未登记多余文件与诚实边界，不改资料包目录。`--out` 不能指向被核验资料包目录内部。全部通过返回 0；任一检查项失败仍先打印完整报告并写出 `--out`，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 资料包摘要可用 `./build/sat show-pack --dir /tmp/sso-trade-pack`。`--dir` 必填。默认格式是中文文本。Markdown 用 `--format markdown`。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读展示静态清单摘要与产物索引，不核验磁盘哈希。完整性与磁盘哈希校验请运行 `sat verify-pack`。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -191,7 +193,7 @@ leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各�
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack --out`、`sat show-pack`、`sat run --preset scheme-a`、`sat validate --preset scheme-a`、`sat validate --format json --out`、`sat show-scheme`、`sat list-presets`、`sat compare-report --sweep`、`sat diff-scheme`、`sat init-pack` 与 `sat list-packs` 也在那一节。`cmd/sat` 当前注册 28 个子命令。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat sweep-grid`、`sat batch-compare`、`sat doctor`、`sat trade-pack`、`sat verify-pack --out`、`sat show-pack`、`sat run --preset scheme-a`、`sat validate --preset scheme-a`、`sat validate --format json --out`、`sat show-scheme`、`sat list-presets`、`sat compare-report --sweep`、`sat diff-scheme`、`sat init-pack`、`sat list-packs` 与 `sat pack-diff` 也在那一节。`cmd/sat` 当前注册 29 个子命令。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 

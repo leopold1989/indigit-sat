@@ -10,9 +10,9 @@ import (
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
 
-func TestDiffTradePacksIdentical(t *testing.T) {
+func TestDiffTradePackDirsIdentical(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
-	diff, err := DiffTradePacks(base, head)
+	diff, err := DiffTradePackDirs(base, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,10 +36,10 @@ func TestDiffTradePacksIdentical(t *testing.T) {
 	assertTradePackDiffHonesty(t, diff)
 }
 
-func TestDiffTradePacksSingleFileChanged(t *testing.T) {
+func TestDiffTradePackDirsSingleFileChanged(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	rewriteTradePackFile(t, head, "compare.md", []byte("changed compare markdown\n"))
-	diff, err := DiffTradePacks(base, head)
+	diff, err := DiffTradePackDirs(base, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +59,11 @@ func TestDiffTradePacksSingleFileChanged(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksAddedAndRemovedArtifacts(t *testing.T) {
+func TestDiffTradePackDirsAddedAndRemovedArtifacts(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	removeTradePackArtifact(t, head, "sweep-ltan.csv")
 	addTradePackArtifact(t, head, "notes.txt", []byte("head only\n"))
-	diff, err := DiffTradePacks(base, head)
+	diff, err := DiffTradePackDirs(base, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestDiffTradePacksAddedAndRemovedArtifacts(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksSchemeIdentityChanged(t *testing.T) {
+func TestDiffTradePackDirsSchemeIdentityChanged(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	mutateTradePackManifest(t, head, func(manifest *TradePackManifest) {
 		if len(manifest.Schemes) == 0 {
@@ -88,7 +88,7 @@ func TestDiffTradePacksSchemeIdentityChanged(t *testing.T) {
 		}
 		manifest.Schemes[0].FrozenIdentity = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	})
-	diff, err := DiffTradePacks(base, head)
+	diff, err := DiffTradePackDirs(base, head)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,13 +109,13 @@ func TestDiffTradePacksSchemeIdentityChanged(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksDetectsTamperedDiskFile(t *testing.T) {
+func TestDiffTradePackDirsDetectsTamperedDiskFile(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	path := filepath.Join(head, "compare.md")
 	if err := os.WriteFile(path, []byte("tampered\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := DiffTradePacks(base, head)
+	_, err := DiffTradePackDirs(base, head)
 	if err == nil {
 		t.Fatal("磁盘文件被篡改应失败")
 	}
@@ -124,12 +124,12 @@ func TestDiffTradePacksDetectsTamperedDiskFile(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksRejectsMissingFile(t *testing.T) {
+func TestDiffTradePackDirsRejectsMissingFile(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	if err := os.Remove(filepath.Join(head, "compare.json")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := DiffTradePacks(base, head)
+	_, err := DiffTradePackDirs(base, head)
 	if err == nil {
 		t.Fatal("缺失文件应失败")
 	}
@@ -138,7 +138,7 @@ func TestDiffTradePacksRejectsMissingFile(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksRejectsDotDotPath(t *testing.T) {
+func TestDiffTradePackDirsRejectsDotDotPath(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	mutateTradePackManifest(t, head, func(manifest *TradePackManifest) {
 		manifest.Artifacts = append(manifest.Artifacts, TradePackArtifact{
@@ -147,7 +147,7 @@ func TestDiffTradePacksRejectsDotDotPath(t *testing.T) {
 			SHA256: "sha256:00",
 		})
 	})
-	_, err := DiffTradePacks(base, head)
+	_, err := DiffTradePackDirs(base, head)
 	if err == nil {
 		t.Fatal("非法 .. 路径应拒绝")
 	}
@@ -156,7 +156,7 @@ func TestDiffTradePacksRejectsDotDotPath(t *testing.T) {
 	}
 }
 
-func TestDiffTradePacksRejectsUnknownJSONField(t *testing.T) {
+func TestDiffTradePackDirsRejectsUnknownJSONField(t *testing.T) {
 	base, head := writeIdenticalTradePacks(t)
 	raw, err := os.ReadFile(filepath.Join(head, "manifest.json"))
 	if err != nil {
@@ -174,7 +174,7 @@ func TestDiffTradePacksRejectsUnknownJSONField(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(head, "manifest.json"), encoded, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err = DiffTradePacks(base, head)
+	_, err = DiffTradePackDirs(base, head)
 	if err == nil {
 		t.Fatal("未知 JSON 字段应拒绝")
 	}
@@ -189,25 +189,25 @@ func TestTradePackDiffFormatDeterministicAcrossDirectories(t *testing.T) {
 	rewriteTradePackFile(t, firstHead, "compare.md", []byte("changed compare markdown\n"))
 	rewriteTradePackFile(t, secondHead, "compare.md", []byte("changed compare markdown\n"))
 
-	first, err := DiffTradePacks(firstBase, firstHead)
+	first, err := DiffTradePackDirs(firstBase, firstHead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := DiffTradePacks(secondBase, secondHead)
+	second, err := DiffTradePackDirs(secondBase, secondHead)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	firstMD := FormatTradePackDiffMarkdown(first)
-	secondMD := FormatTradePackDiffMarkdown(second)
+	firstMD := FormatTradePackDirsDiffMarkdown(first)
+	secondMD := FormatTradePackDirsDiffMarkdown(second)
 	if firstMD != secondMD {
 		t.Fatal("Markdown 在不同目录下不是逐字节一致")
 	}
-	firstJSON, err := FormatTradePackDiffJSON(first)
+	firstJSON, err := FormatTradePackDirsDiffJSON(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondJSON, err := FormatTradePackDiffJSON(second)
+	secondJSON, err := FormatTradePackDirsDiffJSON(second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,8 +330,8 @@ func assertTradePackDiffHonesty(t *testing.T, diff TradePackDiff) {
 	if diff.Honesty.SatReq007 != SatReq007NotSatisfied || diff.Honesty.StageF != StageFNotMet {
 		t.Fatalf("阶段边界 = %#v", diff.Honesty)
 	}
-	md := FormatTradePackDiffMarkdown(diff)
-	js, err := FormatTradePackDiffJSON(diff)
+	md := FormatTradePackDirsDiffMarkdown(diff)
+	js, err := FormatTradePackDirsDiffJSON(diff)
 	if err != nil {
 		t.Fatal(err)
 	}

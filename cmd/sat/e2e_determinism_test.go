@@ -694,6 +694,89 @@ func TestListPacksFromTempDirE2E(t *testing.T) {
 	}
 }
 
+func TestPackDiffIdenticalDeterministicE2E(t *testing.T) {
+	dir := writeE2ETradePack(t, "default-sso")
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dir, "--b", dir})
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"pack-diff", "--a", dir, "--b", dir, "--format", "json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("pack-diff identical json exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"identical": true`) {
+		t.Fatalf("相同目录 JSON 应 identical true\n%s", stdout.String())
+	}
+}
+
+func TestPackDiffCrossPresetDeterministicE2E(t *testing.T) {
+	dirA := writeE2ETradePack(t, "default-sso")
+	dirB := writeE2ETradePack(t, "6u-sso")
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dirA, "--b", dirB})
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "markdown"})
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "md"})
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json"})
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("pack-diff 跨模板 json exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"identical": false`) {
+		t.Fatalf("跨模板 JSON 应 identical false\n%s", stdout.String())
+	}
+	if strings.Contains(stdout.String(), dirA) || strings.Contains(stdout.String(), dirB) {
+		t.Fatal("pack-diff 输出不应含绝对磁盘路径")
+	}
+}
+
+func TestPackDiffFromTempDirE2E(t *testing.T) {
+	dirA := writeE2ETradePack(t, "default-sso")
+	dirB := writeE2ETradePack(t, "6u-sso")
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json"}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("仓库内 pack-diff exit %d\n%s", code, baselineErr.String())
+	}
+	t.Chdir("/tmp")
+	assertDeterministicCLI(t, []string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json"})
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("/tmp pack-diff exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("/tmp 下 pack-diff 应与仓库内输出逐字节一致")
+	}
+
+	out := filepath.Join(t.TempDir(), "pack-diff.json")
+	firstOut, firstErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json", "--out", out}, &firstOut, &firstErr); code != 0 {
+		t.Fatalf("pack-diff --out 第一次 exit %d\n%s", code, firstErr.String())
+	}
+	firstFile, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(firstFile) != firstOut.String() {
+		t.Fatal("pack-diff --out 与 stdout 不一致")
+	}
+	secondOut, secondErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"pack-diff", "--a", dirA, "--b", dirB, "--format", "json", "--out", out}, &secondOut, &secondErr); code != 0 {
+		t.Fatalf("pack-diff --out 第二次 exit %d\n%s", code, secondErr.String())
+	}
+	secondFile, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstOut.String() != secondOut.String() || string(firstFile) != string(secondFile) {
+		t.Fatal("两次 pack-diff --out 不是逐字节一致")
+	}
+}
+
+func writeE2ETradePack(t *testing.T, preset string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), preset)
+	stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{"trade-pack", "--preset", preset, "--out-dir", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("trade-pack %s exit %d\n%s", preset, code, stderr.String())
+	}
+	return dir
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",

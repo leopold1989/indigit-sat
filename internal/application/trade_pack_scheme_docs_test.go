@@ -281,7 +281,7 @@ func TestTradePackSchemeDocsVerifyAndDiff(t *testing.T) {
 		t.Fatalf("verify-pack 应全部通过: %#v", report)
 	}
 
-	diff, err := DiffTradePacks(baseDir, headDir)
+	diff, err := DiffTradePackDirs(baseDir, headDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ func TestTradePackSchemeDocsVerifyAndDiff(t *testing.T) {
 	if _, err := RunTradePack(specPath, root, changedDir); err != nil {
 		t.Fatal(err)
 	}
-	changedDiff, err := DiffTradePacks(baseDir, changedDir)
+	changedDiff, err := DiffTradePackDirs(baseDir, changedDir)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -63,6 +63,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdListPresets(args[1:], stdout, stderr)
 	case "list-packs":
 		return cmdListPacks(args[1:], stdout, stderr)
+	case "pack-diff":
+		return cmdPackDiff(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -114,6 +116,7 @@ func usage(w io.Writer) {
   sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]
   sat list-presets [--format text|markdown|json] [--out 报告]
   sat list-packs [--format text|markdown|md|json] [--out 报告]
+  sat pack-diff --a 资料包目录 --b 资料包目录 [--format text|markdown|md|json] [--out 报告]
   sat compare-factor (--base 方案.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--other 方案.json | --other-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]
   sat cases
@@ -153,6 +156,7 @@ sat init-pack 从内置资料包预设写出可跨目录运行的规范 JSON。-
 sat show-scheme 只读展示一份方案的静态输入参数与冻结身份卡。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am。默认格式是 markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写任何文件。报告按轨道、能源、热控、载荷/成像、姿态、结构/几何分组列出关键参数，并写明仅展示静态方案输入参数、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。文件不存在或方案校验不通过返回 1，失败时不写出 --out。正常返回 0。这不是科学验收。
 sat list-presets 只读列出仓库四套内置预设的索引与冻结身份。默认格式是 text。Markdown 用 --format markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它按固定顺序遍历嵌入的 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写任何文件。每条记录列出 preset_id、scheme_id、名称、轨道高度、升交点地方时 LTAN、总质量（未发表时为 missing）、源 SHA-256 与冻结身份。非法 --format 或多余位置参数返回 2。失败时不写出 --out。正常返回 0。报告写明仅展示内置静态预设方案元数据与冻结身份、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat list-packs 只读列出仓库两套内置权衡资料包模板的结构摘要与 SHA-256 身份。默认格式是 text。Markdown 用 --format markdown 或 --format md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它按固定顺序遍历嵌入的 default-sso 与 6u-sso，复用 GenerateInitTradePack 同源逻辑，使 init_spec_sha256 与 sat init-pack 实测 source_sha256 严格一致。每条记录列出 id、title、source_sha256、init_spec_sha256、compare_a、compare_b、batch_count、sweep_count、sweep_grid_count、scheme_summary_count 与 scheme_diff_count。不跑物理求解，不改写任何文件，不依赖当前工作目录。非法 --format、多余位置参数或 --out 指向目录返回 2。失败时不写出 --out。正常返回 0。报告写明仅展示内置权衡资料包模板的结构摘要与 SHA-256 身份、未运行仿真求解、simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+sat pack-diff 只读对比两份已经写出的离线权衡资料包目录。--a 与 --b 必填。默认格式是 text。Markdown 用 --format markdown 或 --format md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它只读解析两侧 manifest.json，按产物相对路径列出 added、removed、changed 或 unchanged，并汇总产物数、总字节、delta_bytes 与 identical。不核验磁盘哈希，不改 --a 或 --b 目录内的任何文件，不依赖当前工作目录。缺少 --a 或 --b、目录不存在、非法 --format、多余位置参数或 --out 指向目录返回 2。缺少 manifest.json 或 JSON 非法返回 1，失败时不写出 --out。无论有无差异，正常对比返回 0。报告不含时间戳、主机名或绝对磁盘路径。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat run 读取一份方案并走现有 Run。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。--out 写出文件，stdout 仍打印同一份运行文本。同时传入或都未传入 --scheme/--preset、未知 --preset 或多余位置参数返回 2。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat export-gltf 把一份方案的参数化几何写成 glTF。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 写出的 glTF 与原先逐字节一致。几何权威仍是带单位的方案参数，不是网格文件。同时传入或都未传入 --scheme/--preset、未知 --preset、缺少 --out 或多余位置参数返回 2，且不写出不完整的目标文件。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。--scheme 与 --preset 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列。至少一份来源。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。--preset scheme-a --preset scheme-b 时，输出与对应磁盘方案路径以及已发表夹具逐字节一致。6U 预设与对应磁盘 JSON 一样成功。同一份验证清单里方案不能重复。未知 --preset、没有来源或多余位置参数返回 2，且不创建或改写 --out。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。这不是科学验收。
@@ -578,15 +582,15 @@ func cmdDiffPack(args []string, stdout, stderr io.Writer) int {
 	if stop {
 		return code
 	}
-	diff, err := application.DiffTradePacks(base, head)
+	diff, err := application.DiffTradePackDirs(base, head)
 	if err != nil {
 		return failRun(err, stderr)
 	}
 	return publishMarkdownJSON(textFormat, out, func() (string, error) {
-		body, formatErr := application.FormatTradePackDiffJSON(diff)
+		body, formatErr := application.FormatTradePackDirsDiffJSON(diff)
 		return string(body), formatErr
 	}, func() string {
-		return application.FormatTradePackDiffMarkdown(diff)
+		return application.FormatTradePackDirsDiffMarkdown(diff)
 	}, stdout, stderr)
 }
 
@@ -807,6 +811,60 @@ func listPacksOutputFormat(format string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func cmdPackDiff(args []string, stdout, stderr io.Writer) int {
+	fs := commandFlagSet("pack-diff", stderr)
+	dirA := fs.String("a", "", "资料包目录 A")
+	dirB := fs.String("b", "", "资料包目录 B")
+	format := fs.String("format", application.ReportFormatText, "text、markdown、md 或 json")
+	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	if code, stop := prepareCommand(fs, args, "pack-diff", stdout, stderr); stop {
+		return code
+	}
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dirA) == "" || strings.TrimSpace(*dirB) == ""); code != 0 {
+		return code
+	}
+	textFormat, ok := requireNamedFormat(*format, listPacksOutputFormat, "text、markdown、md 或 json", stderr)
+	if !ok {
+		return 2
+	}
+	if strings.TrimSpace(*out) != "" {
+		if info, err := os.Stat(*out); err == nil && info.IsDir() {
+			fmt.Fprintf(stderr, "拒绝输入: 目标路径是目录，拒绝写入\n")
+			return 2
+		}
+	}
+	if code := rejectMissingPackDiffDir(*dirA, "a", stderr); code != 0 {
+		return code
+	}
+	if code := rejectMissingPackDiffDir(*dirB, "b", stderr); code != 0 {
+		return code
+	}
+	report, err := application.DiffTradePacks(*dirA, *dirB)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publishFormattedReport(func() (string, error) {
+		return application.FormatTradePackDiff(report, textFormat)
+	}, failRun, *out, stdout, stderr)
+}
+
+func rejectMissingPackDiffDir(dir, label string, stderr io.Writer) int {
+	info, err := os.Stat(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			fmt.Fprintf(stderr, "拒绝输入: %s: 目录不存在\n", label)
+			return 2
+		}
+		fmt.Fprintf(stderr, "拒绝输入: %s: 无法读取目录\n", label)
+		return 2
+	}
+	if !info.IsDir() {
+		fmt.Fprintf(stderr, "拒绝输入: %s: 路径不是目录\n", label)
+		return 2
+	}
+	return 0
 }
 
 func cmdInitScheme(args []string, stdout, stderr io.Writer) int {

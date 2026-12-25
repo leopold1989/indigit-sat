@@ -83,10 +83,10 @@ type verifiedTradePackFile struct {
 	sha256 string
 }
 
-// DiffTradePacks 只读对比两份资料包目录。
+// DiffTradePackDirs 只读对比两份资料包目录。
 // 它严格解析两侧 manifest.json，核对清单路径与磁盘字节，失败时不返回半份报告。
 // 不修改 --base 或 --head 目录内的任何文件。
-func DiffTradePacks(baseDir, headDir string) (TradePackDiff, error) {
+func DiffTradePackDirs(baseDir, headDir string) (TradePackDiff, error) {
 	base, err := loadTradePackSide("base", baseDir)
 	if err != nil {
 		return TradePackDiff{}, err
@@ -98,8 +98,8 @@ func DiffTradePacks(baseDir, headDir string) (TradePackDiff, error) {
 	return buildTradePackDiff(base, head), nil
 }
 
-// FormatTradePackDiffMarkdown 写出确定性中文 Markdown。末尾保留换行。
-func FormatTradePackDiffMarkdown(diff TradePackDiff) string {
+// FormatTradePackDirsDiffMarkdown 写出确定性中文 Markdown。末尾保留换行。
+func FormatTradePackDirsDiffMarkdown(diff TradePackDiff) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# 权衡资料包差异\n\n")
 	fmt.Fprintf(&b, "- 命令: `%s`\n", tradePackDiffHeadline)
@@ -147,8 +147,8 @@ func FormatTradePackDiffMarkdown(diff TradePackDiff) string {
 	return b.String()
 }
 
-// FormatTradePackDiffJSON 写出确定性 JSON。字段顺序由结构体决定，末尾保留换行。
-func FormatTradePackDiffJSON(diff TradePackDiff) ([]byte, error) {
+// FormatTradePackDirsDiffJSON 写出确定性 JSON。字段顺序由结构体决定，末尾保留换行。
+func FormatTradePackDirsDiffJSON(diff TradePackDiff) ([]byte, error) {
 	return encodeReportJSONBytes(diff)
 }
 

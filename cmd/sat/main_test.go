@@ -6135,6 +6135,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat list-packs") {
 		t.Fatal("帮助文本缺少 sat list-packs")
 	}
+	if !strings.Contains(stdout.String(), "sat pack-diff") {
+		t.Fatal("帮助文本缺少 sat pack-diff")
+	}
 }
 
 func TestVerifyPackCLIDefaultPack(t *testing.T) {
@@ -6737,6 +6740,14 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "list-packs-extra", args: []string{"list-packs", "extra", "--out", outFile("list-packs-extra.txt")}, wantCode: 2, outPath: outFile("list-packs-extra.txt")},
 		{name: "list-packs-bad-format", args: []string{"list-packs", "--format", "xml", "--out", outFile("list-packs-format.txt")}, wantCode: 2, outPath: outFile("list-packs-format.txt")},
 		{name: "list-packs-out-dir", args: []string{"list-packs", "--out", dir}, wantCode: 2},
+
+		{name: "pack-diff-help", args: []string{"pack-diff", "--help"}, wantCode: 0, help: true},
+		{name: "pack-diff-unknown-flag", args: []string{"pack-diff", "--nope"}, wantCode: 2},
+		{name: "pack-diff-missing", args: []string{"pack-diff"}, wantCode: 2},
+		{name: "pack-diff-extra", args: []string{"pack-diff", "--a", dir, "--b", dir, "extra", "--out", outFile("pack-diff-extra.txt")}, wantCode: 2, outPath: outFile("pack-diff-extra.txt")},
+		{name: "pack-diff-bad-format", args: []string{"pack-diff", "--a", dir, "--b", dir, "--format", "xml", "--out", outFile("pack-diff-format.txt")}, wantCode: 2, outPath: outFile("pack-diff-format.txt")},
+		{name: "pack-diff-out-dir", args: []string{"pack-diff", "--a", dir, "--b", dir, "--out", dir}, wantCode: 2},
+		{name: "pack-diff-missing-dir", args: []string{"pack-diff", "--a", filepath.Join(dir, "missing-a"), "--b", dir, "--out", outFile("pack-diff-missing.txt")}, wantCode: 2, outPath: outFile("pack-diff-missing.txt")},
 
 		{name: "doctor-help", args: []string{"doctor", "--help"}, wantCode: 0, help: true},
 		{name: "doctor-unknown-flag", args: []string{"doctor", "--nope"}, wantCode: 2},
@@ -7431,8 +7442,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 28 {
-		t.Fatalf("Execute switch 子命令数应为 28，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 29 {
+		t.Fatalf("Execute switch 子命令数应为 29，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -7460,6 +7471,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat list-presets [--format text|markdown|json] [--out 报告]",
 		"sat list-packs [--format text|markdown|md|json] [--out 报告]",
+		"sat pack-diff --a 资料包目录 --b 资料包目录 [--format text|markdown|md|json] [--out 报告]",
 		"sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]",
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
@@ -7521,13 +7533,14 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat list-packs",
+			"sat pack-diff",
 			"sat show-pack",
 			"sat verify-pack --dir /tmp/sso-trade-pack --out",
 			"trade-pack --preset default-sso",
 			"trade-pack --preset 6u-sso",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -7557,6 +7570,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat list-packs",
+			"sat pack-diff",
 			"sat show-pack",
 			"sat verify-pack --dir /tmp/sso-trade-pack",
 			"trade-pack --preset default-sso",
@@ -7564,7 +7578,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"verify-pack --out",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -7603,13 +7617,14 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat list-packs",
+			"sat pack-diff",
 			"sat show-pack",
 			"sat apply-case",
 			"apply-case --preset",
 			"sat validation-record --preset scheme-a",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -8851,6 +8866,219 @@ func TestListPacksCLIFromTempDir(t *testing.T) {
 	}
 	if stdout.String() != baseline.String() {
 		t.Fatal("/tmp 下 list-packs 应与仓库内输出逐字节一致")
+	}
+}
+
+func TestPackDiffCLIIdenticalAndCrossPreset(t *testing.T) {
+	defaultDir := filepath.Join(t.TempDir(), "default-sso")
+	sixUDir := filepath.Join(t.TempDir(), "6u-sso")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"trade-pack", "--preset", "default-sso", "--out-dir", defaultDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack default-sso exit %d\n%s", code, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"trade-pack", "--preset", "6u-sso", "--out-dir", sixUDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack 6u-sso exit %d\n%s", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", defaultDir, "--b", defaultDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("相同目录 exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"权衡资料包目录差异",
+		"identical: true",
+		"a_artifact_count: 13",
+		"b_artifact_count: 13",
+		"changed_count: 0",
+		"默认太阳同步轨道权衡资料包",
+		"simulated",
+		"unverified",
+		"not_satisfied",
+		"not_met",
+		"未运行仿真求解",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("相同目录 stdout 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", defaultDir, "--b", sixUDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨模板 json exit %d\n%s", code, stderr.String())
+	}
+	var report map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report["identical"] != false {
+		t.Fatalf("跨模板 identical = %#v", report["identical"])
+	}
+	if report["a_title"] != "默认太阳同步轨道权衡资料包" || report["b_title"] != "6U 太阳同步轨道权衡资料包" {
+		t.Fatalf("跨模板标题 = %#v / %#v", report["a_title"], report["b_title"])
+	}
+	if report["output_marking"] != "simulated" || report["scientific_status"] != "unverified" {
+		t.Fatalf("json 诚实标记 = %#v", report)
+	}
+	if report["sat_req_007"] != "not_satisfied" || report["stage_f"] != "not_met" {
+		t.Fatalf("json 诚实边界 = %#v", report)
+	}
+	changed, _ := report["changed_count"].(float64)
+	if changed == 0 {
+		t.Fatalf("跨模板应有 changed 产物: %#v", report)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", defaultDir, "--b", sixUDir, "--format", "markdown"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, stderr.String())
+	}
+	md := stdout.String()
+	if !strings.Contains(md, "# 权衡资料包目录差异") || !strings.Contains(md, "| 路径 |") {
+		t.Fatalf("markdown 差异表不完整\n%s", md)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", defaultDir, "--b", sixUDir, "--format", "md"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("md exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != md {
+		t.Fatal("--format md 应与 --format markdown 逐字节一致")
+	}
+}
+
+func TestPackDiffCLIRejectsBadFlags(t *testing.T) {
+	dir := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"pack-diff"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺少 --a/--b 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", dir, "--b", dir, "--format", "csv"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "text、markdown、md 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", dir, "--b", dir, "extra"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", dir, "--b", dir, "--out", dir}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("--out 指向目录应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "目录") {
+		t.Fatalf("--out 指向目录应给出中文错误: %s", stderr.String())
+	}
+
+	missing := filepath.Join(dir, "missing-pack")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", missing, "--b", dir}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("目录不存在应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "目录不存在") {
+		t.Fatalf("目录不存在应给出中文错误: %s", stderr.String())
+	}
+}
+
+func TestPackDiffCLIOutAndFailureDoesNotWrite(t *testing.T) {
+	packDir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"trade-pack", "--preset", "default-sso", "--out-dir", packDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "pack-diff.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"pack-diff",
+		"--a", packDir,
+		"--b", packDir,
+		"--format", "markdown",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
+	}
+
+	failOut := filepath.Join(dir, "fail.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"pack-diff",
+		"--a", packDir,
+		"--b", packDir,
+		"--format", "xml",
+		"--out", failOut,
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("失败时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
+	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+		t.Fatalf("失败时残留临时文件: %v", leftover)
+	}
+}
+
+func TestPackDiffCLIFromTempDir(t *testing.T) {
+	packDir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"trade-pack", "--preset", "default-sso", "--out-dir", packDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{"pack-diff", "--a", packDir, "--b", packDir, "--format", "json"}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("仓库内 pack-diff exit %d\n%s", code, baselineErr.String())
+	}
+	t.Chdir("/tmp")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"pack-diff", "--a", packDir, "--b", packDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("/tmp pack-diff exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("/tmp 下 pack-diff 应与仓库内输出逐字节一致")
 	}
 }
 

@@ -50,7 +50,7 @@ func parseTradePackManifestInput(raw []byte, parsePath string) (TradePackManifes
 }
 
 // validateTradePackRelPath 拒绝空路径、绝对路径与路径穿越。
-// show-pack、verify-pack 与 diff-pack 共用同一套相对路径规则。
+// show-pack、verify-pack、diff-pack 与 pack-diff 共用同一套相对路径规则。
 func validateTradePackRelPath(name string) error {
 	if strings.TrimSpace(name) == "" {
 		return fmt.Errorf("路径不能为空")
