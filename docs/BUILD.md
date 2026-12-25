@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep` 与 `sat batch-compare` 的入口也在根 README。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep`、`sat batch-compare` 与 `sat doctor` 的入口也在根 README。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -155,11 +155,13 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 `./build/sat help` 退出码 0，标准错误为空，标准输出以「用法:」开头。这只说明这次构建出的二进制能打印用法。输出仍是未验证估算。
 
+开箱后可用 `./build/sat doctor` 做只读自检。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及已发表 JSON 与当前 Go 计算结果的逐字节一致性。不改仓库文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
 leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各包耗时没有记下来。`go build -o build/sat ./cmd/sat` 写出 `build\sat`，没有 `.exe` 后缀。文件开头是 PE（MZ），大小 5933056 字节。根目录 `.gitignore` 的 `build*/` 忽略这个产物；2026-12-01 的 `git check-ignore -v build/sat` 对上的是 `.gitignore:1:build*/`。leiwu 上没有记下 `git check-ignore` 的原文。不要把这个二进制提交进仓库。5933056 字节和 PE 只属于这次 Windows 构建。
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep` 与 `sat batch-compare` 也在那一节。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep`、`sat batch-compare` 与 `sat doctor` 也在那一节。普通构建不必把那些命令逐条跑一遍。
 
 本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
 

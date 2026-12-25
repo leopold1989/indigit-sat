@@ -2793,6 +2793,140 @@ func TestValidationRecordCLI(t *testing.T) {
 	}
 }
 
+func TestDoctorCLIMarkdownJSONAndOut(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"doctor", "--root", "../.."}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s\n%s", code, stderr.String(), stdout.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("markdown stderr = %s", stderr.String())
+	}
+	md := stdout.String()
+	for _, want := range []string{
+		"# 仓库自检",
+		"`go_runtime`",
+		"`preset_schemes`",
+		"`authorized_factors`",
+		"`workbench_fixtures`",
+		"`fixture_bytes`",
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f",
+		"output_marking: simulated",
+		"scientific_status: unverified",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("Markdown 缺少 %q\n%s", want, md)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"doctor", "--root", "../..", "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s\n%s", code, stderr.String(), stdout.String())
+	}
+	js := stdout.String()
+	for _, want := range []string{
+		`"ok": true`,
+		`"passed": 5`,
+		`"failed": 0`,
+		`"total": 5`,
+		`"go_version":`,
+		`"platform":`,
+		`"id": "go_runtime"`,
+		`"sat_req_007": "not_satisfied"`,
+		`"stage_f": "not_met"`,
+		`"output_marking": "simulated"`,
+		`"scientific_status": "unverified"`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("JSON 缺少 %q\n%s", want, js)
+		}
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "doctor.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"doctor", "--root", "../..", "--out", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("--out 与 stdout 不是同一份报告")
+	}
+}
+
+func TestDoctorCLIRootFailurePrintsReportAndNonZero(t *testing.T) {
+	root := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"doctor", "--root", root}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("空目录自检应返回非 0")
+	}
+	if stdout.Len() == 0 {
+		t.Fatal("检查失败时仍应打印完整报告")
+	}
+	text := stdout.String()
+	if !strings.Contains(text, "# 仓库自检") || !strings.Contains(text, "SAT-REQ-007: not_satisfied") {
+		t.Fatalf("失败报告不完整\n%s", text)
+	}
+	if !strings.Contains(text, "失败") {
+		t.Fatalf("失败报告应标明失败项\n%s", text)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"doctor", "--root", root, "--format", "json"}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("空目录 JSON 自检应返回非 0")
+	}
+	if !strings.Contains(stdout.String(), `"ok": false`) {
+		t.Fatalf("失败 JSON 应写 ok=false\n%s", stdout.String())
+	}
+}
+
+func TestDoctorCLIRejectsBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"doctor", "--format", "csv"}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应拒绝，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "md 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"doctor", "--root", ""}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("空 --root 应拒绝，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("空 --root 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"help"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("help exit %d", code)
+	}
+	if !strings.HasPrefix(stdout.String(), "用法:") {
+		t.Fatalf("帮助文本应以 用法: 开头\n%s", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "sat doctor") {
+		t.Fatal("帮助文本缺少 sat doctor")
+	}
+}
+
 func leftoverTemps(t *testing.T, dir string) []string {
 	t.Helper()
 	matches, err := filepath.Glob(filepath.Join(dir, ".indigit-sat-*.tmp"))
