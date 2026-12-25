@@ -1,6 +1,6 @@
 # 第一切片工作台
 
-浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。这里没有数值求解器，不重算光照、地影、功率或温度。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
+浏览器只呈现 Go 命令行已经打印的方案对照，并用 Three.js 加载 Go 导出的 glTF。这里没有数值求解器，不重算光照、地影、功率或温度。命令行的 `sat sweep` 与 `sat batch-compare` 见根 [README.md](../README.md)「第一切片命令」。工作台不呈现这两份报告，也不重算扫频或多方案权衡。目录里的 `go.mod` 只让仓库根的 `go test ./...` 停在这里，不进入 `node_modules`。
 
 科学状态保持 `unverified`。光照、地影、功率裕度、温度包络、能量/功率账本、地影焦耳收支和 glTF 标记为 `simulated`。节点地方时是升交点地方时 LTAN，词是 `ltan`。示例常数保持 `assumed`。浏览器不把地影焦耳加进功率裕度。
 

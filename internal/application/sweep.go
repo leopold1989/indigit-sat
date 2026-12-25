@@ -1,9 +1,6 @@
 package application
 
 import (
-	"bytes"
-	"encoding/csv"
-	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -23,7 +20,6 @@ const (
 	MaxSweepPoints                = 50
 	sweepHeadline                 = "indigit-sat sweep"
 	celsiusOffsetK                = 273.15
-	sweepMissing                  = "missing"
 )
 
 // SweepParamNames 是 sat sweep --param 接受的全部参数名，顺序固定。
@@ -162,13 +158,7 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 		Step:                   cell(true, params.Step),
 		PointCount:             len(points),
 		Points:                 points,
-		Honesty: ReportHonesty{
-			OutputMarking:    core.OutputMarkingSimulated,
-			ScientificStatus: core.ScientificStatusUnverified,
-			SatReq007:        SatReq007NotSatisfied,
-			StageF:           StageFNotMet,
-			Note:             "计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。每个采样点只改指定参数，并走现有 Run。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。",
-		},
+		Honesty:                defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。每个采样点只改指定参数，并走现有 Run。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。"),
 		Notes: []string{
 			"这是一维参数扫频，不是单因素对照，也不是方案差值。",
 			"基线方案文件不被改写。每个采样点克隆输入方案，只改指定参数。",
@@ -269,90 +259,28 @@ func applySweepValue(s *core.Scheme, param string, value float64) error {
 }
 
 func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPoint, error) {
-	sunlit, err := publishedMarked(result.Values, "illumination_sunlit_fraction")
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	eclipse, err := publishedMarked(result.Values, "eclipse_duration_s")
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	generation, err := publishedLedger(result.Ledger, "array_generation_w")
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	busLoad, err := publishedMarked(result.Auxiliary, "bus_load_w")
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	margin, err := publishedMarked(result.Values, "power_margin_w")
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	bodyLow, err := publishedMarked(result.Values, ledger.NameBodyTemperatureLow)
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	bodyHigh, err := publishedMarked(result.Values, ledger.NameBodyTemperatureHigh)
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	arrayLow, err := publishedMarked(result.Values, ledger.NameArrayTemperatureLow)
-	if err != nil {
-		return SweepPoint{}, err
-	}
-	arrayHigh, err := publishedMarked(result.Values, ledger.NameArrayTemperatureHigh)
+	published, err := extractPublishedRunQuantities(result)
 	if err != nil {
 		return SweepPoint{}, err
 	}
 	tempMin, tempMax := envelopeCelsius(result)
-	verdict := result.Eclipse.Verdict
-	if verdict == "" {
-		verdict = sweepMissing
-	}
 	return SweepPoint{
 		Index:                         index,
 		ParamValue:                    cell(true, paramValue),
 		FrozenIdentity:                "sha256:" + result.FrozenIdentity,
-		IlluminationSunlitFraction:    sunlit,
-		EclipseDurationS:              eclipse,
-		ArrayGenerationW:              generation,
-		BusLoadW:                      busLoad,
-		PowerMarginW:                  margin,
+		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
+		EclipseDurationS:              published.EclipseDurationS,
+		ArrayGenerationW:              published.ArrayGenerationW,
+		BusLoadW:                      published.BusLoadW,
+		PowerMarginW:                  published.PowerMarginW,
 		TempMinC:                      tempMin,
 		TempMaxC:                      tempMax,
-		BodyTemperatureEnvelopeLowK:   bodyLow,
-		BodyTemperatureEnvelopeHighK:  bodyHigh,
-		ArrayTemperatureEnvelopeLowK:  arrayLow,
-		ArrayTemperatureEnvelopeHighK: arrayHigh,
-		EclipseEnergyVerdict:          verdict,
+		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
+		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
+		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
+		ArrayTemperatureEnvelopeHighK: published.ArrayTemperatureEnvelopeHighK,
+		EclipseEnergyVerdict:          published.EclipseVerdict,
 	}, nil
-}
-
-func publishedMarked(rows []Marked, name string) (string, error) {
-	for _, row := range rows {
-		if row.Name != name {
-			continue
-		}
-		if row.Present && !umath.Finite(row.Value) {
-			return "", fmt.Errorf("%s 不是有限数", name)
-		}
-		return cell(row.Present, row.Value), nil
-	}
-	return "", fmt.Errorf("运行结果缺少 %s", name)
-}
-
-func publishedLedger(book ledger.Ledger, name string) (string, error) {
-	for _, row := range book.Terms {
-		if row.Name != name {
-			continue
-		}
-		if row.Present && !umath.Finite(row.Value) {
-			return "", fmt.Errorf("%s 不是有限数", name)
-		}
-		return cell(row.Present, row.Value), nil
-	}
-	return "", fmt.Errorf("账本缺少 %s", name)
 }
 
 // envelopeCelsius 把已发表的开尔文包络换成摄氏度。
@@ -388,11 +316,11 @@ func boundCelsius(rows []Marked, names []string, takeMin bool) string {
 	for _, name := range names {
 		value, present, found := sweepMarkedValue(rows, name)
 		if !found || !present {
-			return sweepMissing
+			return reportMissing
 		}
 		celsius := value - celsiusOffsetK
 		if !umath.Finite(celsius) {
-			return sweepMissing
+			return reportMissing
 		}
 		if !seen {
 			chosen = celsius
@@ -407,7 +335,7 @@ func boundCelsius(rows []Marked, names []string, takeMin bool) string {
 		}
 	}
 	if !seen {
-		return sweepMissing
+		return reportMissing
 	}
 	return cell(true, chosen)
 }
@@ -469,26 +397,14 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 	}
 	fmt.Fprintf(&b, "\n")
 
-	fmt.Fprintf(&b, "## 诚实与边界\n\n")
-	fmt.Fprintf(&b, "- output_marking: %s\n", report.Honesty.OutputMarking)
-	fmt.Fprintf(&b, "- scientific_status: %s\n", report.Honesty.ScientificStatus)
-	fmt.Fprintf(&b, "- SAT-REQ-007: %s\n", report.Honesty.SatReq007)
-	fmt.Fprintf(&b, "- Stage F: %s\n", report.Honesty.StageF)
-	fmt.Fprintf(&b, "- %s\n", report.Honesty.Note)
-	if len(report.Notes) > 0 {
-		fmt.Fprintf(&b, "\n## 扫频说明\n\n")
-		for _, note := range report.Notes {
-			fmt.Fprintf(&b, "- %s\n", note)
-		}
-	}
+	writeHonestyMarkdown(&b, report.Honesty)
+	writeNotesMarkdown(&b, "扫频说明", report.Notes)
 	return b.String()
 }
 
 // FormatSweepReportCSV 用标准库 encoding/csv 写出扫频表。
 // 每一行都带诚实列，缺值保持 missing。
 func FormatSweepReportCSV(report SweepReport) (string, error) {
-	var buf bytes.Buffer
-	w := csv.NewWriter(&buf)
 	header := []string{
 		"param_name",
 		"param_value",
@@ -508,11 +424,9 @@ func FormatSweepReportCSV(report SweepReport) (string, error) {
 		"sat_req_007",
 		"stage_f",
 	}
-	if err := w.Write(header); err != nil {
-		return "", err
-	}
+	rows := make([][]string, 0, len(report.Points))
 	for _, point := range report.Points {
-		row := []string{
+		rows = append(rows, []string{
 			report.Param,
 			point.ParamValue,
 			point.FrozenIdentity,
@@ -530,26 +444,12 @@ func FormatSweepReportCSV(report SweepReport) (string, error) {
 			report.Honesty.ScientificStatus,
 			report.Honesty.SatReq007,
 			report.Honesty.StageF,
-		}
-		if err := w.Write(row); err != nil {
-			return "", err
-		}
+		})
 	}
-	w.Flush()
-	if err := w.Error(); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return writeReportCSV(header, rows)
 }
 
 // FormatSweepReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatSweepReportJSON(report SweepReport) (string, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(report); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return encodeReportJSON(report)
 }

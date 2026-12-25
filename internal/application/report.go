@@ -1,8 +1,6 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -171,14 +169,8 @@ func BuildCompareReport(aScheme, bScheme core.Scheme, cmp Comparison) (CompareRe
 		VerdictA:      cmp.VerdictA,
 		VerdictB:      cmp.VerdictB,
 		Unchanged:     unchanged,
-		Honesty: ReportHonesty{
-			OutputMarking:    core.OutputMarkingSimulated,
-			ScientificStatus: core.ScientificStatusUnverified,
-			SatReq007:        SatReq007NotSatisfied,
-			StageF:           StageFNotMet,
-			Note:             "计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。差值为 0 的量写成不变。方向只由已发表差值的符号决定。",
-		},
-		Notes: notes,
+		Honesty:       defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。差值为 0 的量写成不变。方向只由已发表差值的符号决定。"),
+		Notes:         notes,
 	}, nil
 }
 
@@ -268,7 +260,7 @@ func directionFromPublishedDiff(diffPresent bool, diff float64) string {
 func leafCell(leaves map[string]string, path string) string {
 	value, ok := leaves[path]
 	if !ok || value == "" {
-		return "missing"
+		return reportMissing
 	}
 	if n, err := strconv.ParseFloat(value, 64); err == nil {
 		return cell(true, n)
@@ -380,12 +372,5 @@ func directionLabel(direction string) string {
 
 // FormatCompareReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatCompareReportJSON(report CompareReport) (string, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(report); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return encodeReportJSON(report)
 }
