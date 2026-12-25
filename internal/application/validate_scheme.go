@@ -1,0 +1,219 @@
+package application
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
+	"github.com/leopold1989/indigit-sat/internal/core"
+)
+
+const schemeValidationHeadline = "indigit-sat validate"
+
+const schemeValidationHonestyNote = "校验通过只代表输入格式与工程约束成立，不是科学验收。计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些核对不是测量，也不是独立验证参考。本命令不执行完整仿真。"
+
+// SchemeValidationIssue 是一条结构或字段诊断。Path 与 Reason 来自既有解析或 Validate。
+type SchemeValidationIssue struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// SchemeValidationSummary 是校验通过后的关键输入摘要。数值只抄已经读入的方案字段。
+// 母线负载在日照负载与地影负载相同时等于该输入；两段不同时保持 missing，因为合成需要已发表日照分数，本命令不执行仿真。
+type SchemeValidationSummary struct {
+	SchemeID                string  `json:"scheme_id"`
+	Name                    string  `json:"name"`
+	AltitudeM               float64 `json:"altitude_m"`
+	LTANHours               float64 `json:"ltan_h"`
+	NodeKind                string  `json:"node_kind"`
+	SunlitLoadW             float64 `json:"sunlit_load_w"`
+	EclipseLoadW            float64 `json:"eclipse_load_w"`
+	BusLoadW                string  `json:"bus_load_w"`
+	ArrayCount              int     `json:"array_count"`
+	ArrayAreaM2             float64 `json:"array_area_m2"`
+	BatteryCapacityJ        float64 `json:"battery_capacity_j"`
+	BatteryUsableFraction   float64 `json:"battery_usable_fraction"`
+	BatteryChargeEfficiency float64 `json:"battery_charge_discharge_efficiency"`
+}
+
+// SchemeValidationReport 是一份方案 JSON 的只读结构校验报告。
+// 不含时间戳、主机名或绝对磁盘路径。
+type SchemeValidationReport struct {
+	Command        string                   `json:"command"`
+	OK             bool                     `json:"ok"`
+	SourceSHA256   string                   `json:"source_sha256"`
+	FrozenIdentity string                   `json:"frozen_identity,omitempty"`
+	Summary        *SchemeValidationSummary `json:"summary,omitempty"`
+	Errors         []SchemeValidationIssue  `json:"errors"`
+	Honesty        ReportHonesty            `json:"honesty"`
+}
+
+// ValidateSchemeFile 只读校验一份方案 JSON。
+// 文件不存在或无法读取时返回 error。解析或 Validate 失败时仍返回 OK: false 的完整报告。
+func ValidateSchemeFile(path string) (*SchemeValidationReport, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, &core.InputError{Path: "scheme", Reason: "路径不能为空"}
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, &core.InputError{Path: "scheme", Reason: "文件不存在"}
+		}
+		return nil, &core.InputError{Path: "scheme", Reason: "无法读取方案文件"}
+	}
+	return ValidateSchemeBytes(raw), nil
+}
+
+// ValidateSchemeBytes 按源字节做只读校验，便于测试。不写文件，也不执行仿真。
+func ValidateSchemeBytes(raw []byte) *SchemeValidationReport {
+	report := &SchemeValidationReport{
+		Command:      schemeValidationHeadline,
+		SourceSHA256: "sha256:" + core.HashBytes(raw),
+		Errors:       []SchemeValidationIssue{},
+		Honesty:      defaultReportHonesty(schemeValidationHonestyNote),
+	}
+	scheme, err := schemejson.Decode(raw)
+	if err != nil {
+		report.OK = false
+		report.Errors = []SchemeValidationIssue{schemeValidationIssueFromError(err)}
+		return report
+	}
+	identity, _, err := core.Identity(scheme)
+	if err != nil {
+		report.OK = false
+		report.Errors = []SchemeValidationIssue{{
+			Path:   "scheme",
+			Reason: "无法计算冻结身份",
+		}}
+		return report
+	}
+	report.OK = true
+	report.FrozenIdentity = "sha256:" + identity
+	report.Summary = summarizeValidatedScheme(scheme)
+	return report
+}
+
+// FormatSchemeValidationText 写出确定性中文文本。末尾保留换行。
+func FormatSchemeValidationText(report *SchemeValidationReport) string {
+	if report == nil {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "# 方案校验\n\n")
+	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Command)
+	fmt.Fprintf(&b, "- 总体: %s\n", schemeValidationOverallWord(report.OK))
+	fmt.Fprintf(&b, "- source_sha256: `%s`\n", emptyAsMissing(report.SourceSHA256))
+	if report.OK && report.Summary != nil {
+		s := report.Summary
+		fmt.Fprintf(&b, "- 方案 ID: `%s`\n", s.SchemeID)
+		fmt.Fprintf(&b, "- 名称: %s\n", s.Name)
+		fmt.Fprintf(&b, "- 轨道高度: %s m\n", formatSchemeNumber(s.AltitudeM))
+		fmt.Fprintf(&b, "- 升交点地方时 LTAN: %s h\n", formatSchemeNumber(s.LTANHours))
+		fmt.Fprintf(&b, "- node_kind: `%s`\n", s.NodeKind)
+		fmt.Fprintf(&b, "- 日照负载: %s W\n", formatSchemeNumber(s.SunlitLoadW))
+		fmt.Fprintf(&b, "- 地影负载: %s W\n", formatSchemeNumber(s.EclipseLoadW))
+		fmt.Fprintf(&b, "- 母线负载: %s\n", formatBusLoadText(s.BusLoadW))
+		fmt.Fprintf(&b, "- 帆板数量: %d\n", s.ArrayCount)
+		fmt.Fprintf(&b, "- 帆板平面面积合计: %s m²\n", formatSchemeNumber(s.ArrayAreaM2))
+		fmt.Fprintf(&b, "- 蓄电池容量: %s J\n", formatSchemeNumber(s.BatteryCapacityJ))
+		fmt.Fprintf(&b, "- 蓄电池可用比例: %s\n", formatSchemeNumber(s.BatteryUsableFraction))
+		fmt.Fprintf(&b, "- 蓄电池充放电效率: %s\n", formatSchemeNumber(s.BatteryChargeEfficiency))
+		fmt.Fprintf(&b, "- frozen_identity: `%s`\n", emptyAsMissing(report.FrozenIdentity))
+	} else {
+		fmt.Fprintf(&b, "- frozen_identity: missing\n")
+	}
+	fmt.Fprintf(&b, "\n## 诊断\n\n")
+	if len(report.Errors) == 0 {
+		fmt.Fprintf(&b, "- 无\n")
+	} else {
+		for _, issue := range report.Errors {
+			fmt.Fprintf(&b, "- `%s`: %s\n", emptyAsMissing(issue.Path), issue.Reason)
+		}
+	}
+	fmt.Fprintf(&b, "\n")
+	writeHonestyMarkdown(&b, report.Honesty)
+	fmt.Fprintf(&b, "\n校验通过只代表输入格式与工程约束成立，不是科学验收。\n")
+	fmt.Fprintf(&b, "本报告不含时间戳、主机名或绝对磁盘路径。\n")
+	return b.String()
+}
+
+// FormatSchemeValidationJSON 写出确定性 JSON。字段顺序由结构体决定，末尾保留换行。
+func FormatSchemeValidationJSON(report *SchemeValidationReport) ([]byte, error) {
+	if report == nil {
+		return nil, fmt.Errorf("校验报告为空")
+	}
+	text, err := encodeReportJSON(report)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(text), nil
+}
+
+func summarizeValidatedScheme(scheme core.Scheme) *SchemeValidationSummary {
+	area := 0.0
+	for _, array := range scheme.SolarArrays {
+		area += array.WidthM * array.HeightM
+	}
+	sunlit := scheme.Assumptions.SunlitLoadW.Value
+	eclipse := scheme.Assumptions.EclipseLoadW.Value
+	bus := reportMissing
+	if sunlit == eclipse {
+		bus = formatSchemeNumber(sunlit)
+	}
+	return &SchemeValidationSummary{
+		SchemeID:                scheme.ID,
+		Name:                    scheme.Name,
+		AltitudeM:               scheme.Orbit.AltitudeM.Value,
+		LTANHours:               scheme.Orbit.NodalLocalTimeH.Value,
+		NodeKind:                scheme.Orbit.NodalLocalTimeH.NodeKind,
+		SunlitLoadW:             sunlit,
+		EclipseLoadW:            eclipse,
+		BusLoadW:                bus,
+		ArrayCount:              len(scheme.SolarArrays),
+		ArrayAreaM2:             area,
+		BatteryCapacityJ:        scheme.Assumptions.Battery.EnergyCapacityJ.Value,
+		BatteryUsableFraction:   scheme.Assumptions.Battery.UsableFraction.Value,
+		BatteryChargeEfficiency: scheme.Assumptions.Battery.ChargeDischargeEfficiency.Value,
+	}
+}
+
+func schemeValidationIssueFromError(err error) SchemeValidationIssue {
+	var input *core.InputError
+	if errors.As(err, &input) {
+		return SchemeValidationIssue{Path: input.Path, Reason: input.Reason}
+	}
+	msg := err.Error()
+	switch {
+	case strings.HasPrefix(msg, "JSON 无法解析:"):
+		reason := strings.TrimSpace(strings.TrimPrefix(msg, "JSON 无法解析:"))
+		if reason == "" {
+			reason = "JSON 无法解析"
+		}
+		return SchemeValidationIssue{Path: "json", Reason: reason}
+	case msg == "JSON 含有多余内容":
+		return SchemeValidationIssue{Path: "json", Reason: msg}
+	default:
+		return SchemeValidationIssue{Path: "json", Reason: msg}
+	}
+}
+
+func schemeValidationOverallWord(ok bool) string {
+	if ok {
+		return "通过"
+	}
+	return "未通过"
+}
+
+func formatSchemeNumber(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+func formatBusLoadText(bus string) string {
+	if bus == "" || bus == reportMissing {
+		return reportMissing
+	}
+	return bus + " W"
+}

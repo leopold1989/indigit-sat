@@ -44,6 +44,21 @@ func TestDoctorJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestValidateTextDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+	})
+}
+
+func TestValidateJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"validate",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--format", "json",
+	})
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",

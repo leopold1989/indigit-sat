@@ -2934,6 +2934,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat verify-pack") {
 		t.Fatal("帮助文本缺少 sat verify-pack")
 	}
+	if !strings.Contains(stdout.String(), "sat validate") {
+		t.Fatal("帮助文本缺少 sat validate")
+	}
 }
 
 func TestVerifyPackCLIDefaultPack(t *testing.T) {
@@ -3286,6 +3289,13 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "verify-pack-extra", args: []string{"verify-pack", "--dir", dir, "extra"}, wantCode: 2},
 		{name: "verify-pack-bad-format", args: []string{"verify-pack", "--dir", dir, "--format", "xml"}, wantCode: 2},
 
+		{name: "validate-help", args: []string{"validate", "--help"}, wantCode: 0, help: true},
+		{name: "validate-unknown-flag", args: []string{"validate", "--nope"}, wantCode: 2},
+		{name: "validate-missing", args: []string{"validate"}, wantCode: 2},
+		{name: "validate-extra", args: []string{"validate", "--scheme", schemeA, "extra"}, wantCode: 2},
+		{name: "validate-bad-format", args: []string{"validate", "--scheme", schemeA, "--format", "xml"}, wantCode: 2},
+		{name: "validate-missing-file", args: []string{"validate", "--scheme", filepath.Join(dir, "missing-scheme.json")}, wantCode: 2},
+
 		{name: "doctor-help", args: []string{"doctor", "--help"}, wantCode: 0, help: true},
 		{name: "doctor-unknown-flag", args: []string{"doctor", "--nope"}, wantCode: 2},
 		{name: "doctor-extra", args: []string{"doctor", "extra", "--out", outFile("doctor-extra.md")}, wantCode: 2, outPath: outFile("doctor-extra.md")},
@@ -3329,6 +3339,102 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestValidateCLIPresetSchemesAndDiagnostics(t *testing.T) {
+	presets := []struct {
+		path     string
+		id       string
+		identity string
+	}{
+		{"../../configs/schemes/scheme-a.json", "scheme-a", "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"},
+		{"../../configs/schemes/scheme-b.json", "scheme-b", "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"},
+		{"../../configs/schemes/scheme-6u-dd.json", "scheme-6u-dd", ""},
+		{"../../configs/schemes/scheme-6u-am.json", "scheme-6u-am", ""},
+	}
+	for _, item := range presets {
+		var stdout, stderr bytes.Buffer
+		code := Execute([]string{"validate", "--scheme", item.path}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s exit %d\nstdout=%s\nstderr=%s", item.id, code, stdout.String(), stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("%s stderr = %s", item.id, stderr.String())
+		}
+		text := stdout.String()
+		for _, want := range []string{item.id, "通过", "simulated", "unverified", "not_satisfied", "not_met", "不是科学验收"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("%s stdout 缺少 %q\n%s", item.id, want, text)
+			}
+		}
+		if item.identity != "" && !strings.Contains(text, item.identity) {
+			t.Fatalf("%s 缺少冻结身份 %s\n%s", item.id, item.identity, text)
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"validate", "--scheme", "../../configs/schemes/scheme-a.json", "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": true`) || !strings.Contains(stdout.String(), "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92") {
+		t.Fatalf("json stdout = %s", stdout.String())
+	}
+
+	invalid := filepath.Join(t.TempDir(), "bad.json")
+	if err := os.WriteFile(invalid, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validate", "--scheme", invalid, "--format", "json"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("非法 JSON 应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if stdout.Len() == 0 {
+		t.Fatal("非法 JSON 仍应输出完整诊断")
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("非法 JSON 不应写 stderr: %s", stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": false`) || !strings.Contains(stdout.String(), `"path"`) {
+		t.Fatalf("非法 JSON 诊断 = %s", stdout.String())
+	}
+
+	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outOfRange := filepath.Join(t.TempDir(), "ltan.json")
+	if err := os.WriteFile(outOfRange, bytes.Replace(raw, []byte(`"value": 6`), []byte(`"value": 24`), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validate", "--scheme", outOfRange}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("超范围字段应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "orbit.nodal_local_time_h.value") || !strings.Contains(stdout.String(), "未通过") {
+		t.Fatalf("超范围诊断 = %s", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validate"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"validate", "--scheme", filepath.Join(t.TempDir(), "missing.json")}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺失文件应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "读取失败") {
+		t.Fatalf("缺失文件应写 stderr: %s", stderr.String())
 	}
 }
 
