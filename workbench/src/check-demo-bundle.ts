@@ -303,6 +303,7 @@ expect(appJs.includes("./") || appJs.includes("`./"), "业务 JS 没有相对 ba
 expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs.includes("重置视角"), "业务 JS 没有成像过境视口视角按钮");
 expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
+expect(appJs.includes("复制差值摘要（Markdown）") && appJs.includes("已复制差值摘要 Markdown"), "业务 JS 没有关键差值摘要复制");
 expect(appJs.includes("复制完整简报（Markdown）") && appJs.includes("下载完整简报（.md）") && appJs.includes("indigit-sat-full-brief.md"), "业务 JS 没有完整离线工程简报复制或下载");
 expect(appJs.includes("simulated / unverified") && appJs.includes("已复制") && appJs.includes("metric-copy"), "业务 JS 没有单条指标复制或诚实边界");
 expect(appJs.includes("多方案权衡表，可横向滚动") && appJs.includes("参数扫频表，可横向滚动") && appJs.includes("可横向滚动"), "业务 JS 没有多列表格无障碍滚动容器");
