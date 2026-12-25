@@ -1127,6 +1127,61 @@ func TestTradePackPresetCrossDirDeterministicE2E(t *testing.T) {
 	}
 }
 
+func TestInitPackCrossDirTradePackE2E(t *testing.T) {
+	repoRoot, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	if err := os.Chdir(work); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Fatal(err)
+		}
+	}()
+
+	for _, from := range []string{"default-sso", "6u-sso"} {
+		specPath := filepath.Join(work, from+".json")
+		outDir := filepath.Join(work, from+"-pack")
+		var stdout, stderr bytes.Buffer
+		code := Execute([]string{"init-pack", "--from", from, "--out", specPath}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("init-pack %s exit %d\n%s", from, code, stderr.String())
+		}
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{"trade-pack", "--spec", specPath, "--out-dir", outDir}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack %s exit %d\n%s", from, code, stderr.String())
+		}
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{"verify-pack", "--dir", outDir}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("verify-pack %s exit %d\nstdout=%s\nstderr=%s", from, code, stdout.String(), stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "通过: 52") || !strings.Contains(stdout.String(), "合计: 52") {
+			t.Fatalf("verify-pack %s 不是 52/52\n%s", from, stdout.String())
+		}
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{
+			"doctor",
+			"--root", repoRoot,
+			"--pack", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("doctor --pack %s exit %d\nstdout=%s\nstderr=%s", from, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
 func assertTradePackDirsEqual(t *testing.T, leftDir, rightDir string) {
 	t.Helper()
 	leftEntries, err := os.ReadDir(leftDir)

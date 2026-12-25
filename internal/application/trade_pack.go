@@ -37,6 +37,7 @@ var tradePackSweepIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,47}$`)
 
 // TradePackSpec 是声明式权衡资料包清单。
 // 未知字段拒绝。相对方案路径按 --root 或清单所在目录解析。
+// 以 preset: 开头的方案引用从嵌入预设加载，可与磁盘路径混用。
 type TradePackSpec struct {
 	Title           string                    `json:"title"`
 	Compare         *TradePackCompare         `json:"compare,omitempty"`
@@ -80,14 +81,14 @@ type TradePackSweepGrid struct {
 }
 
 // TradePackSchemeSummary 是资料包里的一份静态方案卡。
-// scheme 可以是相对清单或 --root 的路径，也可以是绝对路径。
+// scheme 可以是相对清单或 --root 的路径、绝对路径，或 preset:<id>。
 type TradePackSchemeSummary struct {
 	ID     string `json:"id"`
 	Scheme string `json:"scheme"`
 }
 
 // TradePackSchemeDiffItem 是资料包里的一份静态方案参数差异。
-// base 与 head 可以是相对清单或 --root 的路径，也可以是绝对路径。
+// base 与 head 可以是相对清单或 --root 的路径、绝对路径，或 preset:<id>。
 type TradePackSchemeDiffItem struct {
 	ID   string `json:"id"`
 	Base string `json:"base"`
@@ -286,11 +287,11 @@ func validateTradePackSpec(spec TradePackSpec) error {
 		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare、sweeps、sweep_grids、scheme_summaries 或 scheme_diffs 之一"}
 	}
 	if hasCompare {
-		if strings.TrimSpace(spec.Compare.A) == "" {
-			return &core.InputError{Path: "compare.a", Reason: "不能为空"}
+		if err := validateTradePackSchemePath("compare.a", spec.Compare.A); err != nil {
+			return err
 		}
-		if strings.TrimSpace(spec.Compare.B) == "" {
-			return &core.InputError{Path: "compare.b", Reason: "不能为空"}
+		if err := validateTradePackSchemePath("compare.b", spec.Compare.B); err != nil {
+			return err
 		}
 	}
 	if hasBatch {
@@ -301,8 +302,8 @@ func validateTradePackSpec(spec TradePackSpec) error {
 			return &core.InputError{Path: "batch_compare", Reason: fmt.Sprintf("方案数 %d 超过上限 %d", len(spec.BatchCompare), MaxBatchCompareSchemes)}
 		}
 		for i, path := range spec.BatchCompare {
-			if strings.TrimSpace(path) == "" {
-				return &core.InputError{Path: fmt.Sprintf("batch_compare[%d]", i), Reason: "不能为空"}
+			if err := validateTradePackSchemePath(fmt.Sprintf("batch_compare[%d]", i), path); err != nil {
+				return err
 			}
 		}
 	}
@@ -494,6 +495,9 @@ func validateTradePackSchemePath(path, value string) error {
 	if strings.ContainsRune(trimmed, 0) {
 		return &core.InputError{Path: path, Reason: "路径不合法"}
 	}
+	if _, _, err := parseTradePackPresetSchemeRef(path, value); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -590,10 +594,26 @@ func newDiskTradePackAccess(base string) tradePackSchemeAccess {
 	cache := make(map[string]loadedTradePackScheme)
 	return tradePackSchemeAccess{
 		load: func(ref string) (loadedTradePackScheme, error) {
+			id, isPreset, err := parseTradePackPresetSchemeRef("scheme", ref)
+			if err != nil {
+				return loadedTradePackScheme{}, err
+			}
+			if isPreset {
+				return loadTradePackSchemeFromPresetID(cache, id)
+			}
 			return loadTradePackScheme(cache, resolveTradePackPath(base, ref))
 		},
 		summarize: func(ref string) (SchemeSummaryReport, error) {
-			report, err := BuildSchemeSummaryFromFile(resolveTradePackPath(base, ref))
+			id, isPreset, err := parseTradePackPresetSchemeRef("scheme", ref)
+			if err != nil {
+				return SchemeSummaryReport{}, err
+			}
+			var report SchemeSummaryReport
+			if isPreset {
+				report, err = BuildSchemeSummaryFromPreset(id)
+			} else {
+				report, err = BuildSchemeSummaryFromFile(resolveTradePackPath(base, ref))
+			}
 			if err != nil {
 				return SchemeSummaryReport{}, err
 			}
@@ -601,7 +621,15 @@ func newDiskTradePackAccess(base string) tradePackSchemeAccess {
 			return report, nil
 		},
 		diff: func(baseRef, headRef string) (SchemeDiffReport, error) {
-			report, err := DiffSchemes(resolveTradePackPath(base, baseRef), resolveTradePackPath(base, headRef))
+			baseSource, err := tradePackDiffSource(base, baseRef)
+			if err != nil {
+				return SchemeDiffReport{}, err
+			}
+			headSource, err := tradePackDiffSource(base, headRef)
+			if err != nil {
+				return SchemeDiffReport{}, err
+			}
+			report, err := DiffSchemeSources(baseSource, headSource)
 			if err != nil {
 				return SchemeDiffReport{}, err
 			}
@@ -610,6 +638,17 @@ func newDiskTradePackAccess(base string) tradePackSchemeAccess {
 			return report, nil
 		},
 	}
+}
+
+func tradePackDiffSource(base, ref string) (SchemeDiffSource, error) {
+	id, isPreset, err := parseTradePackPresetSchemeRef("scheme", ref)
+	if err != nil {
+		return SchemeDiffSource{}, err
+	}
+	if isPreset {
+		return SchemeDiffSource{Preset: id}, nil
+	}
+	return SchemeDiffSource{Path: resolveTradePackPath(base, ref)}, nil
 }
 
 func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSchemeAccess, ports Ports) (TradePack, error) {
