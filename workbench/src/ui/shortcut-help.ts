@@ -12,7 +12,7 @@ export interface ShortcutBinding {
  * 已用 rg 核对的 keydown 监听：
  * render.ts 树导航、render-audit.ts 因素/工况与检索、
  * access-view.ts 成像播放步进、本文件的 ? / Escape。
- * 方案几何视口没有键盘镜头键，不写入本表。
+ * 三维视口聚焦时按 R 重置默认视角，写入本表。输入框内不触发。
  */
 export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "?", label: "打开或关闭快捷键帮助", scope: "焦点不在输入框、文本框、下拉框或可编辑区域里，且未按 Ctrl / Meta / Alt", group: "通用" },
@@ -27,6 +27,7 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "End", label: "切到这一组的最后一项", scope: "焦点在「只改一项」或「命名工况」里", group: "视图切换" },
   { keys: "Space", label: "播放或暂停成像过境", scope: "焦点在 #access 的播放控制或视口里，且不在按钮或输入框上", group: "3D / 时间轴" },
   { keys: "← →", label: "按已发表样本前后各走一步", scope: "焦点在 #access 的播放控制或视口里", group: "3D / 时间轴" },
+  { keys: "R", label: "重置默认视角", scope: "焦点在方案几何或成像过境的三维视口容器里，且不在输入框、文本框或快捷键帮助打开时", group: "3D / 时间轴" },
 ];
 
 export interface ShortcutEventLike {

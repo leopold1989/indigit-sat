@@ -1,4 +1,5 @@
 import { h } from "./dom.ts";
+import { ORBIT_VIEWPORT_HONESTY_NOTE } from "./labels.ts";
 import type { AccessDocument } from "./parse-access.ts";
 
 export interface AccessMount {
@@ -15,6 +16,8 @@ export interface AccessMount {
   cameraWide: HTMLButtonElement;
   cameraSatellite: HTMLButtonElement;
   cameraReset: HTMLButtonElement;
+  cameraGroup: HTMLElement;
+  resetStatus: HTMLElement;
   playbackKeys: HTMLElement;
   gltfUrl: string;
 }
@@ -30,7 +33,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
     attrs: {
       tabindex: "0",
       role: "application",
-      "aria-label": "成像过境视口。空格播放或暂停，左右方向键按已发表样本前后各走一步。",
+      "aria-label": "成像过境视口。空格播放或暂停，左右方向键按已发表样本前后各走一步。聚焦后按 R 重置默认视角。",
     },
   }, [canvas]);
   const status = h("p", {
@@ -41,12 +44,33 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
   const readout = h("p", { className: "access-readout", attrs: { role: "status" }, text: "" });
   const sampleStatus = h("p", { className: "access-sample", attrs: { role: "status" }, text: "" });
   const beatLabel = h("p", { className: "info", attrs: { role: "status" }, text: "" });
-  const play = h("button", { text: "播放", attrs: { type: "button" } });
-  const pause = h("button", { className: "ghost", text: "暂停", attrs: { type: "button" } });
-  const replay = h("button", { className: "ghost", text: "重播", attrs: { type: "button" } });
-  const cameraWide = h("button", { text: "默认全景", attrs: { type: "button", "aria-pressed": "false" } });
-  const cameraSatellite = h("button", { className: "ghost", text: "贴近卫星", attrs: { type: "button", "aria-pressed": "false" } });
-  const cameraReset = h("button", { className: "ghost", text: "重置视角", attrs: { type: "button" } });
+  const play = h("button", { text: "播放", attrs: { type: "button", "aria-label": "播放成像过境" } });
+  const pause = h("button", { className: "ghost", text: "暂停", attrs: { type: "button", "aria-label": "暂停成像过境" } });
+  const replay = h("button", { className: "ghost", text: "重播", attrs: { type: "button", "aria-label": "重播成像过境" } });
+  const cameraWide = h("button", {
+    text: "默认全景",
+    attrs: { type: "button", "aria-pressed": "false", "aria-label": "切换到已发表远景全景" },
+  });
+  const cameraSatellite = h("button", {
+    className: "ghost",
+    text: "贴近卫星",
+    attrs: { type: "button", "aria-pressed": "false", "aria-label": "切换到贴近卫星视角" },
+  });
+  const cameraReset = h("button", {
+    className: "ghost viewport-reset",
+    text: "重置视角",
+    attrs: { type: "button", "aria-label": "重置成像过境默认视角" },
+  });
+  const cameraGroup = h("div", { className: "access-camera", attrs: { role: "group", "aria-label": "视口视角" } }, [
+    cameraWide,
+    cameraSatellite,
+    cameraReset,
+  ]);
+  const resetStatus = h("p", {
+    className: "viewport-reset-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+    text: "",
+  });
   const beatButtons = doc.beats.map((beat) =>
     h("button", {
       text: beatLabelText(beat.id),
@@ -56,10 +80,12 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
   const playbackKeys = h("div", { className: "access-playback", attrs: { "data-access-keys": "true" } }, [
     h("div", { className: "segmented", attrs: { role: "group", "aria-label": "成像过境播放" } }, beatButtons),
     h("div", { className: "access-tabs", attrs: { role: "group", "aria-label": "播放控制" } }, [play, pause, replay]),
-    h("div", { className: "access-camera", attrs: { role: "group", "aria-label": "视口视角" } }, [cameraWide, cameraSatellite, cameraReset]),
+    cameraGroup,
+    resetStatus,
     beatLabel,
     sampleStatus,
     viewport,
+    h("p", { className: "info viewport-honesty", text: ORBIT_VIEWPORT_HONESTY_NOTE }),
   ]);
   const summary = doc.summary;
   const section = h("section", { className: "card card-span-6", attrs: { id: "access" } }, [
@@ -89,7 +115,7 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
     status,
     readout,
     h("p", { className: "info", text: "石青弧是日照，暖色弧是地影。白线是视线，短线是本体 +Z。仅在「放大」拍显示示意地面格网，simulated，不是测量影像。视口里的方向光和补光都沿已发表的太阳方向。补光的亮侧是向阳，暗侧是背阴，不另设一盏太阳。地球着色不读这两盏灯。" }),
-    h("p", { className: "info", text: "地球是自然色示意，simulated，未验证。陆地不再另染色。明暗和淡淡的晕光只按已发表的太阳方向，一侧较亮、一侧较暗。这不是温度，不是地球红外，也不是方案级温度包络。这不是谷歌地球，不使用谷歌影像或商标。影像贴在轨道几何帧上，不是地固坐标（不是 ECEF），没有历元，也不标地名。" }),
+    h("p", { className: "info", text: "地球是自然色示意，simulated，未验证。陆地不再另染色。明暗和淡淡的晕光只按已发表的太阳方向，一侧较亮、一侧较暗，交界即晨昏线示意。这不是温度，不是地球红外，也不是方案级温度包络。这不是谷歌地球，不使用谷歌影像或商标。影像贴在轨道几何帧上，不是地固坐标（不是 ECEF），没有历元，不编造历元，也不标地名。" }),
     h("details", {}, [
       h("summary", { text: "假定输入" }),
       h(
@@ -127,6 +153,8 @@ export function renderAccessSection(doc: AccessDocument, gltfUrl: string): { sec
       cameraWide,
       cameraSatellite,
       cameraReset,
+      cameraGroup,
+      resetStatus,
       playbackKeys,
       gltfUrl,
     },

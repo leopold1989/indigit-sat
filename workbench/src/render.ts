@@ -39,6 +39,7 @@ import {
   schemeSideLabel,
   showsSimulatedBadge,
   verdictLabel,
+  GEOMETRY_VIEWPORT_HONESTY_NOTE,
   VIEWPORT_LIGHT_NOTE,
 } from "./labels.ts";
 import { isRecord } from "./json.ts";
@@ -2399,9 +2400,25 @@ function viewport(title: string, schemeId: string, url: string): { article: HTML
     attrs: { role: "status", "data-state": "loading" },
     text: "正在读取 glTF…",
   });
-  const legend = h("p", { className: "info", text: "" });
-  const reset = h("button", { className: "ghost", text: "重置视角", attrs: { type: "button" } });
-  const frameBox = h("div", { className: "viewport viewport-large" }, [canvas]);
+  const legend = h("p", { className: "info", text: GEOMETRY_VIEWPORT_HONESTY_NOTE });
+  const reset = h("button", {
+    className: "ghost viewport-reset",
+    text: "重置视角",
+    attrs: { type: "button", "aria-label": `重置${title}默认视角` },
+  });
+  const resetStatus = h("p", {
+    className: "viewport-reset-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+    text: "",
+  });
+  const frameBox = h("div", {
+    className: "viewport viewport-large",
+    attrs: {
+      tabindex: "0",
+      role: "application",
+      "aria-label": `${title} ${viewName} 三维视口。聚焦后按 R 重置默认视角。`,
+    },
+  }, [canvas]);
   const titleNode = h("h3", { text: viewName });
   const nodes = h("div", {
     className: "node-tree",
@@ -2417,11 +2434,24 @@ function viewport(title: string, schemeId: string, url: string): { article: HTML
     h("div", { className: "gltf-bench" }, [nodes, frameBox]),
     status,
     reset,
+    resetStatus,
     legend,
   ]);
   return {
     article,
-    mount: { canvas, status, legend, reset, url, title: titleNode, nodes, prefixNote, requestedSchemeId: schemeId },
+    mount: {
+      canvas,
+      viewport: frameBox,
+      status,
+      legend,
+      reset,
+      resetStatus,
+      url,
+      title: titleNode,
+      nodes,
+      prefixNote,
+      requestedSchemeId: schemeId,
+    },
   };
 }
 

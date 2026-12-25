@@ -4,7 +4,16 @@ import { h } from "./dom.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
 import { loadGltf } from "./load-gltf.ts";
-import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
+import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, GEOMETRY_VIEWPORT_HONESTY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
+import {
+  VIEWPORT_RESET_ANNOUNCEMENT,
+  defaultGeometryCameraPose,
+  geometryFitRadius,
+  resetCameraPose,
+  shouldResetViewportOnKey,
+  type CameraPose,
+} from "./viewport-camera.ts";
+import { isEditableShortcutTarget } from "./ui/shortcut-help.ts";
 import { byteMeter, markReadout, stateLine } from "./state-line.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
@@ -16,6 +25,7 @@ import {
   messageOf,
   mountStillCurrent,
   replaceCanvas,
+  setViewportResetAvailable,
   showViewportFallback,
   viewportHost,
   type MountOptions,
@@ -46,6 +56,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   }
   if (!mountStillCurrent(options)) return null;
   applySchemePrefix(mount, meta);
+  setViewportResetAvailable(mount.reset, false);
 
   const host = viewportHost(mount.canvas);
   if (!probeWebGL()) {
@@ -172,10 +183,52 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   };
 
   const abort = new AbortController();
+  let interactive = true;
+  let framed = false;
+  const announceReset = (): void => {
+    mount.resetStatus.textContent = VIEWPORT_RESET_ANNOUNCEMENT;
+  };
+  const onReset = (): void => {
+    if (disposed || paused || !interactive || !framed || mount.reset.hidden || mount.reset.disabled) return;
+    try {
+      fit();
+      draw();
+      announceReset();
+    } catch {
+      // 降级或尚未取景时保持只读，不抛到页面。
+    }
+  };
+  const onViewportKey = (event: KeyboardEvent): void => {
+    const node = event.target;
+    const target = node instanceof HTMLElement
+      ? {
+          tagName: node.tagName,
+          isContentEditable: node.isContentEditable || node.closest("[contenteditable=''], [contenteditable='true']") !== null,
+        }
+      : null;
+    if (!shouldResetViewportOnKey({
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      target,
+      viewportFocused: document.activeElement === mount.viewport || mount.viewport.contains(document.activeElement),
+      shortcutDialogOpen: shortcutDialogOpen(),
+      interactive: interactive && !paused && !disposed,
+    })) {
+      return;
+    }
+    if (isEditableShortcutTarget(target)) return;
+    event.preventDefault();
+    onReset();
+  };
+  mount.reset.addEventListener("click", onReset, { signal: abort.signal });
+  mount.viewport.addEventListener("keydown", onViewportKey, { signal: abort.signal });
   const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
     const gltf = await loadGltf(mount.url, meshMeter.report);
     if (!mountStillCurrent(options) || disposed) {
+      abort.abort();
       disposeObject3D(gltf.scene);
       meshMeter.remove();
       observer?.disconnect();
@@ -186,6 +239,8 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     scene.add(gltf.scene);
     fit = frame(gltf.scene, camera, controls);
     fit();
+    framed = true;
+    setViewportResetAvailable(mount.reset, true);
     const viewName = mount.title.textContent ?? mount.requestedSchemeId;
     const prefixButton = h("button", {
       text: viewName,
@@ -220,6 +275,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     }, abort.signal);
   } catch (error) {
     if (!mountStillCurrent(options) || disposed) {
+      abort.abort();
       meshMeter.remove();
       observer?.disconnect();
       controls.dispose();
@@ -231,12 +287,6 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     meshMeter.remove();
   }
 
-  const onReset = (): void => {
-    fit();
-    draw();
-  };
-  mount.reset.addEventListener("click", onReset, { signal: abort.signal });
-
   const themeObserver = new MutationObserver(() => {
     if (edgeMaterial) edgeMaterial.color.set(selectionHex());
     draw();
@@ -246,11 +296,15 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   const context = bindWebGLContext(mount.canvas, {
     onLost: () => {
       paused = true;
+      interactive = false;
       stopHighlightFade();
+      setViewportResetAvailable(mount.reset, false);
       if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
     },
     onRestored: () => {
       paused = false;
+      interactive = true;
+      setViewportResetAvailable(mount.reset, true);
       if (host) clearViewportFallback(host);
       resize();
     },
@@ -276,6 +330,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     disposeObject3D(scene);
     renderer.dispose();
     if (host) clearViewportFallback(host);
+    mount.resetStatus.textContent = "";
     mount.canvas = replaceCanvas(mount.canvas);
   };
 
@@ -285,7 +340,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
 function showWebGLUnavailable(mount: GltfMount, host: HTMLElement | null): void {
   markReadout(mount.status, "error", WEBGL_UNAVAILABLE_TEXT);
   mount.nodes.replaceChildren(stateLine("视口不可用", WEBGL_UNAVAILABLE_TEXT, "error"));
-  mount.reset.disabled = true;
+  setViewportResetAvailable(mount.reset, false);
   if (host) showViewportFallback(host, WEBGL_UNAVAILABLE_TEXT, "error");
 }
 
@@ -392,6 +447,7 @@ function showReady(mount: GltfMount, meta: GltfMeta): void {
     meta.axisMap,
     GEOMETRY_AUTHORITY_NOTE,
     VIEWPORT_LIGHT_NOTE,
+    GEOMETRY_VIEWPORT_HONESTY_NOTE,
     COLOR_NOTE,
     meta.colorNote,
   ];
@@ -403,22 +459,34 @@ function showReady(mount: GltfMount, meta: GltfMeta): void {
 function failMount(mount: GltfMount, message: string): void {
   markReadout(mount.status, "error", `读取失败。${message}`);
   mount.nodes.replaceChildren(stateLine("读取失败", message, "error"));
-  mount.reset.disabled = true;
+  setViewportResetAvailable(mount.reset, false);
+}
+
+function shortcutDialogOpen(): boolean {
+  const layer = document.querySelector(".shortcut-layer");
+  return layer instanceof HTMLElement && layer.hidden === false;
 }
 
 function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: OrbitControls): () => void {
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  const radius = Math.max(size.x, size.y, size.z, 0.05) * 0.5;
-  const offset = new THREE.Vector3(radius * 3.2, radius * 2.1, radius * 3.5);
+  const radius = geometryFitRadius({ x: size.x, y: size.y, z: size.z });
+  const defaults = defaultGeometryCameraPose({ x: center.x, y: center.y, z: center.z }, radius);
   return () => {
+    const pose: CameraPose = resetCameraPose(
+      {
+        position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+        target: { x: controls.target.x, y: controls.target.y, z: controls.target.z },
+      },
+      defaults,
+    );
     camera.near = Math.max(radius / 80, 0.001);
     camera.far = Math.max(radius * 40, 10);
-    camera.position.copy(center).add(offset);
-    camera.lookAt(center);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
     camera.updateProjectionMatrix();
-    controls.target.copy(center);
+    controls.target.set(pose.target.x, pose.target.y, pose.target.z);
     controls.update();
   };
 }

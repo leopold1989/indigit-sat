@@ -66,6 +66,13 @@ export const VIEWPORT_LIGHT_NOTE = "视口光照只用于看清网格，不是�
 
 export const COLOR_NOTE = "材质颜色只用于分辨本体、帆板和散热面，不是光学属性。";
 
+/** 轨道视口信息区的只读诚实说明。不编造历元，不把示意写成 ECEF 或实测。 */
+export const ORBIT_VIEWPORT_HONESTY_NOTE =
+  "轨道系示意。地球贴图贴在轨道几何帧上。已发表太阳光照方向与晨昏线只按夹具里的太阳方向。非 ECEF，不是地固坐标。不编造历元，不标地名，不虚构实测姿态。只读仿真示意。simulated，unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。";
+
+export const GEOMETRY_VIEWPORT_HONESTY_NOTE =
+  "方案几何视口只显示 glTF 副本。视口光照只用于看清网格，不是轨道光照估算，也不是已发表太阳方向或晨昏线。只读仿真示意。simulated，unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。";
+
 export const FIXTURE_COMMANDS = [
   "go test ./...",
   "go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json",
