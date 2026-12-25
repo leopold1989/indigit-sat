@@ -26,6 +26,7 @@ var (
 	benchPresetCatalogSink    PresetCatalogReport
 	benchSchemeDiffSink       SchemeDiffReport
 	benchSchemeSummarySink    SchemeSummaryReport
+	benchDoctorSink           DoctorReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -193,6 +194,27 @@ func BenchmarkBuildTradePack(b *testing.B) {
 			b.Fatal(err)
 		}
 		benchTradePackSink = pack
+	}
+}
+
+func BenchmarkRunDoctorWithPack(b *testing.B) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		b.Fatal(err)
+	}
+	ports, err := DefaultPorts()
+	if err != nil {
+		b.Fatal(err)
+	}
+	pack := writeBenchTradePack(b)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report := RunDoctorWithPortsAndOptions(root, ports, DoctorOptions{PackDir: pack})
+		if !report.OK || report.Total != 8 {
+			b.Fatalf("带 PackDir 的 doctor 应 8/8 通过: %#v", report)
+		}
+		benchDoctorSink = report
 	}
 }
 
