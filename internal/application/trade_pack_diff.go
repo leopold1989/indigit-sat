@@ -3,7 +3,6 @@ package application
 import (
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -111,30 +110,28 @@ func FormatTradePackDiffMarkdown(diff TradePackDiff) string {
 	fmt.Fprintf(&b, "\n## 方案身份汇总\n\n")
 	writeTradePackDiffSummaryMarkdown(&b, diff.SchemeSummary)
 	fmt.Fprintf(&b, "\n## 方案身份\n\n")
-	fmt.Fprintf(&b, "| 方案编号 | 状态 | 基线冻结身份 | 对照冻结身份 | 基线源 SHA-256 | 对照源 SHA-256 |\n")
-	fmt.Fprintf(&b, "|---|---|---|---|---|---|\n")
+	writeMarkdownTableHead(&b, "方案编号", "状态", "基线冻结身份", "对照冻结身份", "基线源 SHA-256", "对照源 SHA-256")
 	for _, scheme := range diff.Schemes {
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | `%s` | `%s` |\n",
-			scheme.ID,
-			scheme.Status,
-			emptyAsMissing(scheme.BaseFrozenIdentity),
-			emptyAsMissing(scheme.HeadFrozenIdentity),
-			emptyAsMissing(scheme.BaseSourceSHA256),
-			emptyAsMissing(scheme.HeadSourceSHA256),
+		writeMarkdownTableRow(&b,
+			tradePackMarkdownCode(scheme.ID),
+			tradePackMarkdownCode(scheme.Status),
+			tradePackMarkdownCode(emptyAsMissing(scheme.BaseFrozenIdentity)),
+			tradePackMarkdownCode(emptyAsMissing(scheme.HeadFrozenIdentity)),
+			tradePackMarkdownCode(emptyAsMissing(scheme.BaseSourceSHA256)),
+			tradePackMarkdownCode(emptyAsMissing(scheme.HeadSourceSHA256)),
 		)
 	}
 
 	fmt.Fprintf(&b, "\n## 产物汇总\n\n")
 	writeTradePackDiffSummaryMarkdown(&b, diff.FileSummary)
 	fmt.Fprintf(&b, "\n## 产物\n\n")
-	fmt.Fprintf(&b, "| 路径 | 状态 | 基线 SHA-256 | 对照 SHA-256 | 基线字节 | 对照字节 |\n")
-	fmt.Fprintf(&b, "|---|---|---|---|---|---|\n")
+	writeMarkdownTableHead(&b, "路径", "状态", "基线 SHA-256", "对照 SHA-256", "基线字节", "对照字节")
 	for _, file := range diff.Files {
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | %s | %s |\n",
-			file.Path,
-			file.Status,
-			emptyAsMissing(file.BaseSHA256),
-			emptyAsMissing(file.HeadSHA256),
+		writeMarkdownTableRow(&b,
+			tradePackMarkdownCode(file.Path),
+			tradePackMarkdownCode(file.Status),
+			tradePackMarkdownCode(emptyAsMissing(file.BaseSHA256)),
+			tradePackMarkdownCode(emptyAsMissing(file.HeadSHA256)),
 			bytesCell(file.Status, file.BaseBytes, true),
 			bytesCell(file.Status, file.HeadBytes, false),
 		)
@@ -172,7 +169,8 @@ func loadTradePackSide(label, dir string) (loadedTradePackSide, error) {
 	}
 
 	files := make(map[string]verifiedTradePackFile, len(manifest.Artifacts)+1)
-	manifestFile, err := verifyTradePackDiskFile(label, dir, tradePackManifestName, len(raw), prefixedSHA256(core.HashBytes(raw)), false)
+	manifestBytes, manifestSHA := tradePackContentDigest(raw)
+	manifestFile, err := verifyTradePackDiskFile(label, dir, tradePackManifestName, manifestBytes, manifestSHA, false)
 	if err != nil {
 		return loadedTradePackSide{}, err
 	}
@@ -180,30 +178,18 @@ func loadTradePackSide(label, dir string) (loadedTradePackSide, error) {
 
 	seen := map[string]bool{tradePackManifestName: true}
 	for i, artifact := range manifest.Artifacts {
-		if err := validateTradePackRelPath(artifact.Name); err != nil {
-			return loadedTradePackSide{}, &core.InputError{
-				Path:   fmt.Sprintf("%s.artifacts[%d].name", label, i),
-				Reason: err.Error(),
-			}
+		decl := inspectTradePackArtifactDecl(artifact.Name, artifact.Bytes, artifact.SHA256, seen, false)
+		if decl.pathErr != nil {
+			return loadedTradePackSide{}, &core.InputError{Path: fmt.Sprintf("%s.artifacts[%d].name", label, i), Reason: decl.pathErr.Error()}
 		}
-		if seen[artifact.Name] {
-			return loadedTradePackSide{}, &core.InputError{
-				Path:   fmt.Sprintf("%s.artifacts[%d].name", label, i),
-				Reason: "清单内文件名重复: " + artifact.Name,
-			}
+		if decl.dup {
+			return loadedTradePackSide{}, &core.InputError{Path: fmt.Sprintf("%s.artifacts[%d].name", label, i), Reason: "清单内文件名重复: " + artifact.Name}
 		}
-		seen[artifact.Name] = true
-		if artifact.Bytes < 0 {
-			return loadedTradePackSide{}, &core.InputError{
-				Path:   fmt.Sprintf("%s.artifacts[%d].bytes", label, i),
-				Reason: "字节数不能为负",
-			}
+		if decl.negBytes {
+			return loadedTradePackSide{}, &core.InputError{Path: fmt.Sprintf("%s.artifacts[%d].bytes", label, i), Reason: "字节数不能为负"}
 		}
-		if strings.TrimSpace(artifact.SHA256) == "" {
-			return loadedTradePackSide{}, &core.InputError{
-				Path:   fmt.Sprintf("%s.artifacts[%d].sha256", label, i),
-				Reason: "不能为空",
-			}
+		if decl.emptySHA {
+			return loadedTradePackSide{}, &core.InputError{Path: fmt.Sprintf("%s.artifacts[%d].sha256", label, i), Reason: "不能为空"}
 		}
 		verified, err := verifyTradePackDiskFile(label, dir, artifact.Name, artifact.Bytes, artifact.SHA256, true)
 		if err != nil {
@@ -251,12 +237,12 @@ func verifyTradePackDiskFile(label, dir, rel string, wantBytes int, wantSHA stri
 		}
 		return verifiedTradePackFile{}, &core.InputError{Path: label, Reason: "无法读取文件: " + rel}
 	}
-	gotSHA := prefixedSHA256(core.HashBytes(body))
+	gotBytes, gotSHA := tradePackContentDigest(body)
 	if checkDeclared {
-		if len(body) != wantBytes {
+		if gotBytes != wantBytes {
 			return verifiedTradePackFile{}, &core.InputError{
 				Path:   label,
-				Reason: fmt.Sprintf("文件 %s 字节数与清单不符: 磁盘 %d，清单 %d", rel, len(body), wantBytes),
+				Reason: fmt.Sprintf("文件 %s 字节数与清单不符: 磁盘 %d，清单 %d", rel, gotBytes, wantBytes),
 			}
 		}
 		if gotSHA != wantSHA {
@@ -266,7 +252,7 @@ func verifyTradePackDiskFile(label, dir, rel string, wantBytes int, wantSHA stri
 			}
 		}
 	}
-	return verifiedTradePackFile{path: rel, bytes: len(body), sha256: gotSHA}, nil
+	return verifiedTradePackFile{path: rel, bytes: gotBytes, sha256: gotSHA}, nil
 }
 
 func buildTradePackDiff(base, head loadedTradePackSide) TradePackDiff {
@@ -296,22 +282,9 @@ func sameOrChanged(base, head string) string {
 }
 
 func diffTradePackSchemes(base, head []TradePackScheme) []TradePackSchemeDiff {
-	baseByID := map[string]TradePackScheme{}
-	headByID := map[string]TradePackScheme{}
-	ids := map[string]bool{}
-	for _, scheme := range base {
-		baseByID[scheme.SchemeID] = scheme
-		ids[scheme.SchemeID] = true
-	}
-	for _, scheme := range head {
-		headByID[scheme.SchemeID] = scheme
-		ids[scheme.SchemeID] = true
-	}
-	ordered := make([]string, 0, len(ids))
-	for id := range ids {
-		ordered = append(ordered, id)
-	}
-	sort.Strings(ordered)
+	baseByID := indexTradePackBy(base, func(scheme TradePackScheme) string { return scheme.SchemeID })
+	headByID := indexTradePackBy(head, func(scheme TradePackScheme) string { return scheme.SchemeID })
+	ordered := sortedUnionKeys(baseByID, headByID)
 
 	out := make([]TradePackSchemeDiff, 0, len(ordered))
 	for _, id := range ordered {
@@ -344,18 +317,7 @@ func diffTradePackSchemes(base, head []TradePackScheme) []TradePackSchemeDiff {
 }
 
 func diffTradePackFiles(base, head map[string]verifiedTradePackFile) []TradePackArtifactDiff {
-	paths := map[string]bool{}
-	for path := range base {
-		paths[path] = true
-	}
-	for path := range head {
-		paths[path] = true
-	}
-	ordered := make([]string, 0, len(paths))
-	for path := range paths {
-		ordered = append(ordered, path)
-	}
-	sort.Strings(ordered)
+	ordered := sortedUnionKeys(base, head)
 
 	out := make([]TradePackArtifactDiff, 0, len(ordered))
 	for _, path := range ordered {
@@ -388,17 +350,17 @@ func diffTradePackFiles(base, head map[string]verifiedTradePackFile) []TradePack
 }
 
 func summarizeSchemeDiffs(items []TradePackSchemeDiff) TradePackDiffSummary {
-	var summary TradePackDiffSummary
-	for _, item := range items {
-		addTradePackDiffStatus(&summary, item.Status)
-	}
-	return summary
+	return summarizeTradePackDiffs(items, func(item TradePackSchemeDiff) string { return item.Status })
 }
 
 func summarizeFileDiffs(items []TradePackArtifactDiff) TradePackDiffSummary {
+	return summarizeTradePackDiffs(items, func(item TradePackArtifactDiff) string { return item.Status })
+}
+
+func summarizeTradePackDiffs[T any](items []T, status func(T) string) TradePackDiffSummary {
 	var summary TradePackDiffSummary
 	for _, item := range items {
-		addTradePackDiffStatus(&summary, item.Status)
+		addTradePackDiffStatus(&summary, status(item))
 	}
 	return summary
 }

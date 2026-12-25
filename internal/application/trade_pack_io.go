@@ -1,10 +1,7 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,14 +42,12 @@ func readTradePackManifestBytes(dir, errPath string) ([]byte, error) {
 }
 
 func parseTradePackManifest(raw []byte) (TradePackManifest, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var manifest TradePackManifest
-	if err := dec.Decode(&manifest); err != nil {
-		return TradePackManifest{}, fmt.Errorf("JSON 无法解析: %s", err.Error())
+	parseErr, extra := decodeTradePackJSON(raw, &manifest, true)
+	if parseErr != nil {
+		return TradePackManifest{}, fmt.Errorf("JSON 无法解析: %s", parseErr.Error())
 	}
-	var extra struct{}
-	if err := dec.Decode(&extra); err != io.EOF {
+	if extra {
 		return TradePackManifest{}, fmt.Errorf("JSON 含有多余内容")
 	}
 	if strings.TrimSpace(manifest.Title) == "" {
