@@ -32,7 +32,12 @@
   src: url("/fonts/ibm-plex-mono-600.woff2") format("woff2");
 }
 
-html { font-size: 14px; }
+html {
+  font-size: 14px;
+  overflow-x: clip;
+}
+
+body { overflow-x: clip; }
 
 [hidden] { display: none !important; }
 
@@ -1231,9 +1236,73 @@ summary {
   .project h1 { font-size: 16px; }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
+  .bento { padding: 12px; }
+  #compare .compare-brief-bar,
+  #compare .compare-brief,
+  #compare .batch-compare,
+  #compare .sweep-preview {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #compare .compare-brief-actions,
+  #compare .batch-compare .compare-brief-actions,
+  #compare .sweep-preview .compare-brief-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  #compare .compare-brief-actions button,
+  #compare .batch-compare .compare-brief-actions button,
+  #compare .sweep-preview .compare-brief-actions button {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  #compare .sweep-toggle {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  #compare .sweep-toggle button {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  #compare .sheet-scroll {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .batch-compare-table th.batch-compare-scheme,
+  .batch-compare-table thead th:first-child {
+    min-width: 11rem;
+    max-width: 14rem;
+  }
+  .batch-compare-name { white-space: normal; overflow-wrap: anywhere; }
   .factor-filter-search { flex: 1 1 100%; }
   .compare-brief-actions { width: 100%; }
+  .key-delta-row { grid-template-columns: 1fr; }
+  .inventory-card .scan-facts { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .bento { padding: 8px; gap: 12px; }
+  #compare .compare-brief-actions button,
+  #compare .batch-compare .compare-brief-actions button,
+  #compare .sweep-preview .compare-brief-actions button,
+  #compare .sweep-toggle button {
+    flex: 1 1 100%;
+  }
+  .card { padding: 12px; }
+  .batch-compare-table th,
+  .batch-compare-table td,
+  .sweep-preview-table th,
+  .sweep-preview-table td { padding: 4px 4px; }
+  .batch-compare-table .num,
+  .sweep-preview-table .num { font-size: 12px; }
+}
+
+@media (max-width: 720px) {
   .inventory-card .scan-facts { grid-template-columns: 1fr; }
   .compact-table thead {
     position: absolute;
@@ -1260,6 +1329,132 @@ summary {
     font-size: 12px;
     font-weight: 600;
   }
+}
+
+@media print {
+  :root,
+  body,
+  body.sat.dark {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --text: #111827;
+    --muted: #374151;
+    --border: #111827;
+    --accent: #111827;
+    --accent-ink: #ffffff;
+    --soft: #f3f4f6;
+    --warn: #7c2d12;
+    --warnbg: #fef3c7;
+    --focus: #111827;
+    background: #ffffff !important;
+    color: #111827 !important;
+    color-scheme: light;
+  }
+
+  .top {
+    position: static;
+    background: #ffffff !important;
+    border-bottom: 1px solid #111827;
+    box-shadow: none;
+  }
+
+  .badge {
+    border: 1px solid #111827;
+    background: #fef3c7;
+    color: #7c2d12;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .card,
+  .card-fold,
+  .verdict-card,
+  pre {
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border-color: #111827;
+  }
+
+  button { display: none !important; }
+
+  .shortcut-layer,
+  .trade-inspect-panel,
+  .tree-hint,
+  .boot-panel,
+  .export-status,
+  .compare-brief-actions,
+  .sweep-toggle,
+  .factor-filter,
+  .factor-groups,
+  .access-tabs,
+  .access-camera,
+  .side-nav,
+  .gltf-bench .node-tree {
+    display: none !important;
+  }
+
+  details.status-note summary,
+  details.card-fold summary {
+    display: none !important;
+  }
+
+  details.status-note,
+  details.card-fold {
+    margin-top: 0;
+  }
+
+  details.status-note > :not(summary),
+  details.card-fold > :not(summary) {
+    display: block !important;
+  }
+
+  .tree-path button[aria-current="true"] {
+    display: inline !important;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    min-height: 0;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  thead { display: table-header-group; }
+  tr,
+  .card { break-inside: avoid; }
+
+  .sheet-scroll,
+  .trade-inspect-panel,
+  details,
+  .card-fold {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  table,
+  .batch-compare-table,
+  .sweep-preview-table,
+  .case-factor-table {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .batch-compare-table th.batch-compare-scheme,
+  .batch-compare-table thead th:first-child,
+  .sweep-preview-table th.sweep-preview-param,
+  .sweep-preview-table thead th:first-child {
+    position: static;
+    box-shadow: none;
+    background: #ffffff !important;
+  }
+
+  .viewport,
+  .viewport-large,
+  .access-viewport {
+    break-inside: avoid;
+    border: 1px solid #111827;
+  }
+
+  a[href^="#"]::after { content: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
