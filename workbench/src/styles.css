@@ -1189,7 +1189,8 @@ pre {
 .coverage-export,
 .isl-export,
 .reference-eclipse-export,
-.validation-export {
+.validation-export,
+.conductance-network-export {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1206,7 +1207,8 @@ pre {
 .coverage-export-actions,
 .isl-export-actions,
 .reference-eclipse-export-actions,
-.validation-export-actions {
+.validation-export-actions,
+.conductance-network-export-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1221,7 +1223,8 @@ pre {
 .coverage-export-status,
 .isl-export-status,
 .reference-eclipse-export-status,
-.validation-export-status {
+.validation-export-status,
+.conductance-network-export-status {
   flex: 1 1 100%;
   min-width: 0;
   margin: 0;
@@ -1236,7 +1239,8 @@ pre {
 .coverage-export-status.mark-gap,
 .isl-export-status.mark-gap,
 .reference-eclipse-export-status.mark-gap,
-.validation-export-status.mark-gap { color: var(--warn); }
+.validation-export-status.mark-gap,
+.conductance-network-export-status.mark-gap { color: var(--warn); }
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1379,6 +1383,11 @@ pre {
 .lead-card .scan-line strong {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+#conductance-network .scan-line strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .trade-inspect-panel {
   position: fixed;
@@ -1802,7 +1811,9 @@ summary {
   .reference-eclipse-export,
   .reference-eclipse-export-actions,
   .validation-export,
-  .validation-export-actions { width: 100%; }
+  .validation-export-actions,
+  .conductance-network-export,
+  .conductance-network-export-actions { width: 100%; }
   .access-export-actions button,
   .cases-export-actions button,
   .geometry-export-actions button,
@@ -1811,7 +1822,8 @@ summary {
   .coverage-export-actions button,
   .isl-export-actions button,
   .reference-eclipse-export-actions button,
-  .validation-export-actions button {
+  .validation-export-actions button,
+  .conductance-network-export-actions button {
     flex: 1 1 10rem;
     min-width: 0;
     max-width: 100%;
@@ -1837,7 +1849,8 @@ summary {
   .coverage-export-actions button,
   .isl-export-actions button,
   .reference-eclipse-export-actions button,
-  .validation-export-actions button {
+  .validation-export-actions button,
+  .conductance-network-export-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -2003,6 +2016,9 @@ summary {
   .validation-export,
   .validation-export-actions,
   .validation-export-status,
+  .conductance-network-export,
+  .conductance-network-export-actions,
+  .conductance-network-export-status,
   .side-nav,
   .gltf-bench .node-tree {
     display: none !important;

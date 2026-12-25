@@ -73,7 +73,7 @@
 
 没有被点名的差值仍显示命令行原文。原文为 0 也不由浏览器改写成不变。科学状态、simulated 和 assumed 留在对应格子上。这不是飞行运行控制台。写进这里不等于议题 [#27](https://github.com/leopold1989/indigit-sat/issues/27) 关闭，也不开始阶段 F，也不表示 SAT-REQ-007 已经满足。
 
-已发表线性导热网络挂在方案对照的下一层，锚点是 `#conductance-network`。它不是上面三十个按钮之一，也不进入首屏。页面只显示 `compare-conductance-network.txt` 里已经发表的温度、发电和地影焦耳。差值为 0 的格子仍显示命令行数字，不改写成不变。浏览器不解这个网络。授权因素仍是 30 项。这不是议题 #63 的完成。
+已发表线性导热网络挂在方案对照的下一层，锚点是 `#conductance-network`。它不是上面三十个按钮之一，也不进入首屏。页面只显示 `compare-conductance-network.txt` 里已经发表的温度、发电和地影焦耳。差值为 0 的格子仍显示命令行数字，不改写成不变。浏览器不解这个网络。授权因素仍是 30 项。`#conductance-network` 还可复制导热网络只读摘要 Markdown，或下载 `indigit-sat-conductance-network.md` / `indigit-sat-conductance-network.csv`，只转写已发表的对照头、两侧方案冻结身份、源 SHA-256、changed_inputs、样本网格身份与对照行，缺值保持 `missing`，并写明 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。这不是科学验收。浏览器不解这个网络。这份已发表的线性导热网络对照不是第三十一个授权因素，也不是一般 N 节点热网络。这不是议题 #63 的完成。
 
 ## 假设与来源
 
