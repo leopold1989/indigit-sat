@@ -107,9 +107,14 @@ type namedOutputFormat struct {
 	allowed string
 }
 
+func normalizeFormatInput(format string) string {
+	return strings.ToLower(strings.TrimSpace(format))
+}
+
 func requireNamedFormat(format string, spec namedOutputFormat, stderr io.Writer) (string, bool) {
+	key := normalizeFormatInput(format)
 	for _, alias := range spec.aliases {
-		if format == alias[0] {
+		if key == alias[0] {
 			return alias[1], true
 		}
 	}
