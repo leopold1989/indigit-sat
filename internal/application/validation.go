@@ -55,8 +55,7 @@ func FormatValidationRecordWithPorts(inputs []ValidationInput, ports Ports) (str
 	var b strings.Builder
 	fmt.Fprintf(&b, "indigit-sat validation-record\n")
 	fmt.Fprintf(&b, "role: validation_inventory\n")
-	fmt.Fprintf(&b, "scientific_status: %s\n", core.ScientificStatusUnverified)
-	fmt.Fprintf(&b, "output_marking: %s\n", core.OutputMarkingSimulated)
+	writeCLIHonestyHeader(&b)
 	fmt.Fprintf(&b, "sat_req_007: not_satisfied\n")
 	fmt.Fprintf(&b, "stage_f_exit: not_met\n")
 	fmt.Fprintf(&b, "accuracy_gate: pending_owner_and_domain_review\n")

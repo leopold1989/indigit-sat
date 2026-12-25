@@ -34,8 +34,8 @@ func FormatCoverage(inputs []CoverageInput) (string, error) {
 	var along float64
 	var cross float64
 	for i, input := range inputs {
-		if len(input.SourceSHA256) != 64 {
-			return "", fmt.Errorf("缺少源文件 SHA-256")
+		if err := requireSourceSHA256(input.SourceSHA256); err != nil {
+			return "", err
 		}
 		if err := core.Validate(input.Scheme); err != nil {
 			return "", err
@@ -72,8 +72,7 @@ func FormatCoverage(inputs []CoverageInput) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "indigit-sat coverage\n")
 	fmt.Fprintf(&b, "role: regional_coverage\n")
-	fmt.Fprintf(&b, "scientific_status: %s\n", core.ScientificStatusUnverified)
-	fmt.Fprintf(&b, "output_marking: %s\n", core.OutputMarkingSimulated)
+	writeCLIHonestyHeader(&b)
 	fmt.Fprintf(&b, "target_region: assumed\n")
 	fmt.Fprintf(&b, "place_name: missing\n")
 	fmt.Fprintf(&b, "epoch: missing\n")

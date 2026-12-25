@@ -71,7 +71,7 @@ func ValidateSchemeFile(path string) (*SchemeValidationReport, error) {
 func ValidateSchemeBytes(raw []byte) *SchemeValidationReport {
 	report := &SchemeValidationReport{
 		Command:      schemeValidationHeadline,
-		SourceSHA256: "sha256:" + core.HashBytes(raw),
+		SourceSHA256: prefixedSHA256(core.HashBytes(raw)),
 		Errors:       []SchemeValidationIssue{},
 		Honesty:      defaultReportHonesty(schemeValidationHonestyNote),
 	}
@@ -91,7 +91,7 @@ func ValidateSchemeBytes(raw []byte) *SchemeValidationReport {
 		return report
 	}
 	report.OK = true
-	report.FrozenIdentity = "sha256:" + identity
+	report.FrozenIdentity = prefixedSHA256(identity)
 	report.Summary = summarizeValidatedScheme(scheme)
 	return report
 }
@@ -145,11 +145,7 @@ func FormatSchemeValidationJSON(report *SchemeValidationReport) ([]byte, error) 
 	if report == nil {
 		return nil, fmt.Errorf("校验报告为空")
 	}
-	text, err := encodeReportJSON(report)
-	if err != nil {
-		return nil, err
-	}
-	return []byte(text), nil
+	return encodeReportJSONBytes(report)
 }
 
 func summarizeValidatedScheme(scheme core.Scheme) *SchemeValidationSummary {

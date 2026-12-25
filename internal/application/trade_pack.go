@@ -350,8 +350,8 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 		seenIdentity[loaded.identity] = true
 		schemes = append(schemes, TradePackScheme{
 			SchemeID:       loaded.scheme.ID,
-			FrozenIdentity: "sha256:" + loaded.identity,
-			SourceSHA256:   "sha256:" + loaded.hash,
+			FrozenIdentity: prefixedSHA256(loaded.identity),
+			SourceSHA256:   prefixedSHA256(loaded.hash),
 		})
 	}
 
@@ -480,7 +480,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, base string, ports P
 	manifestArtifacts := append(append([]TradePackArtifact{}, subArtifacts...), artifactFromFile(readmeFile))
 	manifest := TradePackManifest{
 		Title:      spec.Title,
-		SpecSHA256: "sha256:" + core.HashBytes(raw),
+		SpecSHA256: prefixedSHA256(core.HashBytes(raw)),
 		Schemes:    schemes,
 		Artifacts:  manifestArtifacts,
 		Honesty:    honesty,
@@ -534,7 +534,7 @@ func artifactFromFile(file TradePackFile) TradePackArtifact {
 	return TradePackArtifact{
 		Name:   file.Name,
 		Bytes:  len(file.Bytes),
-		SHA256: "sha256:" + core.HashBytes(file.Bytes),
+		SHA256: prefixedSHA256(core.HashBytes(file.Bytes)),
 	}
 }
 

@@ -12,6 +12,7 @@ import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
 import { downloadFixtureFile } from "./download.ts";
+import { publishedCell } from "./published.ts";
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
 import {
@@ -1698,18 +1699,8 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
     text: "下载多方案 CSV",
     attrs: { type: "button", id: "batch-compare-download-csv", "aria-label": "下载多方案 CSV" },
   });
-  copy.addEventListener("click", () => {
-    const markdown = formatBatchCompareMarkdown(report);
-    void copyText(markdown).then((result) => {
-      status.textContent = result.ok ? "已复制" : result.reason;
-      status.classList.toggle("mark-gap", !result.ok);
-    });
-  });
-  download.addEventListener("click", () => {
-    downloadFixtureFile(BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv(report), "text/csv");
-    status.textContent = `已下载 ${BATCH_COMPARE_CSV_FILENAME}`;
-    status.classList.remove("mark-gap");
-  });
+  bindCopy(copy, status, () => formatBatchCompareMarkdown(report));
+  bindDownload(download, status, BATCH_COMPARE_CSV_FILENAME, () => formatBatchCompareCsv(report), "text/csv");
   return h("div", { className: "compare-brief" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download]),
     status,
@@ -1816,7 +1807,7 @@ function tagCompareMetric(cell: HTMLElement, metric: CompareTableMetric): void {
 }
 
 function batchCompareCell(value: string, metric: CompareTableMetric): HTMLElement {
-  const shown = value.length === 0 || value === "missing" ? "missing" : value;
+  const shown = publishedCell(value);
   const cell = h("td", {}, [
     h("span", {
       className: shown === "missing" ? "num mark-gap" : "num",
@@ -1884,12 +1875,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
   ltanButton.addEventListener("click", () => {
     show(ltan);
   });
-  download.addEventListener("click", () => {
-    const filename = sweepCsvFilename(current.param);
-    downloadFixtureFile(filename, formatSweepCsv(current), "text/csv");
-    status.textContent = `已下载 ${filename}`;
-    status.classList.remove("mark-gap");
-  });
+  bindDownload(download, status, () => sweepCsvFilename(current.param), () => formatSweepCsv(current), "text/csv");
   show(altitude);
   const details = h("details", { className: "card-fold sweep-preview-fold", attrs: { open: "open" } }, [
     h("summary", { text: "参数扫频预览（Go 预计算 · 方案 A）" }),
@@ -1944,7 +1930,7 @@ function sweepTable(report: SweepReport): HTMLElement {
 function sweepTableRow(point: SweepPoint): HTMLElement {
   return h("tr", {}, [
     h("th", { className: "sweep-preview-param" }, [
-      h("span", { className: "sweep-preview-value", text: publishedSweepShown(point.param_value) }),
+      h("span", { className: "sweep-preview-value", text: publishedCell(point.param_value) }),
       h("span", { className: "hash", text: point.frozen_identity }),
     ]),
     sweepCell(point.illumination_sunlit_fraction),
@@ -1961,7 +1947,7 @@ function sweepTableRow(point: SweepPoint): HTMLElement {
 }
 
 function sweepCell(value: string): HTMLElement {
-  const shown = publishedSweepShown(value);
+  const shown = publishedCell(value);
   return h("td", {}, [
     h("span", {
       className: shown === "missing" ? "num mark-gap" : "num",
@@ -1970,8 +1956,28 @@ function sweepCell(value: string): HTMLElement {
   ]);
 }
 
-function publishedSweepShown(value: string): string {
-  return value.length === 0 || value === "missing" ? "missing" : value;
+function bindCopy(button: HTMLElement, status: HTMLElement, readText: () => string): void {
+  button.addEventListener("click", () => {
+    void copyText(readText()).then((result) => {
+      status.textContent = result.ok ? "已复制" : result.reason;
+      status.classList.toggle("mark-gap", !result.ok);
+    });
+  });
+}
+
+function bindDownload(
+  button: HTMLElement,
+  status: HTMLElement,
+  filename: string | (() => string),
+  readBody: () => string,
+  mediaType: "text/markdown" | "text/csv",
+): void {
+  button.addEventListener("click", () => {
+    const name = typeof filename === "function" ? filename() : filename;
+    downloadFixtureFile(name, readBody(), mediaType);
+    status.textContent = `已下载 ${name}`;
+    status.classList.remove("mark-gap");
+  });
 }
 
 /** 只格式化已经加载的主对照。完整简报在点击时读取当前夹具状态。复制和下载都不调用 sat，也不重算。 */
@@ -2005,30 +2011,10 @@ function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): H
       window.print();
     }
   });
-  copy.addEventListener("click", () => {
-    const markdown = formatCompareBrief(compare);
-    void copyText(markdown).then((result) => {
-      status.textContent = result.ok ? "已复制" : result.reason;
-      status.classList.toggle("mark-gap", !result.ok);
-    });
-  });
-  download.addEventListener("click", () => {
-    downloadFixtureFile(COMPARE_BRIEF_FILENAME, formatCompareBrief(compare), "text/markdown");
-    status.textContent = `已下载 ${COMPARE_BRIEF_FILENAME}`;
-    status.classList.remove("mark-gap");
-  });
-  copyFull.addEventListener("click", () => {
-    const markdown = readFullBrief();
-    void copyText(markdown).then((result) => {
-      status.textContent = result.ok ? "已复制" : result.reason;
-      status.classList.toggle("mark-gap", !result.ok);
-    });
-  });
-  downloadFull.addEventListener("click", () => {
-    downloadFixtureFile(FULL_BRIEF_FILENAME, readFullBrief(), "text/markdown");
-    status.textContent = `已下载 ${FULL_BRIEF_FILENAME}`;
-    status.classList.remove("mark-gap");
-  });
+  bindCopy(copy, status, () => formatCompareBrief(compare));
+  bindDownload(download, status, COMPARE_BRIEF_FILENAME, () => formatCompareBrief(compare), "text/markdown");
+  bindCopy(copyFull, status, readFullBrief);
+  bindDownload(downloadFull, status, FULL_BRIEF_FILENAME, readFullBrief, "text/markdown");
   return h("div", { className: "compare-brief compare-brief-bar" }, [
     h("div", { className: "compare-brief-actions" }, [copy, download, printBrief, copyFull, downloadFull]),
     status,

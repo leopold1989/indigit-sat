@@ -1,3 +1,4 @@
+import { publishedCell as publishedShown } from "../published.ts";
 import type { SweepPoint, SweepReport } from "../types.ts";
 
 /**
@@ -388,8 +389,7 @@ function inputPointFromSweep(point: SweepPoint): SweepTrendInputPoint {
 }
 
 function publishedCell(value: string | undefined): string {
-  if (value === undefined || value.length === 0 || value === "missing") return "missing";
-  return value;
+  return publishedShown(value ?? "");
 }
 
 function emptyModel(spec: SweepTrendChartSpec): SweepTrendChartModel {

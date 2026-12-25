@@ -162,13 +162,13 @@ func BuildCompareReport(aScheme, bScheme core.Scheme, cmp Comparison) (CompareRe
 		SingleFactor:     single,
 		SchemeA: ReportScheme{
 			ID:             cmp.A.SchemeID,
-			FrozenIdentity: "sha256:" + cmp.A.FrozenIdentity,
-			SourceSHA256:   "sha256:" + cmp.A.SourceSHA256,
+			FrozenIdentity: prefixedSHA256(cmp.A.FrozenIdentity),
+			SourceSHA256:   prefixedSHA256(cmp.A.SourceSHA256),
 		},
 		SchemeB: ReportScheme{
 			ID:             cmp.B.SchemeID,
-			FrozenIdentity: "sha256:" + cmp.B.FrozenIdentity,
-			SourceSHA256:   "sha256:" + cmp.B.SourceSHA256,
+			FrozenIdentity: prefixedSHA256(cmp.B.FrozenIdentity),
+			SourceSHA256:   prefixedSHA256(cmp.B.SourceSHA256),
 		},
 		ChangedInputs: changed,
 		Core:          coreRows,

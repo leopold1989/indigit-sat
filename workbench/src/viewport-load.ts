@@ -74,6 +74,19 @@ export function viewportHost(canvas: HTMLCanvasElement): HTMLElement | null {
   return canvas.parentElement;
 }
 
+export function idleViewportHandle(canvas: HTMLCanvasElement): ViewportHandle {
+  return {
+    dispose() {
+      const host = viewportHost(canvas);
+      if (host) clearViewportFallback(host);
+    },
+  };
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : "未知错误";
+}
+
 export function showViewportFallback(
   host: HTMLElement,
   text: string,

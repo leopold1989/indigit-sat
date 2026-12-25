@@ -12,6 +12,8 @@ import {
   WEBGL_CONTEXT_LOST_TEXT,
   WEBGL_UNAVAILABLE_TEXT,
   clearViewportFallback,
+  idleViewportHandle,
+  messageOf,
   mountStillCurrent,
   replaceCanvas,
   showViewportFallback,
@@ -288,12 +290,7 @@ function showWebGLUnavailable(mount: GltfMount, host: HTMLElement | null): void 
 }
 
 function idleHandle(mount: GltfMount): ViewportHandle {
-  return {
-    dispose() {
-      const host = viewportHost(mount.canvas);
-      if (host) clearViewportFallback(host);
-    },
-  };
+  return idleViewportHandle(mount.canvas);
 }
 
 function bindPick(
@@ -426,6 +423,3 @@ function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: 
   };
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : "未知错误";
-}

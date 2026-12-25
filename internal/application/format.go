@@ -83,8 +83,7 @@ func FormatCompare(cmp Comparison) string {
 	}
 	fmt.Fprintf(&b, "%s\n", headline)
 	fmt.Fprintf(&b, "model_id: %s\n", core.EstimateModelID)
-	fmt.Fprintf(&b, "scientific_status: %s\n", core.ScientificStatusUnverified)
-	fmt.Fprintf(&b, "output_marking: %s\n", core.OutputMarkingSimulated)
+	writeCLIHonestyHeader(&b)
 	fmt.Fprintf(&b, "node_kind: %s\n", cmp.A.NodeKind)
 	fmt.Fprintf(&b, "beta_mapping: %s\n", core.NodeKindLTAN)
 	fmt.Fprintf(&b, "difference_class: %s\n", cmp.Class)

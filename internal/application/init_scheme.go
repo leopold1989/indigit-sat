@@ -101,8 +101,8 @@ func GenerateInitScheme(req InitSchemeRequest) (*InitSchemeResult, error) {
 		SchemeID:       scheme.ID,
 		Name:           scheme.Name,
 		JSON:           body,
-		SourceSHA256:   "sha256:" + core.HashBytes(body),
-		FrozenIdentity: "sha256:" + identity,
+		SourceSHA256:   prefixedSHA256(core.HashBytes(body)),
+		FrozenIdentity: prefixedSHA256(identity),
 	}, nil
 }
 
@@ -157,10 +157,10 @@ func FormatInitSchemeSummary(result *InitSchemeResult) string {
 	fmt.Fprintf(&b, "名称: %s\n", result.Name)
 	fmt.Fprintf(&b, "source_sha256: %s\n", result.SourceSHA256)
 	fmt.Fprintf(&b, "frozen_identity: %s\n", result.FrozenIdentity)
-	fmt.Fprintf(&b, "output_marking: simulated\n")
-	fmt.Fprintf(&b, "scientific_status: unverified\n")
-	fmt.Fprintf(&b, "SAT-REQ-007: not_satisfied\n")
-	fmt.Fprintf(&b, "Stage F: not_met\n")
+	fmt.Fprintf(&b, "output_marking: %s\n", core.OutputMarkingSimulated)
+	fmt.Fprintf(&b, "scientific_status: %s\n", core.ScientificStatusUnverified)
+	fmt.Fprintf(&b, "SAT-REQ-007: %s\n", SatReq007NotSatisfied)
+	fmt.Fprintf(&b, "Stage F: %s\n", StageFNotMet)
 	fmt.Fprintf(&b, "%s\n", initSchemeHonestyNote)
 	return b.String()
 }
