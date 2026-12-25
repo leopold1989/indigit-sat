@@ -1665,6 +1665,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
   expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
   expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes("下载 .md 文件") && renderSource.includes("formatCompareBrief") && renderSource.includes("已复制"), "方案对照没有 Markdown 简报复制或下载");
+  expect(renderSource.includes("复制完整简报（Markdown）") && renderSource.includes("下载完整简报（.md）") && renderSource.includes("formatFullEngineeringBriefMarkdown") && renderSource.includes("FULL_BRIEF_FILENAME") && renderSource.includes("compare-copy-full-brief") && renderSource.includes("compare-download-full-brief"), "方案对照没有完整工程简报复制或下载");
   expect(renderSource.includes("复制多方案权衡表（Markdown）") && renderSource.includes("下载多方案 CSV") && renderSource.includes("formatBatchCompareMarkdown") && renderSource.includes("formatBatchCompareCsv") && renderSource.includes("BATCH_COMPARE_CSV_FILENAME"), "方案对照没有多方案权衡表复制或下载");
   expect(renderSource.includes("missing") && renderSource.includes("不排名") && renderSource.includes("batch-compare"), "多方案权衡表没有保持 missing 或中立说明");
   expect(loadSource.includes("fixtures/batch-compare.json") && loadSource.includes("loadBatchCompare"), "数据加载器没有读取预计算的多方案权衡夹具");
