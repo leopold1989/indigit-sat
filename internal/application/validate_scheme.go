@@ -70,15 +70,9 @@ type SchemeValidationDiagnostic struct {
 // ValidateSchemeFile 只读校验一份方案 JSON。
 // 文件不存在或无法读取时返回 error。解析或 Validate 失败时仍返回 OK: false 的完整报告。
 func ValidateSchemeFile(path string) (*SchemeValidationReport, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, &core.InputError{Path: "scheme", Reason: "路径不能为空"}
-	}
-	raw, err := os.ReadFile(path)
+	raw, err := readSchemeJSONFile(path, "scheme")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, &core.InputError{Path: "scheme", Reason: "文件不存在"}
-		}
-		return nil, &core.InputError{Path: "scheme", Reason: "无法读取方案文件"}
+		return nil, err
 	}
 	return ValidateSchemeBytes(raw), nil
 }

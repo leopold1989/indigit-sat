@@ -1,4 +1,4 @@
-import { publishedCell as publishedShown } from "../published.ts";
+import { parsePublishedFinite, publishedCell as publishedShown } from "../published.ts";
 import type { SweepPoint, SweepReport } from "../types.ts";
 
 /**
@@ -17,7 +17,8 @@ const PLOT_LEFT = 62;
 const PLOT_RIGHT = 378;
 const PLOT_TOP = 22;
 const PLOT_BOTTOM = 158;
-const PUBLISHED_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
+export { parsePublishedFinite };
 
 export interface SweepTrendInputPoint {
   index: number;
@@ -102,15 +103,6 @@ export interface SweepTrendChartModel {
   xTicks: SweepTrendTick[];
   yTicks: SweepTrendTick[];
   ariaLabel: string;
-}
-
-/** 已发表数字保持有限值。missing、空串或非有限值返回 null，不改写成 0。 */
-export function parsePublishedFinite(raw: string): number | null {
-  if (raw.length === 0 || raw === "missing") return null;
-  if (!PUBLISHED_NUMBER.test(raw)) return null;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return null;
-  return value;
 }
 
 export function formatSvgNumber(value: number): string {

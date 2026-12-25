@@ -2,7 +2,6 @@ package application
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/configs/schemes"
@@ -75,15 +74,9 @@ func ResolveShowSchemePreset(preset string) (string, error) {
 // 复用 schemejson.Decode、core.Validate、core.Identity 与源字节 SHA-256。
 // 不跑物理求解，不改写任何文件。失败时不返回半份报告。
 func BuildSchemeSummaryFromFile(path string) (SchemeSummaryReport, error) {
-	if strings.TrimSpace(path) == "" {
-		return SchemeSummaryReport{}, &core.InputError{Path: "scheme", Reason: "路径不能为空"}
-	}
-	raw, err := os.ReadFile(path)
+	raw, err := readSchemeJSONFile(path, "scheme")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return SchemeSummaryReport{}, &core.InputError{Path: "scheme", Reason: "文件不存在"}
-		}
-		return SchemeSummaryReport{}, &core.InputError{Path: "scheme", Reason: "无法读取方案文件"}
+		return SchemeSummaryReport{}, err
 	}
 	return buildSchemeSummary(schemeSummarySourceFile, path, raw)
 }

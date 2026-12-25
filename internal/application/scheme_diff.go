@@ -2,7 +2,6 @@ package application
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -113,16 +112,14 @@ func FormatSchemeDiffReportJSON(report SchemeDiffReport) (string, error) {
 }
 
 func loadSchemeDiffSide(label, path string) (loadedSchemeDiffSide, error) {
-	if strings.TrimSpace(path) == "" {
-		return loadedSchemeDiffSide{}, &core.InputError{Path: label, Reason: "路径不能为空"}
-	}
-	raw, err := os.ReadFile(path)
+	raw, err := readSchemeJSONFile(path, label)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return loadedSchemeDiffSide{}, &core.InputError{Path: label, Reason: "文件不存在"}
-		}
-		return loadedSchemeDiffSide{}, &core.InputError{Path: label, Reason: "无法读取方案文件"}
+		return loadedSchemeDiffSide{}, err
 	}
+	return loadSchemeDiffSideBytes(label, path, raw)
+}
+
+func loadSchemeDiffSideBytes(label, path string, raw []byte) (loadedSchemeDiffSide, error) {
 	scheme, err := schemejson.Decode(raw)
 	if err != nil {
 		return loadedSchemeDiffSide{}, err
