@@ -37,6 +37,8 @@ var (
 	benchLaunchConstraintSink string
 	benchReferenceEclipseSink string
 	benchImagingAccessSink    []byte
+	benchCoverageSink         string
+	benchISLSink              string
 )
 
 func BenchmarkRun(b *testing.B) {
