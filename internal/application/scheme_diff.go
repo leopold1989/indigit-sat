@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/leopold1989/indigit-sat/configs/schemes"
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -45,19 +46,42 @@ type loadedSchemeDiffSide struct {
 	scheme core.Scheme
 }
 
+const schemeDiffPresetPathPrefix = "preset:"
+
+// SchemeDiffSource 指定一侧方案来源。Path 与 Preset 必须二选一。
+// Path 是调用方给出的文件路径标签；Preset 是内置预设规范名。
+type SchemeDiffSource struct {
+	Path   string
+	Preset string
+}
+
+// SchemeDiffPresetPath 返回预设来源在差异报告里的路径标签，例如 preset:scheme-a。
+func SchemeDiffPresetPath(id string) string {
+	return schemeDiffPresetPathPrefix + id
+}
+
 // DiffSchemes 只读对比两份方案 JSON 的全部参数字段。
 // 复用 schemejson.Decode、core.Validate、core.Identity 与源文件 SHA-256。
 // 不跑物理求解，不改写任何文件。失败时不返回半份报告。
 func DiffSchemes(basePath, headPath string) (SchemeDiffReport, error) {
-	base, err := loadSchemeDiffSide("base", basePath)
+	return DiffSchemeSources(
+		SchemeDiffSource{Path: basePath},
+		SchemeDiffSource{Path: headPath},
+	)
+}
+
+// DiffSchemeSources 只读对比两侧方案来源。每一侧 Path 与 Preset 必须二选一。
+// 预设从仓库嵌入字节加载，不依赖当前工作目录。失败时不返回半份报告。
+func DiffSchemeSources(base, head SchemeDiffSource) (SchemeDiffReport, error) {
+	left, err := loadSchemeDiffSource("base", base)
 	if err != nil {
 		return SchemeDiffReport{}, err
 	}
-	head, err := loadSchemeDiffSide("head", headPath)
+	right, err := loadSchemeDiffSource("head", head)
 	if err != nil {
 		return SchemeDiffReport{}, err
 	}
-	return buildSchemeDiffReport(base, head)
+	return buildSchemeDiffReport(left, right)
 }
 
 // FormatSchemeDiffReport 按格式写出差异报告。未知格式拒绝。空格式视为 markdown。
@@ -109,6 +133,29 @@ func FormatSchemeDiffReportMarkdown(report SchemeDiffReport) string {
 // FormatSchemeDiffReportJSON 写出确定性 JSON。字段顺序由结构体决定，末尾保留换行。
 func FormatSchemeDiffReportJSON(report SchemeDiffReport) (string, error) {
 	return encodeReportJSON(report)
+}
+
+func loadSchemeDiffSource(label string, source SchemeDiffSource) (loadedSchemeDiffSide, error) {
+	preset := strings.TrimSpace(source.Preset)
+	if preset != "" && strings.TrimSpace(source.Path) != "" {
+		return loadedSchemeDiffSide{}, &core.InputError{Path: label, Reason: "必须二选一给出路径或预设"}
+	}
+	if preset != "" {
+		return loadSchemeDiffSideFromPreset(label, preset)
+	}
+	return loadSchemeDiffSide(label, source.Path)
+}
+
+func loadSchemeDiffSideFromPreset(label, preset string) (loadedSchemeDiffSide, error) {
+	id, err := ResolveShowSchemePreset(preset)
+	if err != nil {
+		return loadedSchemeDiffSide{}, err
+	}
+	raw, err := schemes.PresetBytes(id)
+	if err != nil {
+		return loadedSchemeDiffSide{}, err
+	}
+	return loadSchemeDiffSideBytes(label, SchemeDiffPresetPath(id), raw)
 }
 
 func loadSchemeDiffSide(label, path string) (loadedSchemeDiffSide, error) {

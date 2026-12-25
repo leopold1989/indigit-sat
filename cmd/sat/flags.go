@@ -120,6 +120,32 @@ func formatMarkdownOrJSON(kind string, jsonText func() (string, error), markdown
 	return markdownText(), 0
 }
 
+func resolveDiffSchemeCLISide(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (application.SchemeDiffSource, int) {
+	pathSet := flagPassed(fs, pathFlag)
+	presetSet := flagPassed(fs, presetFlag)
+	if pathSet == presetSet {
+		usage(stderr)
+		return application.SchemeDiffSource{}, 2
+	}
+	if pathSet {
+		if strings.TrimSpace(path) == "" {
+			usage(stderr)
+			return application.SchemeDiffSource{}, 2
+		}
+		return application.SchemeDiffSource{Path: path}, 0
+	}
+	if strings.TrimSpace(preset) == "" {
+		usage(stderr)
+		return application.SchemeDiffSource{}, 2
+	}
+	id, err := application.ResolveShowSchemePreset(preset)
+	if err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+		return application.SchemeDiffSource{}, 2
+	}
+	return application.SchemeDiffSource{Preset: id}, 0
+}
+
 func parseBaseHeadReportFlags(
 	args []string,
 	command, baseHelp, headHelp, defaultFormat, formatHelp, allowed string,

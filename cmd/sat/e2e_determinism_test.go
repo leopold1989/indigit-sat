@@ -205,6 +205,23 @@ func TestDiffSchemeJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestDiffSchemePresetMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"diff-scheme",
+		"--base-preset", "scheme-a",
+		"--head-preset", "scheme-6u-dd",
+	})
+}
+
+func TestDiffSchemePresetJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"diff-scheme",
+		"--base-preset", "scheme-a",
+		"--head-preset", "scheme-b",
+		"--format", "json",
+	})
+}
+
 func TestShowSchemeMarkdownDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"show-scheme",

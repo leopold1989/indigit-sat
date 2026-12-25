@@ -111,6 +111,115 @@ func TestDiffSchemesRejectsUnknownFieldAndInvalidJSON(t *testing.T) {
 	}
 }
 
+func TestDiffSchemeSourcesPresetPairsAndFileMix(t *testing.T) {
+	report, err := DiffSchemeSources(
+		SchemeDiffSource{Preset: "scheme-a"},
+		SchemeDiffSource{Preset: "scheme-6u-dd"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Base.Path != SchemeDiffPresetPath("scheme-a") || report.Head.Path != SchemeDiffPresetPath("scheme-6u-dd") {
+		t.Fatalf("预设路径标签 = %s / %s", report.Base.Path, report.Head.Path)
+	}
+	if report.Base.SchemeID != "scheme-a" || report.Head.SchemeID != "scheme-6u-dd" {
+		t.Fatalf("scheme_id = %s / %s", report.Base.SchemeID, report.Head.SchemeID)
+	}
+	if report.Base.FrozenIdentity != validateSchemeAIdentity {
+		t.Fatalf("方案 A 冻结身份 = %s", report.Base.FrozenIdentity)
+	}
+	if report.Identical || report.ChangeCount == 0 {
+		t.Fatal("scheme-a 与 scheme-6u-dd 应有差异")
+	}
+	assertSchemeDiffSorted(t, report)
+	assertSchemeDiffHonesty(t, report)
+
+	fileReport, err := DiffSchemes("../../configs/schemes/scheme-a.json", "../../configs/schemes/scheme-6u-dd.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fileReport.Base.SourceSHA256 != report.Base.SourceSHA256 || fileReport.Head.SourceSHA256 != report.Head.SourceSHA256 {
+		t.Fatal("嵌入预设源哈希应与磁盘预设一致")
+	}
+	if fileReport.Base.FrozenIdentity != report.Base.FrozenIdentity || fileReport.Head.FrozenIdentity != report.Head.FrozenIdentity {
+		t.Fatal("嵌入预设冻结身份应与磁盘预设一致")
+	}
+	if fileReport.ChangeCount != report.ChangeCount {
+		t.Fatalf("预设对比变更数 %d 与磁盘路径 %d 不一致", report.ChangeCount, fileReport.ChangeCount)
+	}
+
+	mixed, err := DiffSchemeSources(
+		SchemeDiffSource{Preset: "scheme-a"},
+		SchemeDiffSource{Path: "../../configs/schemes/scheme-a.json"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mixed.Base.Path != "preset:scheme-a" || mixed.Head.Path != "../../configs/schemes/scheme-a.json" {
+		t.Fatalf("混合来源标签 = %s / %s", mixed.Base.Path, mixed.Head.Path)
+	}
+	if !mixed.Identical || mixed.ChangeCount != 0 {
+		t.Fatal("同一方案的预设与磁盘文件参数应完全一致")
+	}
+	assertSchemeDiffHonesty(t, mixed)
+
+	md, err := FormatSchemeDiffReport(report, ReportFormatMarkdown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"preset:scheme-a", "preset:scheme-6u-dd", "simulated", "unverified", "not_satisfied", "not_met"} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("预设 markdown 缺少 %q\n%s", want, md)
+		}
+	}
+	js, err := FormatSchemeDiffReport(report, ReportFormatJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jsAgain, err := FormatSchemeDiffReport(report, ReportFormatJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if js != jsAgain {
+		t.Fatal("预设 JSON 不是逐字节一致")
+	}
+	if !strings.Contains(js, `"path": "preset:scheme-a"`) {
+		t.Fatalf("预设 JSON 未标注来源:\n%s", js)
+	}
+}
+
+func TestDiffSchemeSourcesPresetIndependentOfWorkingDirectory(t *testing.T) {
+	t.Chdir(t.TempDir())
+	report, err := DiffSchemeSources(
+		SchemeDiffSource{Preset: "scheme-a"},
+		SchemeDiffSource{Preset: "scheme-b"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Base.Path != "preset:scheme-a" || report.Head.Path != "preset:scheme-b" {
+		t.Fatalf("工作目录变化后路径标签 = %s / %s", report.Base.Path, report.Head.Path)
+	}
+	if report.Base.FrozenIdentity != validateSchemeAIdentity || report.Head.FrozenIdentity != validateSchemeBIdentity {
+		t.Fatalf("工作目录变化后冻结身份 = %s / %s", report.Base.FrozenIdentity, report.Head.FrozenIdentity)
+	}
+}
+
+func TestDiffSchemeSourcesRejectsUnknownAndExclusive(t *testing.T) {
+	if _, err := DiffSchemeSources(
+		SchemeDiffSource{Preset: "scheme-unknown"},
+		SchemeDiffSource{Preset: "scheme-a"},
+	); err == nil {
+		t.Fatal("未知预设应拒绝")
+	}
+	if _, err := DiffSchemeSources(
+		SchemeDiffSource{Path: "../../configs/schemes/scheme-a.json", Preset: "scheme-a"},
+		SchemeDiffSource{Preset: "scheme-b"},
+	); err == nil {
+		t.Fatal("同时给出路径与预设应拒绝")
+	}
+}
+
 func TestFormatSchemeDiffReportMarkdownAndJSON(t *testing.T) {
 	report, err := DiffSchemes("../../configs/schemes/scheme-a.json", "../../configs/schemes/scheme-b.json")
 	if err != nil {
