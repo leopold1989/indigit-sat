@@ -97,7 +97,13 @@ export async function fetchFixtureText(path: string): Promise<string> {
   return response.text();
 }
 
+/**
+ * 把 public/ 下的相对路径接到 Vite 的 base。
+ * 生产构建使用 `base: "./"`，因此夹具、glTF 和地球贴图相对当前页面目录解析，
+ * 根路径 `/` 与子路径 `/demo/` 都能取到。BASE_URL 必须按原样读取，构建时才会被替换。
+ */
 export function publicUrl(path: string): string {
   const base = import.meta.env.BASE_URL;
-  return `${base}${path.replace(/^\//, "")}`;
+  const prefix = base.endsWith("/") ? base : `${base}/`;
+  return `${prefix}${path.replace(/^\//, "")}`;
 }

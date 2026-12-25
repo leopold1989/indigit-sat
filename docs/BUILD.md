@@ -2,7 +2,7 @@
 
 本文是人可以按顺序做的工程构建：取得私有仓库，核对 Go 与 Node，测试并构建命令行，安装并检查工作台，再开开发服务器或生产预览。
 
-这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。
+这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
 命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。
 
@@ -267,6 +267,28 @@ dist/assets/index-qaal_ODf.js   788.05 kB │ gzip: 201.68 kB │ map: 3,663.69 
 
 leiwu 上 `npm run build` 退出码 0，vite 8.4.0，35 个模块。`dist/index.html` 592 字节，`index-C_putaue.css` 16079 字节，`index-qaal_ODf.js` 788053 字节，另外有 source map。`dist/` 里一共 63 个文件。map 的字节数没有单独记下。`npm run preview` 监听 `127.0.0.1:4173`。首页、上面的 js 与 css，以及 fixtures 的请求都是 HTTP 200。其中 `isl.txt` 2562 字节，`reference-eclipse.txt` 7291 字节，`validation-record.txt` 10169 字节。开发服务器和预览在这些检查之后都已停掉。图形浏览器里打开预览页，没有记录。文件名里的内容哈希只属于这次构建。
 
+## 6.1 静态演示包
+
+展示机只放已经构建的静态文件时，在构建机的 `workbench/` 执行：
+
+```bash
+npm run build:demo
+```
+
+`npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
+
+2026-12-25 在工作副本 `/agent/repos/indigit-sat` 执行。当时起点是 main `75fa89bddae67bb922347e66959b087890c4e150`，工作区含本议题尚未合并的改动。`node --version` 是 `v26.13.1`。`npm run build:demo` 退出码 0。校验打印 `demo bundle ok: 59 public files, 1 js, 1 css`。`dist/index.html` 引用 `./assets/` 下的 JS 与 CSS。`git check-ignore -v workbench/dist` 的输出是 `.gitignore:2:dist/	workbench/dist`。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于这次构建。
+
+把整个 `workbench/dist/` 目录交给任意静态 HTTP 服务。本机仍可用：
+
+```bash
+npm run preview
+```
+
+也可以把 `dist/` 放到站点根路径，或放到子路径例如 `/demo/`。打开子路径时地址要带末尾 `/`，例如 `http://127.0.0.1:8091/demo/`。展示机不需要 Go，也不需要 Vite 开发服务器。本次用 Node 内置 `http` 分别在 `127.0.0.1:8090/` 和 `127.0.0.1:8091/demo/` 提供 `dist/`。首屏夹具、`scheme-a.gltf`、`scheme-b.gltf` 和 `earth/land-ocean-ice-2048.jpg` 都是 HTTP 200。浏览器打开后仍显示顶栏「未验证」和「仿真」。
+
+演示包不以阶段 F 退出或 SAT-REQ-007 满足为前置。输出仍是 simulated，科学状态仍是 unverified。方案 A 与方案 B 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。授权因素仍是三十项。
+
 ## 7. 何时再生夹具
 
 普通人工构建停在上面几节。已提交的 `workbench/public/fixtures/` 直接给 `check-fixtures`、`npm run dev` 和 `npm run build` 使用。本次没有再生夹具，也没有改夹具字节。
@@ -278,7 +300,7 @@ leiwu 上 `npm run build` 退出码 0，vite 8.4.0，35 个模块。`dist/index.
 ## 常规人工构建不包含这些
 
 - Qt。它可选且延后，不是主工作台，不在上面的命令里。
-- 工作台运行时里的 Python，以及 `workbench/package.json` 的 npm scripts。本次读到的 scripts 是 `versions`、`postinstall`、`tsc`、`eslint`、`check-fixtures`、`write-fixture`、`dev`、`build`、`preview`。其中没有 Python。
+- 工作台运行时里的 Python，以及 `workbench/package.json` 的 npm scripts。本次读到的 scripts 是 `versions`、`postinstall`、`tsc`、`eslint`、`check-fixtures`、`check-demo-bundle`、`write-fixture`、`dev`、`build`、`build:demo`、`preview`。其中没有 Python。
 - `workbench/tools/rasterize-land-mask.py`。它是离线作者工具，必须留在工作台运行时和 npm scripts 之外。常规构建不运行它。
 - FreeCAD 与 Blender。它们不是依赖，也不进入运行时。
 - GitHub Actions。工程验证在本地或 Agent 环境执行。本文不恢复工作流，也不把 Actions 的检查状态当作这些步骤的结果。
@@ -299,7 +321,7 @@ leiwu 上 `npm run build` 退出码 0，vite 8.4.0，35 个模块。`dist/index.
 3. `go test ./...` 如果机器撑不住：不要跑。这一检查未通过。需要命令行二进制时，仍执行第 3 节的 `mkdir` 和 `go build -o build/sat ./cmd/sat`。构建退出码 0 只说明编出了文件，不说明测试通过。Windows 上这个文件没有 `.exe` 后缀。看用法时记住第 3 节的 PowerShell 捕获是空的；UTF-8 重定向读到的正文以「用法:」开头。
 4. 要打开工作台时，第 4 节的五条命令都要真跑：`npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。任何一条不是退出码 0 就停。不要运行 `npm audit fix`。
 5. 第 5 节的 `npm run dev` 起来之后，在浏览器打开 http://127.0.0.1:5173/ 。用完结束该进程。不要同时开着预览服务器。2026-12-01 那次 Linux 核对曾经两个端口一起听着；低配机器上不要照那样同时开。
-6. 第 6 节的 `npm run build` 和 `npm run preview` 可以不做。没做的时候，生产构建和预览未通过。页面从第 5 节打开。
+6. 第 6 节的 `npm run build` 和 `npm run preview` 可以不做。没做的时候，生产构建和预览未通过。页面从第 5 节打开。要把演示包拿到另一台只提供静态文件的机器时，在构建机执行第 6.1 节的 `npm run build:demo`，再复制整个 `dist/`。
 7. 不要运行 `npm run write-fixture`。已提交的 `workbench/public/fixtures/` 直接给检查和开发服务器用。
 
 若仍要跑真正的测试，只是并行进程太多，可以试：
