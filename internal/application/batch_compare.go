@@ -197,6 +197,7 @@ func FormatBatchCompareReport(report BatchCompareReport, format string) (string,
 // FormatBatchCompareReportMarkdown 写出简洁的中文工程表。
 func FormatBatchCompareReportMarkdown(report BatchCompareReport) string {
 	var b strings.Builder
+	b.Grow(1024 + 256*len(report.Rows) + len(report.Honesty.Note))
 	fmt.Fprintf(&b, "# 多方案权衡汇总\n\n")
 	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Headline)
 	fmt.Fprintf(&b, "- 模型: `%s`\n", report.ModelID)
@@ -269,34 +270,31 @@ func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
 		"sat_req_007",
 		"stage_f",
 	}
-	rows := make([][]string, 0, len(report.Rows))
-	for _, row := range report.Rows {
-		rows = append(rows, []string{
-			strconv.Itoa(row.Index),
-			row.Label,
-			row.SchemeID,
-			row.SchemeName,
-			row.SourceSHA256,
-			row.FrozenIdentity,
-			row.AltitudeM,
-			row.LTANHours,
-			row.IlluminationSunlitFraction,
-			row.EclipseDurationS,
-			row.ArrayGenerationW,
-			row.BusLoadW,
-			row.PowerMarginW,
-			row.EclipseVerdict,
-			row.BodyTemperatureEnvelopeLowK,
-			row.BodyTemperatureEnvelopeHighK,
-			row.ArrayTemperatureEnvelopeLowK,
-			row.ArrayTemperatureEnvelopeHighK,
-			report.Honesty.OutputMarking,
-			report.Honesty.ScientificStatus,
-			report.Honesty.SatReq007,
-			report.Honesty.StageF,
-		})
-	}
-	return writeReportCSV(header, rows)
+	return writeReportCSVRows(header, len(report.Rows), func(i int, row []string) {
+		item := report.Rows[i]
+		row[0] = strconv.Itoa(item.Index)
+		row[1] = item.Label
+		row[2] = item.SchemeID
+		row[3] = item.SchemeName
+		row[4] = item.SourceSHA256
+		row[5] = item.FrozenIdentity
+		row[6] = item.AltitudeM
+		row[7] = item.LTANHours
+		row[8] = item.IlluminationSunlitFraction
+		row[9] = item.EclipseDurationS
+		row[10] = item.ArrayGenerationW
+		row[11] = item.BusLoadW
+		row[12] = item.PowerMarginW
+		row[13] = item.EclipseVerdict
+		row[14] = item.BodyTemperatureEnvelopeLowK
+		row[15] = item.BodyTemperatureEnvelopeHighK
+		row[16] = item.ArrayTemperatureEnvelopeLowK
+		row[17] = item.ArrayTemperatureEnvelopeHighK
+		row[18] = report.Honesty.OutputMarking
+		row[19] = report.Honesty.ScientificStatus
+		row[20] = report.Honesty.SatReq007
+		row[21] = report.Honesty.StageF
+	})
 }
 
 // FormatBatchCompareReportJSON 写出确定性 JSON。字段顺序由结构体决定。

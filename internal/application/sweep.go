@@ -3,6 +3,7 @@ package application
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -286,19 +287,19 @@ func sweepPointFromResult(index int, paramValue float64, result Result) (SweepPo
 // envelopeCelsius 把已发表的开尔文包络换成摄氏度。
 // 任一低值缺失时 temp_min_c 保持 missing；任一高值缺失时 temp_max_c 保持 missing。
 func envelopeCelsius(result Result) (string, string) {
-	lows := []string{
-		ledger.NameBodyTemperatureLow,
-		ledger.NameArrayTemperatureLow,
-	}
-	highs := []string{
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureHigh,
-	}
+	var lows [3]string
+	var highs [3]string
+	lows[0] = ledger.NameBodyTemperatureLow
+	lows[1] = ledger.NameArrayTemperatureLow
+	highs[0] = ledger.NameBodyTemperatureHigh
+	highs[1] = ledger.NameArrayTemperatureHigh
+	n := 2
 	if hasMarked(result.Values, ledger.NameRadiatorTemperatureLow) || hasMarked(result.Values, ledger.NameRadiatorTemperatureHigh) {
-		lows = append(lows, ledger.NameRadiatorTemperatureLow)
-		highs = append(highs, ledger.NameRadiatorTemperatureHigh)
+		lows[2] = ledger.NameRadiatorTemperatureLow
+		highs[2] = ledger.NameRadiatorTemperatureHigh
+		n = 3
 	}
-	return boundCelsius(result.Values, lows, true), boundCelsius(result.Values, highs, false)
+	return boundCelsius(result.Values, lows[:n], true), boundCelsius(result.Values, highs[:n], false)
 }
 
 func hasMarked(rows []Marked, name string) bool {
@@ -366,36 +367,54 @@ func FormatSweepReport(report SweepReport, format string) (string, error) {
 // FormatSweepReportMarkdown 写出简洁的中文工程表。
 func FormatSweepReportMarkdown(report SweepReport) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 参数扫频报告\n\n")
-	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Headline)
-	fmt.Fprintf(&b, "- 模型: `%s`\n", report.ModelID)
-	fmt.Fprintf(&b, "- 科学状态: `%s`\n", report.ScientificStatus)
-	fmt.Fprintf(&b, "- 输出标记: `%s`\n", report.OutputMarking)
-	fmt.Fprintf(&b, "- 节点地方时: `%s`\n", report.NodeKind)
-	fmt.Fprintf(&b, "- 基线方案: `%s`（`%s`）\n", report.BaselineName, report.BaselineID)
-	fmt.Fprintf(&b, "- 基线冻结身份: `%s`\n", report.BaselineFrozenIdentity)
-	fmt.Fprintf(&b, "- 基线源 SHA-256: `%s`\n", report.BaselineSourceSHA256)
-	fmt.Fprintf(&b, "- 扫频参数: `%s`\n", report.Param)
-	fmt.Fprintf(&b, "- 范围: %s 到 %s，步长 %s\n", report.From, report.To, report.Step)
-	fmt.Fprintf(&b, "- 采样点数: %d\n\n", report.PointCount)
-
-	fmt.Fprintf(&b, "## 扫频表\n\n")
-	fmt.Fprintf(&b, "| # | `%s` | 日照分数 | 地影时长 s | 发电 W | 功率裕度 W | 最低温度 °C | 最高温度 °C | 地影结论 |\n", report.Param)
-	fmt.Fprintf(&b, "|---|---|---|---|---|---|---|---|---|\n")
+	b.Grow(768 + 192*len(report.Points) + len(report.Honesty.Note))
+	b.WriteString("# 参数扫频报告\n\n")
+	writeMarkdownQuotedField(&b, "- 命令: ", report.Headline)
+	writeMarkdownQuotedField(&b, "- 模型: ", report.ModelID)
+	writeMarkdownQuotedField(&b, "- 科学状态: ", report.ScientificStatus)
+	writeMarkdownQuotedField(&b, "- 输出标记: ", report.OutputMarking)
+	writeMarkdownQuotedField(&b, "- 节点地方时: ", report.NodeKind)
+	b.WriteString("- 基线方案: `")
+	b.WriteString(report.BaselineName)
+	b.WriteString("`（`")
+	b.WriteString(report.BaselineID)
+	b.WriteString("`）\n")
+	writeMarkdownQuotedField(&b, "- 基线冻结身份: ", report.BaselineFrozenIdentity)
+	writeMarkdownQuotedField(&b, "- 基线源 SHA-256: ", report.BaselineSourceSHA256)
+	writeMarkdownQuotedField(&b, "- 扫频参数: ", report.Param)
+	b.WriteString("- 范围: ")
+	b.WriteString(report.From)
+	b.WriteString(" 到 ")
+	b.WriteString(report.To)
+	b.WriteString("，步长 ")
+	b.WriteString(report.Step)
+	b.WriteString("\n- 采样点数: ")
+	b.WriteString(strconv.Itoa(report.PointCount))
+	b.WriteString("\n\n## 扫频表\n\n| # | `")
+	b.WriteString(report.Param)
+	b.WriteString("` | 日照分数 | 地影时长 s | 发电 W | 功率裕度 W | 最低温度 °C | 最高温度 °C | 地影结论 |\n|---|---|---|---|---|---|---|---|---|\n")
 	for _, point := range report.Points {
-		fmt.Fprintf(&b, "| %d | %s | %s | %s | %s | %s | %s | %s | %s |\n",
-			point.Index,
-			point.ParamValue,
-			point.IlluminationSunlitFraction,
-			point.EclipseDurationS,
-			point.ArrayGenerationW,
-			point.PowerMarginW,
-			point.TempMinC,
-			point.TempMaxC,
-			point.EclipseEnergyVerdict,
-		)
+		b.WriteString("| ")
+		b.WriteString(strconv.Itoa(point.Index))
+		b.WriteString(" | ")
+		b.WriteString(point.ParamValue)
+		b.WriteString(" | ")
+		b.WriteString(point.IlluminationSunlitFraction)
+		b.WriteString(" | ")
+		b.WriteString(point.EclipseDurationS)
+		b.WriteString(" | ")
+		b.WriteString(point.ArrayGenerationW)
+		b.WriteString(" | ")
+		b.WriteString(point.PowerMarginW)
+		b.WriteString(" | ")
+		b.WriteString(point.TempMinC)
+		b.WriteString(" | ")
+		b.WriteString(point.TempMaxC)
+		b.WriteString(" | ")
+		b.WriteString(point.EclipseEnergyVerdict)
+		b.WriteString(" |\n")
 	}
-	fmt.Fprintf(&b, "\n")
+	b.WriteString("\n")
 
 	writeHonestyMarkdown(&b, report.Honesty)
 	writeNotesMarkdown(&b, "扫频说明", report.Notes)
@@ -424,32 +443,29 @@ func FormatSweepReportCSV(report SweepReport) (string, error) {
 		"sat_req_007",
 		"stage_f",
 	}
-	rows := make([][]string, 0, len(report.Points))
-	for _, point := range report.Points {
-		rows = append(rows, []string{
-			report.Param,
-			point.ParamValue,
-			point.FrozenIdentity,
-			point.IlluminationSunlitFraction,
-			point.EclipseDurationS,
-			point.ArrayGenerationW,
-			point.BusLoadW,
-			point.PowerMarginW,
-			point.EclipseEnergyVerdict,
-			point.BodyTemperatureEnvelopeLowK,
-			point.BodyTemperatureEnvelopeHighK,
-			point.ArrayTemperatureEnvelopeLowK,
-			point.ArrayTemperatureEnvelopeHighK,
-			report.Honesty.OutputMarking,
-			report.Honesty.ScientificStatus,
-			report.Honesty.SatReq007,
-			report.Honesty.StageF,
-		})
-	}
-	return writeReportCSV(header, rows)
+	return writeReportCSVRows(header, len(report.Points), func(i int, row []string) {
+		point := report.Points[i]
+		row[0] = report.Param
+		row[1] = point.ParamValue
+		row[2] = point.FrozenIdentity
+		row[3] = point.IlluminationSunlitFraction
+		row[4] = point.EclipseDurationS
+		row[5] = point.ArrayGenerationW
+		row[6] = point.BusLoadW
+		row[7] = point.PowerMarginW
+		row[8] = point.EclipseEnergyVerdict
+		row[9] = point.BodyTemperatureEnvelopeLowK
+		row[10] = point.BodyTemperatureEnvelopeHighK
+		row[11] = point.ArrayTemperatureEnvelopeLowK
+		row[12] = point.ArrayTemperatureEnvelopeHighK
+		row[13] = report.Honesty.OutputMarking
+		row[14] = report.Honesty.ScientificStatus
+		row[15] = report.Honesty.SatReq007
+		row[16] = report.Honesty.StageF
+	})
 }
 
 // FormatSweepReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatSweepReportJSON(report SweepReport) (string, error) {
-	return encodeReportJSON(report)
+	return encodeReportJSONCap(report, 20*1024)
 }

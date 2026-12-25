@@ -294,6 +294,7 @@ func FormatCompareReport(report CompareReport, format string) (string, error) {
 // FormatCompareReportMarkdown 写出中文 Markdown 报告。
 func FormatCompareReportMarkdown(report CompareReport) string {
 	var b strings.Builder
+	b.Grow(4096 + len(report.Honesty.Note))
 	fmt.Fprintf(&b, "# 方案对比报告\n\n")
 	fmt.Fprintf(&b, "- 命令: `%s`\n", report.Headline)
 	fmt.Fprintf(&b, "- 模型: `%s`\n", report.ModelID)
@@ -386,5 +387,5 @@ func directionLabel(direction string) string {
 
 // FormatCompareReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatCompareReportJSON(report CompareReport) (string, error) {
-	return encodeReportJSON(report)
+	return encodeReportJSONCap(report, 16*1024)
 }

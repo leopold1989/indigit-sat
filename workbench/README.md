@@ -28,7 +28,7 @@ npm run dev
 npm run build:demo
 ```
 
-`npm run build:demo` 先执行 `vite build`（Vite 8.4.0，`sourcemap: false`），再执行 `npm run check-demo-bundle`。`vite.config.js` 把 `base` 设为 `./`，因此 `dist/index.html`、打包后的 JS/CSS，以及运行时读取的夹具、glTF、地球贴图和字体都走相对路径。`check-demo-bundle` 核验：`dist/` 无 sourcemap；全部 `.html`、`.js`、`.css` 不含 `"/fixtures/"` 等绝对根路径；`three` 独立为 `three-vendor-*`，且 `index.html` 与主入口不在首屏静态加载 vendor；`public/` 与 `dist/` 逐字节一致；`dist/fixtures/` 含主对照、方案 A/B、`batch-compare.json`、扫频 JSON 与全部 30 项单因素夹具且非空；各 JS/CSS chunk 小于 800 kB。把 `workbench/dist/` 整目录交给任意静态 HTTP 服务即可打开，根路径 `/` 和子路径 `/demo/` 都可以。子路径的地址要带末尾 `/`。展示机不需要 Go，也不需要 Vite 开发服务器。`npm run preview` 仍可用于本机预览已经写出的 `dist/`。`dist/` 不提交进仓库。
+`npm run build:demo` 先执行 `vite build`（Vite 8.4.0，`sourcemap: false`），再执行 `npm run check-demo-bundle`。`vite.config.js` 把 `base` 设为 `./`，因此 `dist/index.html`、打包后的 JS/CSS，以及运行时读取的夹具、glTF、地球贴图和字体都走相对路径。`check-demo-bundle` 核验：`dist/` 无 sourcemap；全部 `.html`、`.js`、`.css` 不含 `"/fixtures/"` 等绝对根路径；`three` 独立为 `three-vendor-*`，且 `index.html` 与主入口不在首屏静态加载 vendor；`public/` 与 `dist/` 逐字节一致；`dist/fixtures/` 含主对照、方案 A/B、`batch-compare.json`、扫频 JSON 与全部 30 项单因素夹具且非空；各 JS/CSS chunk 小于 800 kB；主入口 `index-*.js` 不超过 200 KiB，主 CSS `index-*.css` 不超过 45 KiB，懒加载 `three-vendor-*.js` 不超过 700 KiB。通过时打印这些实际字节、预算上限与余量。把 `workbench/dist/` 整目录交给任意静态 HTTP 服务即可打开，根路径 `/` 和子路径 `/demo/` 都可以。子路径的地址要带末尾 `/`。展示机不需要 Go，也不需要 Vite 开发服务器。`npm run preview` 仍可用于本机预览已经写出的 `dist/`。`dist/` 不提交进仓库。
 
 演示包只呈现已经发表的夹具。光照、地影、功率裕度、温度包络和 glTF 仍是 simulated，科学状态仍是 unverified。打开演示不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。顶栏「未验证」和「仿真」保持原样。
 
