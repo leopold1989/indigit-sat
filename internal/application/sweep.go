@@ -72,8 +72,21 @@ type SweepReport struct {
 // RunSweep 沿单个参数扫过一份冻结方案。
 // 每个采样点都走现有 Run 与内核端口。任一点失败都不返回半份报告。
 func RunSweep(params SweepParams) (SweepReport, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return SweepReport{}, err
+	}
+	return RunSweepWithPorts(params, ports)
+}
+
+// RunSweepWithPorts 用调用方给出的内核端口做一维扫频。
+// 每个采样点都走 RunWithPorts。任一点失败都不返回半份报告。
+func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 	if len(params.SourceSHA256) != 64 {
 		return SweepReport{}, fmt.Errorf("缺少源文件 SHA-256")
+	}
+	if err := requirePorts(ports); err != nil {
+		return SweepReport{}, err
 	}
 	if err := validateSweepParams(params); err != nil {
 		return SweepReport{}, err
@@ -81,7 +94,7 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 	if err := core.Validate(params.Scheme); err != nil {
 		return SweepReport{}, err
 	}
-	baseline, err := Run(params.Scheme, params.SourceSHA256)
+	baseline, err := RunWithPorts(params.Scheme, params.SourceSHA256, ports)
 	if err != nil {
 		return SweepReport{}, err
 	}
@@ -102,7 +115,7 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 		if err != nil {
 			return SweepReport{}, err
 		}
-		result, err := Run(derived, hash)
+		result, err := RunWithPorts(derived, hash, ports)
 		if err != nil {
 			return SweepReport{}, fmt.Errorf("采样点 %s=%s 估算未完成: %w", params.Param, cell(true, value), err)
 		}
