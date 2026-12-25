@@ -14,6 +14,8 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "← → ↑ ↓", label: "在当前这一组标签里切换", scope: "焦点在「只改一项」或「命名工况」里" },
   { keys: "Home", label: "切到这一组的第一项", scope: "焦点在「只改一项」或「命名工况」里" },
   { keys: "End", label: "切到这一组的最后一项", scope: "焦点在「只改一项」或「命名工况」里" },
+  { keys: "Space", label: "播放或暂停成像过境", scope: "焦点在 #access 的播放控制或视口里，且不在按钮或输入框上" },
+  { keys: "← →", label: "按已发表样本前后各走一步", scope: "焦点在 #access 的播放控制或视口里" },
   { keys: "Shift + /", label: "打开或关闭这个快捷键表", scope: "表已经打开时，搜索框里的这一键也会关闭它" },
 ];
 

@@ -75,6 +75,13 @@ if (existsSync(join(dist, "index.html"))) {
   expect(html.includes("数字卫星 · 第一切片对照"), "dist/index.html 标题不对");
   expect(html.includes('src="./assets/') || html.includes("src='./assets/"), "dist/index.html 的 JS 不是相对路径");
   expect(html.includes('href="./assets/') || html.includes("href='./assets/"), "dist/index.html 的 CSS 不是相对路径");
+  expect(html.includes('href="./favicon.svg"') && html.includes('type="image/svg+xml"'), "dist/index.html 没有相对路径 SVG 图标");
+  expect(!html.includes('href="/favicon') && !html.includes("href='/favicon"), "dist/index.html 的图标用了根路径");
+  expect(existsSync(join(dist, "favicon.svg")), "dist/ 缺少 favicon.svg");
+  if (existsSync(join(dist, "favicon.svg"))) {
+    const favicon = readFileSync(join(dist, "favicon.svg"), "utf8");
+    expect(favicon.includes("#1F3D5C") && favicon.includes("<svg"), "打包后的图标没有沿用锁定墨蓝");
+  }
   const rooted = leadingSlashAsset(html);
   expect(rooted === undefined, `dist/index.html 仍有根路径资源链接 ${rooted ?? ""}`);
   expect(!html.includes('src="/') && !html.includes("src='/") && !html.includes('href="/') && !html.includes("href='/"), "dist/index.html 仍有以 / 开头的资源链接");
@@ -148,6 +155,8 @@ for (const name of jsAssets) {
   expect(js.includes("fixtures/compare.txt") && js.includes("earth/land-ocean-ice-2048.jpg"), `dist/assets/${name} 没有首屏夹具或地球贴图路径`);
   expect(!js.includes('"/fixtures/') && !js.includes("'/fixtures/") && !js.includes('"/earth/') && !js.includes("'/earth/"), `dist/assets/${name} 仍用根路径读取夹具或地球贴图`);
   expect(js.includes("./") || js.includes("`./"), `dist/assets/${name} 没有相对 base`);
+  expect(js.includes("默认全景") && js.includes("贴近卫星") && js.includes("重置视角"), `dist/assets/${name} 没有成像过境视口视角按钮`);
+  expect(js.includes("样本 ") && js.includes("ArrowLeft") && js.includes("ArrowRight"), `dist/assets/${name} 没有样本读数或左右键步进`);
 }
 
 const viteConfig = readFileSync(join(workbench, "vite.config.js"), "utf8");

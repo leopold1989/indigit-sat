@@ -1492,6 +1492,8 @@ function checkEarthSchematic(): void {
   const renderAccess = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
   expect(accessView.includes("doc.orbit.earth_radius_m") && accessView.includes("doc.orbit.sun_direction_f") && accessView.includes("EARTH_TEXTURE_PATH") && accessView.includes("wide_camera_f_m") && accessView.includes("WIDE_VIEW_FOV_DEG = 36"), "地球没有沿用已发表半径、太阳方向、自然色贴图和远景相机点");
+  expect(accessView.includes("slew_camera_offset_f_m") && accessView.includes('cameraPreset: CameraPreset = "beat"') && accessView.includes("stepSample") && accessView.includes("ArrowLeft") && accessView.includes("ArrowRight") && accessView.includes("prefers-reduced-motion"), "过境视口没有已发表相机点、样本步进或减弱动态效果");
+  expect(!accessView.includes("propagate") && !accessView.includes("kepler"), "过境视口在浏览器里另解了轨道");
   expect(!accessView.includes("cesium") && !accessView.includes("three-globe") && !textureSource.includes("cesium") && !textureSource.includes("three-globe"), "地球视图引入了别的地球引擎");
   expect(!loadSource.includes("land-ocean-mask") && !loadSource.includes("land-ocean-ice"), "地球贴图被算进了首屏读取");
   expect(!textureSource.includes("LAND_SCARLET") && !accessView.includes("赤红") && textureSource.includes("sunDirection"), "地球仍按赤红色带填陆地，或没有用太阳方向");
@@ -1632,6 +1634,13 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(auditSource.includes('role: "tablist"') && auditSource.includes("aria-selected") && auditSource.includes("ArrowRight") && auditSource.includes("ArrowLeft") && auditSource.includes("ArrowDown") && auditSource.includes("Home") && auditSource.includes("End"), "单因素或工况不能只用键盘切换");
   expect(auditSource.includes('"aria-label": group.label') && auditSource.includes('"aria-label": "命名工况"'), "单因素组或工况没有可访问名称");
   expect(accessSource.includes("aria-pressed") && accessSource.includes('"aria-label": "成像过境播放"'), "成像过境播放控件没有按下状态或名称");
+  expect(accessSource.includes("默认全景") && accessSource.includes("贴近卫星") && accessSource.includes("重置视角") && accessSource.includes('"aria-label": "视口视角"'), "成像过境没有视口视角按钮");
+  expect(accessSource.includes("writeSampleStatus") && accessSource.includes("样本 "), "成像过境没有当前样本读数");
+  const indexHtml = readFileSync(join(workbench, "index.html"), "utf8");
+  const favicon = readFileSync(join(workbench, "public/favicon.svg"), "utf8");
+  expect(indexHtml.includes('href="./favicon.svg"') && indexHtml.includes('type="image/svg+xml"'), "入口没有相对路径 SVG 图标");
+  expect(!indexHtml.includes('href="/favicon') && !indexHtml.includes("href='/favicon"), "入口图标用了根路径");
+  expect(favicon.includes("#1F3D5C") && favicon.includes("<svg"), "图标没有沿用锁定墨蓝");
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
   expect(!loadSource.includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
   expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json") && loadSource.includes("fixtures/imaging-access.json"), "首屏没有读取主对照、方案和成像过境原文");
@@ -1655,6 +1664,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(accessViewSource.includes('from "./load-gltf.ts"') && gltfViewSource.includes('from "./load-gltf.ts"') && loadGltfSource.includes("export function loadGltf") && !accessViewSource.includes("function loadGltf") && !gltfViewSource.includes("function loadGltf"), "glTF 加载没有收成一份共享助手");
   expect(loadGltfSource.includes("event.lengthComputable") && accessViewSource.includes("byteMeter") && gltfViewSource.includes("byteMeter"), "共享 glTF 加载丢掉了诚实字节进度");
   expect(shortcutsSource.includes("if (closing)") && shortcutsSource.includes("finishClose(closeToken)"), "快捷键表关闭过渡期间 Escape 仍会空操作");
+  expect(shortcutsSource.includes("播放或暂停成像过境") && shortcutsSource.includes("按已发表样本前后各走一步"), "快捷键表没有登记成像过境的播放和样本步进");
   expect(readFileSync(join(repo, "docs/CAPABILITIES.md"), "utf8").endsWith("\n"), "CAPABILITIES.md 末尾没有换行");
   const rootStart = renderSource.indexOf("const rootCards = [");
   const rootEnd = renderSource.indexOf("const views", rootStart);
@@ -1718,6 +1728,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const leadRuleEnd = cssSource.indexOf("}", leadRuleStart);
   const leadRule = leadRuleStart === -1 || leadRuleEnd === -1 ? "" : cssSource.slice(leadRuleStart, leadRuleEnd);
   expect(leadRule.includes("align-items: start") && !leadRule.includes("stretch"), "方案对照仍被拉成等高空档");
+  expect(leadRule.includes("grid-column: 1 / -1"), "区域成像三张卡片没有铺满树网格，窄列会把字竖着折");
   expect(accessSource.includes('id: "access"') && renderSource.includes('id: "compare"'), "#access 或 #compare 不在");
   expect(
     accessSource.includes("仅在「放大」拍显示示意地面格网") &&

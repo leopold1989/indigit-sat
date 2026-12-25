@@ -177,6 +177,7 @@ button.ghost {
 .factor-nav a[aria-current="true"]:active,
 .factor-tabs button[aria-selected="true"]:active,
 .access-tabs button[aria-pressed="true"]:active,
+.access-camera button[aria-pressed="true"]:active,
 .segmented button[aria-pressed="true"]:active {
   opacity: 0.72;
 }
@@ -213,6 +214,7 @@ button[aria-pressed="true"]:focus-visible,
 button[aria-selected="true"]:focus-visible,
 .segmented button[aria-pressed="true"]:focus-visible,
 .access-tabs button[aria-pressed="true"]:focus-visible,
+.access-camera button[aria-pressed="true"]:focus-visible,
 .side-nav a[aria-current="true"]:focus-visible,
 .factor-nav a[aria-current="true"]:focus-visible,
 .factor-tabs button[aria-selected="true"]:focus-visible {
@@ -623,17 +625,28 @@ pre {
   font-size: 14px;
   margin-top: 8px;
 }
-.access-tabs, .access-summary {
+.access-tabs, .access-camera, .access-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0;
 }
 .access-summary .metric-line { min-width: 12rem; flex: 1 1 12rem; }
-.access-tabs button[aria-pressed="true"] {
+.access-tabs button[aria-pressed="true"],
+.access-camera button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
+}
+.access-sample {
+  margin: 8px 0 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.access-viewport:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .gltf-status { white-space: pre-wrap; font-size: 12px; color: var(--muted); }
 .gltf-status[data-state="loading"] { color: var(--accent); }
@@ -689,10 +702,12 @@ pre {
 }
 .key-delta-cue.mark-gap { color: var(--warn); }
 .lead-trades {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
+  min-width: 0;
 }
 .lead-card { min-width: 0; }
 .lead-card .info,
