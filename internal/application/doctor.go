@@ -23,6 +23,9 @@ const (
 	DoctorCheckDistAssets        = "dist_assets"
 	DoctorCheckDistBudget        = "dist_budget"
 	DoctorCheckDistFixtures      = "dist_fixtures"
+	DoctorCheckPackManifest      = "pack_manifest"
+	DoctorCheckPackIntegrity     = "pack_integrity"
+	DoctorCheckPackHonesty       = "pack_honesty"
 
 	doctorSchemeAIdentity = "ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"
 	doctorSchemeBIdentity = "fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"
@@ -82,9 +85,11 @@ type DoctorReport struct {
 }
 
 // DoctorOptions 是 sat doctor 的可选核验参数。
-// DistDir 为空时不追加演示包检查，报告与未指定 --dist 时逐字节一致。
+// DistDir 为空时不追加演示包检查。PackDir 为空时不追加资料包检查。
+// 二者都为空时，报告与未指定 --dist / --pack 时逐字节一致。
 type DoctorOptions struct {
-	DistDir string
+	DistDir string `json:"dist_dir,omitempty"`
+	PackDir string `json:"pack_dir,omitempty"`
 }
 
 // RunDoctor 对 root 做只读自检。检查顺序固定。
@@ -96,6 +101,7 @@ func RunDoctor(root string) DoctorReport {
 }
 
 // RunDoctorWithOptions 对 root 做只读自检。DistDir 非空时追加演示包只读核验。
+// PackDir 非空时追加离线资料包只读核验。
 func RunDoctorWithOptions(root string, opts DoctorOptions) DoctorReport {
 	ports, err := DefaultPorts()
 	if err != nil {
@@ -113,6 +119,7 @@ func RunDoctorWithPorts(root string, ports Ports) DoctorReport {
 
 // RunDoctorWithPortsAndOptions 用调用方给出的内核端口做只读自检。
 // DistDir 非空时追加演示包只读核验，不改演示包目录。
+// PackDir 非空时追加离线资料包只读核验，不改资料包目录。
 func RunDoctorWithPortsAndOptions(root string, ports Ports, opts DoctorOptions) DoctorReport {
 	return runDoctorReport(root, ports, requirePorts(ports), opts)
 }
@@ -136,6 +143,9 @@ func runDoctorReport(root string, ports Ports, portsErr error, opts DoctorOption
 	}
 	if distDir := strings.TrimSpace(opts.DistDir); distDir != "" {
 		report.Checks = append(report.Checks, checkDoctorDist(root, distDir)...)
+	}
+	if packDir := strings.TrimSpace(opts.PackDir); packDir != "" {
+		report.Checks = append(report.Checks, checkDoctorPack(packDir)...)
 	}
 	report.Total = len(report.Checks)
 	for _, check := range report.Checks {

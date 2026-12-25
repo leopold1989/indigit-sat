@@ -81,6 +81,36 @@ func TestDoctorDistMarkdownDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestDoctorPackDefaultMarkdownDeterministicE2E(t *testing.T) {
+	pack := writeLegalCLIPack(t, false)
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+		"--pack", pack,
+	})
+}
+
+func TestDoctorPackExtendedJSONDeterministicE2E(t *testing.T) {
+	pack := writeLegalCLIPack(t, true)
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+		"--pack", pack,
+		"--format", "json",
+	})
+}
+
+func TestDoctorDistAndPackMarkdownDeterministicE2E(t *testing.T) {
+	dist := writeLegalCLIDist(t)
+	pack := writeLegalCLIPack(t, false)
+	assertDeterministicCLI(t, []string{
+		"doctor",
+		"--root", "../..",
+		"--dist", dist,
+		"--pack", pack,
+	})
+}
+
 func TestValidateTextDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"validate",
