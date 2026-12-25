@@ -26,7 +26,7 @@ import type {
   SweepGridReport,
   SweepReport,
 } from "./types.ts";
-import type { CompareLeadModule, DeferredRequest } from "./render.ts";
+import type { CompareLeadModule, DeferredRequest } from "./render-types.ts";
 
 export const COMPARE_LEAD_LOADING_TEXT = "正在加载方案对照…";
 export const COMPARE_LEAD_FAILED_TEXT =
