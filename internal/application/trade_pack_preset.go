@@ -120,7 +120,11 @@ func loadTradePackSchemeFromPreset(cache map[string]loadedTradePackScheme, ref s
 	if err != nil {
 		return loadedTradePackScheme{}, err
 	}
-	cacheKey := "preset:" + id
+	return loadTradePackSchemeFromPresetID(cache, id)
+}
+
+func loadTradePackSchemeFromPresetID(cache map[string]loadedTradePackScheme, id string) (loadedTradePackScheme, error) {
+	cacheKey := tradePackPresetSchemeRef(id)
 	if loaded, ok := cache[cacheKey]; ok {
 		return loaded, nil
 	}

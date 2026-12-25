@@ -6124,6 +6124,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat init-scheme") {
 		t.Fatal("帮助文本缺少 sat init-scheme")
 	}
+	if !strings.Contains(stdout.String(), "sat init-pack") {
+		t.Fatal("帮助文本缺少 sat init-pack")
+	}
 	if !strings.Contains(stdout.String(), "sat list-presets") {
 		t.Fatal("帮助文本缺少 sat list-presets")
 	}
@@ -6712,6 +6715,12 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "init-scheme-missing", args: []string{"init-scheme"}, wantCode: 2},
 		{name: "init-scheme-extra", args: []string{"init-scheme", "--out", outFile("init-extra.json"), "extra"}, wantCode: 2, outPath: outFile("init-extra.json")},
 		{name: "init-scheme-unknown-from", args: []string{"init-scheme", "--out", outFile("init-unknown.json"), "--from", "scheme-unknown"}, wantCode: 2, outPath: outFile("init-unknown.json")},
+
+		{name: "init-pack-help", args: []string{"init-pack", "--help"}, wantCode: 0, help: true},
+		{name: "init-pack-unknown-flag", args: []string{"init-pack", "--nope"}, wantCode: 2},
+		{name: "init-pack-missing", args: []string{"init-pack"}, wantCode: 2},
+		{name: "init-pack-extra", args: []string{"init-pack", "--out", outFile("init-pack-extra.json"), "extra"}, wantCode: 2, outPath: outFile("init-pack-extra.json")},
+		{name: "init-pack-unknown-from", args: []string{"init-pack", "--out", outFile("init-pack-unknown.json"), "--from", "scheme-a"}, wantCode: 2, outPath: outFile("init-pack-unknown.json")},
 
 		{name: "list-presets-help", args: []string{"list-presets", "--help"}, wantCode: 0, help: true},
 		{name: "list-presets-unknown-flag", args: []string{"list-presets", "--nope"}, wantCode: 2},
@@ -7411,8 +7420,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 26 {
-		t.Fatalf("Execute switch 子命令数应为 26，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 27 {
+		t.Fatalf("Execute switch 子命令数应为 27，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -7444,6 +7453,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
 		"sat trade-pack (--spec 清单.json | --preset default-sso|6u-sso) --out-dir 输出目录 [--root 基准目录]",
+		"sat init-pack --out 规范.json [--from default-sso|6u-sso] [--force]",
 		"sat compare (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 对照.txt]",
 		"sat compare-factor (--base 方案.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--other 方案.json | --other-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]",
 		"sat compare-report (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format md|markdown|json] [--sweep 扫频.json ...] [--out 报告]",
@@ -7502,7 +7512,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat verify-pack --dir /tmp/sso-trade-pack --out",
 			"trade-pack --preset default-sso",
 			"trade-pack --preset 6u-sso",
-			"26 个子命令",
+			"sat init-pack",
+			"preset:scheme-a",
+			"27 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -7536,7 +7548,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"trade-pack --preset default-sso",
 			"trade-pack --preset 6u-sso",
 			"verify-pack --out",
-			"26 个子命令",
+			"sat init-pack",
+			"preset:scheme-a",
+			"27 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -7572,7 +7586,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat apply-case",
 			"apply-case --preset",
 			"sat validation-record --preset scheme-a",
-			"26 个子命令",
+			"sat init-pack",
+			"preset:scheme-a",
+			"27 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -9256,6 +9272,97 @@ func TestApplyCaseCLIBasePathByteIdenticalToPublishedFixtures(t *testing.T) {
 		if stdout.String() != string(want) {
 			t.Fatalf("既有 --base %s 应与已发表夹具逐字节一致", item.caseID)
 		}
+	}
+}
+
+func TestInitPackCLIWritesCrossDirSpec(t *testing.T) {
+	dir := t.TempDir()
+	specPath := filepath.Join(dir, "default-sso.json")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"init-pack", "--out", specPath}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("init-pack exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"资料包规范已写出",
+		"模板来源: default-sso",
+		"simulated",
+		"unverified",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("stdout 缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, specPath) {
+		t.Fatal("摘要含有绝对磁盘路径")
+	}
+	raw, err := os.ReadFile(specPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(raw, []byte(`"preset:scheme-a"`)) {
+		t.Fatalf("规范未写出 preset: 引用\n%s", raw)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"init-pack", "--out", specPath, "--from", "6u-sso"}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("已存在文件应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝覆盖") {
+		t.Fatalf("拒绝覆盖 stderr = %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"init-pack", "--out", specPath, "--from", "6u-sso", "--force"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--force exit %d\n%s", code, stderr.String())
+	}
+	forced, err := os.ReadFile(specPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(forced, []byte(`"preset:scheme-6u-dd"`)) {
+		t.Fatalf("--force 后未写出 6U 规范\n%s", forced)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"init-pack", "--out", dir}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("目录目标应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "目录") {
+		t.Fatalf("目录拒绝 stderr = %s", stderr.String())
+	}
+}
+
+func TestTradePackCLIRejectsIllegalPresetRef(t *testing.T) {
+	dir := t.TempDir()
+	specPath := filepath.Join(dir, "bad-preset.json")
+	raw := []byte(`{"title":"非法预设","compare":{"a":"preset:scheme-unknown","b":"preset:scheme-b"}}`)
+	if err := os.WriteFile(specPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outDir := filepath.Join(dir, "out")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"trade-pack", "--spec", specPath, "--out-dir", outDir}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 preset: 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	if _, err := os.Stat(outDir); !os.IsNotExist(err) {
+		t.Fatal("失败时不应留下输出目录")
 	}
 }
 
