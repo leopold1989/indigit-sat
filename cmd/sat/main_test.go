@@ -2931,6 +2931,134 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat diff-pack") {
 		t.Fatal("帮助文本缺少 sat diff-pack")
 	}
+	if !strings.Contains(stdout.String(), "sat verify-pack") {
+		t.Fatal("帮助文本缺少 sat verify-pack")
+	}
+}
+
+func TestVerifyPackCLIDefaultPack(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"indigit-sat verify-pack",
+		"通过",
+		"simulated",
+		"unverified",
+		"not_satisfied",
+		"not_met",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("stdout 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack json exit %d\n%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), `"ok": true`) {
+		t.Fatalf("json stdout = %s", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "text"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("verify-pack text exit %d\n%s", code, stderr.String())
+	}
+	first := stdout.String()
+	stdout.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "text"}, &stdout, &stderr)
+	if code != 0 || stdout.String() != first {
+		t.Fatal("重复执行 text 不是逐字节一致")
+	}
+}
+
+func TestVerifyPackCLIDetectsFailureAndRejectsBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"verify-pack"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "用法:") {
+		t.Fatalf("缺参数时应打印用法: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", "pack", "--format", "md"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "text 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", "pack", "extra"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	missing := filepath.Join(t.TempDir(), "missing-pack")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", missing}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺失目录应失败，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") && !strings.Contains(stderr.String(), "目录") {
+		t.Fatalf("缺失目录应给出中文错误: %s", stderr.String())
+	}
+
+	outDir := filepath.Join(t.TempDir(), "pack")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "compare.md"), []byte("tampered\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "json"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("篡改后应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if stdout.Len() == 0 {
+		t.Fatal("核验失败仍应输出完整报告")
+	}
+	if !strings.Contains(stdout.String(), `"ok": false`) || !strings.Contains(stdout.String(), "compare.md") {
+		t.Fatalf("失败报告应点名 compare.md: %s", stdout.String())
+	}
 }
 
 func TestDiffPackCLIRejectsBadFlags(t *testing.T) {
