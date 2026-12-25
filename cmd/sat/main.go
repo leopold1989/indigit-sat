@@ -117,7 +117,7 @@ func usage(w io.Writer) {
   sat reference-eclipse (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --reference 地影参考.json [--out 参考.txt]
   sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]
   sat coverage (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --access 访问.json [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --access 访问.json ...] [--out 覆盖.txt]
-  sat isl --scheme 方案.json --scheme 方案.json [--scheme 方案.json] [--out 视线.txt]
+  sat isl (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [(--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am)] [--out 视线.txt]
   sat validation-record --scheme 方案.json [--scheme 方案.json ...] [--out 清单.txt]
 
 差值是未验证估算。计算量标记为 simulated。节点地方时是升交点地方时 LTAN。
@@ -128,7 +128,7 @@ sat access 发表一次成像访问的采样序列。--scheme 与 --preset 严�
 sat reference-eclipse 只打印一份可选的地影参考对照。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。同时传入或都未传入 --scheme/--preset、未知 --preset、缺少 --reference 或多余位置参数返回 2。权威地影时长仍是已发表的圆柱本影。参考时长单独标记，不写回光照、地影或能量账。不运行这条命令时，对照、因素、工况和冻结身份与以前相同。这不是阶段 F，也不是飞行预测。
 sat launch-constraint 只打印方案里已经写下的发射约束，以及入轨假定相对方案轨道高度和升交点地方时 LTAN 的一致性结论。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。同时传入或都未传入 --scheme/--preset、未知 --preset 或多余位置参数返回 2。高度和 LTAN 仍是方案输入，不因入轨约束改写。质量、包络和入轨假定不进入能量账，也不是授权的单因素。JSON 缺省没有 launch 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 sat coverage 读取至少两份已经写下的成像访问。--scheme 与 --preset 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列，第 n 个来源配第 n 个 --access。至少两份来源，来源数必须等于 --access 数。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。访问夹具绑定 scheme_id；6U 预设配方案 A 或方案 B 的访问夹具时，与对应磁盘 JSON 一样拒绝。同一份覆盖报告里方案不能重复。未知 --preset、来源不足两份、来源数与 --access 数不一致、缺少 --access 或多余位置参数返回 2，且不创建或改写 --out。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是星座运行台，也不是星历预报，也不是星间链路。
-sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
+sat isl 读取两份或三份已经写下的方案设计轨道。--scheme 与 --preset 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列。来源数必须是两份或三份。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。同一份星间视线报告里方案不能重复。未知 --preset、来源不足两份、来源超过三份或多余位置参数返回 2，且不创建或改写 --out。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是星座运行台，也不是路由或调度。
 sat compare 读取两份方案并打印方案差值。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设或多余位置参数返回 2。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat compare-factor 从两份方案派生单因素对照。每一侧 --base 与 --base-preset、--other 与 --other-preset 严格互斥且二选一必填。--base-preset 与 --other-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --base-preset 与 --other-preset 时，既有 --base / --other 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、缺少 --factor 或多余位置参数返回 2。单因素对照不满足单一因素约束或文件错误返回 1。失败时不写出 --out。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。默认格式是 md。markdown 与 md 写出同一份 Markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
@@ -1458,14 +1458,101 @@ func runCoverageFromSchemePaths(schemes []string, accesses []string, out string,
 	return publish(text, out, stdout, stderr)
 }
 
+type islSourceList []application.SchemeSource
+
+func (s islSourceList) paths() []string {
+	out := make([]string, 0, len(s))
+	for _, src := range s {
+		out = append(out, src.Path)
+	}
+	return out
+}
+
+func (s islSourceList) flagString() string {
+	parts := make([]string, 0, len(s))
+	for _, src := range s {
+		if src.Preset != "" {
+			parts = append(parts, src.Preset)
+			continue
+		}
+		parts = append(parts, src.Path)
+	}
+	return strings.Join(parts, ",")
+}
+
+type islSchemeFlag struct {
+	sources *islSourceList
+}
+
+func (f *islSchemeFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *islSchemeFlag) Set(value string) error {
+	if value == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.SchemeSource{Path: value})
+	return nil
+}
+
+type islPresetFlag struct {
+	sources *islSourceList
+}
+
+func (f *islPresetFlag) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return f.sources.flagString()
+}
+
+func (f *islPresetFlag) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("不能为空")
+	}
+	*f.sources = append(*f.sources, application.SchemeSource{Preset: value})
+	return nil
+}
+
 func cmdISL(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("isl", stderr)
-	var schemes stringList
-	fs.Var(&schemes, "scheme", "方案 JSON，可重复。两份或三份设计轨道")
+	var sources islSourceList
+	fs.Var(&islSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。两份或三份设计轨道")
+	fs.Var(&islPresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的星间视线文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "isl", stdout, stderr); stop {
 		return code
 	}
+	if !flagPassed(fs, "preset") {
+		return runISLFromSchemePaths(sources.paths(), *out, stdout, stderr)
+	}
+	if code := rejectMissingFlags(stderr, len(sources) < 2 || len(sources) > 3); code != 0 {
+		return code
+	}
+	resolved := make([]application.SchemeSource, 0, len(sources))
+	for _, src := range sources {
+		if src.Preset != "" {
+			id, err := application.ResolveShowSchemePreset(src.Preset)
+			if err != nil {
+				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+				return 2
+			}
+			src.Preset = id
+		}
+		resolved = append(resolved, src)
+	}
+	text, err := application.FormatISLFromSources(resolved)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publish(text, *out, stdout, stderr)
+}
+
+func runISLFromSchemePaths(schemes []string, out string, stdout, stderr io.Writer) int {
 	if code := rejectMissingFlags(stderr, len(schemes) < 2 || len(schemes) > 3); code != 0 {
 		return code
 	}
@@ -1481,7 +1568,7 @@ func cmdISL(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	return publish(text, *out, stdout, stderr)
+	return publish(text, out, stdout, stderr)
 }
 
 func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {

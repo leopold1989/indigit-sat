@@ -107,7 +107,7 @@
 | `reference-eclipse` | 可选圆柱/圆锥地影参考并排。`--scheme` 与 `--preset` 二选一 |
 | `launch-constraint` | 发射约束与入轨一致性 |
 | `coverage` | 多星成像覆盖与重访（至少两份访问）。`--scheme` 与 `--preset` 可混用 |
-| `isl` | 两至三轨星间几何视线 |
+| `isl` | 两至三轨星间几何视线。`--scheme` 与 `--preset` 可混用 |
 | `validation-record` | 验证台账（参考测量仍为 missing） |
 
 用法与参数以 `go run ./cmd/sat help` 为准。新增子命令须同时更新 `usage()`、本表与本节示例。
@@ -218,6 +218,7 @@ go run ./cmd/sat launch-constraint --preset scheme-a
 go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access configs/access/imaging-access-a.json --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json
 go run ./cmd/sat coverage --preset scheme-a --access configs/access/imaging-access-a.json --preset scheme-b --access configs/access/imaging-access-b.json
 go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
+go run ./cmd/sat isl --preset scheme-a --preset scheme-b
 go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json
 ```
 
@@ -229,7 +230,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat coverage` 读取至少两份已经写下的成像访问。命令是 `go run ./cmd/sat coverage --scheme configs/schemes/scheme-a.json --access configs/access/imaging-access-a.json --scheme configs/schemes/scheme-b.json --access configs/access/imaging-access-b.json`，或 `go run ./cmd/sat coverage --preset scheme-a --access configs/access/imaging-access-a.json --preset scheme-b --access configs/access/imaging-access-b.json`。`--scheme` 与 `--preset` 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列，第 n 个来源配第 n 个 `--access`。至少两份来源，来源数必须等于 `--access` 数。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--preset scheme-a` 配 `imaging-access-a.json`、`--preset scheme-b` 配 `imaging-access-b.json` 时，输出与对应磁盘方案路径逐字节一致。访问夹具绑定 `scheme_id`；6U 预设配方案 A 或方案 B 的访问夹具时，与对应磁盘 JSON 一样拒绝。同一份覆盖报告里方案不能重复。未知 `--preset`、来源不足两份、来源数与 `--access` 数不一致、缺少 `--access` 或多余位置参数返回 2，且不创建或改写 `--out`。沿轨角和跨轨角必须相同，这才是同一个假定区域，在各自的轨道几何帧里。方案 B 用已有访问。方案 A 补一份 assumed 访问，角度相同。命令只抄已发表序列的几何可达和光照结论。两份都是 covered，判定都是 target_eclipse。方案 A 的目标太阳高度是 -0.090086 rad，方案 B 是 -0.279079 rad。重访间隔没有发表，写成 missing。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是星座运行台，也不是星历预报，也不是星间链路。
 
-`sat isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的几何视线。方案没有沿轨相位，所以 ψ 写成 0，来源 assumed。历元和地名保持 missing。地球半径和太阳赤纬必须相同。示例两侧都是 6378137 m 和 0 rad，来源 assumed。方案 A 半长轴 6878137.000000 m，倾角 1.699982 rad。方案 B 半长轴 6978137.000000 m，倾角 1.706716 rad。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted。这些数标记 simulated。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。方案 A 的冻结身份不变。输出标记 simulated，科学状态 unverified。这一问最多三份方案。这不是星座运行台，也不是路由或调度，也不读取 TLE。
+`sat isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的几何视线。命令是 `go run ./cmd/sat isl --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json`，或 `go run ./cmd/sat isl --preset scheme-a --preset scheme-b`。`--scheme` 与 `--preset` 均可重复且可混用。方案来源按它们在命令行中出现的先后顺序排列。来源数必须是两份或三份。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。`--preset scheme-a --preset scheme-b` 时，输出与对应磁盘方案路径逐字节一致。方案 A 配 `scheme-6u-dd`，以及两份 6U 方案互配，与对应磁盘 JSON 一样成功。6U 预设必须与对应磁盘 JSON 逐字节一致。同一份星间视线报告里方案不能重复。未知 `--preset`、来源不足两份、来源超过三份或多余位置参数返回 2，且不创建或改写 `--out`。方案没有沿轨相位，所以 ψ 写成 0，来源 assumed。历元和地名保持 missing。地球半径和太阳赤纬必须相同。示例两侧都是 6378137 m 和 0 rad，来源 assumed。方案 A 半长轴 6878137.000000 m，倾角 1.699982 rad。方案 B 半长轴 6978137.000000 m，倾角 1.706716 rad。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted。这些数标记 simulated。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。方案 A 的冻结身份不变。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这一问最多三份方案。这不是星座运行台，也不是路由或调度，也不读取 TLE。
 
 `sat compare-report` 读取与 `compare` 相同的两份方案，走同一条权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`，或 `go run ./cmd/sat compare-report --a-preset scheme-a --b-preset scheme-6u-dd`。每一侧 `--a` 与 `--a-preset`、`--b` 与 `--b-preset` 严格互斥且二选一必填。`--a-preset` 与 `--b-preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--a-preset` 与 `--b-preset` 时，既有 `--a` / `--b` 输出与原先逐字节一致。默认格式是 md。`--format markdown` 与默认 Markdown 逐字节一致。`--out` 写出文件，stdout 仍打印同一份报告。数值只抄已经发表的对照，不另算。方案 A 与方案 B 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。日照分数、地影时长、发电、功率裕度和温度包络与 `compare` 的六位小数一致。方案 B 的帆板低值保持 missing。差值为 0 的量写成不变。方向只由已发表差值的符号决定。可选、可重复的 `--sweep <file.json>` 读取 `sat sweep --format json` 已经写出的扫频报告：校验 schema、必填字段、参数名、源方案身份与非空点集后，按传入顺序写入 JSON 的 `sweeps` 字段，并在 Markdown 末尾追加「附：参数扫频摘要」。摘要只抄已给出的点值、首尾和极值区间；扫频 JSON 未发表的轨道周期保持 missing。不重算扫频数值，不排名，不涂通过或失败。不传 `--sweep` 时 Markdown 与 JSON 与原先逐字节一致。非法 JSON、空点集或缺失必要字段时返回非 0，不写出半成品。任一侧同时传入或都未传入路径与预设、未知预设、非法 `--format` 或多余位置参数返回 2，且不创建或改写 `--out`。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
