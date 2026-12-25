@@ -26,7 +26,7 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 | **Go 核心与 `cmd/sat`** | 主数值求解、方案对照、命令行差值、glTF 导出、可复算夹具的发布 |
 | **TypeScript 工作台**（`workbench/`） | **只呈现** Go 已写出的对照、夹具与 glTF；播放中的插值仅用于显示 |
 
-浏览器工作台 **不在浏览器内求解** 光照、地影、功率裕度、温度包络或轨道。页面加载的数值应与已发表的命令行输出或 `workbench/public/fixtures/` 中夹具一致；导出功能复制的是已加载夹具原文，不另行重算。`#compare` 对照懒块由 `workbench/src/render-compare.ts` 与 `render-compare-batch.ts`、`render-compare-sweep.ts`、`render-compare-sweep-grid.ts`、`render-compare-shared.ts` 组装；`npm run check-demo-bundle` 在 `npm run build:demo` 之后核对首屏预加载 JS 低于 80,000 B、主入口 JS 低于 45,000 B、主 CSS 不超过 46,080 B，且 `three-vendor` 只在方案几何或 `#access` 时懒加载。Go 应用层的一维扫频与二维网格共用装配收在 `internal/application/sweep_common.go`，直接边界单测在 `sweep_common_test.go`。
+浏览器工作台 **不在浏览器内求解** 光照、地影、功率裕度、温度包络或轨道。页面加载的数值应与已发表的命令行输出或 `workbench/public/fixtures/` 中夹具一致；导出功能复制的是已加载夹具原文，不另行重算。首屏树、顶栏与主视图由 `workbench/src/render.ts` 与 `render-view.ts`、`render-tree.ts`、`render-header.ts`、`render-types.ts`、`render-nodes.ts` 等源码子模块组装。`#compare` 对照懒块由 `render-compare.ts` 与 `render-compare-batch.ts`、`render-compare-sweep.ts`、`render-compare-sweep-grid.ts`、`render-compare-shared.ts` 组装；`npm run check-demo-bundle` 在 `npm run build:demo` 之后核对首屏预加载 JS 低于 80,000 B、主入口 JS 低于 45,000 B、主 CSS 不超过 46,080 B，且 `three-vendor` 只在方案几何或 `#access` 时懒加载。Go 应用层的一维扫频与二维网格共用装配收在 `internal/application/sweep_common.go`，直接边界单测在 `sweep_common_test.go`；资料包写出、核验与差异对比共用装配收在 `internal/application/trade_pack_common.go`，直接边界单测在 `trade_pack_common_test.go`。
 
 技术基线（自仓库锁定配置摘录）：Go **1.27.4**（根目录 `go.mod` 的 `go` 行）；工作台 **TypeScript 7.0.2**、**ESLint 10.15.0**（`workbench/package.json`）。工程构建步骤见 [BUILD.md](BUILD.md)；本地 `go test`、`npm run tsc` 等通过只表示工程检查完成，**不是**科学验收。
 
