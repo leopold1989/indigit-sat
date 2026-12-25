@@ -30,13 +30,30 @@ export function setShellStatus(section: HTMLElement, statusKey: string, message:
   else status.textContent = message;
 }
 
-export function failedShell(id: string, title: string, message: string, span: string): HTMLElement {
-  return h("section", {
-    className: `card ${span} state-shell`,
-    attrs: { id, "data-state": "error" },
-  }, [
+export function failedShell(id: string, title: string, message: string, span: string, retry?: () => void): HTMLElement {
+  const children: HTMLElement[] = [
     h("h2", { text: title }),
     stateLine("读取失败", message, "error"),
     h("p", { className: "card-note", text: "这里不编造数字，也不写出替代内容。" }),
-  ]);
+  ];
+  if (retry !== undefined) {
+    children.push(h("button", {
+      className: "ghost",
+      text: "重试",
+      attrs: { type: "button", "aria-label": `重试读取${title}` },
+    }));
+  }
+  const section = h("section", {
+    className: `card ${span} state-shell`,
+    attrs: { id, "data-state": "error" },
+  }, children);
+  if (retry !== undefined) {
+    const button = section.querySelector("button");
+    if (button instanceof HTMLButtonElement) {
+      button.addEventListener("click", () => {
+        retry();
+      });
+    }
+  }
+  return section;
 }

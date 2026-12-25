@@ -2471,6 +2471,15 @@ expect(mainSource.includes('import("./ui/isl-export-bar.ts")') && mainSource.inc
 expect(mainSource.includes('import("./ui/reference-eclipse-export-bar.ts")') && mainSource.includes('tree === "records"') && mainSource.includes("bindReferenceEclipseExport"), "地影参考摘要没有在账本与记录视图按需加载");
 expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && mainSource.includes('tree === "validation"') && mainSource.includes("bindValidationExport"), "验证清单摘要没有在验证清单视图按需加载");
 expect(mainSource.includes('import("./ui/conductance-network-export-bar.ts")') && mainSource.includes('tree === "conductance-network"') && mainSource.includes("bindConductanceNetworkExport"), "导热网络摘要没有在导热网络视图按需加载");
+const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
+const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
+const loadFixtureSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
+expect(renderSource.includes('import("./render-secondary.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-secondary.ts"'), "次级审计视图没有用字符串字面量按需动态加载");
+expect(!renderSource.includes('from "./parse-launch.ts"') && !renderSource.includes('from "./parse-coverage.ts"') && !renderSource.includes('from "./parse-isl.ts"') && !renderSource.includes('from "./parse-validation.ts"'), "首屏渲染仍静态依赖次级审计解析器");
+expect(!mainSource.includes('from "./parse-launch.ts"') && !mainSource.includes('from "./parse-coverage.ts"') && !mainSource.includes('from "./parse-isl.ts"') && !mainSource.includes('from "./parse-validation.ts"') && !mainSource.includes('from "./render-secondary.ts"'), "主入口仍静态依赖次级审计解析器或渲染");
+expect(!loadFixtureSource.includes("parse-launch") && !loadFixtureSource.includes("parse-coverage") && !loadFixtureSource.includes("parse-isl") && !loadFixtureSource.includes("parse-validation") && !loadFixtureSource.includes("render-secondary"), "首屏夹具读取拉入了次级审计解析器或渲染");
+expect(secondarySource.includes('from "./parse-launch.ts"') && secondarySource.includes('from "./parse-coverage.ts"') && secondarySource.includes('from "./parse-isl.ts"') && secondarySource.includes('from "./parse-validation.ts"') && secondarySource.includes("launchLoaded") && secondarySource.includes("coverageLoaded") && secondarySource.includes("islLoaded") && secondarySource.includes("validationLoaded") && secondarySource.includes("networkLoaded"), "次级审计懒块没有接上解析器或五张视图");
+expect(renderSource.includes("SECONDARY_AUDIT_LOADING_TEXT") && renderSource.includes("SECONDARY_AUDIT_FAILED_TEXT") && mainSource.includes("failLaunch") && mainSource.includes("void loadLaunchInto(view)"), "次级审计加载失败没有诚实降级或重试入口");
 
 await (async () => {
   let loads = 0;
