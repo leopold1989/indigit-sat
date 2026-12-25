@@ -27,15 +27,16 @@ export const SWEEP_GRID_CSV_HEADER = [
 ] as const;
 
 export const SWEEP_GRID_METRICS = [
-  { id: "illumination_sunlit_fraction", label: "日照分数" },
-  { id: "eclipse_duration_s", label: "地影时长 s" },
-  { id: "power_margin_w", label: "功率裕度 W" },
-  { id: "body_temperature_envelope_low_k", label: "本体低 K" },
-  { id: "array_temperature_envelope_low_k", label: "帆板低 K" },
+  { id: "illumination_sunlit_fraction", label: "日照分数", unit: "1" },
+  { id: "eclipse_duration_s", label: "地影时长 s", unit: "s" },
+  { id: "power_margin_w", label: "功率裕度 W", unit: "W" },
+  { id: "body_temperature_envelope_low_k", label: "本体低 K", unit: "K" },
+  { id: "array_temperature_envelope_low_k", label: "帆板低 K", unit: "K" },
 ] as const;
 
 export type SweepGridMetricId = (typeof SWEEP_GRID_METRICS)[number]["id"];
 export type SweepGridExtremaMark = "min" | "max";
+export type SweepGridCrosshairKind = "selected" | "row" | "column" | "none";
 
 export const SWEEP_GRID_DETAIL_HONESTY =
   "simulated，unverified，SAT-REQ-007: not_satisfied，Stage F: not_met。浏览器不重算，不排名。";
@@ -51,6 +52,10 @@ export function isSweepGridMetricId(value: string): value is SweepGridMetricId {
 
 export function sweepGridMetricLabel(metric: SweepGridMetricId): string {
   return SWEEP_GRID_METRICS.find((item) => item.id === metric)?.label ?? metric;
+}
+
+export function sweepGridMetricUnit(metric: SweepGridMetricId): string {
+  return SWEEP_GRID_METRICS.find((item) => item.id === metric)?.unit ?? "missing";
 }
 
 /** 只抄该点已发表格子。missing 仍是 missing。 */
@@ -179,6 +184,32 @@ export function sweepGridPointAt(report: SweepGridReport, xIndex: number, yIndex
   return report.points.find((point) => point.x_index === xIndex && point.y_index === yIndex);
 }
 
+/**
+ * 选中格的行列十字角色。选中格本身单独标出，同行或同列不含选中格。
+ * 只根据行列序号判定，不评分，也不改数值。
+ */
+export function sweepGridCrosshairKind(
+  xIndex: number,
+  yIndex: number,
+  selectedX: number,
+  selectedY: number,
+): SweepGridCrosshairKind {
+  if (xIndex === selectedX && yIndex === selectedY) return "selected";
+  if (yIndex === selectedY) return "row";
+  if (xIndex === selectedX) return "column";
+  return "none";
+}
+
+/** 行首或列首是否落在当前选中格的十字上。 */
+export function sweepGridHeaderCrosshair(
+  axis: "row" | "column",
+  axisIndex: number,
+  selectedX: number,
+  selectedY: number,
+): boolean {
+  return axis === "row" ? axisIndex === selectedY : axisIndex === selectedX;
+}
+
 /** 方向键在矩阵内移动选中格。越界时停在边缘。 */
 export function moveSweepGridSelection(
   xIndex: number,
@@ -214,6 +245,44 @@ export function formatSweepGridCellDetail(report: SweepGridReport, xIndex: numbe
     `${metrics}。`,
     SWEEP_GRID_DETAIL_HONESTY,
   ].join("");
+}
+
+/**
+ * 把当前指标的已发表 5×5 格子写成中文 Markdown 表。
+ * 行列坐标与格子只抄原文。缺值保持 missing。不重算，不排名。
+ */
+export function formatSweepGridMetricMarkdown(report: SweepGridReport, metric: SweepGridMetricId): string {
+  const matrix = buildSweepGridMatrix(report, metric);
+  const label = sweepGridMetricLabel(metric);
+  const unit = sweepGridMetricUnit(metric);
+  const lines: string[] = [];
+  lines.push(`# 二维权衡矩阵 · ${label}`, "");
+  lines.push(`- 指标: ${label}（\`${metric}\`）`);
+  lines.push(`- 单位: ${unit}`);
+  lines.push(`- 基线方案: \`${report.baseline_name}\`（\`${report.baseline_id}\`）`);
+  lines.push(`- 基线冻结身份: \`${report.baseline_frozen_identity}\``);
+  lines.push(`- 基础方案源 SHA-256: \`${report.baseline_source_sha256}\``);
+  lines.push(`- 行: \`${matrix.yParam}\`；列: \`${matrix.xParam}\``);
+  lines.push("- 这是中立工程表。浏览器不重算，不排名。", "");
+  const header = [`\`${matrix.yParam}\` \\ \`${matrix.xParam}\``, ...matrix.xValues.map((value) => publishedSweepGridCell(value))];
+  lines.push(`| ${header.join(" | ")} |`);
+  lines.push(`|${header.map(() => "---").join("|")}|`);
+  for (let yIndex = 0; yIndex < matrix.yValues.length; yIndex += 1) {
+    const yValue = publishedSweepGridCell(matrix.yValues[yIndex] ?? "");
+    const cells = (matrix.cells[yIndex] ?? []).map((cell) => publishedSweepGridCell(cell));
+    lines.push(`| ${[yValue, ...cells].join(" | ")} |`);
+  }
+  lines.push("");
+  lines.push("## 诚实与边界", "");
+  lines.push("- simulated");
+  lines.push("- unverified");
+  lines.push("- SAT-REQ-007: not_satisfied");
+  lines.push("- Stage F: not_met");
+  lines.push(`- output_marking: ${report.honesty.output_marking}`);
+  lines.push(`- scientific_status: ${report.honesty.scientific_status}`);
+  lines.push(`- ${report.honesty.note}`);
+  lines.push("- 浏览器不重算、不排名。");
+  return `${lines.join("\n")}\n`;
 }
 
 /**

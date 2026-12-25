@@ -18,11 +18,15 @@ import {
   buildSweepGridMatrix,
   formatSweepGridCellDetail,
   formatSweepGridCsv,
+  formatSweepGridMetricMarkdown,
   moveSweepGridSelection,
   publishedSweepGridCell,
+  sweepGridCrosshairKind,
   sweepGridExtremaIndexes,
   sweepGridExtremaLabel,
   sweepGridExtremaMarks,
+  sweepGridHeaderCrosshair,
+  sweepGridMetricUnit,
   sweepGridMetricValue,
   sweepGridNormalize,
   SWEEP_GRID_CSV_FILENAME,
@@ -399,6 +403,27 @@ expect(missingArrayDetail.includes("帆板低 K missing"), "详情条没有把�
 expect(formatSweepGridCellDetail(grid, 9, 9).includes("missing"), "越界选中格没有保持 missing");
 expect(moveSweepGridSelection(0, 0, "ArrowLeft", 5, 5).xIndex === 0 && moveSweepGridSelection(0, 0, "ArrowUp", 5, 5).yIndex === 0, "矩阵方向键在边缘没有停住");
 expect(moveSweepGridSelection(0, 0, "ArrowRight", 5, 5).xIndex === 1 && moveSweepGridSelection(0, 0, "ArrowDown", 5, 5).yIndex === 1, "矩阵方向键没有切换选中格");
+expect(sweepGridCrosshairKind(2, 3, 2, 3) === "selected", "十字引导没有把选中格单独标出");
+expect(sweepGridCrosshairKind(0, 3, 2, 3) === "row" && sweepGridCrosshairKind(4, 3, 2, 3) === "row", "十字引导没有标出同行单元格");
+expect(sweepGridCrosshairKind(2, 0, 2, 3) === "column" && sweepGridCrosshairKind(2, 4, 2, 3) === "column", "十字引导没有标出同列单元格");
+expect(sweepGridCrosshairKind(0, 0, 2, 3) === "none" && sweepGridCrosshairKind(4, 1, 2, 3) === "none", "十字引导把无关格也标上了");
+expect(sweepGridHeaderCrosshair("row", 3, 2, 3) && !sweepGridHeaderCrosshair("row", 1, 2, 3), "十字引导没有判定行首");
+expect(sweepGridHeaderCrosshair("column", 2, 2, 3) && !sweepGridHeaderCrosshair("column", 0, 2, 3), "十字引导没有判定列首");
+expect(sweepGridMetricUnit("illumination_sunlit_fraction") === "1" && sweepGridMetricUnit("eclipse_duration_s") === "s" && sweepGridMetricUnit("power_margin_w") === "W" && sweepGridMetricUnit("body_temperature_envelope_low_k") === "K", "二维网格指标单位不对");
+
+const sunlitMarkdown = formatSweepGridMetricMarkdown(grid, "illumination_sunlit_fraction");
+expect(sunlitMarkdown.startsWith("# 二维权衡矩阵 · 日照分数\n"), "二维网格 Markdown 标题不对");
+expect(sunlitMarkdown.includes("指标: 日照分数（`illumination_sunlit_fraction`）") && sunlitMarkdown.includes("单位: 1"), "二维网格 Markdown 没有写下指标名称或单位");
+expect(sunlitMarkdown.includes("| `ltan_hours` \\ `altitude_m` | 500000.000000 | 525000.000000 | 550000.000000 | 575000.000000 | 600000.000000 |"), "二维网格 Markdown 没有写下高度列坐标");
+expect(sunlitMarkdown.includes("| 6.000000 | 1.000000 |") && sunlitMarkdown.includes("| 12.000000 |") && sunlitMarkdown.includes("0.632964"), "二维网格 Markdown 没有按行列坐标抄下已发表日照分数");
+expect(sunlitMarkdown.includes("simulated") && sunlitMarkdown.includes("unverified") && sunlitMarkdown.includes("SAT-REQ-007: not_satisfied") && sunlitMarkdown.includes("Stage F: not_met"), "二维网格 Markdown 没有写下诚实声明");
+expect(sunlitMarkdown.includes("不重算") && sunlitMarkdown.includes("不排名") && !sunlitMarkdown.includes("最佳方案") && !sunlitMarkdown.includes("评分"), "二维网格 Markdown 写成了主观排名或重算");
+expect(!sunlitMarkdown.includes("go run"), "二维网格 Markdown 路径调用了 sat");
+const arrayLowMarkdown = formatSweepGridMetricMarkdown(grid, "array_temperature_envelope_low_k");
+expect(arrayLowMarkdown.includes("指标: 帆板低 K（`array_temperature_envelope_low_k`）") && arrayLowMarkdown.includes("单位: K"), "帆板低值 Markdown 没有写下指标名称或单位");
+expect(arrayLowMarkdown.includes("| 7.500000 | missing |"), "二维网格 Markdown 没有把缺失帆板低值保持为 missing");
+expect(!arrayLowMarkdown.includes("| 7.500000 | 0.000000 |"), "缺失帆板低值被填成了 0");
+expect(formatSweepGridMetricMarkdown(grid, "illumination_sunlit_fraction") === sunlitMarkdown, "同一份二维网格两次 Markdown 格式化结果不一致");
 
 const gridLines = gridCsv.trimEnd().split("\n");
 expect(gridLines.length === 26, "二维网格 CSV 行数不是表头加 25 点");
@@ -415,6 +440,8 @@ const missingGrid = parseSweepGrid(JSON.stringify({
   ...JSON.parse(gridText) as Record<string, unknown>,
   points: grid.points.map((point, index) => index === 0 ? { ...point, power_margin_w: "missing" } : point),
 }));
+const missingPowerMarkdown = formatSweepGridMetricMarkdown(missingGrid, "power_margin_w");
+expect(missingPowerMarkdown.includes("| 6.000000 | missing |"), "二维网格 Markdown 没有把缺失功率裕度保持为 missing");
 const missingGridCsv = formatSweepGridCsv(missingGrid);
 expect(missingGridCsv.split("\n")[1]?.includes(",missing,carries,") === true, "二维网格 CSV 没有把缺失功率裕度保持为 missing");
 expect(!missingGridCsv.split("\n")[1]?.includes(",0.000000,carries,"), "缺失功率裕度被填成了 0");
@@ -952,4 +979,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep-grid parse/matrix/csv/normalize/detail, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
