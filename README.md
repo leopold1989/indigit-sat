@@ -18,7 +18,7 @@
 2. **克隆方案**：`go run ./cmd/sat init-scheme --out /tmp/my-scheme.json --from scheme-a --id my-scheme --name 我的方案`。
 3. **校验输入**：`go run ./cmd/sat validate --scheme /tmp/my-scheme.json`。
 4. **单次运行**：`go run ./cmd/sat run --scheme /tmp/my-scheme.json`。
-5. **可存档对照**：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。
+5. **可存档对照**：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。可选、可重复传入 `--sweep` 读取已经写出的 `sat sweep --format json` 扫频报告。
 6. **写出资料包**：`go run ./cmd/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。
 7. **核验资料包**：`go run ./cmd/sat verify-pack --dir /tmp/sso-trade-pack`。
 8. **对比两份资料包**（需先写出第二份目录，例如改清单或扫频后再跑 `trade-pack`）：`go run ./cmd/sat diff-pack --base /tmp/sso-trade-pack --head /tmp/sso-trade-pack-next`。
@@ -29,7 +29,7 @@
 
 1. 仓库自检：`go run ./cmd/sat doctor`。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对 Go 运行时、四份预设方案、方案 A 与方案 B 的冻结身份、三十项授权因素、工作台关键夹具，以及 `batch-compare.json`、`sweep-altitude.json`、`sweep-ltan.json` 与当前 Go 计算结果的逐字节一致性。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 2. 方案对照：`go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。方案 A 冻结身份是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。授权因素仍是三十项。
-3. 可存档报告：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json` 默认写出中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+3. 可存档报告：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json` 默认写出中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。可选、可重复的 `--sweep` 读取 `sat sweep --format json` 已经写出的扫频报告，按传入顺序附到同一份简报。不传 `--sweep` 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 4. 一维扫频：`go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--out` 写出文件，stdout 仍打印同一份报告。支持 `altitude_m`、`ltan_hours`、`battery_capacity_j`、`array_cell_efficiency`、`sunlit_load_w` 与 `eclipse_load_w`。每个采样点克隆方案并走现有 `Run`，不改源文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 5. 多方案权衡汇总：`go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--scheme` 可重复，至少两份，最多 20 份。`--out` 写出文件，stdout 仍打印同一份报告。每份方案走现有 `Run`，按输入顺序保留。这是中立工程表，不排名，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 6. 声明式权衡资料包：`go run ./cmd/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。清单引用现有四份预设方案，一次写出方案 A 对方案 B 的对照、四方案权衡表、方案 A 的高度与 LTAN 扫频，以及总索引 `README.md` 与 `manifest.json`。方案相对路径默认相对清单所在目录解析；`--root` 可改基准目录。失败时不留下半成品。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
@@ -106,6 +106,7 @@ go run ./cmd/sat doctor --format json
 go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json
 go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json
 go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json --format json
+go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json --sweep /tmp/sweep-altitude.json --sweep /tmp/sweep-ltan.json
 go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json
 go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5
 go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5 --format json
@@ -175,7 +176,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的几何视线。方案没有沿轨相位，所以 ψ 写成 0，来源 assumed。历元和地名保持 missing。地球半径和太阳赤纬必须相同。示例两侧都是 6378137 m 和 0 rad，来源 assumed。方案 A 半长轴 6878137.000000 m，倾角 1.699982 rad。方案 B 半长轴 6978137.000000 m，倾角 1.706716 rad。距离 8903637.954640 m，地球遮挡，`geometric_los` 是 occulted。这些数标记 simulated。高度和 LTAN 仍是方案输入，不进入能量账，也不是授权因素。方案 A 的冻结身份不变。输出标记 simulated，科学状态 unverified。这一问最多三份方案。这不是星座运行台，也不是路由或调度，也不读取 TLE。
 
-`sat compare-report` 读取与 `compare` 相同的两份方案，走同一条权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。`--out` 写出文件，stdout 仍打印同一份报告。数值只抄已经发表的对照，不另算。方案 A 与方案 B 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。日照分数、地影时长、发电、功率裕度和温度包络与 `compare` 的六位小数一致。方案 B 的帆板低值保持 missing。差值为 0 的量写成不变。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+`sat compare-report` 读取与 `compare` 相同的两份方案，走同一条权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。`--out` 写出文件，stdout 仍打印同一份报告。数值只抄已经发表的对照，不另算。方案 A 与方案 B 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。日照分数、地影时长、发电、功率裕度和温度包络与 `compare` 的六位小数一致。方案 B 的帆板低值保持 missing。差值为 0 的量写成不变。方向只由已发表差值的符号决定。可选、可重复的 `--sweep <file.json>` 读取 `sat sweep --format json` 已经写出的扫频报告：校验 schema、必填字段、参数名、源方案身份与非空点集后，按传入顺序写入 JSON 的 `sweeps` 字段，并在 Markdown 末尾追加「附：参数扫频摘要」。摘要只抄已给出的点值、首尾和极值区间；扫频 JSON 未发表的轨道周期保持 missing。不重算扫频数值，不排名，不涂通过或失败。不传 `--sweep` 时 Markdown 与 JSON 与原先逐字节一致。非法 JSON、空点集或缺失必要字段时返回非 0，不写出半成品。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 `sat sweep` 读取一份冻结方案，沿 `altitude_m`、`ltan_hours`、`battery_capacity_j`、`array_cell_efficiency`、`sunlit_load_w` 或 `eclipse_load_w` 做一维扫频。`battery_capacity_j` 改 `assumptions.battery.energy_capacity_j`，单位 J，不换算成 Wh。`array_cell_efficiency` 同步改各翼共同的 `cell_efficiency`。每个采样点克隆输入方案，只改指定参数，再走现有 `Run` 与内核端口，不改源文件，也不另写求解器。默认格式是 markdown。`--format csv` 用标准库写出表头与每一行的诚实列。点数上限 50。数值保留六位小数，缺值保持 missing。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。方案 A 的冻结身份不变。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 

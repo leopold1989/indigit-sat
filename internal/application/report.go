@@ -38,26 +38,27 @@ var coreCompareQuantities = []string{
 // CompareReport 是两份方案对照的可存档报告。
 // 全部数值来自 Compare 已经发表的差值，不旁路求解。
 type CompareReport struct {
-	Headline         string            `json:"headline"`
-	ModelID          string            `json:"model_id"`
-	ScientificStatus string            `json:"scientific_status"`
-	OutputMarking    string            `json:"output_marking"`
-	NodeKind         string            `json:"node_kind"`
-	DifferenceClass  string            `json:"difference_class"`
-	SingleFactor     string            `json:"single_factor"`
-	SchemeA          ReportScheme      `json:"scheme_a"`
-	SchemeB          ReportScheme      `json:"scheme_b"`
-	ChangedInputs    []ReportInputDiff `json:"changed_inputs"`
-	Core             []ReportQuantity  `json:"core"`
-	Remaining        []ReportQuantity  `json:"remaining"`
-	Auxiliary        []ReportQuantity  `json:"auxiliary"`
-	Ledger           []ReportQuantity  `json:"ledger"`
-	Eclipse          []ReportQuantity  `json:"eclipse_energy"`
-	VerdictA         string            `json:"eclipse_verdict_a"`
-	VerdictB         string            `json:"eclipse_verdict_b"`
-	Unchanged        []string          `json:"unchanged_quantities"`
-	Honesty          ReportHonesty     `json:"honesty"`
-	Notes            []string          `json:"notes"`
+	Headline         string                `json:"headline"`
+	ModelID          string                `json:"model_id"`
+	ScientificStatus string                `json:"scientific_status"`
+	OutputMarking    string                `json:"output_marking"`
+	NodeKind         string                `json:"node_kind"`
+	DifferenceClass  string                `json:"difference_class"`
+	SingleFactor     string                `json:"single_factor"`
+	SchemeA          ReportScheme          `json:"scheme_a"`
+	SchemeB          ReportScheme          `json:"scheme_b"`
+	ChangedInputs    []ReportInputDiff     `json:"changed_inputs"`
+	Core             []ReportQuantity      `json:"core"`
+	Remaining        []ReportQuantity      `json:"remaining"`
+	Auxiliary        []ReportQuantity      `json:"auxiliary"`
+	Ledger           []ReportQuantity      `json:"ledger"`
+	Eclipse          []ReportQuantity      `json:"eclipse_energy"`
+	VerdictA         string                `json:"eclipse_verdict_a"`
+	VerdictB         string                `json:"eclipse_verdict_b"`
+	Unchanged        []string              `json:"unchanged_quantities"`
+	Honesty          ReportHonesty         `json:"honesty"`
+	Notes            []string              `json:"notes"`
+	Sweeps           []CompareSweepSummary `json:"sweeps,omitempty"`
 }
 
 // ReportScheme 是报告里一份方案的冻结身份。
@@ -353,6 +354,9 @@ func FormatCompareReportMarkdown(report CompareReport) string {
 		for _, note := range report.Notes {
 			fmt.Fprintf(&b, "- %s\n", note)
 		}
+	}
+	if len(report.Sweeps) > 0 {
+		writeCompareSweepAppendix(&b, report.Sweeps)
 	}
 	return b.String()
 }
