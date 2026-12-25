@@ -93,8 +93,10 @@ try {
     syncReferenceEclipseExport(tree);
     syncValidationExport(tree);
     syncConductanceNetworkExport(tree);
+    if (tree !== "root") void view.ensureBranch().catch(() => undefined);
     if (tree === "compare") void view.ensureAuditViews();
     if (tree === "records") void view.ensureAuditRecords();
+    if (tree === "playback") void view.ensureAccessViews().catch(() => undefined);
     if (tree === "geometry" || tree === "basis" || tree === "compare" || tree === "records" || tree === "imaging") void view.ensureDetailViews().catch(() => undefined);
   });
   const initialTree = treeViewFromHash(window.location.hash);
@@ -128,6 +130,8 @@ try {
   } else {
     void revealAuditHash(hash);
   }
+  if (treeViewFromHash(hash) !== "root") void view.ensureBranch().catch(() => undefined);
+  if (treeViewFromHash(hash) === "playback") void view.ensureAccessViews().catch(() => undefined);
   if (treeViewFromHash(hash) === "geometry" || treeViewFromHash(hash) === "basis" || treeViewFromHash(hash) === "compare" || treeViewFromHash(hash) === "records" || treeViewFromHash(hash) === "imaging") {
     void view.ensureDetailViews().then(() => {
       void revealAuditHash(hash);
@@ -136,9 +140,11 @@ try {
   window.addEventListener("hashchange", () => {
     if (!hashNeedsCompareLead(location.hash)) compareLeadGate.cancel();
     openDeferred(view, location.hash);
-    if (treeViewFromHash(location.hash) === "compare") void view.ensureAuditViews();
-    if (treeViewFromHash(location.hash) === "records") void view.ensureAuditRecords();
     const nextTree = treeViewFromHash(location.hash);
+    if (nextTree !== "root") void view.ensureBranch().catch(() => undefined);
+    if (nextTree === "compare") void view.ensureAuditViews();
+    if (nextTree === "records") void view.ensureAuditRecords();
+    if (nextTree === "playback") void view.ensureAccessViews().catch(() => undefined);
     if (nextTree === "geometry" || nextTree === "basis" || nextTree === "compare" || nextTree === "records" || nextTree === "imaging") void view.ensureDetailViews().catch(() => undefined);
   });
 } catch (error) {
@@ -259,10 +265,12 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
   };
 
   const ensureAccess = async (): Promise<void> => {
-    if (accessMounted || accessLoading || view.accessPlayback === null) return;
+    if (accessMounted || accessLoading) return;
     accessLoading = true;
     const token = accessGate.begin();
     try {
+      await view.ensureAccessViews();
+      if (!accessGate.isCurrent(token) || view.accessPlayback === null) return;
       const viewport = await loadViewport();
       await paintHosts([view.accessPlayback.mount.canvas], viewport.VIEWPORT_LOADING_TEXT, "loading");
       const mod = await loadAccessModule();
@@ -424,6 +432,14 @@ function loadCompareModule(): Promise<CompareLeadModule> {
 
 async function loadCompareLeadInto(view: WorkbenchView): Promise<void> {
   const token = compareLeadGate.begin();
+  try {
+    await view.ensureBranch();
+  } catch {
+    if (!compareLeadGate.isCurrent(token) || !hashNeedsCompareLead(location.hash)) return;
+    view.failCompareLead(COMPARE_LEAD_FAILED_TEXT);
+    return;
+  }
+  if (!compareLeadGate.isCurrent(token) || !hashNeedsCompareLead(location.hash)) return;
   if (!view.compareLeadMounted()) view.armCompareLead();
   try {
     const module = await loadCompareModule();

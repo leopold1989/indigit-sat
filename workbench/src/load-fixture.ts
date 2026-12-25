@@ -1,4 +1,5 @@
-import { DISPLAY_FIXTURE_NOTICE, FIXTURE_COMMANDS } from "./labels.ts";
+import { FIXTURE_COMMANDS } from "./fixture-commands.ts";
+import { DISPLAY_FIXTURE_NOTICE } from "./labels-first.ts";
 import { parseAccessDocument, type AccessDocument } from "./parse-access.ts";
 import type { ScreenFixture } from "./types.ts";
 
