@@ -169,140 +169,8 @@ func Compare(aScheme core.Scheme, a Result, bScheme core.Scheme, b Result) (Comp
 		return Comparison{}, err
 	}
 	var unchanged []string
-	if class == ClassSingleFactor && factor == "radiators[0].width_m" {
-		unchanged, err = unchangedRadiatorQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == RadiatorEmissivityPath {
-		unchanged, err = unchangedRadiatorEmissivityQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == RadiatorSolarAbsorptancePath {
-		unchanged, err = unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArrayWidthPath {
-		unchanged, err = unchangedArrayAreaQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArrayCellEfficiencyPath {
-		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArrayEfficiencyTemperatureCoeffPath {
-		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == IamB0Path {
-		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == EOLDegradationPath {
-		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == LineLossFractionPath {
-		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == DesignMarginFractionPath {
-		unchanged, err = unchangedArrayCellEfficiencyQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == BodyRadiatorConductancePath {
-		unchanged, err = unchangedBodyRadiatorConductanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArrayBodyConductancePath {
-		unchanged, err = unchangedArrayBodyConductanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArrayPackingFactorPath {
-		unchanged, err = unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArraySolarAbsorptancePath {
-		unchanged, err = unchangedArraySolarAbsorptanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == ArraySubstrateSolarAbsorptancePath {
-		unchanged, err = unchangedArraySolarAbsorptanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && (factor == ArrayIREmissivityPath || factor == BodyIREmissivityPath || factor == BodySolarAbsorptancePath) {
-		unchanged, err = unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == BatteryUsableFractionPath {
-		unchanged, err = unchangedBatteryUsableFractionQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == BatteryChargeDischargeEfficiencyPath {
-		unchanged, err = unchangedBatteryUsableFractionQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == EclipseLoadPath {
-		unchanged, err = unchangedEclipseLoadQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == SunlitLoadPath {
-		unchanged, err = unchangedSunlitLoadQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == SolarDeclinationPath {
-		unchanged, err = unchangedSolarDeclinationQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == AlbedoPath {
-		unchanged, err = unchangedAlbedoQuantities(rows, aux, book, eclipse)
-		if err != nil {
-			return Comparison{}, err
-		}
-	}
-	if class == ClassSingleFactor && factor == EarthIRPath {
-		unchanged, err = unchangedAlbedoQuantities(rows, aux, book, eclipse)
+	if class == ClassSingleFactor {
+		unchanged, err = unchangedQuantitiesFor(factor, rows, aux, book, eclipse)
 		if err != nil {
 			return Comparison{}, err
 		}
@@ -349,15 +217,7 @@ func sameSampleGrid(a, b Result) error {
 }
 
 func sameDomains(a, b []DomainLine) bool {
-	if len(a) == 0 || len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
+	return len(a) > 0 && slices.Equal(a, b)
 }
 
 func classify(a, b core.Scheme, changed []string) (string, string) {
@@ -605,45 +465,65 @@ func changedInputs(a, b core.Scheme) ([]string, error) {
 	return changed, nil
 }
 
-func unchangedRadiatorQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
+// unchangedStay 是单因素对照里 unchanged_quantities 的候选名单。
+// requireZero 只用于散热面积：七项发电、功率裕度和地影焦耳必须有数且差值为 0，
+// 然后再收录差值为 0 的温度端。其余因素只收录两侧都有数且差值为 0 的候选。
+type unchangedStay struct {
+	names       []string
+	requireZero bool
+}
+
+var (
+	generationStayPrefix = []string{
 		"array_generation_w",
 		"generated_power_w",
 		"power_margin_w",
+	}
+	opticalAndTempStayNames = append(append([]string{}, opticalStayNames...),
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
+	)
+	bodyRadiatorStayNames = append(append([]string{}, opticalStayNames...),
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
+	)
+	batteryStayNames = []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
+		"eclipse_load_energy_j",
+		"eclipse_generation_energy_j",
+	}
+	eclipseLoadStayNames = []string{
+		"array_generation_w",
+		"generated_power_w",
+		"power_margin_w",
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
+		"eclipse_generation_energy_j",
+		"battery_usable_energy_j",
+	}
+	declinationStayNames = append(append([]string{}, generationStayPrefix...),
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
-	}
-	for _, name := range names {
-		diff, ok := quantityDiff(name, rows, aux, book, eclipse)
-		if !ok {
-			return nil, fmt.Errorf("缺少应保持不变的量 %s", name)
-		}
-		if diff != 0 {
-			return nil, fmt.Errorf("散热面积改变了不该随面积变化的量 %s", name)
-		}
-	}
-	temps, err := numericZeros(ledger.TemperatureNames(), rows, aux, book, eclipse)
-	if err != nil {
-		return nil, err
-	}
-	return append(names, temps...), nil
-}
-
-// unchangedAlbedoQuantities 只收录差值为 0 的发电、功率裕度、地影焦耳和温度包络端。
-// 有差值的温度端留在对照表里，不写进 unchanged_quantities。
-func unchangedAlbedoQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
-}
-
-// unchangedRadiatorSolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、地影焦耳和温度包络端。
-// 有差值的温度端留在对照表里，不写进 unchanged_quantities。
-func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
+	)
+	sunlitStayNames = []string{
 		"array_generation_w",
 		"generated_power_w",
-		"power_margin_w",
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
@@ -653,143 +533,81 @@ func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerR
 		ledger.NameArrayTemperatureLow,
 		ledger.NameArrayTemperatureHigh,
 	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedArrayBodyConductanceQuantities 与散热太阳吸收率使用同一张候选名单，顺序相同。
-// 有差值的温度端留在对照表。这一因素不拆出散热节点。
-func unchangedArrayBodyConductanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
-}
-
-// unchangedBodyRadiatorConductanceQuantities 收录差值为 0 的发电、功率裕度、帆板温度和地影焦耳。
-// 本体温度有差值，留在对照表。散热节点只在一侧有数，不写入不变的量。
-func unchangedBodyRadiatorConductanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
+	packingStayNames = []string{
+		ledger.NameBodyTemperatureLow,
+		ledger.NameBodyTemperatureHigh,
+		ledger.NameArrayTemperatureLow,
+		ledger.NameArrayTemperatureHigh,
 		"eclipse_load_energy_j",
 		"eclipse_generation_energy_j",
 		"battery_usable_energy_j",
 		"eclipse_energy_margin_j",
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
 	}
-	return numericZeros(names, rows, aux, book, eclipse)
+)
+
+// unchangedByPath 按对照路径给出候选名单。高度、地方时、姿态、帆板指向和蓄电池容量不写不变的量。
+var unchangedByPath = map[string]unchangedStay{
+	"radiators[0].width_m":               {names: opticalStayNames, requireZero: true},
+	RadiatorEmissivityPath:               {names: opticalAndTempStayNames},
+	RadiatorSolarAbsorptancePath:         {names: opticalAndTempStayNames},
+	ArrayWidthPath:                       {names: packingStayNames},
+	ArrayCellEfficiencyPath:              {names: packingStayNames},
+	ArrayEfficiencyTemperatureCoeffPath:  {names: packingStayNames},
+	IamB0Path:                            {names: packingStayNames},
+	EOLDegradationPath:                   {names: packingStayNames},
+	LineLossFractionPath:                 {names: packingStayNames},
+	DesignMarginFractionPath:             {names: packingStayNames},
+	BodyRadiatorConductancePath:          {names: bodyRadiatorStayNames},
+	ArrayBodyConductancePath:             {names: opticalAndTempStayNames},
+	ArrayPackingFactorPath:               {names: packingStayNames},
+	ArraySolarAbsorptancePath:            {names: declinationStayNames},
+	ArraySubstrateSolarAbsorptancePath:   {names: declinationStayNames},
+	ArrayIREmissivityPath:                {names: opticalAndTempStayNames},
+	BodyIREmissivityPath:                 {names: opticalAndTempStayNames},
+	BodySolarAbsorptancePath:             {names: opticalAndTempStayNames},
+	BatteryUsableFractionPath:            {names: batteryStayNames},
+	BatteryChargeDischargeEfficiencyPath: {names: batteryStayNames},
+	EclipseLoadPath:                      {names: eclipseLoadStayNames},
+	SunlitLoadPath:                       {names: sunlitStayNames},
+	SolarDeclinationPath:                 {names: declinationStayNames},
+	AlbedoPath:                           {names: opticalAndTempStayNames},
+	EarthIRPath:                          {names: opticalAndTempStayNames},
+}
+
+func unchangedQuantitiesFor(path string, rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	spec, ok := unchangedByPath[path]
+	if !ok {
+		return nil, nil
+	}
+	if spec.requireZero {
+		for _, name := range spec.names {
+			diff, present := quantityDiff(name, rows, aux, book, eclipse)
+			if !present {
+				return nil, fmt.Errorf("缺少应保持不变的量 %s", name)
+			}
+			if diff != 0 {
+				return nil, fmt.Errorf("散热面积改变了不该随面积变化的量 %s", name)
+			}
+		}
+		temps, err := numericZeros(ledger.TemperatureNames(), rows, aux, book, eclipse)
+		if err != nil {
+			return nil, err
+		}
+		return append(append([]string{}, spec.names...), temps...), nil
+	}
+	return numericZeros(spec.names, rows, aux, book, eclipse)
 }
 
 // unchangedRadiatorEmissivityQuantities 与散热太阳吸收率使用同一张候选名单，顺序相同。
 // 有差值的量留在对照表里，不写进 unchanged_quantities。
 func unchangedRadiatorEmissivityQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedRadiatorSolarAbsorptanceQuantities(rows, aux, book, eclipse)
+	return unchangedQuantitiesFor(RadiatorEmissivityPath, rows, aux, book, eclipse)
 }
 
-// unchangedBatteryUsableFractionQuantities 只收录差值为 0 的发电、功率裕度、温度包络、
-// 地影负载抽取和地影发电。可用比例和充放电效率都用这张名单。
-// 可用能量和地影能量余量应有差值，不在这张候选名单里。
-// 日照分数、地影时长、轨道高度和合成 bus_load_w 也不在名单里。
-func unchangedBatteryUsableFractionQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedEclipseLoadQuantities 只收录差值为 0 的发电、功率裕度、温度包络，
-// 以及不随地影负载改变的地影发电和可用能量。有差值的量留在对照表里。
-// 合成之后，功率裕度和温度包络可以随轨道平均 bus_load_w 变化，那时不列入不变的量。
-func unchangedEclipseLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedSolarDeclinationQuantities 只收录差值为 0 的发电、功率裕度、温度包络和地影焦耳。
-// 日照分数、地影时长、轨道高度和合成 bus_load_w 不在这张候选名单里，即使差值为 0 也不改写成不变。
-func unchangedSolarDeclinationQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedSunlitLoadQuantities 只收录差值为 0 的发电、地影焦耳和温度包络。
-// 功率裕度应有差值，不在这张候选名单里。名单以外差值为 0 的量也不改写成不变。
-func unchangedSunlitLoadQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		"array_generation_w",
-		"generated_power_w",
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedArraySolarAbsorptanceQuantities 与太阳赤纬使用同一张候选名单，顺序相同。
-// 日照分数、地影时长、轨道高度和合成 bus_load_w 不在这张候选名单里，即使差值为 0 也不改写成不变。
-func unchangedArraySolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedSolarDeclinationQuantities(rows, aux, book, eclipse)
-}
-
-// unchangedArrayPackingFactorQuantities 只收录差值为 0 的温度包络和地影焦耳。
-// 发电和功率裕度应有差值，不在这张候选名单里。有差值的温度端留在对照表里。
-func unchangedArrayPackingFactorQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	names := []string{
-		ledger.NameBodyTemperatureLow,
-		ledger.NameBodyTemperatureHigh,
-		ledger.NameArrayTemperatureLow,
-		ledger.NameArrayTemperatureHigh,
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-		"battery_usable_energy_j",
-		"eclipse_energy_margin_j",
-	}
-	return numericZeros(names, rows, aux, book, eclipse)
-}
-
-// unchangedArrayCellEfficiencyQuantities 与装填因子使用同一张候选名单，顺序相同。
-func unchangedArrayCellEfficiencyQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
-}
-
-// unchangedArrayAreaQuantities 与装填因子使用同一张候选名单，顺序相同。
-// 有差值的量留在对照表里，不写进 unchanged_quantities。
-func unchangedArrayAreaQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
-	return unchangedArrayPackingFactorQuantities(rows, aux, book, eclipse)
+// unchangedRadiatorSolarAbsorptanceQuantities 只收录差值为 0 的发电、功率裕度、地影焦耳和温度包络端。
+// 有差值的温度端留在对照表里，不写进 unchanged_quantities。
+func unchangedRadiatorSolarAbsorptanceQuantities(rows, aux []Row, book []LedgerRow, eclipse []EclipseRow) ([]string, error) {
+	return unchangedQuantitiesFor(RadiatorSolarAbsorptancePath, rows, aux, book, eclipse)
 }
 
 type quantityView struct {
