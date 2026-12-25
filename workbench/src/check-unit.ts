@@ -123,6 +123,23 @@ import {
   toggleBatchCompareRowFocus,
 } from "./ui/batch-compare-sort.ts";
 import {
+  BATCH_COMPARE_COLUMN_VIEW_ALL,
+  BATCH_COMPARE_COLUMN_VIEW_CORE,
+  BATCH_COMPARE_COLUMN_VIEW_OPTIONS,
+  BATCH_COMPARE_CORE_METRICS,
+  batchCompareColumnViewAnnouncement,
+  batchCompareColumnVisible,
+  batchCompareExtremaByScheme,
+  batchCompareExtremaIndexes,
+  batchCompareExtremaLabel,
+  batchCompareExtremaMarks,
+  batchCompareExtremaMarksForMetric,
+  batchCompareExtremaTitle,
+  batchCompareVisibleMetrics,
+  parseBatchCompareExtremaNumber,
+  reconcileBatchCompareSortForColumnView,
+} from "./ui/batch-compare-view.ts";
+import {
   SHORTCUT_BINDINGS,
   decideShortcutHelpAction,
   isEditableShortcutTarget,
@@ -319,6 +336,42 @@ expect(toggleBatchCompareRowFocus(null, "scheme-a") === "scheme-a", "首次参�
 expect(toggleBatchCompareRowFocus("scheme-a", "scheme-b") === "scheme-b", "切换参照高亮没有改到另一行");
 expect(toggleBatchCompareRowFocus("scheme-b", "scheme-b") === null, "再次触发同一行没有取消参照高亮");
 expect(toggleBatchCompareRowFocus("scheme-a", "") === "scheme-a", "空方案编号改写了当前参照高亮");
+
+expect(BATCH_COMPARE_COLUMN_VIEW_OPTIONS.map((item) => item.label).join(",") === "全部指标,核心指标", "列视图按钮文案不对");
+expect(batchCompareVisibleMetrics(BATCH_COMPARE_COLUMN_VIEW_ALL).length === COMPARE_TABLE_METRICS.length, "全部指标没有覆盖全部列");
+expect(BATCH_COMPARE_CORE_METRICS.includes("scheme") && BATCH_COMPARE_CORE_METRICS.includes("altitude_m") && BATCH_COMPARE_CORE_METRICS.includes("ltan_hours") && BATCH_COMPARE_CORE_METRICS.includes("power_margin_w") && BATCH_COMPARE_CORE_METRICS.includes("body_temperature_envelope_low_k"), "核心指标没有保住方案列与轨道–能源–热主线");
+expect(!batchCompareColumnVisible("array_generation_w", BATCH_COMPARE_COLUMN_VIEW_CORE) && !batchCompareColumnVisible("bus_load_w", BATCH_COMPARE_COLUMN_VIEW_CORE) && !batchCompareColumnVisible("eclipse_verdict", BATCH_COMPARE_COLUMN_VIEW_CORE), "核心指标没有收起发电、母线负载或地影结论");
+expect(batchCompareColumnVisible("scheme", BATCH_COMPARE_COLUMN_VIEW_CORE) && batchCompareColumnVisible("eclipse_duration_s", BATCH_COMPARE_COLUMN_VIEW_CORE) && batchCompareColumnVisible("array_temperature_envelope_high_k", BATCH_COMPARE_COLUMN_VIEW_CORE), "核心指标没有保留方案列、地影时长或温度包络");
+expect(batchCompareVisibleMetrics(BATCH_COMPARE_COLUMN_VIEW_CORE).join(",") === BATCH_COMPARE_CORE_METRICS.join(","), "核心指标可见列顺序与主线清单不一致");
+expect(batchCompareColumnVisible("array_generation_w", BATCH_COMPARE_COLUMN_VIEW_ALL), "全部指标隐藏了发电列");
+
+const hiddenSort = reconcileBatchCompareSortForColumnView({ metric: "array_generation_w", direction: BATCH_COMPARE_SORT_ASCENDING }, BATCH_COMPARE_COLUMN_VIEW_CORE);
+expect(hiddenSort.restored && isBatchCompareDefaultOrder(hiddenSort.state), "核心指标隐藏当前排序列后没有回到默认预设顺序");
+const keptSort = reconcileBatchCompareSortForColumnView({ metric: "power_margin_w", direction: BATCH_COMPARE_SORT_DESCENDING }, BATCH_COMPARE_COLUMN_VIEW_CORE);
+expect(!keptSort.restored && keptSort.state.metric === "power_margin_w" && keptSort.state.direction === BATCH_COMPARE_SORT_DESCENDING, "核心指标仍可见的排序列被误恢复");
+const allSort = reconcileBatchCompareSortForColumnView({ metric: "bus_load_w", direction: BATCH_COMPARE_SORT_ASCENDING }, BATCH_COMPARE_COLUMN_VIEW_ALL);
+expect(!allSort.restored && allSort.state.metric === "bus_load_w", "全部指标误恢复了仍可见的排序列");
+expect(batchCompareColumnViewAnnouncement(BATCH_COMPARE_COLUMN_VIEW_CORE, true).includes("核心指标") && batchCompareColumnViewAnnouncement(BATCH_COMPARE_COLUMN_VIEW_CORE, true).includes("默认预设顺序") && !batchCompareColumnViewAnnouncement(BATCH_COMPARE_COLUMN_VIEW_CORE, false).includes("最优") && !batchCompareColumnViewAnnouncement(BATCH_COMPARE_COLUMN_VIEW_ALL, false).includes("推荐"), "列视图播报写成了主观排名，或隐藏排序列时没有说明恢复默认顺序");
+
+expect(parseBatchCompareExtremaNumber("13.728951") === 13.728951 && parseBatchCompareExtremaNumber("missing") === null && parseBatchCompareExtremaNumber("") === null && parseBatchCompareExtremaNumber("NaN") === null, "极值解析没有把 missing 或非有限值排除");
+expect(batchCompareExtremaMarks(["0.000000", "1.000000", "2.000000", "missing"]).join(",") === "min,,max,", "正常极值没有标出最小与最大，或 missing 被标了极值");
+expect(batchCompareExtremaIndexes(["0.000000", "1.000000", "2.000000", "missing"]).minIndexes.join(",") === "0" && batchCompareExtremaIndexes(["0.000000", "1.000000", "2.000000", "missing"]).maxIndexes.join(",") === "2", "正常极值索引不对");
+expect(batchCompareExtremaMarks(["1.000000", "3.000000", "1.000000", "3.000000"]).join(",") === "min,max,min,max", "并列最小或最大没有全部标注");
+expect(batchCompareExtremaIndexes(["1.000000", "1.000000", "1.000000"]).labeled === false && batchCompareExtremaMarks(["1.000000", "1.000000"]).every((mark) => mark === null), "全同值仍标注了最小或最大");
+expect(batchCompareExtremaIndexes(["missing", "2.000000", "missing"]).labeled === false && batchCompareExtremaMarks(["missing", "2.000000", "missing"]).every((mark) => mark === null), "仅 1 个有效数值时仍标注了极值");
+expect(batchCompareExtremaIndexes(["missing", "missing"]).labeled === false, "全 missing 时仍标注了极值");
+expect(batchCompareExtremaMarks(["missing", "4.000000", "1.000000", "missing"]).join(",") === ",max,min,", "含 missing 的列没有只在有效数值上标注极值");
+expect(batchCompareExtremaLabel("min") === "最小" && batchCompareExtremaLabel("max") === "最大" && batchCompareExtremaLabel(null) === "", "极值标注没有使用中立的最小或最大");
+expect(batchCompareExtremaTitle("min") === "本列最小（中立数值极值，非优劣排名）" && batchCompareExtremaTitle("max") === "本列最大（中立数值极值，非优劣排名）", "极值 title 没有写明中立数值极值");
+expect(!["最优", "推荐", "最佳"].some((word) => batchCompareExtremaLabel("min").includes(word) || batchCompareExtremaTitle("max").includes(word)), "极值标注使用了主观排名词");
+expect(batchCompareExtremaMarksForMetric(batch.rows, "eclipse_verdict").every((mark) => mark === null), "非数值列被标了极值");
+expect(batchCompareExtremaMarksForMetric(batch.rows, "altitude_m").join(",") === "min,max,,", "四方案高度列没有按已发表数字标出最小与最大");
+expect(batchCompareExtremaMarksForMetric(batch.rows, "ltan_hours").join(",") === "min,max,min,max", "四方案 LTAN 列没有把并列最小与最大全部标出");
+expect(batchCompareExtremaMarksForMetric(batch.rows, "array_temperature_envelope_low_k").join(",") === "max,,min,", "帆板低值列没有跳过 missing，或没有标出有效最小与最大");
+const fixtureExtrema = batchCompareExtremaByScheme(batch.rows);
+expect(fixtureExtrema.power_margin_w.get("scheme-a") === "max" && fixtureExtrema.power_margin_w.get("scheme-b") === "min", "功率裕度列没有按已发表数字标出最小与最大");
+expect(fixtureExtrema.array_temperature_envelope_low_k.get("scheme-b") === undefined && fixtureExtrema.array_temperature_envelope_low_k.get("scheme-6u-am") === undefined, "missing 帆板低值被标了极值");
+expect(formatBatchCompareMarkdown(batch) === batchMarkdown && formatBatchCompareCsv(batch) === batchCsv, "极值或列视图改写了原始发表顺序的导出");
 
 const altitudeSweep = parseSweep(readFileSync(join(fixtures, "sweep-altitude.json"), "utf8"));
 const ltanSweep = parseSweep(readFileSync(join(fixtures, "sweep-ltan.json"), "utf8"));
@@ -1020,4 +1073,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
