@@ -1384,6 +1384,11 @@ pre {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+#conductance-network .scan-line strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
 .trade-inspect-panel {
   position: fixed;
   z-index: 4;
