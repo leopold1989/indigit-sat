@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -51,6 +53,71 @@ func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 		"--scheme", "../../configs/schemes/scheme-6u-am.json",
 		"--format", "csv",
 	})
+}
+
+func TestTradePackDeterministicE2E(t *testing.T) {
+	first := filepath.Join(t.TempDir(), "pack-a")
+	second := filepath.Join(t.TempDir(), "pack-b")
+	run := func(outDir string) {
+		t.Helper()
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute([]string{
+			"trade-pack",
+			"--spec", "../../configs/packs/default-sso-trade-pack.json",
+			"--out-dir", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %s", stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "权衡资料包已写出") {
+			t.Fatalf("stdout = %s", stdout.String())
+		}
+	}
+	run(first)
+	run(second)
+
+	firstEntries, err := os.ReadDir(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondEntries, err := os.ReadDir(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(firstEntries) != len(secondEntries) {
+		t.Fatalf("两次产物数不同: %d vs %d", len(firstEntries), len(secondEntries))
+	}
+	for _, entry := range firstEntries {
+		left, err := os.ReadFile(filepath.Join(first, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		right, err := os.ReadFile(filepath.Join(second, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(left, right) {
+			t.Fatalf("%s 两次输出不是逐字节一致", entry.Name())
+		}
+	}
+
+	readme, err := os.ReadFile(filepath.Join(first, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join(first, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(readme) + string(manifest)
+	for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q", want)
+		}
+	}
 }
 
 func assertDeterministicCLI(t *testing.T, args []string) {

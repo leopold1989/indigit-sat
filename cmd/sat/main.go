@@ -41,6 +41,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 		return cmdBatchCompare(args[1:], stdout, stderr)
 	case "doctor":
 		return cmdDoctor(args[1:], stdout, stderr)
+	case "trade-pack":
+		return cmdTradePack(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -80,6 +82,7 @@ func usage(w io.Writer) {
   sat sweep --scheme 方案.json --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
   sat doctor [--root 目录] [--format md|json] [--out 报告]
+  sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat cases
@@ -105,6 +108,7 @@ sat compare-report 读取两份方案，走与 compare 相同的权威对照路�
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。不改仓库文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡和一维扫频，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare 或 sweeps 之一。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -335,6 +339,38 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	if !report.OK {
 		return 1
 	}
+	return 0
+}
+
+func cmdTradePack(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("trade-pack", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	spec := fs.String("spec", "", "声明式权衡资料包清单 JSON")
+	outDir := fs.String("out-dir", "", "资料包输出目录")
+	root := fs.String("root", "", "可选的方案相对路径基准目录")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintf(stderr, "拒绝输入: trade-pack 不接受多余参数\n")
+		return 2
+	}
+	if strings.TrimSpace(*spec) == "" || strings.TrimSpace(*outDir) == "" {
+		usage(stderr)
+		return 2
+	}
+	pack, err := application.RunTradePack(*spec, *root, *outDir)
+	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) {
+			fmt.Fprintf(stderr, "读取失败: %s\n", err)
+			return 1
+		}
+		return failRun(err, stderr)
+	}
+	fmt.Fprintf(stdout, "权衡资料包已写出\n")
+	fmt.Fprintf(stdout, "产物数: %d\n", len(pack.Files))
+	fmt.Fprintf(stdout, "输出目录: %s\n", *outDir)
 	return 0
 }
 
