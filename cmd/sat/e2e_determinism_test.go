@@ -113,6 +113,21 @@ func TestDiffSchemeJSONDeterministicE2E(t *testing.T) {
 	})
 }
 
+func TestShowSchemeMarkdownDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"show-scheme",
+		"--preset", "scheme-a",
+	})
+}
+
+func TestShowSchemeJSONDeterministicE2E(t *testing.T) {
+	assertDeterministicCLI(t, []string{
+		"show-scheme",
+		"--preset", "scheme-a",
+		"--format", "json",
+	})
+}
+
 func TestBatchCompareCSVDeterministicE2E(t *testing.T) {
 	assertDeterministicCLI(t, []string{
 		"batch-compare",

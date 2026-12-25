@@ -4652,8 +4652,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 23 {
-		t.Fatalf("Execute switch 子命令数应为 23，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 24 {
+		t.Fatalf("Execute switch 子命令数应为 24，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -4678,6 +4678,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 
 	flagNeedles := []string{
 		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
+		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat diff-scheme --base 方案A.json --head 方案B.json [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]",
 		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
@@ -4700,7 +4701,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat sweep-grid",
 			"sweep_grids",
 			"sat diff-scheme",
-			"23 个子命令",
+			"sat show-scheme",
+			"24 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4718,7 +4720,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat sweep-grid",
 			"sweep_grids",
 			"sat diff-scheme",
-			"23 个子命令",
+			"sat show-scheme",
+			"24 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4743,7 +4746,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat sweep-grid",
 			"sweep_grids",
 			"sat diff-scheme",
-			"23 个子命令",
+			"sat show-scheme",
+			"24 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4951,6 +4955,205 @@ func TestDiffSchemeCLIOutAndFailureDoesNotWrite(t *testing.T) {
 		"diff-scheme",
 		"--base", filepath.Join(dir, "missing.json"),
 		"--head", "../../configs/schemes/scheme-a.json",
+		"--out", failOut,
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("失败时应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
+	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+		t.Fatalf("失败时残留临时文件: %v", leftover)
+	}
+}
+
+func TestShowSchemeCLIFileAndPresetModes(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"show-scheme",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("方案 A 文件模式 exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"方案摘要与冻结身份卡",
+		"scheme-a",
+		"方案 A",
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"仅展示静态方案输入参数",
+		"未运行仿真求解",
+		"simulated",
+		"unverified",
+		"not_satisfied",
+		"not_met",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("方案 A stdout 缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"show-scheme",
+		"--scheme", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("方案 B JSON exit %d\n%s", code, stderr.String())
+	}
+	var fileReport map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &fileReport); err != nil {
+		t.Fatal(err)
+	}
+	if fileReport["scheme_id"] != "scheme-b" {
+		t.Fatalf("方案 B scheme_id = %#v", fileReport["scheme_id"])
+	}
+	if fileReport["frozen_identity"] != "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f" {
+		t.Fatalf("方案 B 冻结身份 = %#v", fileReport["frozen_identity"])
+	}
+
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, preset := range presets {
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{"show-scheme", "--preset", preset, "--format", "json"}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("preset %s exit %d\n%s", preset, code, stderr.String())
+		}
+		var presetReport map[string]any
+		if err := json.Unmarshal(stdout.Bytes(), &presetReport); err != nil {
+			t.Fatal(err)
+		}
+		if presetReport["scheme_id"] != preset || presetReport["source"] != preset || presetReport["source_kind"] != "preset" {
+			t.Fatalf("preset %s JSON = %#v", preset, presetReport)
+		}
+
+		fileOut, fileErr := bytes.Buffer{}, bytes.Buffer{}
+		code = Execute([]string{
+			"show-scheme",
+			"--scheme", "../../configs/schemes/" + preset + ".json",
+			"--format", "json",
+		}, &fileOut, &fileErr)
+		if code != 0 {
+			t.Fatalf("磁盘 %s exit %d\n%s", preset, code, fileErr.String())
+		}
+		var diskReport map[string]any
+		if err := json.Unmarshal(fileOut.Bytes(), &diskReport); err != nil {
+			t.Fatal(err)
+		}
+		if presetReport["source_sha256"] != diskReport["source_sha256"] {
+			t.Fatalf("preset %s 源哈希 %v 与磁盘 %v 不一致", preset, presetReport["source_sha256"], diskReport["source_sha256"])
+		}
+		if presetReport["frozen_identity"] != diskReport["frozen_identity"] {
+			t.Fatalf("preset %s 冻结身份 %v 与磁盘 %v 不一致", preset, presetReport["frozen_identity"], diskReport["frozen_identity"])
+		}
+	}
+}
+
+func TestShowSchemeCLIRejectsBadFlagsAndInvalidSchemes(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"show-scheme"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"show-scheme",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--preset", "scheme-a",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("同时传入 --scheme 与 --preset 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-scheme", "--preset", "scheme-unknown"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("未知 preset 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"show-scheme",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--format", "csv",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "markdown 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"show-scheme",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"extra",
+	}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-scheme", "--scheme", missing}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("缺失文件应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+
+	invalid := filepath.Join(dir, "bad.json")
+	if err := os.WriteFile(invalid, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-scheme", "--scheme", invalid}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("非法 JSON 应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestShowSchemeCLIOutAndFailureDoesNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "show.md")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"show-scheme",
+		"--preset", "scheme-a",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
+	}
+
+	failOut := filepath.Join(dir, "fail.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"show-scheme",
+		"--scheme", filepath.Join(dir, "missing.json"),
 		"--out", failOut,
 	}, &stdout, &stderr)
 	if code != 1 || stdout.Len() != 0 {
