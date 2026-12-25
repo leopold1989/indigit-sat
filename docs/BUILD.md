@@ -161,7 +161,7 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 开箱后可用 `./build/sat doctor` 做只读自检。默认根目录是当前目录，默认格式是中文 Markdown。JSON 用 `--format json`。`--root` 指定仓库根。可选 `--dist <dir>` 再只读核验离线静态演示包。不传 `--dist` 时输出与原先逐字节一致。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及已发表 JSON 与当前 Go 计算结果的逐字节一致性。传入 `--dist` 时还核对演示包 `index.html` 相对路径、`assets/` 无 sourcemap、体积预算，以及关键夹具与仓库 `workbench/public/fixtures/` 逐字节一致。不改仓库文件，也不改演示包目录。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
-需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。清单可另写可选字段 `sweep_grids`，按项复用 `sat sweep-grid` 写出二维网格产物；未写该字段时默认资料包仍是 13 份产物。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。清单可另写可选字段 `sweep_grids`，按项复用 `sat sweep-grid` 写出二维网格产物；也可另写可选字段 `scheme_summaries` 与 `scheme_diffs`，按项复用 `sat show-scheme` 与 `sat diff-scheme` 写出方案卡与参数差异产物。未写这些可选字段时默认资料包仍是 13 份产物。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 二维网格可用 `./build/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param altitude_m --x-min 500000 --x-max 600000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 10.5 --y-steps 3`。两轴参数必须不同，步数 2 到 11，总点数不超过 64。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
