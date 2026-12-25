@@ -3654,6 +3654,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat verify-pack") {
 		t.Fatal("帮助文本缺少 sat verify-pack")
 	}
+	if !strings.Contains(stdout.String(), "sat show-pack") {
+		t.Fatal("帮助文本缺少 sat show-pack")
+	}
 	if !strings.Contains(stdout.String(), "sat validate") {
 		t.Fatal("帮助文本缺少 sat validate")
 	}
@@ -4014,6 +4017,12 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "verify-pack-missing", args: []string{"verify-pack"}, wantCode: 2},
 		{name: "verify-pack-extra", args: []string{"verify-pack", "--dir", dir, "extra"}, wantCode: 2},
 		{name: "verify-pack-bad-format", args: []string{"verify-pack", "--dir", dir, "--format", "xml"}, wantCode: 2},
+
+		{name: "show-pack-help", args: []string{"show-pack", "--help"}, wantCode: 0, help: true},
+		{name: "show-pack-unknown-flag", args: []string{"show-pack", "--nope"}, wantCode: 2},
+		{name: "show-pack-missing", args: []string{"show-pack"}, wantCode: 2},
+		{name: "show-pack-extra", args: []string{"show-pack", "--dir", dir, "extra", "--out", outFile("show-pack-extra.txt")}, wantCode: 2, outPath: outFile("show-pack-extra.txt")},
+		{name: "show-pack-bad-format", args: []string{"show-pack", "--dir", dir, "--format", "xml", "--out", outFile("show-pack-format.txt")}, wantCode: 2, outPath: outFile("show-pack-format.txt")},
 
 		{name: "validate-help", args: []string{"validate", "--help"}, wantCode: 0, help: true},
 		{name: "validate-unknown-flag", args: []string{"validate", "--nope"}, wantCode: 2},
@@ -4660,8 +4669,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 25 {
-		t.Fatalf("Execute switch 子命令数应为 25，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 26 {
+		t.Fatalf("Execute switch 子命令数应为 26，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -4688,6 +4697,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat list-presets [--format text|markdown|json] [--out 报告]",
+		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme --base 方案A.json --head 方案B.json [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--format md|json] [--out 报告]",
 		"sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]",
@@ -4714,7 +4724,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat diff-scheme",
 			"sat show-scheme",
 			"sat list-presets",
-			"25 个子命令",
+			"sat show-pack",
+			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4736,7 +4747,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat diff-scheme",
 			"sat show-scheme",
 			"sat list-presets",
-			"25 个子命令",
+			"sat show-pack",
+			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -4765,7 +4777,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat diff-scheme",
 			"sat show-scheme",
 			"sat list-presets",
-			"25 个子命令",
+			"sat show-pack",
+			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -5182,6 +5195,173 @@ func TestShowSchemeCLIOutAndFailureDoesNotWrite(t *testing.T) {
 	}
 	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
 		t.Fatalf("失败时残留临时文件: %v", leftover)
+	}
+}
+
+func TestShowPackCLIFormatsAndDefaultPack(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", outDir}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("show-pack exit %d\nstdout=%s\nstderr=%s", code, stdout.String(), stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"权衡资料包摘要",
+		"indigit-sat show-pack",
+		"产物数量: 13",
+		"compare.md",
+		"manifest.json",
+		"sha256_prefix:",
+		"sat verify-pack",
+		"静态清单摘要",
+		"simulated",
+		"unverified",
+		"not_satisfied",
+		"not_met",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("默认 text 缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, outDir) {
+		t.Fatal("text 不应含绝对磁盘路径")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", outDir, "--format", "markdown"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, stderr.String())
+	}
+	md := stdout.String()
+	if !strings.Contains(md, "# 权衡资料包摘要") || !strings.Contains(md, "SHA-256 前缀") {
+		t.Fatalf("markdown 摘要不完整\n%s", md)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", outDir, "--format", "json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s", code, stderr.String())
+	}
+	var report map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report["artifact_count"] != float64(13) {
+		t.Fatalf("json artifact_count = %#v", report["artifact_count"])
+	}
+	artifacts, ok := report["artifacts"].([]any)
+	if !ok || len(artifacts) != 13 {
+		t.Fatalf("json artifacts = %#v", report["artifacts"])
+	}
+	first, _ := artifacts[0].(map[string]any)
+	sha, _ := first["sha256"].(string)
+	if !strings.HasPrefix(sha, "sha256:") || len(strings.TrimPrefix(sha, "sha256:")) != 64 {
+		t.Fatalf("json 应保留完整 SHA-256: %#v", first)
+	}
+}
+
+func TestShowPackCLIExitCodesAndOut(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"show-pack"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺参数时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "用法:") {
+		t.Fatalf("缺参数时应打印用法: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", "pack", "--format", "csv"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "text、markdown 或 json") {
+		t.Fatalf("非法 format 应给出中文错误: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", "pack", "extra"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("多余参数应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+
+	dir := t.TempDir()
+	missing := filepath.Join(dir, "missing-pack")
+	failOut := filepath.Join(dir, "fail.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", missing, "--out", failOut}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("缺失目录应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(failOut); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出 --out")
+	}
+	if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+		t.Fatalf("失败时残留临时文件: %v", leftover)
+	}
+
+	malformed := filepath.Join(dir, "malformed")
+	if err := os.Mkdir(malformed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(malformed, "manifest.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	malformedOut := filepath.Join(dir, "malformed.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", malformed, "--out", malformedOut}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("畸形 JSON 应退出 1，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(malformedOut); !os.IsNotExist(err) {
+		t.Fatal("畸形 JSON 失败时不应写出 --out")
+	}
+
+	outDir := filepath.Join(dir, "pack")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+	okOut := filepath.Join(dir, "summary.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"show-pack", "--dir", outDir, "--out", okOut}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("--out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(okOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
 	}
 }
 
