@@ -1819,6 +1819,15 @@ function compareBriefBar(compare: ParsedCompare): HTMLElement {
     text: "下载 .md 文件",
     attrs: { type: "button", id: "compare-download-brief", "aria-label": "下载方案对照 Markdown 文件" },
   });
+  const printBrief = h("button", {
+    text: "打印简报",
+    attrs: { type: "button", id: "compare-print-brief", "aria-label": "打印工程简报" },
+  });
+  printBrief.addEventListener("click", () => {
+    if (typeof window !== "undefined" && typeof window.print === "function") {
+      window.print();
+    }
+  });
   copy.addEventListener("click", () => {
     const markdown = formatCompareBrief(compare);
     void copyText(markdown).then((result) => {
@@ -1831,8 +1840,8 @@ function compareBriefBar(compare: ParsedCompare): HTMLElement {
     status.textContent = `已下载 ${COMPARE_BRIEF_FILENAME}`;
     status.classList.remove("mark-gap");
   });
-  return h("div", { className: "compare-brief" }, [
-    h("div", { className: "compare-brief-actions" }, [copy, download]),
+  return h("div", { className: "compare-brief compare-brief-bar" }, [
+    h("div", { className: "compare-brief-actions" }, [copy, download, printBrief]),
     status,
   ]);
 }
