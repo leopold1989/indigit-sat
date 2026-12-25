@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/adapters/accessjson"
+	"github.com/leopold1989/indigit-sat/internal/adapters/atomicfile"
 	"github.com/leopold1989/indigit-sat/internal/application"
 	"github.com/leopold1989/indigit-sat/internal/core"
 )
@@ -100,24 +101,67 @@ func rejectFormat(stderr io.Writer, allowed string) int {
 	return 2
 }
 
-func requireNamedFormat(format string, parse func(string) (string, bool), allowed string, stderr io.Writer) (string, bool) {
-	textFormat, ok := parse(format)
-	if !ok {
-		rejectFormat(stderr, allowed)
-		return "", false
-	}
-	return textFormat, true
+// namedOutputFormat 描述一个子命令允许的 --format 取值、规范化结果与错误提示。
+type namedOutputFormat struct {
+	aliases [][2]string
+	allowed string
 }
 
-func formatMarkdownOrJSON(kind string, jsonText func() (string, error), markdownText func() string, stderr io.Writer) (string, int) {
-	if kind == "json" {
-		text, err := jsonText()
-		if err != nil {
-			return "", failEstimate(err, stderr)
+func requireNamedFormat(format string, spec namedOutputFormat, stderr io.Writer) (string, bool) {
+	for _, alias := range spec.aliases {
+		if format == alias[0] {
+			return alias[1], true
 		}
-		return text, 0
 	}
-	return markdownText(), 0
+	rejectFormat(stderr, spec.allowed)
+	return "", false
+}
+
+var (
+	compareReportFormat = namedOutputFormat{allowed: "md、markdown 或 json", aliases: [][2]string{{"", "markdown"}, {"md", "markdown"}, {"markdown", "markdown"}, {"json", "json"}}}
+	doctorFormat        = namedOutputFormat{allowed: "md 或 json", aliases: [][2]string{{"", "md"}, {"md", "md"}, {"markdown", "md"}, {"json", "json"}}}
+	schemeDiffFormat    = namedOutputFormat{allowed: "markdown 或 json", aliases: [][2]string{{"", "markdown"}, {"markdown", "markdown"}, {"json", "json"}}}
+	textOrJSONFormat    = namedOutputFormat{allowed: "text 或 json", aliases: [][2]string{{"", "text"}, {"text", "text"}, {"json", "json"}}}
+	listPresetsFormat   = namedOutputFormat{allowed: "text、markdown 或 json", aliases: [][2]string{{"", "text"}, {"text", "text"}, {"markdown", "markdown"}, {"json", "json"}}}
+	listPacksFormat     = namedOutputFormat{allowed: "text、markdown、md 或 json", aliases: [][2]string{{"", "text"}, {"text", "text"}, {"markdown", "markdown"}, {"md", "markdown"}, {"json", "json"}}}
+)
+
+const builtinSchemePresetHelp = "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am"
+
+func schemePresetFlags(fs *flag.FlagSet, schemeHelp string) (*string, *string) {
+	return fs.String("scheme", "", schemeHelp), fs.String("preset", "", builtinSchemePresetHelp)
+}
+
+func formatOutFlags(fs *flag.FlagSet, defaultFormat, formatHelp, outHelp string) (*string, *string) {
+	return fs.String("format", defaultFormat, formatHelp), fs.String("out", "", outHelp)
+}
+
+func comparePairFlags(fs *flag.FlagSet) (a, aPreset, b, bPreset *string) {
+	a = fs.String("a", "", "方案 A 的 JSON")
+	aPreset = fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	b = fs.String("b", "", "方案 B 的 JSON")
+	bPreset = fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	return a, aPreset, b, bPreset
+}
+
+func rejectEmptyPassedFlag(fs *flag.FlagSet, name, value string, stderr io.Writer) int {
+	if flagPassed(fs, name) && strings.TrimSpace(value) == "" {
+		fmt.Fprintf(stderr, "拒绝输入: --%s 不能为空\n", name)
+		return 2
+	}
+	return 0
+}
+
+func rejectReportFormat(format string, allowCSV bool, stderr io.Writer) bool {
+	if format == application.ReportFormatMarkdown || format == application.ReportFormatJSON || (allowCSV && format == application.ReportFormatCSV) {
+		return false
+	}
+	allowed := "markdown 或 json"
+	if allowCSV {
+		allowed = "markdown、json 或 csv"
+	}
+	rejectFormat(stderr, allowed)
+	return true
 }
 
 func resolveDiffSchemeCLISide(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (application.SchemeDiffSource, int) {
@@ -136,23 +180,41 @@ func resolveCompareReportCLISide(fs *flag.FlagSet, pathFlag, presetFlag, path, p
 	return application.CompareReportSource{Path: resolvedPath, Preset: resolvedPreset}, 0
 }
 
-func resolveExclusivePathOrPreset(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (string, string, int) {
+// chooseSchemeOrPreset 保留历史分流：未传 --preset 时，空 --scheme 走缺参用法；
+// 传入 --preset 时先做路径/预设互斥检查。extraMissing 为真时同样打印用法并返回 2。
+func chooseSchemeOrPreset(fs *flag.FlagSet, schemePath, preset string, extraMissing bool, stderr io.Writer) (path, presetID string, usePreset bool, code int) {
+	if flagPassed(fs, "preset") {
+		path, presetID, code = resolveExclusivePathOrPreset(fs, "scheme", "preset", schemePath, preset, stderr)
+		if code != 0 {
+			return "", "", true, code
+		}
+		if extraMissing {
+			return "", "", true, rejectMissingFlags(stderr, true)
+		}
+		return path, presetID, true, 0
+	}
+	if schemePath == "" || extraMissing {
+		return "", "", false, rejectMissingFlags(stderr, true)
+	}
+	return schemePath, "", false, 0
+}
+
+func rejectExclusivePathOrPresetPresence(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) int {
 	pathSet := flagPassed(fs, pathFlag)
 	presetSet := flagPassed(fs, presetFlag)
-	if pathSet == presetSet {
+	if pathSet == presetSet || (pathSet && strings.TrimSpace(path) == "") || (presetSet && strings.TrimSpace(preset) == "") {
 		usage(stderr)
-		return "", "", 2
+		return 2
 	}
-	if pathSet {
-		if strings.TrimSpace(path) == "" {
-			usage(stderr)
-			return "", "", 2
-		}
+	return 0
+}
+
+func resolveExclusivePathOrPreset(fs *flag.FlagSet, pathFlag, presetFlag, path, preset string, stderr io.Writer) (string, string, int) {
+	if code := rejectExclusivePathOrPresetPresence(fs, pathFlag, presetFlag, path, preset, stderr); code != 0 {
+		return "", "", code
+	}
+	if flagPassed(fs, pathFlag) {
 		return path, "", 0
-	}
-	if strings.TrimSpace(preset) == "" {
-		usage(stderr)
-		return "", "", 2
 	}
 	id, err := application.ResolveShowSchemePreset(preset)
 	if err != nil {
@@ -164,26 +226,89 @@ func resolveExclusivePathOrPreset(fs *flag.FlagSet, pathFlag, presetFlag, path, 
 
 func parseBaseHeadReportFlags(
 	args []string,
-	command, baseHelp, headHelp, defaultFormat, formatHelp, allowed string,
-	parseFormat func(string) (string, bool),
+	command, baseHelp, headHelp, defaultFormat, formatHelp string,
+	spec namedOutputFormat,
 	stdout, stderr io.Writer,
 ) (base, head, textFormat, outPath string, code int, stop bool) {
 	fs := commandFlagSet(command, stderr)
 	baseFlag := fs.String("base", "", baseHelp)
 	headFlag := fs.String("head", "", headHelp)
-	format := fs.String("format", defaultFormat, formatHelp)
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	format, out := formatOutFlags(fs, defaultFormat, formatHelp, "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, command, stdout, stderr); stop {
 		return "", "", "", "", code, true
 	}
 	if code := rejectMissingFlags(stderr, strings.TrimSpace(*baseFlag) == "" || strings.TrimSpace(*headFlag) == ""); code != 0 {
 		return "", "", "", "", code, true
 	}
-	textFormat, ok := requireNamedFormat(*format, parseFormat, allowed, stderr)
+	textFormat, ok := requireNamedFormat(*format, spec, stderr)
 	if !ok {
 		return "", "", "", "", 2, true
 	}
 	return *baseFlag, *headFlag, textFormat, *out, 0, false
+}
+
+func parseFormatOutCommand(
+	args []string,
+	command, defaultFormat, formatHelp, outHelp string,
+	spec namedOutputFormat,
+	stdout, stderr io.Writer,
+) (textFormat, outPath string, code int, stop bool) {
+	fs := commandFlagSet(command, stderr)
+	format, out := formatOutFlags(fs, defaultFormat, formatHelp, outHelp)
+	if code, stop := prepareCommand(fs, args, command, stdout, stderr); stop {
+		return "", "", code, true
+	}
+	textFormat, ok := requireNamedFormat(*format, spec, stderr)
+	if !ok {
+		return "", "", 2, true
+	}
+	return textFormat, *out, 0, false
+}
+
+func parseDirFormatCommand(
+	args []string,
+	command, defaultFormat, formatHelp, outHelp string,
+	spec namedOutputFormat,
+	stdout, stderr io.Writer,
+) (dir, textFormat, outPath string, code int, stop bool) {
+	fs := commandFlagSet(command, stderr)
+	dirFlag := fs.String("dir", "", "资料包目录")
+	format, out := formatOutFlags(fs, defaultFormat, formatHelp, outHelp)
+	if code, stop := prepareCommand(fs, args, command, stdout, stderr); stop {
+		return "", "", "", code, true
+	}
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dirFlag) == ""); code != 0 {
+		return "", "", "", code, true
+	}
+	textFormat, ok := requireNamedFormat(*format, spec, stderr)
+	if !ok {
+		return "", "", "", 2, true
+	}
+	return *dirFlag, textFormat, *out, 0, false
+}
+
+func publishFormattedReport(
+	format func() (string, error),
+	fail func(error, io.Writer) int,
+	outPath string,
+	stdout, stderr io.Writer,
+) int {
+	text, err := format()
+	if err != nil {
+		return fail(err, stderr)
+	}
+	return publish(text, outPath, stdout, stderr)
+}
+
+func publish(text, outPath string, stdout, stderr io.Writer) int {
+	if outPath != "" {
+		if err := atomicfile.Write(outPath, []byte(text)); err != nil {
+			fmt.Fprintf(stderr, "写出失败: %s\n", err)
+			return 1
+		}
+	}
+	fmt.Fprint(stdout, text)
+	return 0
 }
 
 func publishMarkdownJSON(
@@ -192,9 +317,13 @@ func publishMarkdownJSON(
 	markdownText func() string,
 	stdout, stderr io.Writer,
 ) int {
-	text, code := formatMarkdownOrJSON(textFormat, jsonText, markdownText, stderr)
-	if code != 0 {
-		return code
+	text := markdownText()
+	if textFormat == "json" {
+		var err error
+		text, err = jsonText()
+		if err != nil {
+			return failEstimate(err, stderr)
+		}
 	}
 	return publish(text, outPath, stdout, stderr)
 }
@@ -234,23 +363,12 @@ type pathPresetSource interface {
 	application.SchemeSource | application.BatchCompareSource
 }
 
-func multiSourcePath[S pathPresetSource](src S) string {
+func multiSourceFields[S pathPresetSource](src S) (path, preset string) {
 	switch s := any(src).(type) {
 	case application.SchemeSource:
-		return s.Path
+		return s.Path, s.Preset
 	case application.BatchCompareSource:
-		return s.Path
-	default:
-		panic("pathPresetSource")
-	}
-}
-
-func multiSourcePreset[S pathPresetSource](src S) string {
-	switch s := any(src).(type) {
-	case application.SchemeSource:
-		return s.Preset
-	case application.BatchCompareSource:
-		return s.Preset
+		return s.Path, s.Preset
 	default:
 		panic("pathPresetSource")
 	}
@@ -259,7 +377,8 @@ func multiSourcePreset[S pathPresetSource](src S) string {
 func multiSourcePaths[S pathPresetSource](sources []S) []string {
 	out := make([]string, 0, len(sources))
 	for _, src := range sources {
-		out = append(out, multiSourcePath(src))
+		path, _ := multiSourceFields(src)
+		out = append(out, path)
 	}
 	return out
 }
@@ -267,11 +386,12 @@ func multiSourcePaths[S pathPresetSource](sources []S) []string {
 func multiSourceFlagString[S pathPresetSource](sources []S) string {
 	parts := make([]string, 0, len(sources))
 	for _, src := range sources {
-		if preset := multiSourcePreset(src); preset != "" {
+		path, preset := multiSourceFields(src)
+		if preset != "" {
 			parts = append(parts, preset)
 			continue
 		}
-		parts = append(parts, multiSourcePath(src))
+		parts = append(parts, path)
 	}
 	return strings.Join(parts, ",")
 }
@@ -335,30 +455,55 @@ func varMultiSourceSchemePreset[S pathPresetSource](fs *flag.FlagSet, sources *[
 	fs.Var(&multiSourcePresetFlag[S]{sources: sources}, "preset", presetHelp)
 }
 
+func withMultiSourcePreset[S pathPresetSource](src S, id string) S {
+	switch s := any(src).(type) {
+	case application.SchemeSource:
+		s.Preset = id
+		return any(s).(S)
+	case application.BatchCompareSource:
+		s.Preset = id
+		return any(s).(S)
+	default:
+		panic("pathPresetSource")
+	}
+}
+
 func resolvePathPresetPresets[S pathPresetSource](sources []S, stderr io.Writer) ([]S, int) {
 	resolved := make([]S, 0, len(sources))
 	for _, src := range sources {
-		if preset := multiSourcePreset(src); preset != "" {
+		if _, preset := multiSourceFields(src); preset != "" {
 			id, err := application.ResolveShowSchemePreset(preset)
 			if err != nil {
 				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
 				return nil, 2
 			}
-			switch s := any(src).(type) {
-			case application.SchemeSource:
-				s.Preset = id
-				resolved = append(resolved, any(s).(S))
-			case application.BatchCompareSource:
-				s.Preset = id
-				resolved = append(resolved, any(s).(S))
-			default:
-				panic("pathPresetSource")
-			}
+			resolved = append(resolved, withMultiSourcePreset(src, id))
 			continue
 		}
 		resolved = append(resolved, src)
 	}
 	return resolved, 0
+}
+
+func publishResolvedSchemeSources(
+	sources []application.SchemeSource,
+	missing bool,
+	format func([]application.SchemeSource) (string, error),
+	out string,
+	stdout, stderr io.Writer,
+) int {
+	if code := rejectMissingFlags(stderr, missing); code != 0 {
+		return code
+	}
+	resolved, code := resolvePathPresetPresets(sources, stderr)
+	if code != 0 {
+		return code
+	}
+	text, err := format(resolved)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publish(text, out, stdout, stderr)
 }
 
 func runPublishedCompare(aPath, bPath string, stderr io.Writer) (core.Scheme, core.Scheme, application.Comparison, int) {
