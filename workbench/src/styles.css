@@ -552,8 +552,12 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
 }
 .compare-brief-status.mark-gap { color: var(--warn); }
 
-.batch-compare { min-width: 0; max-width: 100%; }
-.batch-compare-fold { margin-top: 8px; }
+.batch-compare,
+.sweep-preview,
+.sweep-grid { min-width: 0; max-width: 100%; }
+.batch-compare-fold,
+.sweep-preview-fold,
+.sweep-grid-fold { margin-top: 8px; }
 .batch-compare-table,
 .sweep-preview-table,
 .sweep-grid-table {
@@ -685,10 +689,8 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   opacity: 1;
 }
 
-.sweep-preview,
-.sweep-grid { min-width: 0; max-width: 100%; }
 .sweep-preview-fold,
-.sweep-grid-fold { margin-top: 8px; min-width: 0; max-width: 100%; }
+.sweep-grid-fold { min-width: 0; max-width: 100%; }
 .sweep-preview .card-note,
 .sweep-preview .hash,
 .sweep-grid .card-note,
@@ -712,7 +714,8 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.sweep-preview-table .num { font-size: 13px; white-space: nowrap; }
+.sweep-preview-table .num,
+.sweep-grid-table .num { font-size: 13px; white-space: nowrap; }
 .sweep-preview-table th.sweep-preview-param,
 .sweep-preview-table thead th:first-child {
   position: sticky;
@@ -747,7 +750,8 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   background: var(--soft);
   box-shadow: inset 3px 0 0 var(--accent), 1px 0 0 var(--border);
 }
-.sweep-preview-detail {
+.sweep-preview-detail,
+.sweep-grid-detail {
   margin: 8px 0 0;
   min-width: 0;
   max-width: 100%;
@@ -759,7 +763,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   outline-offset: 2px;
 }
 
-.sweep-grid-table .num { font-size: 13px; white-space: nowrap; }
 .sweep-grid-caption {
   caption-side: top;
   text-align: left;
@@ -828,14 +831,6 @@ button.batch-compare-row-focus[aria-pressed="true"]:active {
   font-size: 12px;
   line-height: 1.2;
 }
-.sweep-grid-detail {
-  margin: 8px 0 0;
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  color: var(--text);
-}
-
 .sweep-trend-host {
   min-width: 0;
   max-width: 100%;

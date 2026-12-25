@@ -1,6 +1,7 @@
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { formatSweepCsv, sweepCsvFilename } from "./sweep-export.ts";
 import {
+  SWEEP_POINT_DETAIL_METRICS,
   formatSweepFocusMarkdown,
   formatSweepPointDetail,
   isSweepPointNavKey,
@@ -32,7 +33,7 @@ import {
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { applyCopyStatus, bindCopyButton, copyText } from "./clipboard.ts";
 import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
-import { tableScroll, tableScrollAttrs, TABLE_SCROLL_CLASS } from "./ui/table-scroll.ts";
+import { tableScroll } from "./ui/table-scroll.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
 import { downloadFixtureFile } from "./download.ts";
@@ -95,6 +96,7 @@ import { mountShortcutHelp } from "./ui/shortcut-help.ts";
 import {
   COMPARE_FOCUS_ALL,
   COMPARE_FOCUS_OPTIONS,
+  COMPARE_TABLE_METRICS,
   applyCompareFocus,
   compareMetricDimension,
   type CompareTableMetric,
@@ -135,6 +137,30 @@ import {
   serializeCompareViewHash,
 } from "./ui/view-hash.ts";
 import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepGridReport, SweepPoint, SweepReport } from "./types.ts";
+
+const LIVE_STATUS_ATTRS = { role: "status", "aria-live": "polite", "aria-atomic": "true" } as const;
+
+const SWEEP_TABLE_METRICS = SWEEP_POINT_DETAIL_METRICS.slice(0, 10);
+
+function liveStatus(className = "compare-brief-status"): HTMLElement {
+  return h("p", { className, attrs: { ...LIVE_STATUS_ATTRS } });
+}
+
+function briefButton(text: string, id: string, ariaLabel = text): HTMLButtonElement {
+  return h("button", {
+    text,
+    attrs: { type: "button", id, "aria-label": ariaLabel },
+  });
+}
+
+function formatPublishedHonestyLine(honesty: {
+  output_marking: string;
+  scientific_status: string;
+  sat_req_007: string;
+  stage_f: string;
+}): string {
+  return `output_marking: ${honesty.output_marking} · scientific_status: ${honesty.scientific_status} · SAT-REQ-007: ${honesty.sat_req_007} · Stage F: ${honesty.stage_f}`;
+}
 
 const BROWSER_DOES_NOT_SOLVE =
   "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不解已发表的线性导热网络，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
@@ -1757,7 +1783,7 @@ function batchCompareLoaded(report: BatchCompareReport): HTMLElement {
     }),
     h("p", {
       className: "card-note",
-      text: `output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status} · SAT-REQ-007: ${report.honesty.sat_req_007} · Stage F: ${report.honesty.stage_f}`,
+      text: formatPublishedHonestyLine(report.honesty),
     }),
     batchCompareActions(report),
     batchCompareFocusHost(report),
@@ -1774,10 +1800,7 @@ function batchCompareLoaded(report: BatchCompareReport): HTMLElement {
 }
 
 function batchCompareActions(report: BatchCompareReport): HTMLElement {
-  const status = h("p", {
-    className: "compare-brief-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
+  const status = liveStatus();
   const copy = h("button", {
     text: "复制多方案权衡表（Markdown）",
     attrs: { type: "button", id: "batch-compare-copy-markdown", "aria-label": "复制多方案权衡表（Markdown）" },
@@ -1796,14 +1819,8 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
 
 function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
   const table = batchCompareTable(report);
-  const sortStatus = h("p", {
-    className: "compare-brief-status batch-compare-sort-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
-  const columnViewStatus = h("p", {
-    className: "compare-brief-status batch-compare-column-view-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
+  const sortStatus = liveStatus("compare-brief-status batch-compare-sort-status");
+  const columnViewStatus = liveStatus("compare-brief-status batch-compare-column-view-status");
   const restore = h("button", {
     className: "ghost",
     text: "恢复默认顺序",
@@ -1986,21 +2003,7 @@ function batchCompareMetricLabel(metric: CompareTableMetric): string {
 }
 
 function batchCompareTable(report: BatchCompareReport): HTMLElement {
-  const header = h("tr", {}, [
-    batchCompareHeader("scheme"),
-    batchCompareHeader("altitude_m"),
-    batchCompareHeader("ltan_hours"),
-    batchCompareHeader("illumination_sunlit_fraction"),
-    batchCompareHeader("eclipse_duration_s"),
-    batchCompareHeader("array_generation_w"),
-    batchCompareHeader("bus_load_w"),
-    batchCompareHeader("power_margin_w"),
-    batchCompareHeader("eclipse_verdict"),
-    batchCompareHeader("body_temperature_envelope_low_k"),
-    batchCompareHeader("body_temperature_envelope_high_k"),
-    batchCompareHeader("array_temperature_envelope_low_k"),
-    batchCompareHeader("array_temperature_envelope_high_k"),
-  ]);
+  const header = h("tr", {}, COMPARE_TABLE_METRICS.map((metric) => batchCompareHeader(metric)));
   return h("table", { className: "batch-compare-table" }, [
     h("thead", {}, [header]),
     h("tbody", {}, report.rows.map((row) => batchCompareTableRow(row, false, batchCompareExtremaByScheme(report.rows)))),
@@ -2084,21 +2087,12 @@ function batchCompareTableRow(
     if (!isBatchCompareSortableMetric(metric)) return null;
     return extrema[metric].get(row.scheme_id) ?? null;
   };
-  const tr = h("tr", focused ? { className: "batch-compare-row-focused" } : {}, [
-    scheme,
-    batchCompareCell(row.altitude_m, "altitude_m", markOf("altitude_m")),
-    batchCompareCell(row.ltan_hours, "ltan_hours", markOf("ltan_hours")),
-    batchCompareCell(row.illumination_sunlit_fraction, "illumination_sunlit_fraction", markOf("illumination_sunlit_fraction")),
-    batchCompareCell(row.eclipse_duration_s, "eclipse_duration_s", markOf("eclipse_duration_s")),
-    batchCompareCell(row.array_generation_w, "array_generation_w", markOf("array_generation_w")),
-    batchCompareCell(row.bus_load_w, "bus_load_w", markOf("bus_load_w")),
-    batchCompareCell(row.power_margin_w, "power_margin_w", markOf("power_margin_w")),
-    batchCompareCell(row.eclipse_verdict, "eclipse_verdict", null),
-    batchCompareCell(row.body_temperature_envelope_low_k, "body_temperature_envelope_low_k", markOf("body_temperature_envelope_low_k")),
-    batchCompareCell(row.body_temperature_envelope_high_k, "body_temperature_envelope_high_k", markOf("body_temperature_envelope_high_k")),
-    batchCompareCell(row.array_temperature_envelope_low_k, "array_temperature_envelope_low_k", markOf("array_temperature_envelope_low_k")),
-    batchCompareCell(row.array_temperature_envelope_high_k, "array_temperature_envelope_high_k", markOf("array_temperature_envelope_high_k")),
-  ]);
+  const cells: HTMLElement[] = [scheme];
+  for (const metric of COMPARE_TABLE_METRICS) {
+    if (metric === "scheme") continue;
+    cells.push(batchCompareCell(row[metric], metric, metric === "eclipse_verdict" ? null : markOf(metric)));
+  }
+  const tr = h("tr", focused ? { className: "batch-compare-row-focused" } : {}, cells);
   tr.dataset.schemeId = row.scheme_id;
   return tr;
 }
@@ -2153,7 +2147,7 @@ function sweepFailed(message: string): HTMLElement {
 function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
   let current = altitude;
   let selectedIndex: number | null = null;
-  const tableHost = h("div", { className: TABLE_SCROLL_CLASS, attrs: tableScrollAttrs("参数扫频表，可横向滚动") });
+  const tableHost = tableScroll("参数扫频表，可横向滚动");
   const chartHost = h("div", {
     className: "sweep-trend-host",
     attrs: {
@@ -2170,10 +2164,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
     className: "sweep-preview-detail",
     attrs: { id: "sweep-preview-detail", "aria-live": "polite", "aria-atomic": "true" },
   });
-  const status = h("p", {
-    className: "compare-brief-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
+  const status = liveStatus();
   const download = h("button", {
     text: "下载当前扫频 CSV",
     attrs: { type: "button", id: "sweep-download-csv", "aria-label": "下载当前扫频 CSV" },
@@ -2219,7 +2210,7 @@ function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
     ltanButton.setAttribute("aria-pressed", report.param === "ltan_hours" ? "true" : "false");
     rangeLine.textContent = `扫频参数 ${report.param}，从 ${report.from} 到 ${report.to}，步长 ${report.step}，共 ${String(report.point_count)} 点。`;
     baselineLine.textContent = `基线冻结身份 ${report.baseline_frozen_identity}`;
-    honestyLine.textContent = `output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status} · SAT-REQ-007: ${report.honesty.sat_req_007} · Stage F: ${report.honesty.stage_f}`;
+    honestyLine.textContent = formatPublishedHonestyLine(report.honesty);
     note.textContent = report.honesty.note;
     paintCharts();
     paintTable(false);
@@ -2309,16 +2300,7 @@ function sweepTable(
 ): HTMLElement {
   const header = h("tr", {}, [
     h("th", { text: report.param }),
-    h("th", { text: "日照分数" }),
-    h("th", { text: "地影时长 s" }),
-    h("th", { text: "发电 W" }),
-    h("th", { text: "母线负载 W" }),
-    h("th", { text: "功率裕度 W" }),
-    h("th", { text: "地影结论" }),
-    h("th", { text: "本体低 K" }),
-    h("th", { text: "本体高 K" }),
-    h("th", { text: "帆板低 K" }),
-    h("th", { text: "帆板高 K" }),
+    ...SWEEP_TABLE_METRICS.map((metric) => h("th", { text: metric.label })),
   ]);
   return h("table", {
     className: "sweep-preview-table",
@@ -2348,16 +2330,7 @@ function sweepTableRow(
       h("span", { className: "sweep-preview-value", text: publishedCell(point.param_value) }),
       h("span", { className: "hash", text: point.frozen_identity }),
     ]),
-    sweepCell(point.illumination_sunlit_fraction),
-    sweepCell(point.eclipse_duration_s),
-    sweepCell(point.array_generation_w),
-    sweepCell(point.bus_load_w),
-    sweepCell(point.power_margin_w),
-    sweepCell(point.eclipse_energy_verdict),
-    sweepCell(point.body_temperature_envelope_low_k),
-    sweepCell(point.body_temperature_envelope_high_k),
-    sweepCell(point.array_temperature_envelope_low_k),
-    sweepCell(point.array_temperature_envelope_high_k),
+    ...SWEEP_TABLE_METRICS.map((metric) => sweepCell(String(point[metric.key]))),
   ]);
   row.addEventListener("click", () => {
     onSelect(index, true);
@@ -2404,7 +2377,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
   let current: SweepGridMetricId = "illumination_sunlit_fraction";
   let selectedX = 0;
   let selectedY = 0;
-  const tableHost = h("div", { className: TABLE_SCROLL_CLASS, attrs: tableScrollAttrs("二维权衡矩阵，可横向滚动") });
+  const tableHost = tableScroll("二维权衡矩阵，可横向滚动");
   const metricLine = h("p", { className: "card-note" });
   const detail = h("p", {
     className: "sweep-grid-detail",
@@ -2419,10 +2392,7 @@ function sweepGridLoaded(report: SweepGridReport): HTMLElement {
       "aria-label": `显示${metric.label}`,
     },
   }));
-  const status = h("p", {
-    className: "compare-brief-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
+  const status = liveStatus();
   const copyMarkdown = h("button", {
     text: "复制当前指标 Markdown",
     attrs: { type: "button", id: "sweep-grid-copy-markdown", "aria-label": "复制当前指标 Markdown" },
@@ -2691,30 +2661,12 @@ function bindDownload(
 
 /** 只格式化已经加载的主对照。完整简报在点击时读取当前夹具状态。复制和下载都不调用 sat，也不重算。 */
 function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): HTMLElement {
-  const status = h("p", {
-    className: "compare-brief-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
-  const copy = h("button", {
-    text: "复制 Markdown 简报",
-    attrs: { type: "button", id: "compare-copy-brief", "aria-label": "复制 Markdown 简报" },
-  });
-  const download = h("button", {
-    text: "下载 .md 文件",
-    attrs: { type: "button", id: "compare-download-brief", "aria-label": "下载方案对照 Markdown 文件" },
-  });
-  const printBrief = h("button", {
-    text: "打印简报",
-    attrs: { type: "button", id: "compare-print-brief", "aria-label": "打印工程简报" },
-  });
-  const copyFull = h("button", {
-    text: "复制完整简报（Markdown）",
-    attrs: { type: "button", id: "compare-copy-full-brief", "aria-label": "复制完整简报（Markdown）" },
-  });
-  const downloadFull = h("button", {
-    text: "下载完整简报（.md）",
-    attrs: { type: "button", id: "compare-download-full-brief", "aria-label": "下载完整简报（.md）" },
-  });
+  const status = liveStatus();
+  const copy = briefButton("复制 Markdown 简报", "compare-copy-brief", "复制 Markdown 简报");
+  const download = briefButton("下载 .md 文件", "compare-download-brief", "下载方案对照 Markdown 文件");
+  const printBrief = briefButton("打印简报", "compare-print-brief", "打印工程简报");
+  const copyFull = briefButton("复制完整简报（Markdown）", "compare-copy-full-brief", "复制完整简报（Markdown）");
+  const downloadFull = briefButton("下载完整简报（.md）", "compare-download-full-brief", "下载完整简报（.md）");
   printBrief.addEventListener("click", () => {
     if (typeof window !== "undefined" && typeof window.print === "function") {
       window.print();
@@ -2937,10 +2889,7 @@ function temperatureLeadLine(
 }
 
 function metricCopyStatus(): HTMLElement {
-  return h("p", {
-    className: "compare-brief-status metric-copy-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-  });
+  return liveStatus("compare-brief-status metric-copy-status");
 }
 
 function metricCopyControls(label: string, status: HTMLElement, readText: () => string): HTMLElement {
