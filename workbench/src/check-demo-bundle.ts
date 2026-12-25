@@ -311,6 +311,7 @@ expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: 
 expect(appJs.includes("冻结基线与已加载夹具"), "业务 JS 没有冻结基线与已加载夹具摘要");
 expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
 expect(appJs.includes("复制当前筛选摘要") && appJs.includes("只改一项筛选摘要") && appJs.includes("replaceState"), "业务 JS 没有因素筛选摘要复制或只读 hash 视图状态");
+expect(appJs.includes("下载 Markdown") && appJs.includes("下载 CSV") && appJs.includes("indigit-sat-factors.md") && appJs.includes("indigit-sat-factors.csv") && appJs.includes("只改一项授权因素工程表"), "业务 JS 没有因素筛选 Markdown 或 CSV 工程表下载");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
 expect(appJs.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && appJs.includes("复制 CSV") && appJs.includes("下载 CSV") && appJs.includes("复制当前矩阵 Markdown") && appJs.includes("indigit-sat-sweep-grid-altitude-ltan.csv") && appJs.includes("fixtures/sweep-grid-altitude-ltan.json"), "业务 JS 没有二维权衡矩阵或预计算夹具");
