@@ -5,7 +5,9 @@ import { publicUrl } from "./load-fixture.ts";
 import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessBeat, type AccessDocument, type AccessSample, type Triple } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
-import { writeReadout } from "./render-access.ts";
+import { writeReadout, writeSampleStatus } from "./render-access.ts";
+
+type CameraPreset = "beat" | "wide" | "satellite";
 
 // 远景仍用已发表的 wide_camera_f_m。只把透视张角收到 36°，让地球盘约占画面高度的七成。不是新的相机解算。
 const WIDE_VIEW_FOV_DEG = 36;
@@ -91,26 +93,31 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   let meshReady = false;
 
   const camera = new THREE.PerspectiveCamera(50, 1, 1000, 8e7);
-  const clock = { beat: 0, elapsed: 0, playing: false, frame: 0, loop: false };
+  const clock = { beat: 0, elapsed: 0, playing: false, frame: 0, loop: false, reduceTimer: 0 };
+  let cameraPreset: CameraPreset = "beat";
+  const reduceMotion = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const draw = (): void => {
     const beat = doc.beats[clock.beat];
     if (!beat) return;
     const orbitT = orbitTime(beat, clock.elapsed);
     const bracket = samplesAround(doc.samples, orbitT);
-    const pose = poseOf(bracket.a, bracket.b, bracket.u);
+    const pose = poseOf(bracket.a, bracket.b, reduceMotion() ? 0 : bracket.u);
     placeSatellite(satellite, pose, doc.display.satellite_scale, beat.show_satellite && meshReady);
     schematic.visible = beat.show_schematic;
     const shown = bracket.a;
     placeSegment(bodyAxis, pose.position, pose.bodyZ, doc.display.body_axis_length_m, beat.show_satellite);
     placeBoresight(boresight, shown, pose.position, doc.display.surface_line_lift_m);
     placeFootprint(footprint, shown, doc.display.surface_line_lift_m);
-    placeCamera(camera, beat, clock.elapsed, pose.position, doc);
+    placeCamera(camera, beat, clock.elapsed, pose.position, doc, cameraPreset, reduceMotion());
     writeReadout(mount.readout, beat.label, shown.phase_label, readoutLines(shown));
+    writeSampleStatus(mount.sampleStatus, sampleIndex(doc.samples, shown), doc.samples.length, shown.time_s, shown.satellite_in_eclipse);
     mount.beatLabel.textContent = beat.label;
     mount.beatButtons.forEach((button, index) => {
       const on = index === clock.beat;
       button.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    mount.cameraWide.setAttribute("aria-pressed", cameraPreset === "wide" ? "true" : "false");
+    mount.cameraSatellite.setAttribute("aria-pressed", cameraPreset === "satellite" ? "true" : "false");
     renderer.render(scene, camera);
   };
   const resize = (): void => {
@@ -127,6 +134,17 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   const observer = view ? new ResizeObserver(() => resize()) : null;
   if (view && observer) observer.observe(view);
 
+  const stopReduceTimer = (): void => {
+    if (clock.reduceTimer !== 0) {
+      window.clearTimeout(clock.reduceTimer);
+      clock.reduceTimer = 0;
+    }
+  };
+  const pause = (): void => {
+    clock.playing = false;
+    stopReduceTimer();
+    draw();
+  };
   const step = (now: number): void => {
     if (clock.playing && clock.frame !== 0) {
       const dt = Math.min(0.05, (now - clock.frame) / 1000);
@@ -147,24 +165,51 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
     if (clock.playing) requestAnimationFrame(step);
     else clock.loop = false;
   };
+  const playReduced = (): void => {
+    stopReduceTimer();
+    const tick = (): void => {
+      if (!clock.playing) return;
+      const moved = stepSample(doc, clock, 1);
+      draw();
+      if (!moved) {
+        clock.playing = false;
+        return;
+      }
+      clock.reduceTimer = window.setTimeout(tick, 450);
+    };
+    clock.reduceTimer = window.setTimeout(tick, 450);
+  };
   const play = (): void => {
     const beat = doc.beats[clock.beat];
     const atEnd = beat !== undefined && clock.elapsed >= beat.display_s && clock.beat >= doc.beats.length - 1;
-    if (atEnd || (clock.elapsed === 0 && clock.beat !== 0)) {
+    const atLastSample = currentSampleIndex(doc, clock) >= doc.samples.length - 1;
+    if (atEnd || atLastSample || (clock.elapsed === 0 && clock.beat !== 0)) {
       clock.beat = 0;
       clock.elapsed = 0;
     }
     clock.playing = true;
     clock.frame = 0;
+    if (reduceMotion()) {
+      clock.loop = false;
+      playReduced();
+      draw();
+      return;
+    }
     if (clock.loop) return;
     clock.loop = true;
     requestAnimationFrame(step);
   };
-  mount.play.addEventListener("click", play);
-  mount.pause.addEventListener("click", () => {
-    clock.playing = false;
+  const togglePlay = (): void => {
+    if (clock.playing) pause();
+    else play();
+  };
+  const seekBySample = (delta: number): void => {
+    pause();
+    stepSample(doc, clock, delta);
     draw();
-  });
+  };
+  mount.play.addEventListener("click", play);
+  mount.pause.addEventListener("click", pause);
   mount.replay.addEventListener("click", () => {
     clock.beat = 0;
     clock.elapsed = 0;
@@ -172,12 +217,43 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   });
   mount.beatButtons.forEach((button, index) => {
     button.addEventListener("click", () => {
-      clock.playing = false;
+      pause();
       clock.beat = index;
       clock.elapsed = 0;
       draw();
     });
   });
+  const setCamera = (preset: CameraPreset): void => {
+    cameraPreset = preset;
+    draw();
+  };
+  mount.cameraWide.addEventListener("click", () => setCamera("wide"));
+  mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"));
+  mount.cameraReset.addEventListener("click", () => setCamera("beat"));
+  const keysRoot = mount.playbackKeys;
+  const onAccessKey = (event: KeyboardEvent): void => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (shortcutDialogOpen()) return;
+    if (isTypingTarget(event.target)) return;
+    const active = document.activeElement;
+    if (!(active instanceof Node) || (!keysRoot.contains(active) && active !== mount.viewport && !mount.viewport.contains(active))) return;
+    if (event.key === " " || event.code === "Space") {
+      if (active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement) return;
+      event.preventDefault();
+      togglePlay();
+      return;
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      seekBySample(-1);
+      return;
+    }
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      seekBySample(1);
+    }
+  };
+  keysRoot.addEventListener("keydown", onAccessKey);
 
   markReadout(mount.status, earthNote.includes("没有载入") ? "error" : "ready", [
     `scientific_status ${doc.scientific_status}`,
@@ -203,6 +279,8 @@ export async function mountAccess(mount: AccessMount, doc: AccessDocument): Prom
   }
 
   window.addEventListener("pagehide", () => {
+    stopReduceTimer();
+    keysRoot.removeEventListener("keydown", onAccessKey);
     observer?.disconnect();
     earthGeometry.dispose();
     const map = earthMaterial instanceof THREE.ShaderMaterial ? earthMaterial.uniforms.map?.value : null;
@@ -376,16 +454,19 @@ function placeCamera(
   elapsed: number,
   satellite: THREE.Vector3,
   doc: AccessDocument,
+  preset: CameraPreset,
+  snap: boolean,
 ): void {
   let position: THREE.Vector3;
   let look: THREE.Vector3;
-  if (beat.viewpoint === "magnify") {
-    position = magnifyCamera(doc, beat, elapsed);
+  const viewpoint = preset === "wide" ? "wide" : preset === "satellite" ? "slew" : beat.viewpoint;
+  if (viewpoint === "magnify") {
+    position = magnifyCamera(doc, beat, elapsed, snap);
     look = frameToThree(doc.magnify.look_at_f_m);
     camera.fov = 50;
     camera.near = 200;
     camera.far = 2.5e6;
-  } else if (beat.viewpoint === "wide") {
+  } else if (viewpoint === "wide") {
     position = frameToThree(doc.display.wide_camera_f_m);
     look = new THREE.Vector3();
     camera.fov = WIDE_VIEW_FOV_DEG;
@@ -403,10 +484,14 @@ function placeCamera(
   camera.updateProjectionMatrix();
 }
 
-function magnifyCamera(doc: AccessDocument, beat: AccessBeat, elapsed: number): THREE.Vector3 {
+function magnifyCamera(doc: AccessDocument, beat: AccessBeat, elapsed: number, snap: boolean): THREE.Vector3 {
   const path = doc.magnify.camera_f_m;
   const last = path.length - 1;
   const u = beat.display_s <= 0 ? 1 : Math.min(1, Math.max(0, elapsed / beat.display_s));
+  if (snap) {
+    const point = path[Math.round(u * last)] ?? path[0];
+    return point ? frameToThree(point) : new THREE.Vector3();
+  }
   const x = u * last;
   const index = Math.min(last - 1, Math.floor(x));
   const local = x - index;
@@ -420,6 +505,61 @@ function orbitTime(beat: AccessBeat, elapsed: number): number {
   if (beat.display_s <= 0 || beat.orbit_t0_s === beat.orbit_t1_s) return beat.orbit_t0_s;
   const u = Math.min(1, Math.max(0, elapsed / beat.display_s));
   return beat.orbit_t0_s + (beat.orbit_t1_s - beat.orbit_t0_s) * u;
+}
+
+function sampleIndex(samples: AccessSample[], sample: AccessSample): number {
+  const index = samples.indexOf(sample);
+  return index < 0 ? 0 : index;
+}
+
+function currentSampleIndex(doc: AccessDocument, clock: { beat: number; elapsed: number }): number {
+  const beat = doc.beats[clock.beat];
+  if (!beat) return 0;
+  const bracket = samplesAround(doc.samples, orbitTime(beat, clock.elapsed));
+  return sampleIndex(doc.samples, bracket.a);
+}
+
+function beatIndexForTime(doc: AccessDocument, time: number, prefer: number): number {
+  const preferred = doc.beats[prefer];
+  if (preferred && time + 1e-9 >= preferred.orbit_t0_s && time - 1e-9 <= preferred.orbit_t1_s) return prefer;
+  for (let i = 0; i < doc.beats.length; i += 1) {
+    const beat = doc.beats[i];
+    if (!beat) continue;
+    if (time + 1e-9 >= beat.orbit_t0_s && time - 1e-9 <= beat.orbit_t1_s) return i;
+  }
+  return prefer;
+}
+
+function seekSample(doc: AccessDocument, clock: { beat: number; elapsed: number }, index: number): void {
+  const sample = doc.samples[index];
+  if (!sample) return;
+  const beatIndex = beatIndexForTime(doc, sample.time_s, clock.beat);
+  const beat = doc.beats[beatIndex];
+  clock.beat = beatIndex;
+  if (!beat || beat.display_s <= 0 || beat.orbit_t0_s === beat.orbit_t1_s) {
+    clock.elapsed = 0;
+    return;
+  }
+  const span = beat.orbit_t1_s - beat.orbit_t0_s;
+  const u = span === 0 ? 0 : Math.min(1, Math.max(0, (sample.time_s - beat.orbit_t0_s) / span));
+  clock.elapsed = beat.display_s * u;
+}
+
+function stepSample(doc: AccessDocument, clock: { beat: number; elapsed: number }, delta: number): boolean {
+  const current = currentSampleIndex(doc, clock);
+  const next = Math.min(doc.samples.length - 1, Math.max(0, current + delta));
+  if (next === current) return false;
+  seekSample(doc, clock, next);
+  return true;
+}
+
+function shortcutDialogOpen(): boolean {
+  const layer = document.querySelector(".shortcut-layer");
+  return layer instanceof HTMLElement && layer.hidden === false;
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }
 
 function readoutLines(sample: AccessSample): string[] {
