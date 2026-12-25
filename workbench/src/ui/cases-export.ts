@@ -1,5 +1,5 @@
 import { csvField } from "../csv.ts";
-import { isRecord } from "../json.ts";
+import { asRecord, markdownCell, publishedText } from "./summary-export-format.ts";
 
 /** 命名工况摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const CASES_EXPORT_HONESTY =
@@ -395,20 +395,3 @@ function publishedCell(value: unknown): string {
   return CASES_EXPORT_MISSING;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function publishedText(value: unknown): string {
-  if (typeof value !== "string") return CASES_EXPORT_MISSING;
-  const trimmed = value.trim();
-  return trimmed.length === 0 ? CASES_EXPORT_MISSING : trimmed;
-}
-
-function markdownCell(value: string): string {
-  return publishedText(value)
-    .replaceAll("|", "\\|")
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ");
-}

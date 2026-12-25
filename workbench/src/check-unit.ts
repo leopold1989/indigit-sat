@@ -313,6 +313,20 @@ import {
   formatConductanceNetworkExportMarkdown,
 } from "./ui/conductance-network-export.ts";
 import {
+  SUMMARY_EXPORT_MISSING,
+  SUMMARY_EXPORT_QUE_SHI,
+  asArray,
+  asRecord,
+  markdownCell,
+  markdownMissingCell,
+  publishedMarking,
+  publishedMissingText,
+  publishedSatReq,
+  publishedStageF,
+  publishedStatus,
+  publishedText,
+} from "./ui/summary-export-format.ts";
+import {
   SCHEME_INPUT_DIFF_HONESTY,
   SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
   SCHEME_INPUT_DIFF_MISSING,
@@ -2389,6 +2403,45 @@ const missingDeltaMarkdown = formatCompareDeltaMarkdown(missingDeltaCompare, COM
 expect(missingDeltaMarkdown.includes(`| 功率裕度 \`power_margin_w\` | W | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | ${COMPARE_DELTA_MARKDOWN_MISSING} | 缺失 |`), "缺值功率裕度没有保持 missing");
 expect(!missingDeltaMarkdown.includes("0.000000 | 缺失 |") && !/power_margin_w[^\n]*0 W/.test(missingDeltaMarkdown), "缺值功率裕度被写成了 0");
 
+expect(SUMMARY_EXPORT_MISSING === "missing" && SUMMARY_EXPORT_QUE_SHI === "缺失", "共享摘要格式缺值占位不是 missing，或中文缺失标记变了");
+expect(asRecord({ a: 1 })?.a === 1 && asRecord(null) === undefined && asRecord([]) === undefined && asRecord("x") === undefined, "asRecord 没有只接受普通对象");
+expect(asArray([1, 2]).length === 2 && asArray(null).length === 0 && asArray({}).length === 0, "asArray 没有把非数组收成空数组");
+expect(publishedText("  scheme-a  ") === "scheme-a" && publishedText("") === SUMMARY_EXPORT_MISSING && publishedText("   ") === SUMMARY_EXPORT_MISSING && publishedText(null) === SUMMARY_EXPORT_MISSING && publishedText(1) === SUMMARY_EXPORT_MISSING, "publishedText 没有把空串、空白或非字符串收成 missing");
+expect(publishedText(SUMMARY_EXPORT_QUE_SHI) === SUMMARY_EXPORT_QUE_SHI && publishedText("  缺失  ") === SUMMARY_EXPORT_QUE_SHI, "publishedText 把「缺失」收成了 missing");
+expect(publishedMissingText("") === SUMMARY_EXPORT_MISSING && publishedMissingText(" \t") === SUMMARY_EXPORT_MISSING && publishedMissingText(SUMMARY_EXPORT_QUE_SHI) === SUMMARY_EXPORT_MISSING && publishedMissingText("  缺失  ") === SUMMARY_EXPORT_MISSING && publishedMissingText("scheme-a") === "scheme-a", "publishedMissingText 没有把空串、空白或「缺失」收成 missing");
+expect(publishedMarking(null) === "simulated" && publishedMarking("") === "simulated" && publishedMarking(SUMMARY_EXPORT_QUE_SHI) === "simulated" && publishedMarking("simulated") === "simulated" && publishedMarking("assumed") === "assumed", "publishedMarking 缺省没有落到 simulated");
+expect(publishedStatus(undefined) === "unverified" && publishedStatus("  ") === "unverified" && publishedStatus(SUMMARY_EXPORT_QUE_SHI) === "unverified" && publishedStatus("unverified") === "unverified", "publishedStatus 缺省没有落到 unverified");
+expect(publishedSatReq(null) === "not_satisfied" && publishedSatReq(SUMMARY_EXPORT_QUE_SHI) === "not_satisfied" && publishedSatReq("not_satisfied") === "not_satisfied", "publishedSatReq 缺省没有落到 not_satisfied");
+expect(publishedStageF("") === "not_met" && publishedStageF(SUMMARY_EXPORT_QUE_SHI) === "not_met" && publishedStageF("not_met") === "not_met", "publishedStageF 缺省没有落到 not_met");
+expect(markdownCell("  几何|可达\n第二行  ") === "几何\\|可达 第二行" && markdownCell("a\r\nb") === "a b" && markdownCell("a\rb") === "a b" && markdownCell("") === SUMMARY_EXPORT_MISSING, "markdownCell 没有转义管道符或换行，或没有把空串收成 missing");
+expect(markdownCell(SUMMARY_EXPORT_QUE_SHI) === SUMMARY_EXPORT_QUE_SHI && markdownMissingCell(SUMMARY_EXPORT_QUE_SHI) === SUMMARY_EXPORT_MISSING && markdownMissingCell("覆盖|重访") === "覆盖\\|重访", "markdownCell 与 markdownMissingCell 对「缺失」的处理不一致");
+expect(formatAccessExportMarkdown({ lighting: { label: SUMMARY_EXPORT_QUE_SHI } }).includes(SUMMARY_EXPORT_QUE_SHI), "过境摘要把「缺失」收成了 missing");
+expect(formatGeometryExportMarkdown({ scheme_a: { id: SUMMARY_EXPORT_QUE_SHI } }).includes("- scheme_id: 缺失"), "几何摘要把「缺失」收成了 missing");
+expect(formatLaunchExportMarkdown({ reports: [{ scheme_id: "scheme-launch-gap", mass_kg: SUMMARY_EXPORT_QUE_SHI }] }).includes("| `mass_kg` | missing |"), "发射约束摘要没有把「缺失」收成 missing");
+expect(formatCoverageExportMarkdown({ schemes: [{ scheme_id: SUMMARY_EXPORT_QUE_SHI }] }).includes("## missing"), "覆盖与重访摘要没有把「缺失」收成 missing");
+
+const summaryExportFormatSource = readFileSync(join(workbench, "src/ui/summary-export-format.ts"), "utf8");
+expect(summaryExportFormatSource.includes("export function publishedText") && summaryExportFormatSource.includes("export function publishedMissingText") && summaryExportFormatSource.includes("export function markdownCell") && summaryExportFormatSource.includes("export function asRecord") && summaryExportFormatSource.includes("export function asArray"), "共享摘要格式模块没有导出纯逻辑助手");
+expect(!summaryExportFormatSource.includes("document") && !summaryExportFormatSource.includes("window") && !summaryExportFormatSource.includes("HTMLElement") && !summaryExportFormatSource.includes("three") && !summaryExportFormatSource.includes("gltf-view") && !summaryExportFormatSource.includes("parseFloat") && !summaryExportFormatSource.includes("Number(") && !summaryExportFormatSource.includes("Math."), "共享摘要格式模块碰到了 DOM、三维库或浮点再解析");
+const summaryExportModules = [
+  "access-export.ts",
+  "cases-export.ts",
+  "conductance-network-export.ts",
+  "coverage-export.ts",
+  "factors-export.ts",
+  "geometry-export.ts",
+  "isl-export.ts",
+  "launch-export.ts",
+  "provenance-export.ts",
+  "reference-eclipse-export.ts",
+  "validation-export.ts",
+] as const;
+for (const file of summaryExportModules) {
+  const source = readFileSync(join(workbench, "src/ui", file), "utf8");
+  expect(source.includes('from "./summary-export-format.ts"'), `${file} 没有引用共享摘要格式模块`);
+  expect(!source.includes("function asRecord") && !source.includes("function asArray") && !source.includes("function publishedText") && !source.includes("function publishedMarking") && !source.includes("function publishedStatus") && !source.includes("function publishedSatReq") && !source.includes("function publishedStageF") && !source.includes("function markdownCell"), `${file} 仍保留了重复的摘要格式助手`);
+}
+
 const summaryExportBarSource = readFileSync(join(workbench, "src/ui/summary-export-bar.ts"), "utf8");
 expect(summaryExportBarSource.includes("复制摘要 Markdown") && summaryExportBarSource.includes("下载 Markdown") && summaryExportBarSource.includes("下载 CSV") && summaryExportBarSource.includes("bindCopyButton") && summaryExportBarSource.includes("downloadFixtureFile") && summaryExportBarSource.includes('role: "status"') && summaryExportBarSource.includes('"aria-live": "polite"') && summaryExportBarSource.includes("已复制摘要 Markdown"), "共享只读摘要导出条丢掉了按钮、状态反馈或下载路径");
 const lazyExportBars = [
@@ -2509,4 +2562,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

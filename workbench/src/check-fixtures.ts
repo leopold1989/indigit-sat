@@ -1655,6 +1655,27 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const summaryExportBarReady = summaryExportBarSource.includes("复制摘要 Markdown") && summaryExportBarSource.includes("下载 Markdown") && summaryExportBarSource.includes("下载 CSV") && summaryExportBarSource.includes("downloadFixtureFile") && summaryExportBarSource.includes("bindCopyButton") && summaryExportBarSource.includes('role: "status"') && summaryExportBarSource.includes('"aria-live": "polite"') && summaryExportBarSource.includes("已复制摘要 Markdown") && summaryExportBarSource.includes("已下载");
   const summaryExportCssReady = cssSource.includes(".summary-export") && cssSource.includes(".summary-export-actions") && cssSource.includes(".summary-export-status") && cssSource.includes("@media print") && cssSource.includes("@media (max-width: 480px)");
   expect(summaryExportBarReady && !summaryExportBarSource.includes("three") && !mainSource.includes("summary-export-bar") && !mainSource.includes('from "./ui/summary-export-bar.ts"'), "共享只读摘要导出条缺失，或进入了主入口");
+  const summaryExportFormatSource = readFileSync(join(workbench, "src/ui/summary-export-format.ts"), "utf8");
+  expect(summaryExportFormatSource.includes("export function publishedText") && summaryExportFormatSource.includes("export function publishedMissingText") && summaryExportFormatSource.includes("export function markdownCell") && summaryExportFormatSource.includes("export function markdownMissingCell") && summaryExportFormatSource.includes("export function publishedMarking") && summaryExportFormatSource.includes("export function publishedStatus") && summaryExportFormatSource.includes("export function publishedSatReq") && summaryExportFormatSource.includes("export function publishedStageF") && summaryExportFormatSource.includes("export function asRecord") && summaryExportFormatSource.includes("export function asArray") && summaryExportFormatSource.includes("SUMMARY_EXPORT_MISSING") && summaryExportFormatSource.includes("缺失"), "共享摘要格式模块没有导出缺值、诚实回退或 Markdown 单元格助手");
+  expect(!summaryExportFormatSource.includes("document") && !summaryExportFormatSource.includes("window") && !summaryExportFormatSource.includes("HTMLElement") && !summaryExportFormatSource.includes("three") && !summaryExportFormatSource.includes("gltf-view") && !summaryExportFormatSource.includes("parseFloat") && !summaryExportFormatSource.includes("Number(") && !summaryExportFormatSource.includes("Math."), "共享摘要格式模块碰到了 DOM、三维库或浮点再解析");
+  expect(!mainSource.includes("summary-export-format"), "主入口静态拉入了共享摘要格式模块");
+  const summaryExportFormatConsumers = [
+    "access-export.ts",
+    "cases-export.ts",
+    "conductance-network-export.ts",
+    "coverage-export.ts",
+    "factors-export.ts",
+    "geometry-export.ts",
+    "isl-export.ts",
+    "launch-export.ts",
+    "provenance-export.ts",
+    "reference-eclipse-export.ts",
+    "validation-export.ts",
+  ] as const;
+  for (const file of summaryExportFormatConsumers) {
+    const source = readFileSync(join(workbench, "src/ui", file), "utf8");
+    expect(source.includes('from "./summary-export-format.ts"') && !source.includes("function asRecord") && !source.includes("function publishedText") && !source.includes("function markdownCell"), `${file} 没有改用共享摘要格式模块，或仍保留重复助手`);
+  }
   expect(accessSource.includes("复制摘要 Markdown") && accessSource.includes("下载 Markdown") && accessSource.includes("下载 CSV") && accessSource.includes("formatAccessExportMarkdown") && accessSource.includes("formatAccessExportCsv") && accessSource.includes("downloadFixtureFile"), "成像过境没有只读摘要复制或 Markdown / CSV 下载");
   expect(accessSource.includes('"aria-label": "复制成像过境摘要 Markdown"') && accessSource.includes('"aria-label": "下载成像过境 Markdown 摘要"') && accessSource.includes('"aria-label": "下载成像过境 CSV 摘要"') && accessSource.includes('role: "status"'), "成像过境导出按钮没有可访问名称或状态反馈");
   expect(accessExportSource.includes("formatAccessExportMarkdown") && accessExportSource.includes("formatAccessExportCsv") && accessExportSource.includes("csvField") && accessExportSource.includes("SAT-REQ-007: not_satisfied") && accessExportSource.includes("不冒充 ECEF") && !accessExportSource.includes("document."), "过境摘要纯逻辑没有独立模块，或丢掉了诚实边界与轨道系说明");

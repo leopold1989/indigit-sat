@@ -1,6 +1,15 @@
 import { csvField } from "../csv.ts";
-import { isRecord } from "../json.ts";
 import { parseValidationRecord } from "../parse-validation.ts";
+import {
+  asArray,
+  asRecord,
+  markdownMissingCell as markdownCell,
+  publishedMarking,
+  publishedMissingText as publishedText,
+  publishedSatReq,
+  publishedStageF,
+  publishedStatus,
+} from "./summary-export-format.ts";
 
 /** 验证清单摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const VALIDATION_EXPORT_HONESTY =
@@ -537,45 +546,3 @@ function emptyRecord(): ValidationExportRecord {
   };
 }
 
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return isRecord(value) ? value : undefined;
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function publishedText(value: unknown): string {
-  if (typeof value !== "string") return VALIDATION_EXPORT_MISSING;
-  const trimmed = value.trim();
-  if (trimmed.length === 0 || trimmed === "缺失") return VALIDATION_EXPORT_MISSING;
-  return trimmed;
-}
-
-function publishedMarking(value: unknown): string {
-  const text = publishedText(value);
-  return text === VALIDATION_EXPORT_MISSING ? "simulated" : text;
-}
-
-function publishedStatus(value: unknown): string {
-  const text = publishedText(value);
-  return text === VALIDATION_EXPORT_MISSING ? "unverified" : text;
-}
-
-function publishedSatReq(value: unknown): string {
-  const text = publishedText(value);
-  return text === VALIDATION_EXPORT_MISSING ? "not_satisfied" : text;
-}
-
-function publishedStageF(value: unknown): string {
-  const text = publishedText(value);
-  return text === VALIDATION_EXPORT_MISSING ? "not_met" : text;
-}
-
-function markdownCell(value: string): string {
-  return publishedText(value)
-    .replaceAll("|", "\\|")
-    .replaceAll("\r\n", " ")
-    .replaceAll("\n", " ")
-    .replaceAll("\r", " ");
-}
