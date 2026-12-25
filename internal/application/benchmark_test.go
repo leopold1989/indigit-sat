@@ -29,6 +29,7 @@ var (
 	benchDoctorSink           DoctorReport
 	benchCompareReportSink    CompareReport
 	benchTradePackVerifySink  TradePackVerifyReport
+	benchSweepFromPresetSink  SweepReport
 )
 
 func BenchmarkRun(b *testing.B) {
@@ -79,6 +80,45 @@ func benchmarkBuildCompareReport(b *testing.B, format string) {
 		} else {
 			benchMarkdownSink = text
 		}
+	}
+}
+
+func BenchmarkCompareReportSourcesPresets(b *testing.B) {
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := CompareReportSources(
+			CompareReportSource{Preset: schemes.PresetSchemeA},
+			CompareReportSource{Preset: schemes.PresetSchemeB},
+		)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("对照报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		benchCompareReportSink = report
+	}
+}
+
+func BenchmarkRunSweepFromPreset(b *testing.B) {
+	params := SweepParams{
+		Param: SweepParamAltitudeM,
+		From:  500000,
+		To:    600000,
+		Step:  25000,
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		report, err := RunSweepFromSource(SweepSchemeSource{Preset: schemes.PresetSchemeA}, params)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+			b.Fatal("扫频报告丢掉了 SAT-REQ-007 或 Stage F 诚实边界")
+		}
+		benchSweepFromPresetSink = report
 	}
 }
 
