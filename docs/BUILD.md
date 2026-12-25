@@ -161,6 +161,8 @@ PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同�
 
 用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep` 与 `sat batch-compare` 也在那一节。普通构建不必把那些命令逐条跑一遍。
 
+本地性能自查：在仓库根执行 `go test -bench=. -benchmem -run=^$ ./internal/application`。
+
 ## 4. 工作台安装与检查
 
 进入 `workbench/` 后执行：
