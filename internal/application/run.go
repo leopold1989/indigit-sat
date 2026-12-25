@@ -77,9 +77,24 @@ type Result struct {
 }
 
 // Run 校验方案并计算对照量、账本和时间细化。任一步失败都不返回可发布的结果。
+// 发表路径使用 DefaultPorts 的三份第一方内核。
 func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
+	ports, err := DefaultPorts()
+	if err != nil {
+		return Result{}, err
+	}
+	return RunWithPorts(s, sourceSHA256, ports)
+}
+
+// RunWithPorts 用调用方给出的内核端口组装一次运行。
+// 它与 Run 走同一条路径。任一步失败都不返回可发布的结果。
+// 这不是插件加载器。发表入口 Run 仍只使用第一方权威内核。
+func RunWithPorts(s core.Scheme, sourceSHA256 string, ports Ports) (Result, error) {
 	if len(sourceSHA256) != 64 {
 		return Result{}, fmt.Errorf("缺少源文件 SHA-256")
+	}
+	if err := requirePorts(ports); err != nil {
+		return Result{}, err
 	}
 	if err := core.Validate(s); err != nil {
 		return Result{}, err
@@ -92,14 +107,12 @@ func Run(s core.Scheme, sourceSHA256 string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	est, err := estimateOf(s)
+	est, err := ports.Illumination.Evaluate(illuminationInputs(s))
 	if err != nil {
 		return Result{}, err
 	}
-	_, heat, ledgerPort, err := authoritativeKernels()
-	if err != nil {
-		return Result{}, err
-	}
+	heat := ports.Thermal
+	ledgerPort := ports.Ledger
 	baseGrid, err := environment.SampleGrid(environment.SamplesPerOrbit)
 	if err != nil {
 		return Result{}, err
