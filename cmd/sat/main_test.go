@@ -205,6 +205,85 @@ func TestCompareReportCLIMarkdownJSONAndOut(t *testing.T) {
 	}
 }
 
+func TestSixUCompareReportAndExportCLI(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-6u-dd.json",
+		"--b", "../../configs/schemes/scheme-6u-am.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, stderr.String())
+	}
+	md := stdout.String()
+	for _, want := range []string{
+		"# 方案对比报告",
+		"scheme-6u-dd",
+		"scheme-6u-am",
+		"`simulated`",
+		"`unverified`",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+		"`eclipse_duration_s`",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("Markdown 缺少 %q\n%s", want, md)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-6u-dd.json",
+		"--b", "../../configs/schemes/scheme-6u-am.json",
+		"--format", "json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s", code, stderr.String())
+	}
+	js := stdout.String()
+	if !strings.Contains(js, `"output_marking": "simulated"`) || !strings.Contains(js, `"scientific_status": "unverified"`) {
+		t.Fatalf("JSON 缺少 simulated/unverified\n%s", js)
+	}
+	if !strings.Contains(js, `"sat_req_007": "not_satisfied"`) || !strings.Contains(js, `"stage_f": "not_met"`) {
+		t.Fatalf("JSON 缺少阶段边界\n%s", js)
+	}
+
+	dir := t.TempDir()
+	for _, scheme := range []string{"scheme-6u-dd.json", "scheme-6u-am.json"} {
+		out := filepath.Join(dir, scheme+".gltf")
+		stdout.Reset()
+		stderr.Reset()
+		code = Execute([]string{
+			"export-gltf",
+			"--scheme", "../../configs/schemes/" + scheme,
+			"--out", out,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s export exit %d\n%s", scheme, code, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "output_marking: simulated") || !strings.Contains(stdout.String(), "scientific_status: unverified") {
+			t.Fatalf("%s 导出说明缺少标记\n%s", scheme, stdout.String())
+		}
+		first, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stdout.Reset()
+		if code := Execute([]string{"export-gltf", "--scheme", "../../configs/schemes/" + scheme, "--out", out}, &stdout, &stderr); code != 0 {
+			t.Fatal(stderr.String())
+		}
+		second, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(first, second) {
+			t.Fatalf("%s 两次导出的字节不同", scheme)
+		}
+	}
+}
+
 func TestCompareReportCLIRejectsBadFlags(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"compare-report"}, &stdout, &stderr)

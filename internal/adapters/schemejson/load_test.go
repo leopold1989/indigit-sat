@@ -81,6 +81,30 @@ func TestBusLoadRecordIsNotASchemeInput(t *testing.T) {
 	}
 }
 
+func TestSixUPresetsDecode(t *testing.T) {
+	for _, path := range []string{
+		"../../../configs/schemes/scheme-6u-dd.json",
+		"../../../configs/schemes/scheme-6u-am.json",
+	} {
+		s, hash, err := Load(path)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if hash == "" {
+			t.Fatalf("%s 源哈希为空", path)
+		}
+		if s.ScientificStatus != "unverified" || s.OutputMarking != "simulated" {
+			t.Fatalf("%s 标记 = %s %s", path, s.ScientificStatus, s.OutputMarking)
+		}
+		if s.Orbit.NodalLocalTimeH.NodeKind != "ltan" {
+			t.Fatalf("%s node_kind = %s", path, s.Orbit.NodalLocalTimeH.NodeKind)
+		}
+		if !strings.Contains(s.Note, "不是任何真实型号的飞行遥测") {
+			t.Fatalf("%s 说明没有写明不是飞行遥测", path)
+		}
+	}
+}
+
 func TestRejectsPendingAndLTDN(t *testing.T) {
 	raw, err := os.ReadFile("../../../configs/schemes/scheme-a.json")
 	if err != nil {
