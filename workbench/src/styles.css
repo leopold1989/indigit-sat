@@ -602,6 +602,65 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   font-weight: 700;
   white-space: nowrap;
 }
+.batch-compare-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 0;
+}
+.batch-compare-sort-bar .card-note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.batch-compare-sort-status {
+  flex: 1 1 12rem;
+  min-height: 1.5em;
+}
+.batch-compare-sort-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.batch-compare-table thead th .batch-compare-sort {
+  min-height: 0;
+  padding: 0;
+  gap: 4px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.batch-compare-sort-mark {
+  color: var(--muted);
+  font-weight: 400;
+  min-width: 0.75em;
+}
+.batch-compare-table tbody tr.batch-compare-row-focused th,
+.batch-compare-table tbody tr.batch-compare-row-focused td {
+  background: var(--soft);
+  transition: background-color 150ms linear, box-shadow 150ms linear;
+}
+.batch-compare-table tbody tr.batch-compare-row-focused th.batch-compare-scheme {
+  background: var(--soft);
+  box-shadow: inset 3px 0 0 var(--accent), 1px 0 0 var(--border);
+}
+button.batch-compare-row-focus,
+button.batch-compare-row-focus:hover,
+button.batch-compare-row-focus:active,
+button.batch-compare-row-focus[aria-pressed="true"],
+button.batch-compare-row-focus[aria-pressed="true"]:hover,
+button.batch-compare-row-focus[aria-pressed="true"]:active {
+  background: transparent;
+  color: inherit;
+  border-color: transparent;
+  min-height: 0;
+  padding: 0;
+  font-weight: 700;
+  display: inline-flex;
+  max-width: 100%;
+  opacity: 1;
+}
 
 .sweep-preview,
 .sweep-grid { min-width: 0; max-width: 100%; }
@@ -1625,6 +1684,7 @@ summary {
     max-width: 14rem;
   }
   .batch-compare-name { white-space: normal; overflow-wrap: anywhere; }
+  .batch-compare-table thead th .batch-compare-sort { white-space: normal; }
   .factor-filter-search { flex: 1 1 100%; }
   .compare-brief-actions { width: 100%; }
   .key-delta-row { grid-template-columns: 1fr; }
@@ -1737,6 +1797,21 @@ summary {
 
   button { display: none !important; }
 
+  .batch-compare-sort,
+  .batch-compare-row-focus {
+    display: inline !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #111827 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .batch-compare-sort-bar,
+  .batch-compare-sort-status { display: none !important; }
+
   .shortcut-layer,
   .shortcut-help-trigger,
   .compare-focus,
@@ -1844,6 +1919,14 @@ summary {
 
   .batch-compare-table [data-compare-metric].compare-metric-dimmed {
     opacity: 1 !important;
+  }
+
+  .batch-compare-table tbody tr.batch-compare-row-focused th,
+  .batch-compare-table tbody tr.batch-compare-row-focused td,
+  .batch-compare-table tbody tr.batch-compare-row-focused th.batch-compare-scheme {
+    background: #f3f4f6 !important;
+    color: #111827 !important;
+    box-shadow: inset 3px 0 0 #111827;
   }
 
   .viewport,
