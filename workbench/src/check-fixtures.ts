@@ -1706,7 +1706,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const accessViewSource = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
   const gltfViewSource = readFileSync(join(workbench, "src/gltf-view.ts"), "utf8");
   const loadGltfSource = readFileSync(join(workbench, "src/load-gltf.ts"), "utf8");
-  const shortcutsSource = readFileSync(join(workbench, "src/shortcuts.ts"), "utf8");
+  const shortcutsSource = readFileSync(join(workbench, "src/ui/shortcut-help.ts"), "utf8");
+  const compareFocusSource = readFileSync(join(workbench, "src/ui/compare-focus.ts"), "utf8");
   expect(accessViewSource.includes('from "./load-gltf.ts"') && gltfViewSource.includes('from "./load-gltf.ts"') && loadGltfSource.includes("export function loadGltf") && !accessViewSource.includes("function loadGltf") && !gltfViewSource.includes("function loadGltf"), "glTF 加载没有收成一份共享助手");
   const webglGuardSource = readFileSync(join(workbench, "src/webgl-guard.ts"), "utf8");
   const viewportLoadSource = readFileSync(join(workbench, "src/viewport-load.ts"), "utf8");
@@ -1717,6 +1718,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(loadGltfSource.includes("event.lengthComputable") && accessViewSource.includes("byteMeter") && gltfViewSource.includes("byteMeter"), "共享 glTF 加载丢掉了诚实字节进度");
   expect(shortcutsSource.includes("if (closing)") && shortcutsSource.includes("finishClose(closeToken)"), "快捷键表关闭过渡期间 Escape 仍会空操作");
   expect(shortcutsSource.includes("播放或暂停成像过境") && shortcutsSource.includes("按已发表样本前后各走一步"), "快捷键表没有登记成像过境的播放和样本步进");
+  expect(shortcutsSource.includes('aria-haspopup": "dialog"') && shortcutsSource.includes('aria-modal": "true"') && shortcutsSource.includes("restoreTriggerFocus"), "快捷键帮助没有对话框语义或关闭后归还焦点");
+  expect(renderSource.includes("mountShortcutHelp") && renderSource.includes("shortcuts.trigger") && renderSource.includes("batchCompareFocusHost"), "顶栏没有快捷键入口，或对照表没有维度聚焦");
+  expect(compareFocusSource.includes("轨道与地影") && compareFocusSource.includes("能源与功率") && compareFocusSource.includes("热控包络") && compareFocusSource.includes("compareMetricVisible"), "对照维度聚焦纯函数或按钮文案不在");
+  expect(cssSource.includes(".compare-focus") && cssSource.includes(".compare-metric-dimmed") && cssSource.includes(".shortcut-help-trigger"), "对照聚焦或快捷键入口没有样式");
   expect(readFileSync(join(repo, "docs/CAPABILITIES.md"), "utf8").endsWith("\n"), "CAPABILITIES.md 末尾没有换行");
   const rootStart = renderSource.indexOf("const rootCards = [");
   const rootEnd = renderSource.indexOf("const views", rootStart);

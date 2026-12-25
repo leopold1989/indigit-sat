@@ -65,7 +65,14 @@ import { CASE_VIEWS, casePanelId, differenceText, FACTOR_GROUPS, factorPanelId, 
 import { bindTradeInspect, READING_KICKER, readingInspectFacts, singleCellInspectFacts } from "./trade-inspect.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
-import { mountShortcutMap } from "./shortcuts.ts";
+import { mountShortcutHelp } from "./ui/shortcut-help.ts";
+import {
+  COMPARE_FOCUS_ALL,
+  COMPARE_FOCUS_OPTIONS,
+  applyCompareFocus,
+  compareMetricDimension,
+  type CompareTableMetric,
+} from "./ui/compare-focus.ts";
 import { stateLine } from "./state-line.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepPoint, SweepReport } from "./types.ts";
@@ -228,6 +235,7 @@ export function renderWorkbench(
     attrs: { id: "provenance-summary" },
   });
 
+  const shortcuts = mountShortcutHelp();
   const header = h("header", { className: "top" }, [
     h("div", { className: "brand" }, [
       h("span", { className: "brand-mark", text: "SL", attrs: { "aria-hidden": "true" } }),
@@ -237,7 +245,7 @@ export function renderWorkbench(
       h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
       h("small", { text: "已发表对照" }),
     ]),
-    h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, theme]),
+    h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, shortcuts.trigger, theme]),
   ]);
 
   const schemes = h("section", { className: "card card-span-6", attrs: { id: "schemes" } }, [
@@ -572,8 +580,7 @@ export function renderWorkbench(
   const pool = h("div", { attrs: { id: "tree-pool", hidden: "hidden" } });
   const stage = h("div", { className: "tree-stage", attrs: { id: "tree-stage", tabindex: "-1" } });
   const path = h("nav", { className: "tree-path", attrs: { "aria-label": "路径" } });
-  const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。Shift+/ 打开快捷键表。" });
-  const shortcuts = mountShortcutMap();
+  const hint = h("p", { className: "tree-hint", text: "回车或空格打开下一层。Escape 返回上一层。按 ? 打开快捷键帮助。" });
   let currentView: TreeView | null = null;
   const treeViewListeners: Array<(view: TreeView) => void> = [];
   let leaveTimer = 0;
@@ -1665,7 +1672,7 @@ function batchCompareLoaded(report: BatchCompareReport): HTMLElement {
       text: `output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status} · SAT-REQ-007: ${report.honesty.sat_req_007} · Stage F: ${report.honesty.stage_f}`,
     }),
     batchCompareActions(report),
-    h("div", { className: "sheet-scroll" }, [batchCompareTable(report)]),
+    batchCompareFocusHost(report),
     h("p", { className: "card-note", text: report.honesty.note }),
   ]);
   const section = h("section", {
@@ -1709,21 +1716,64 @@ function batchCompareActions(report: BatchCompareReport): HTMLElement {
   ]);
 }
 
+function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
+  const table = batchCompareTable(report);
+  const host = h("div", { className: "compare-focus-host", attrs: { "data-compare-focus": COMPARE_FOCUS_ALL } }, [
+    compareFocusBar(),
+    h("p", {
+      className: "card-note",
+      text: "维度聚焦只改变对照表的阅读范围。数值、单位与 simulated / unverified 标识保持原文。完整工程简报始终导出全部维度。",
+    }),
+    h("div", { className: "sheet-scroll" }, [table]),
+  ]);
+  const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>("button[data-compare-focus]"));
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const next = button.dataset.compareFocus;
+      if (next === undefined) return;
+      const focus = COMPARE_FOCUS_OPTIONS.find((option) => option.id === next)?.id;
+      if (focus === undefined) return;
+      applyCompareFocus(host, focus);
+    });
+  }
+  applyCompareFocus(host, COMPARE_FOCUS_ALL);
+  return host;
+}
+
+function compareFocusBar(): HTMLElement {
+  return h("div", {
+    className: "compare-focus",
+    attrs: { role: "group", "aria-label": "对照表维度聚焦" },
+  }, COMPARE_FOCUS_OPTIONS.map((option) => {
+    const button = h("button", {
+      className: "ghost",
+      text: option.label,
+      attrs: {
+        type: "button",
+        "aria-pressed": option.id === COMPARE_FOCUS_ALL ? "true" : "false",
+        "aria-label": `聚焦${option.label}`,
+      },
+    });
+    button.dataset.compareFocus = option.id;
+    return button;
+  }));
+}
+
 function batchCompareTable(report: BatchCompareReport): HTMLElement {
   const header = h("tr", {}, [
-    h("th", { text: "方案" }),
-    h("th", { text: "高度 m" }),
-    h("th", { text: "LTAN h" }),
-    h("th", { text: "日照分数" }),
-    h("th", { text: "地影时长 s" }),
-    h("th", { text: "发电 W" }),
-    h("th", { text: "母线负载 W" }),
-    h("th", { text: "功率裕度 W" }),
-    h("th", { text: "地影结论" }),
-    h("th", { text: "本体低 K" }),
-    h("th", { text: "本体高 K" }),
-    h("th", { text: "帆板低 K" }),
-    h("th", { text: "帆板高 K" }),
+    batchCompareHeader("scheme", "方案"),
+    batchCompareHeader("altitude_m", "高度 m"),
+    batchCompareHeader("ltan_hours", "LTAN h"),
+    batchCompareHeader("illumination_sunlit_fraction", "日照分数"),
+    batchCompareHeader("eclipse_duration_s", "地影时长 s"),
+    batchCompareHeader("array_generation_w", "发电 W"),
+    batchCompareHeader("bus_load_w", "母线负载 W"),
+    batchCompareHeader("power_margin_w", "功率裕度 W"),
+    batchCompareHeader("eclipse_verdict", "地影结论"),
+    batchCompareHeader("body_temperature_envelope_low_k", "本体低 K"),
+    batchCompareHeader("body_temperature_envelope_high_k", "本体高 K"),
+    batchCompareHeader("array_temperature_envelope_low_k", "帆板低 K"),
+    batchCompareHeader("array_temperature_envelope_high_k", "帆板高 K"),
   ]);
   return h("table", { className: "batch-compare-table" }, [
     h("thead", {}, [header]),
@@ -1731,35 +1781,50 @@ function batchCompareTable(report: BatchCompareReport): HTMLElement {
   ]);
 }
 
+function batchCompareHeader(metric: CompareTableMetric, text: string): HTMLElement {
+  const cell = h("th", { text });
+  tagCompareMetric(cell, metric);
+  return cell;
+}
+
 function batchCompareTableRow(row: BatchCompareRow): HTMLElement {
+  const scheme = h("th", { className: "batch-compare-scheme" }, [
+    h("span", { className: "batch-compare-name", text: `${row.scheme_name} · ${row.scheme_id}` }),
+    h("span", { className: "hash", text: row.frozen_identity }),
+  ]);
+  tagCompareMetric(scheme, "scheme");
   return h("tr", {}, [
-    h("th", { className: "batch-compare-scheme" }, [
-      h("span", { className: "batch-compare-name", text: `${row.scheme_name} · ${row.scheme_id}` }),
-      h("span", { className: "hash", text: row.frozen_identity }),
-    ]),
-    batchCompareCell(row.altitude_m),
-    batchCompareCell(row.ltan_hours),
-    batchCompareCell(row.illumination_sunlit_fraction),
-    batchCompareCell(row.eclipse_duration_s),
-    batchCompareCell(row.array_generation_w),
-    batchCompareCell(row.bus_load_w),
-    batchCompareCell(row.power_margin_w),
-    batchCompareCell(row.eclipse_verdict),
-    batchCompareCell(row.body_temperature_envelope_low_k),
-    batchCompareCell(row.body_temperature_envelope_high_k),
-    batchCompareCell(row.array_temperature_envelope_low_k),
-    batchCompareCell(row.array_temperature_envelope_high_k),
+    scheme,
+    batchCompareCell(row.altitude_m, "altitude_m"),
+    batchCompareCell(row.ltan_hours, "ltan_hours"),
+    batchCompareCell(row.illumination_sunlit_fraction, "illumination_sunlit_fraction"),
+    batchCompareCell(row.eclipse_duration_s, "eclipse_duration_s"),
+    batchCompareCell(row.array_generation_w, "array_generation_w"),
+    batchCompareCell(row.bus_load_w, "bus_load_w"),
+    batchCompareCell(row.power_margin_w, "power_margin_w"),
+    batchCompareCell(row.eclipse_verdict, "eclipse_verdict"),
+    batchCompareCell(row.body_temperature_envelope_low_k, "body_temperature_envelope_low_k"),
+    batchCompareCell(row.body_temperature_envelope_high_k, "body_temperature_envelope_high_k"),
+    batchCompareCell(row.array_temperature_envelope_low_k, "array_temperature_envelope_low_k"),
+    batchCompareCell(row.array_temperature_envelope_high_k, "array_temperature_envelope_high_k"),
   ]);
 }
 
-function batchCompareCell(value: string): HTMLElement {
+function tagCompareMetric(cell: HTMLElement, metric: CompareTableMetric): void {
+  cell.dataset.compareMetric = metric;
+  cell.dataset.compareDimension = compareMetricDimension(metric);
+}
+
+function batchCompareCell(value: string, metric: CompareTableMetric): HTMLElement {
   const shown = value.length === 0 || value === "missing" ? "missing" : value;
-  return h("td", {}, [
+  const cell = h("td", {}, [
     h("span", {
       className: shown === "missing" ? "num mark-gap" : "num",
       text: shown,
     }),
   ]);
+  tagCompareMetric(cell, metric);
+  return cell;
 }
 
 function sweepPending(): HTMLElement {

@@ -53,6 +53,24 @@ import {
   WEBGL_UNAVAILABLE_TEXT,
 } from "./viewport-load.ts";
 import { reduceGpuPhase } from "./webgl-guard.ts";
+import {
+  COMPARE_FOCUS_ALL,
+  COMPARE_FOCUS_ENERGY,
+  COMPARE_FOCUS_OPTIONS,
+  COMPARE_FOCUS_ORBIT,
+  COMPARE_FOCUS_THERMAL,
+  COMPARE_TABLE_METRICS,
+  compareFocusMetrics,
+  compareMetricDimension,
+  compareMetricVisible,
+} from "./ui/compare-focus.ts";
+import {
+  SHORTCUT_BINDINGS,
+  decideShortcutHelpAction,
+  isEditableShortcutTarget,
+  isHelpToggleKey,
+  nextShortcutHelpOpen,
+} from "./ui/shortcut-help.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -489,9 +507,53 @@ expect(reduceGpuPhase("context-lost", { type: "context-restored" }) === "ready",
 expect(reduceGpuPhase("ready", { type: "context-restored" }) === "ready", "未丢失时的恢复事件改写了 ready");
 expect(reduceGpuPhase("loading", { type: "context-lost" }) === "loading", "尚未就绪时的丢失事件打断了加载态");
 
+expect(SHORTCUT_BINDINGS.some((item) => item.keys === "?" && item.label.includes("快捷键帮助")), "快捷键清单没有登记 ?");
+expect(SHORTCUT_BINDINGS.some((item) => item.keys === "Escape" && item.label.includes("关闭快捷键帮助")), "快捷键清单没有登记 Escape 关闭帮助");
+expect(SHORTCUT_BINDINGS.some((item) => item.label.includes("播放或暂停成像过境")), "快捷键清单没有登记成像过境播放");
+expect(SHORTCUT_BINDINGS.some((item) => item.label.includes("按已发表样本前后各走一步")), "快捷键清单没有登记样本步进");
+expect(!SHORTCUT_BINDINGS.some((item) => item.label.includes("镜头") || item.keys.includes("WASD")), "快捷键清单写入了未核对的镜头键");
+expect(isHelpToggleKey({ key: "?" }) && isHelpToggleKey({ key: "/", code: "Slash", shiftKey: true }), "? 或 Shift+/ 没有识别为帮助开关键");
+expect(!isHelpToggleKey({ key: "/", code: "Slash", shiftKey: false }), "未按 Shift 的 / 被当成了帮助键");
+expect(isEditableShortcutTarget({ tagName: "INPUT" }) && isEditableShortcutTarget({ tagName: "TEXTAREA" }) && isEditableShortcutTarget({ tagName: "SELECT" }), "输入控件没有被识别为可编辑目标");
+expect(isEditableShortcutTarget({ tagName: "DIV", isContentEditable: true }), "contenteditable 没有被识别为可编辑目标");
+expect(!isEditableShortcutTarget({ tagName: "BUTTON" }), "普通按钮被误判成可编辑目标");
+
+const bodyTarget = { tagName: "BODY", isContentEditable: false };
+const inputTarget = { tagName: "INPUT", isContentEditable: false };
+expect(decideShortcutHelpAction({ event: { key: "?" }, target: bodyTarget, dialogOpen: false }) === "toggle", "页面上按 ? 没有切换帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "?", ctrlKey: true }, target: bodyTarget, dialogOpen: false }) === "ignore", "Ctrl+? 仍触发了帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "?", metaKey: true }, target: bodyTarget, dialogOpen: false }) === "ignore", "Meta+? 仍触发了帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "?", altKey: true }, target: bodyTarget, dialogOpen: false }) === "ignore", "Alt+? 仍触发了帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "?" }, target: inputTarget, dialogOpen: false }) === "ignore", "输入框内按 ? 仍打开了帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "?" }, target: { tagName: "TEXTAREA" }, dialogOpen: true }) === "ignore", "文本框内按 ? 仍切换了帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "/", code: "Slash", shiftKey: true }, target: bodyTarget, dialogOpen: false }) === "toggle", "Shift+/ 没有切换帮助面板");
+expect(decideShortcutHelpAction({ event: { key: "Escape" }, target: bodyTarget, dialogOpen: true }) === "escape", "帮助面板打开时 Escape 没有关闭");
+expect(decideShortcutHelpAction({ event: { key: "Escape" }, target: bodyTarget, dialogOpen: false }) === "ignore", "帮助面板关闭时 Escape 被帮助逻辑吃掉");
+expect(nextShortcutHelpOpen(false, "toggle") && !nextShortcutHelpOpen(true, "toggle"), "? 切换没有按当前开关状态翻转");
+expect(!nextShortcutHelpOpen(true, "escape") && !nextShortcutHelpOpen(true, "close"), "Escape 或关闭没有把帮助面板关掉");
+
+expect(COMPARE_FOCUS_OPTIONS.map((item) => item.label).join(",") === "全部,轨道与地影,能源与功率,热控包络", "对照维度聚焦按钮文案不对");
+expect(compareMetricDimension("scheme") === "identity", "方案列没有保持身份列");
+expect(compareMetricDimension("altitude_m") === COMPARE_FOCUS_ORBIT && compareMetricDimension("eclipse_duration_s") === COMPARE_FOCUS_ORBIT, "高度或地影时长没有归入轨道与地影");
+expect(compareMetricDimension("array_generation_w") === COMPARE_FOCUS_ENERGY && compareMetricDimension("power_margin_w") === COMPARE_FOCUS_ENERGY && compareMetricDimension("eclipse_verdict") === COMPARE_FOCUS_ENERGY, "发电、功率裕度或地影结论没有归入能源与功率");
+expect(compareMetricDimension("body_temperature_envelope_low_k") === COMPARE_FOCUS_THERMAL && compareMetricDimension("array_temperature_envelope_high_k") === COMPARE_FOCUS_THERMAL, "温度包络没有归入热控包络");
+expect(COMPARE_TABLE_METRICS.every((metric) => compareMetricVisible(metric, COMPARE_FOCUS_ALL)), "全部聚焦没有显示每一列");
+expect(compareMetricVisible("scheme", COMPARE_FOCUS_ORBIT) && compareMetricVisible("ltan_hours", COMPARE_FOCUS_ORBIT) && !compareMetricVisible("power_margin_w", COMPARE_FOCUS_ORBIT), "轨道与地影聚焦没有保住方案列或淡化功率列");
+expect(compareMetricVisible("bus_load_w", COMPARE_FOCUS_ENERGY) && !compareMetricVisible("altitude_m", COMPARE_FOCUS_ENERGY), "能源与功率聚焦分类不对");
+expect(compareMetricVisible("body_temperature_envelope_high_k", COMPARE_FOCUS_THERMAL) && !compareMetricVisible("array_generation_w", COMPARE_FOCUS_THERMAL), "热控包络聚焦分类不对");
+expect(compareFocusMetrics(COMPARE_FOCUS_ALL).length === COMPARE_TABLE_METRICS.length, "全部聚焦没有覆盖全部指标列");
+expect(compareFocusMetrics(COMPARE_FOCUS_THERMAL).includes("scheme") && compareFocusMetrics(COMPARE_FOCUS_THERMAL).includes("array_temperature_envelope_low_k") && !compareFocusMetrics(COMPARE_FOCUS_THERMAL).includes("power_margin_w"), "热控包络聚焦没有只保留方案列与温度列");
+expect(fullBrief.includes("高度") && fullBrief.includes("功率裕度") && fullBrief.includes("本体") && fullBrief.includes("帆板"), "完整简报没有保留全部对照维度");
+expect(formatFullEngineeringBriefMarkdown({
+  compare,
+  batchCompare: { status: "loaded", value: batch },
+  sweepAltitude: { status: "loaded", value: altitudeSweep },
+  sweepLtan: { status: "loaded", value: ltanSweep },
+}) === fullBrief, "维度聚焦纯函数改动了完整简报格式化结果");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load and WebGL fallback");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help and compare focus");
