@@ -504,88 +504,50 @@ func radiatorEnvelopeMoved(cmp Comparison) error {
 	return nil
 }
 
+var factorPaths = map[string]string{
+	FactorAltitude:                         "orbit.altitude_m.value",
+	FactorLTAN:                             "orbit.nodal_local_time_h.value",
+	FactorAttitude:                         "assumptions.attitude_mode.mode",
+	FactorArrayPointing:                    "assumptions.array_pointing.mode",
+	FactorBatteryCapacity:                  "assumptions.battery.energy_capacity_j.value",
+	FactorBatteryUsableFraction:            BatteryUsableFractionPath,
+	FactorBatteryChargeDischargeEfficiency: BatteryChargeDischargeEfficiencyPath,
+	FactorRadiatorArea:                     "radiators[0].width_m",
+	FactorRadiatorEmissivity:               RadiatorEmissivityPath,
+	FactorRadiatorSolarAbsorptance:         RadiatorSolarAbsorptancePath,
+	FactorArrayArea:                        ArrayWidthPath,
+	FactorArrayCellEfficiency:              ArrayCellEfficiencyPath,
+	FactorArrayEfficiencyTemperatureCoeff:  ArrayEfficiencyTemperatureCoeffPath,
+	FactorArrayPackingFactor:               ArrayPackingFactorPath,
+	FactorIAM:                              IamB0Path,
+	FactorEOL:                              EOLDegradationPath,
+	FactorLineLoss:                         LineLossFractionPath,
+	FactorDesignMargin:                     DesignMarginFractionPath,
+	FactorBodyRadiatorConductance:          BodyRadiatorConductancePath,
+	FactorArrayBodyConductance:             ArrayBodyConductancePath,
+	FactorArraySolarAbsorptance:            ArraySolarAbsorptancePath,
+	FactorArraySubstrateSolarAbsorptance:   ArraySubstrateSolarAbsorptancePath,
+	FactorArrayIREmissivity:                ArrayIREmissivityPath,
+	FactorBodySolarAbsorptance:             BodySolarAbsorptancePath,
+	FactorBodyIREmissivity:                 BodyIREmissivityPath,
+	FactorEclipseLoad:                      EclipseLoadPath,
+	FactorSunlitLoad:                       SunlitLoadPath,
+	FactorSolarDeclination:                 SolarDeclinationPath,
+	FactorAlbedo:                           AlbedoPath,
+	FactorEarthIR:                          EarthIRPath,
+}
+
 func factorPath(factor string) string {
-	switch factor {
-	case FactorAltitude:
-		return "orbit.altitude_m.value"
-	case FactorLTAN:
-		return "orbit.nodal_local_time_h.value"
-	case FactorAttitude:
-		return "assumptions.attitude_mode.mode"
-	case FactorArrayPointing:
-		return "assumptions.array_pointing.mode"
-	case FactorBatteryCapacity:
-		return "assumptions.battery.energy_capacity_j.value"
-	case FactorBatteryUsableFraction:
-		return BatteryUsableFractionPath
-	case FactorBatteryChargeDischargeEfficiency:
-		return BatteryChargeDischargeEfficiencyPath
-	case FactorRadiatorArea:
-		return "radiators[0].width_m"
-	case FactorRadiatorEmissivity:
-		return RadiatorEmissivityPath
-	case FactorRadiatorSolarAbsorptance:
-		return RadiatorSolarAbsorptancePath
-	case FactorArrayArea:
-		return ArrayWidthPath
-	case FactorArrayCellEfficiency:
-		return ArrayCellEfficiencyPath
-	case FactorArrayEfficiencyTemperatureCoeff:
-		return ArrayEfficiencyTemperatureCoeffPath
-	case FactorArrayPackingFactor:
-		return ArrayPackingFactorPath
-	case FactorIAM:
-		return IamB0Path
-	case FactorEOL:
-		return EOLDegradationPath
-	case FactorLineLoss:
-		return LineLossFractionPath
-	case FactorDesignMargin:
-		return DesignMarginFractionPath
-	case FactorBodyRadiatorConductance:
-		return BodyRadiatorConductancePath
-	case FactorArrayBodyConductance:
-		return ArrayBodyConductancePath
-	case FactorArraySolarAbsorptance:
-		return ArraySolarAbsorptancePath
-	case FactorArraySubstrateSolarAbsorptance:
-		return ArraySubstrateSolarAbsorptancePath
-	case FactorArrayIREmissivity:
-		return ArrayIREmissivityPath
-	case FactorBodySolarAbsorptance:
-		return BodySolarAbsorptancePath
-	case FactorBodyIREmissivity:
-		return BodyIREmissivityPath
-	case FactorEclipseLoad:
-		return EclipseLoadPath
-	case FactorSunlitLoad:
-		return SunlitLoadPath
-	case FactorSolarDeclination:
-		return SolarDeclinationPath
-	case FactorAlbedo:
-		return AlbedoPath
-	case FactorEarthIR:
-		return EarthIRPath
-	default:
-		return ""
-	}
+	return factorPaths[factor]
 }
 
 // albedoFactor 确认 other 只提供新的假定地球反照率。
 // 无量纲，来源类别必须与初态相同。轨道、光照、几何和光学属性保持初态。
 func albedoFactor(base, other core.Scheme) error {
-	left := base.Assumptions.Albedo
-	right := other.Assumptions.Albedo
-	if left.Unit != "1" || right.Unit != left.Unit {
-		return fmt.Errorf("反照率单位不一致，不能只改数值")
+	if err := quantityValueChanged(base.Assumptions.Albedo, other.Assumptions.Albedo, "1", "反照率单位不一致，不能只改数值", "反照率的来源类别不一致，不能只改数值", "反照率没有变化"); err != nil {
+		return err
 	}
-	if left.Source != right.Source {
-		return fmt.Errorf("反照率的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("反照率没有变化")
-	}
-	if right.Value <= 0 || right.Value > 1 {
+	if other.Assumptions.Albedo.Value <= 0 || other.Assumptions.Albedo.Value > 1 {
 		return fmt.Errorf("反照率必须在 (0, 1]")
 	}
 	if base.Assumptions.EarthIRWM2 != other.Assumptions.EarthIRWM2 {
@@ -602,41 +564,16 @@ func albedoFactor(base, other core.Scheme) error {
 // 差值为 0 的温度端必须列入 unchanged_quantities。
 // 发电、功率裕度和地影焦耳必须差值为 0，并已列入 unchanged_quantities。
 func albedoMoved(cmp Comparison) error {
-	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), "反照率"); err != nil {
-		return err
-	}
-	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("反照率不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-	}
-	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
-		}
-	}
-	return nil
+	return thermalOpticalMoved(cmp, "反照率")
 }
 
 // earthIRFactor 确认 other 只提供新的假定地球红外通量。
 // 单位 W/m2，来源类别必须与初态相同，数值必须为正。轨道、光照、几何和光学属性保持初态。
 func earthIRFactor(base, other core.Scheme) error {
-	left := base.Assumptions.EarthIRWM2
-	right := other.Assumptions.EarthIRWM2
-	if left.Unit != "W/m2" || right.Unit != left.Unit {
-		return fmt.Errorf("地球红外通量单位不一致，不能只改数值")
+	if err := quantityValueChanged(base.Assumptions.EarthIRWM2, other.Assumptions.EarthIRWM2, "W/m2", "地球红外通量单位不一致，不能只改数值", "地球红外通量的来源类别不一致，不能只改数值", "地球红外通量没有变化"); err != nil {
+		return err
 	}
-	if left.Source != right.Source {
-		return fmt.Errorf("地球红外通量的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("地球红外通量没有变化")
-	}
-	if right.Value <= 0 {
+	if other.Assumptions.EarthIRWM2.Value <= 0 {
 		return fmt.Errorf("地球红外通量必须为正")
 	}
 	if base.Assumptions.Albedo != other.Assumptions.Albedo {
@@ -653,41 +590,13 @@ func earthIRFactor(base, other core.Scheme) error {
 // 差值为 0 的温度端必须列入 unchanged_quantities。
 // 发电、功率裕度和地影焦耳必须差值为 0，并已列入 unchanged_quantities。
 func earthIRMoved(cmp Comparison) error {
-	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), "地球红外通量"); err != nil {
-		return err
-	}
-	for _, name := range []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j", "battery_usable_energy_j", "eclipse_energy_margin_j"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("地球红外通量不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-	}
-	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
-		}
-	}
-	return nil
+	return thermalOpticalMoved(cmp, "地球红外通量")
 }
 
 // solarDeclinationFactor 确认 other 只提供新的太阳赤纬数值。
 // 单位必须是 rad，来源类别必须与初态相同。这一赤纬不是精密星历，也不带历元。
 func solarDeclinationFactor(base, other core.Scheme) error {
-	left := base.Assumptions.SolarDeclinationRad
-	right := other.Assumptions.SolarDeclinationRad
-	if left.Unit != "rad" || right.Unit != left.Unit {
-		return fmt.Errorf("太阳赤纬单位不一致，不能只改数值")
-	}
-	if left.Source != right.Source {
-		return fmt.Errorf("太阳赤纬的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("太阳赤纬没有变化")
-	}
-	return nil
+	return quantityValueChanged(base.Assumptions.SolarDeclinationRad, other.Assumptions.SolarDeclinationRad, "rad", "太阳赤纬单位不一致，不能只改数值", "太阳赤纬的来源类别不一致，不能只改数值", "太阳赤纬没有变化")
 }
 
 // solarDeclinationMoved 要求至少一类结果出现可读差，才发表这一单因素。
@@ -763,18 +672,7 @@ func declinationListing(name string, diff float64, unchanged []string) error {
 // sunlitLoadFactor 确认 other 只提供新的日照区间负载数值。
 // 单位和来源类别必须与初态相同。说明文字不参与分类。
 func sunlitLoadFactor(base, other core.Scheme) error {
-	left := base.Assumptions.SunlitLoadW
-	right := other.Assumptions.SunlitLoadW
-	if left.Unit != right.Unit {
-		return fmt.Errorf("日照负载单位不一致，不能只改数值")
-	}
-	if left.Source != right.Source {
-		return fmt.Errorf("日照负载的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("日照区间负载没有变化")
-	}
-	return nil
+	return loadValueChanged(base.Assumptions.SunlitLoadW.Unit, base.Assumptions.SunlitLoadW.Source, base.Assumptions.SunlitLoadW.Value, other.Assumptions.SunlitLoadW.Unit, other.Assumptions.SunlitLoadW.Source, other.Assumptions.SunlitLoadW.Value, "日照负载单位不一致，不能只改数值", "日照负载的来源类别不一致，不能只改数值", "日照区间负载没有变化")
 }
 
 // sunlitLoadMarginMoved 要求功率裕度出现至少 1 W 的绝对差。
@@ -789,23 +687,8 @@ func sunlitLoadMarginMoved(cmp Comparison) error {
 	if slices.Contains(cmp.UnchangedQuantities, "power_margin_w") {
 		return fmt.Errorf("power_margin_w 有差值，却被写成不变")
 	}
-	for _, name := range []string{"array_generation_w", "generated_power_w"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("日照负载不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-	}
-	for _, name := range []string{"eclipse_load_energy_j", "eclipse_energy_margin_j"} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("日照负载不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
+	if err := requireZeroListed(cmp, []string{"array_generation_w", "generated_power_w", "eclipse_load_energy_j", "eclipse_energy_margin_j"}, "日照负载"); err != nil {
+		return err
 	}
 	if err := accountEnds(cmp, ledger.BodyTemperatureNames()); err != nil {
 		return err
@@ -824,18 +707,7 @@ func sunlitLoadMarginMoved(cmp Comparison) error {
 // eclipseLoadFactor 确认 other 只提供新的地影区间负载数值。
 // 单位和来源类别必须与初态相同。说明文字不参与分类。
 func eclipseLoadFactor(base, other core.Scheme) error {
-	left := base.Assumptions.EclipseLoadW
-	right := other.Assumptions.EclipseLoadW
-	if left.Unit != right.Unit {
-		return fmt.Errorf("地影负载单位不一致，不能只改数值")
-	}
-	if left.Source != right.Source {
-		return fmt.Errorf("地影负载的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("地影区间负载没有变化")
-	}
-	return nil
+	return loadValueChanged(base.Assumptions.EclipseLoadW.Unit, base.Assumptions.EclipseLoadW.Source, base.Assumptions.EclipseLoadW.Value, other.Assumptions.EclipseLoadW.Unit, other.Assumptions.EclipseLoadW.Source, other.Assumptions.EclipseLoadW.Value, "地影负载单位不一致，不能只改数值", "地影负载的来源类别不一致，不能只改数值", "地影区间负载没有变化")
 }
 
 // eclipseLoadJoulesMoved 要求初态地影时长大于 0，并且地影负载抽取和余量都出现可读差值。
@@ -872,54 +744,26 @@ func eclipseLoadJoulesMoved(cmp Comparison) error {
 // 单位和来源类别必须与初态相同。容量的数值、单位和来源必须相同。
 // 说明文字不参与分类。这一比例已经进入可用能量，这里不另造电池动力学。
 func batteryUsableFractionFactor(base, other core.Scheme) error {
-	leftCap := base.Assumptions.Battery.EnergyCapacityJ
-	rightCap := other.Assumptions.Battery.EnergyCapacityJ
-	if leftCap.Value != rightCap.Value || leftCap.Unit != rightCap.Unit || leftCap.Source != rightCap.Source {
+	if !sameQuantity(base.Assumptions.Battery.EnergyCapacityJ, other.Assumptions.Battery.EnergyCapacityJ) {
 		return fmt.Errorf("蓄电池容量不一致，不能只改可用比例")
 	}
 	if base.Assumptions.Battery.ChargeDischargeEfficiency != other.Assumptions.Battery.ChargeDischargeEfficiency {
 		return fmt.Errorf("充放电效率不一致，不能只改可用比例")
 	}
-	left := base.Assumptions.Battery.UsableFraction
-	right := other.Assumptions.Battery.UsableFraction
-	if left.Unit != right.Unit {
-		return fmt.Errorf("可用比例单位不一致，不能只改数值")
-	}
-	if left.Source != right.Source {
-		return fmt.Errorf("可用比例的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("可用比例没有变化")
-	}
-	return nil
+	return quantityValueChanged(base.Assumptions.Battery.UsableFraction, other.Assumptions.Battery.UsableFraction, "", "可用比例单位不一致，不能只改数值", "可用比例的来源类别不一致，不能只改数值", "可用比例没有变化")
 }
 
 // batteryChargeDischargeEfficiencyFactor 确认 other 只提供新的充放电效率。
 // 单位和来源类别必须与初态相同。容量和可用比例的数值、单位和来源必须相同。
 // 说明文字不参与分类。现有账只有可用能量这一处可以乘入这一效率。
 func batteryChargeDischargeEfficiencyFactor(base, other core.Scheme) error {
-	leftCap := base.Assumptions.Battery.EnergyCapacityJ
-	rightCap := other.Assumptions.Battery.EnergyCapacityJ
-	if leftCap.Value != rightCap.Value || leftCap.Unit != rightCap.Unit || leftCap.Source != rightCap.Source {
+	if !sameQuantity(base.Assumptions.Battery.EnergyCapacityJ, other.Assumptions.Battery.EnergyCapacityJ) {
 		return fmt.Errorf("蓄电池容量不一致，不能只改充放电效率")
 	}
-	leftFraction := base.Assumptions.Battery.UsableFraction
-	rightFraction := other.Assumptions.Battery.UsableFraction
-	if leftFraction.Value != rightFraction.Value || leftFraction.Unit != rightFraction.Unit || leftFraction.Source != rightFraction.Source {
+	if !sameQuantity(base.Assumptions.Battery.UsableFraction, other.Assumptions.Battery.UsableFraction) {
 		return fmt.Errorf("可用比例不一致，不能只改充放电效率")
 	}
-	left := base.Assumptions.Battery.ChargeDischargeEfficiency
-	right := other.Assumptions.Battery.ChargeDischargeEfficiency
-	if left.Unit != right.Unit {
-		return fmt.Errorf("充放电效率单位不一致，不能只改数值")
-	}
-	if left.Source != right.Source {
-		return fmt.Errorf("充放电效率的来源类别不一致，不能只改数值")
-	}
-	if left.Value == right.Value {
-		return fmt.Errorf("充放电效率没有变化")
-	}
-	return nil
+	return quantityValueChanged(base.Assumptions.Battery.ChargeDischargeEfficiency, other.Assumptions.Battery.ChargeDischargeEfficiency, "", "充放电效率单位不一致，不能只改数值", "充放电效率的来源类别不一致，不能只改数值", "充放电效率没有变化")
 }
 
 // batteryChargeDischargeEfficiencyMoved 要求可用能量和地影能量余量都出现至少 1 J 的绝对差。
@@ -927,39 +771,7 @@ func batteryChargeDischargeEfficiencyFactor(base, other core.Scheme) error {
 // 不用 1 W 或 1 K 当作发表门槛。发电、功率裕度、温度包络、地影负载抽取和地影发电必须差值为 0，
 // 并已列入 unchanged_quantities。日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
 func batteryChargeDischargeEfficiencyMoved(cmp Comparison) error {
-	for _, name := range []string{"battery_usable_energy_j", "eclipse_energy_margin_j"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok || math.Abs(diff) < readableJoule {
-			return fmt.Errorf("充放电效率没有让 %s 出现可读差值", name)
-		}
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-	}
-	for _, name := range []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-	} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("充放电效率不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-	}
-	if err := requireNodeStays(cmp, ledger.TemperatureNames(), "充放电效率"); err != nil {
-		return err
-	}
-	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
-		}
-	}
-	return nil
+	return batteryJoulesMoved(cmp, "充放电效率")
 }
 
 // batteryUsableFractionMoved 要求可用能量和地影能量余量都出现至少 1 J 的绝对差。
@@ -968,39 +780,7 @@ func batteryChargeDischargeEfficiencyMoved(cmp Comparison) error {
 // 日照分数、地影时长、轨道高度和合成 bus_load_w 即使差值为 0 也不改写成不变。
 // 瓦特绝对差不到 1 W、温度端绝对差不到 1 K 时，仍以焦耳差发表；差得不够的焦耳对照拒绝发表。
 func batteryUsableFractionMoved(cmp Comparison) error {
-	for _, name := range []string{"battery_usable_energy_j", "eclipse_energy_margin_j"} {
-		diff, ok := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !ok || math.Abs(diff) < readableJoule {
-			return fmt.Errorf("可用比例没有让 %s 出现可读差值", name)
-		}
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
-		}
-	}
-	for _, name := range []string{
-		"array_generation_w",
-		"generated_power_w",
-		"power_margin_w",
-		"eclipse_load_energy_j",
-		"eclipse_generation_energy_j",
-	} {
-		moved, present := quantityDiff(name, cmp.Rows, cmp.Auxiliary, cmp.Ledger, cmp.Eclipse)
-		if !present || moved != 0 {
-			return fmt.Errorf("可用比例不应改变 %s", name)
-		}
-		if !slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-	}
-	if err := requireNodeStays(cmp, ledger.TemperatureNames(), "可用比例"); err != nil {
-		return err
-	}
-	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
-		if slices.Contains(cmp.UnchangedQuantities, name) {
-			return fmt.Errorf("%s 差值为 0 时也不改写成不变", name)
-		}
-	}
-	return nil
+	return batteryJoulesMoved(cmp, "可用比例")
 }
 
 // arraySolarAbsorptanceMoved 要求发电、功率裕度或温度包络某一端出现可读差，才发表这一单因素。
@@ -1066,12 +846,8 @@ func arraySubstrateSolarAbsorptanceMoved(cmp Comparison) error {
 		if !ok {
 			return fmt.Errorf("缺少 %s", name)
 		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
+			return err
 		}
 		if diff != 0 && math.Abs(diff) < readableWatt {
 			return fmt.Errorf("基板太阳吸收率让 %s 出现了不到 1 W 的差值", name)
@@ -1082,12 +858,8 @@ func arraySubstrateSolarAbsorptanceMoved(cmp Comparison) error {
 		if !ok {
 			return fmt.Errorf("缺少 %s", name)
 		}
-		listed := slices.Contains(cmp.UnchangedQuantities, name)
-		if diff == 0 && !listed {
-			return fmt.Errorf("%s 差值为 0，却没有列入不变的量", name)
-		}
-		if diff != 0 && listed {
-			return fmt.Errorf("%s 有差值，却被写成不变", name)
+		if err := declinationListing(name, diff, cmp.UnchangedQuantities); err != nil {
+			return err
 		}
 	}
 	for _, name := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
@@ -1170,115 +942,73 @@ func radiatorEmissivityEnvelopeMoved(cmp Comparison) error {
 // radiatorEmissivityFactor 确认 other 只提供第一块散热面的新红外发射率。
 // 太阳吸收率、宽度、高度、法向和其余光学或几何属性必须与初态相同。
 func radiatorEmissivityFactor(base, other core.Scheme) error {
-	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
-		return fmt.Errorf("没有散热面，不能只改红外发射率")
-	}
-	if len(base.Radiators) != len(other.Radiators) {
-		return fmt.Errorf("散热面数量不一致，不能只改第一块的红外发射率")
-	}
-	for i := range base.Radiators {
-		left := base.Radiators[i]
-		right := other.Radiators[i]
-		if i == 0 {
-			if left.LengthUnit != right.LengthUnit {
-				return fmt.Errorf("散热面长度单位不一致，不能只改红外发射率")
-			}
-			if left.WidthM != right.WidthM || left.HeightM != right.HeightM {
-				return fmt.Errorf("散热面尺寸不一致，不能只改红外发射率")
-			}
-			if left.SolarAbsorptance != right.SolarAbsorptance {
-				return fmt.Errorf("太阳吸收率不一致，不能只改红外发射率")
-			}
-			if left.NormalBody != right.NormalBody {
-				return fmt.Errorf("散热面法向不一致，不能只改红外发射率")
-			}
-			if left.Source != right.Source {
-				return fmt.Errorf("散热面的来源类别不一致，不能只改红外发射率")
-			}
-			if left.IREmissivity == right.IREmissivity {
-				return fmt.Errorf("红外发射率没有变化")
-			}
-			right.IREmissivity = left.IREmissivity
+	return soleRadiatorField(base, other, "没有散热面，不能只改红外发射率", "散热面数量不一致，不能只改第一块的红外发射率", "除第一块散热面的红外发射率外还有几何或光学差异，不能只改发射率", func(left, right core.Radiator) error {
+		if left.LengthUnit != right.LengthUnit {
+			return fmt.Errorf("散热面长度单位不一致，不能只改红外发射率")
 		}
-		if left != right {
-			return fmt.Errorf("除第一块散热面的红外发射率外还有几何或光学差异，不能只改发射率")
+		if left.WidthM != right.WidthM || left.HeightM != right.HeightM {
+			return fmt.Errorf("散热面尺寸不一致，不能只改红外发射率")
 		}
-	}
-	return nil
+		if left.SolarAbsorptance != right.SolarAbsorptance {
+			return fmt.Errorf("太阳吸收率不一致，不能只改红外发射率")
+		}
+		if left.NormalBody != right.NormalBody {
+			return fmt.Errorf("散热面法向不一致，不能只改红外发射率")
+		}
+		if left.Source != right.Source {
+			return fmt.Errorf("散热面的来源类别不一致，不能只改红外发射率")
+		}
+		if left.IREmissivity == right.IREmissivity {
+			return fmt.Errorf("红外发射率没有变化")
+		}
+		return nil
+	}, func(right *core.Radiator, left core.Radiator) { right.IREmissivity = left.IREmissivity })
 }
 
 // radiatorSolarAbsorptanceFactor 确认 other 只提供第一块散热面的新太阳吸收率。
 // 红外发射率、宽度、高度、法向和其余光学或几何属性必须与初态相同。
 func radiatorSolarAbsorptanceFactor(base, other core.Scheme) error {
-	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
-		return fmt.Errorf("没有散热面，不能只改太阳吸收率")
-	}
-	if len(base.Radiators) != len(other.Radiators) {
-		return fmt.Errorf("散热面数量不一致，不能只改第一块的太阳吸收率")
-	}
-	for i := range base.Radiators {
-		left := base.Radiators[i]
-		right := other.Radiators[i]
-		if i == 0 {
-			if left.LengthUnit != right.LengthUnit {
-				return fmt.Errorf("散热面长度单位不一致，不能只改太阳吸收率")
-			}
-			if left.WidthM != right.WidthM || left.HeightM != right.HeightM {
-				return fmt.Errorf("散热面尺寸不一致，不能只改太阳吸收率")
-			}
-			if left.IREmissivity != right.IREmissivity {
-				return fmt.Errorf("红外发射率不一致，不能只改太阳吸收率")
-			}
-			if left.NormalBody != right.NormalBody {
-				return fmt.Errorf("散热面法向不一致，不能只改太阳吸收率")
-			}
-			if left.Source != right.Source {
-				return fmt.Errorf("散热面的来源类别不一致，不能只改太阳吸收率")
-			}
-			if left.SolarAbsorptance == right.SolarAbsorptance {
-				return fmt.Errorf("太阳吸收率没有变化")
-			}
-			right.SolarAbsorptance = left.SolarAbsorptance
+	return soleRadiatorField(base, other, "没有散热面，不能只改太阳吸收率", "散热面数量不一致，不能只改第一块的太阳吸收率", "除第一块散热面的太阳吸收率外还有几何或光学差异，不能只改吸收率", func(left, right core.Radiator) error {
+		if left.LengthUnit != right.LengthUnit {
+			return fmt.Errorf("散热面长度单位不一致，不能只改太阳吸收率")
 		}
-		if left != right {
-			return fmt.Errorf("除第一块散热面的太阳吸收率外还有几何或光学差异，不能只改吸收率")
+		if left.WidthM != right.WidthM || left.HeightM != right.HeightM {
+			return fmt.Errorf("散热面尺寸不一致，不能只改太阳吸收率")
 		}
-	}
-	return nil
+		if left.IREmissivity != right.IREmissivity {
+			return fmt.Errorf("红外发射率不一致，不能只改太阳吸收率")
+		}
+		if left.NormalBody != right.NormalBody {
+			return fmt.Errorf("散热面法向不一致，不能只改太阳吸收率")
+		}
+		if left.Source != right.Source {
+			return fmt.Errorf("散热面的来源类别不一致，不能只改太阳吸收率")
+		}
+		if left.SolarAbsorptance == right.SolarAbsorptance {
+			return fmt.Errorf("太阳吸收率没有变化")
+		}
+		return nil
+	}, func(right *core.Radiator, left core.Radiator) { right.SolarAbsorptance = left.SolarAbsorptance })
 }
 
 // radiatorWidthFactor 确认 other 只提供第一块散热面的新宽度。
 // 面积是 width_m 乘 height_m。高度保持初态，所以这一宽度是改变面积所必需的那一个几何尺寸。
 func radiatorWidthFactor(base, other core.Scheme) error {
-	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
-		return fmt.Errorf("没有散热面，不能只改面积")
-	}
-	if len(base.Radiators) != len(other.Radiators) {
-		return fmt.Errorf("散热面数量不一致，不能只改第一块的宽度")
-	}
-	for i := range base.Radiators {
-		left := base.Radiators[i]
-		right := other.Radiators[i]
-		if i == 0 {
-			if left.LengthUnit != right.LengthUnit {
-				return fmt.Errorf("散热面长度单位不一致，不能只改宽度")
-			}
-			if left.HeightM != right.HeightM {
-				return fmt.Errorf("散热面高度不一致，不能只改决定面积的宽度")
-			}
-			if left.Source != right.Source {
-				return fmt.Errorf("散热面的来源类别不一致，不能只改宽度")
-			}
-			if left.WidthM == right.WidthM {
-				return fmt.Errorf("散热面宽度没有变化")
-			}
-			right.WidthM = left.WidthM
+	return soleRadiatorField(base, other, "没有散热面，不能只改面积", "散热面数量不一致，不能只改第一块的宽度", "除第一块散热面的宽度外还有几何或光学差异，不能只改面积", func(left, right core.Radiator) error {
+		if left.LengthUnit != right.LengthUnit {
+			return fmt.Errorf("散热面长度单位不一致，不能只改宽度")
 		}
-		if left != right {
-			return fmt.Errorf("除第一块散热面的宽度外还有几何或光学差异，不能只改面积")
+		if left.HeightM != right.HeightM {
+			return fmt.Errorf("散热面高度不一致，不能只改决定面积的宽度")
 		}
-	}
-	return nil
+		if left.Source != right.Source {
+			return fmt.Errorf("散热面的来源类别不一致，不能只改宽度")
+		}
+		if left.WidthM == right.WidthM {
+			return fmt.Errorf("散热面宽度没有变化")
+		}
+		return nil
+	}, func(right *core.Radiator, left core.Radiator) { right.WidthM = left.WidthM })
 }
 
 // arrayIREmissivityMoved 要求温度包络两端都出现至少 1 K 的差，才发表这一单因素。
@@ -1469,6 +1199,85 @@ func bodyFaceOpticalFactor(base, other core.Scheme, pick func(core.BodyFace) flo
 	}
 	if sawSame {
 		return fmt.Errorf("各本体面%s必须一起改变，不能只改其中一面", label)
+	}
+	return nil
+}
+
+func quantityValueChanged(left, right core.Quantity, wantUnit, unitErr, sourceErr, sameErr string) error {
+	if wantUnit != "" && left.Unit != wantUnit {
+		return fmt.Errorf("%s", unitErr)
+	}
+	if left.Unit != right.Unit {
+		return fmt.Errorf("%s", unitErr)
+	}
+	if left.Source != right.Source {
+		return fmt.Errorf("%s", sourceErr)
+	}
+	if left.Value == right.Value {
+		return fmt.Errorf("%s", sameErr)
+	}
+	return nil
+}
+
+func loadValueChanged(leftUnit, leftSource string, leftValue float64, rightUnit, rightSource string, rightValue float64, unitErr, sourceErr, sameErr string) error {
+	if leftUnit != rightUnit {
+		return fmt.Errorf("%s", unitErr)
+	}
+	if leftSource != rightSource {
+		return fmt.Errorf("%s", sourceErr)
+	}
+	if leftValue == rightValue {
+		return fmt.Errorf("%s", sameErr)
+	}
+	return nil
+}
+
+func sameQuantity(left, right core.Quantity) bool {
+	return left.Value == right.Value && left.Unit == right.Unit && left.Source == right.Source
+}
+
+func thermalOpticalMoved(cmp Comparison, what string) error {
+	if err := requireEitherEndMoved(cmp, ledger.TemperatureNames(), what); err != nil {
+		return err
+	}
+	if err := requireZeroListed(cmp, opticalStayNames, what); err != nil {
+		return err
+	}
+	return forbidListed(cmp, orbitContextNames)
+}
+
+func batteryJoulesMoved(cmp Comparison, what string) error {
+	if err := requireReadableMove(cmp, []string{"battery_usable_energy_j", "eclipse_energy_margin_j"}, readableJoule, what); err != nil {
+		return err
+	}
+	if err := requireZeroListed(cmp, []string{"array_generation_w", "generated_power_w", "power_margin_w", "eclipse_load_energy_j", "eclipse_generation_energy_j"}, what); err != nil {
+		return err
+	}
+	if err := requireNodeStays(cmp, ledger.TemperatureNames(), what); err != nil {
+		return err
+	}
+	return forbidListed(cmp, orbitContextNames)
+}
+
+func soleRadiatorField(base, other core.Scheme, emptyErr, countErr, extraErr string, change func(core.Radiator, core.Radiator) error, restore func(*core.Radiator, core.Radiator)) error {
+	if len(base.Radiators) == 0 || len(other.Radiators) == 0 {
+		return fmt.Errorf("%s", emptyErr)
+	}
+	if len(base.Radiators) != len(other.Radiators) {
+		return fmt.Errorf("%s", countErr)
+	}
+	for i := range base.Radiators {
+		left := base.Radiators[i]
+		right := other.Radiators[i]
+		if i == 0 {
+			if err := change(left, right); err != nil {
+				return err
+			}
+			restore(&right, left)
+		}
+		if left != right {
+			return fmt.Errorf("%s", extraErr)
+		}
 	}
 	return nil
 }

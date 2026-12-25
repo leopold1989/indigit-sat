@@ -336,84 +336,54 @@ func radiatorSolarAbsorptanceEnvelopeMoved(cmp Comparison) error {
 	return forbidListed(cmp, orbitContextNames)
 }
 
+var derivedMulti = map[string]func(core.Scheme) []string{
+	FactorArrayArea:                       func(base core.Scheme) []string { return arrayWidthPaths(len(base.SolarArrays)) },
+	FactorArrayCellEfficiency:             func(base core.Scheme) []string { return arrayCellEfficiencyPaths(len(base.SolarArrays)) },
+	FactorArrayEfficiencyTemperatureCoeff: func(base core.Scheme) []string { return arrayEfficiencyTemperatureCoeffPaths(len(base.SolarArrays)) },
+	FactorArrayPackingFactor:              func(base core.Scheme) []string { return arrayPackingFactorPaths(len(base.SolarArrays)) },
+	FactorArraySolarAbsorptance:           func(base core.Scheme) []string { return arraySolarAbsorptancePaths(len(base.SolarArrays)) },
+	FactorArraySubstrateSolarAbsorptance:  func(base core.Scheme) []string { return arraySubstrateSolarAbsorptancePaths(len(base.SolarArrays)) },
+	FactorArrayIREmissivity:               func(base core.Scheme) []string { return arrayIREmissivityPaths(len(base.SolarArrays)) },
+	FactorBodySolarAbsorptance:            func(base core.Scheme) []string { return bodySolarAbsorptancePaths(len(base.Body.Faces)) },
+	FactorBodyIREmissivity:                func(base core.Scheme) []string { return bodyIREmissivityPaths(len(base.Body.Faces)) },
+}
+
 func derivedMultiPaths(factor string, base core.Scheme) ([]string, bool) {
-	switch factor {
-	case FactorArrayArea:
-		return arrayWidthPaths(len(base.SolarArrays)), true
-	case FactorArrayCellEfficiency:
-		return arrayCellEfficiencyPaths(len(base.SolarArrays)), true
-	case FactorArrayEfficiencyTemperatureCoeff:
-		return arrayEfficiencyTemperatureCoeffPaths(len(base.SolarArrays)), true
-	case FactorArrayPackingFactor:
-		return arrayPackingFactorPaths(len(base.SolarArrays)), true
-	case FactorArraySolarAbsorptance:
-		return arraySolarAbsorptancePaths(len(base.SolarArrays)), true
-	case FactorArraySubstrateSolarAbsorptance:
-		return arraySubstrateSolarAbsorptancePaths(len(base.SolarArrays)), true
-	case FactorArrayIREmissivity:
-		return arrayIREmissivityPaths(len(base.SolarArrays)), true
-	case FactorBodySolarAbsorptance:
-		return bodySolarAbsorptancePaths(len(base.Body.Faces)), true
-	case FactorBodyIREmissivity:
-		return bodyIREmissivityPaths(len(base.Body.Faces)), true
-	default:
+	paths, ok := derivedMulti[factor]
+	if !ok {
 		return nil, false
 	}
+	return paths(base), true
+}
+
+var derivedMoves = map[string]func(Comparison) error{
+	FactorRadiatorArea:                     radiatorEnvelopeMoved,
+	FactorRadiatorEmissivity:               radiatorEmissivityEnvelopeMoved,
+	FactorRadiatorSolarAbsorptance:         radiatorSolarAbsorptanceEnvelopeMoved,
+	FactorArrayArea:                        arrayGenerationMoved,
+	FactorArrayCellEfficiency:              arrayCellEfficiencyMoved,
+	FactorArrayEfficiencyTemperatureCoeff:  arrayEfficiencyTemperatureCoeffMoved,
+	FactorArrayPackingFactor:               arrayPackingFactorMoved,
+	FactorIAM:                              iamMoved,
+	FactorEOL:                              eolMoved,
+	FactorLineLoss:                         lineLossMoved,
+	FactorDesignMargin:                     designMarginMoved,
+	FactorBodyRadiatorConductance:          bodyRadiatorConductanceMoved,
+	FactorArrayBodyConductance:             arrayBodyConductanceMoved,
+	FactorArraySolarAbsorptance:            arraySolarAbsorptanceMoved,
+	FactorArraySubstrateSolarAbsorptance:   arraySubstrateSolarAbsorptanceMoved,
+	FactorArrayIREmissivity:                arrayIREmissivityMoved,
+	FactorBodySolarAbsorptance:             bodySolarAbsorptanceMoved,
+	FactorBodyIREmissivity:                 bodyIREmissivityMoved,
+	FactorBatteryUsableFraction:            batteryUsableFractionMoved,
+	FactorBatteryChargeDischargeEfficiency: batteryChargeDischargeEfficiencyMoved,
+	FactorEclipseLoad:                      eclipseLoadJoulesMoved,
+	FactorSunlitLoad:                       sunlitLoadMarginMoved,
+	FactorSolarDeclination:                 solarDeclinationMoved,
+	FactorAlbedo:                           albedoMoved,
+	FactorEarthIR:                          earthIRMoved,
 }
 
 func derivedMoveCheck(factor string) func(Comparison) error {
-	switch factor {
-	case FactorRadiatorArea:
-		return radiatorEnvelopeMoved
-	case FactorRadiatorEmissivity:
-		return radiatorEmissivityEnvelopeMoved
-	case FactorRadiatorSolarAbsorptance:
-		return radiatorSolarAbsorptanceEnvelopeMoved
-	case FactorArrayArea:
-		return arrayGenerationMoved
-	case FactorArrayCellEfficiency:
-		return arrayCellEfficiencyMoved
-	case FactorArrayEfficiencyTemperatureCoeff:
-		return arrayEfficiencyTemperatureCoeffMoved
-	case FactorArrayPackingFactor:
-		return arrayPackingFactorMoved
-	case FactorIAM:
-		return iamMoved
-	case FactorEOL:
-		return eolMoved
-	case FactorLineLoss:
-		return lineLossMoved
-	case FactorDesignMargin:
-		return designMarginMoved
-	case FactorBodyRadiatorConductance:
-		return bodyRadiatorConductanceMoved
-	case FactorArrayBodyConductance:
-		return arrayBodyConductanceMoved
-	case FactorArraySolarAbsorptance:
-		return arraySolarAbsorptanceMoved
-	case FactorArraySubstrateSolarAbsorptance:
-		return arraySubstrateSolarAbsorptanceMoved
-	case FactorArrayIREmissivity:
-		return arrayIREmissivityMoved
-	case FactorBodySolarAbsorptance:
-		return bodySolarAbsorptanceMoved
-	case FactorBodyIREmissivity:
-		return bodyIREmissivityMoved
-	case FactorBatteryUsableFraction:
-		return batteryUsableFractionMoved
-	case FactorBatteryChargeDischargeEfficiency:
-		return batteryChargeDischargeEfficiencyMoved
-	case FactorEclipseLoad:
-		return eclipseLoadJoulesMoved
-	case FactorSunlitLoad:
-		return sunlitLoadMarginMoved
-	case FactorSolarDeclination:
-		return solarDeclinationMoved
-	case FactorAlbedo:
-		return albedoMoved
-	case FactorEarthIR:
-		return earthIRMoved
-	default:
-		return nil
-	}
+	return derivedMoves[factor]
 }
