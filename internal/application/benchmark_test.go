@@ -22,6 +22,7 @@ var (
 	benchMarkdownSink         string
 	benchTextSink             string
 	benchTradePackSink        TradePack
+	benchInitTradePackSink    *InitTradePackResult
 	benchTradePackSummarySink TradePackSummary
 	benchPresetCatalogSink    PresetCatalogReport
 	benchSchemeDiffSink       SchemeDiffReport

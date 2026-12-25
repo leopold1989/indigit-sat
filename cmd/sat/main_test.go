@@ -7559,6 +7559,9 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		{filepath.Join("docs", "WORKBENCH.md"), []string{
 			"#factors",
 			"#factors?q=",
+			"#cases",
+			"render-audit-views",
+			"check-demo-bundle",
 			"筛选摘要",
 			"重置视角",
 			"按 `R`",
