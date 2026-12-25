@@ -4083,6 +4083,9 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sat verify-pack") {
 		t.Fatal("帮助文本缺少 sat verify-pack")
 	}
+	if !strings.Contains(stdout.String(), "sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]") {
+		t.Fatal("帮助文本缺少 sat verify-pack --out")
+	}
 	if !strings.Contains(stdout.String(), "sat show-pack") {
 		t.Fatal("帮助文本缺少 sat show-pack")
 	}
@@ -4154,6 +4157,39 @@ func TestVerifyPackCLIDefaultPack(t *testing.T) {
 	if code != 0 || stdout.String() != first {
 		t.Fatal("重复执行 text 不是逐字节一致")
 	}
+
+	textOut := filepath.Join(t.TempDir(), "verify.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--out", textOut}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("text --out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(textOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() || stdout.String() != first {
+		t.Fatal("text --out 应与默认 stdout 逐字节一致，且 stdout 仍打印同一份报告")
+	}
+
+	jsonOut := filepath.Join(t.TempDir(), "verify.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "json", "--out", jsonOut}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json --out exit %d\n%s", code, stderr.String())
+	}
+	jsonBody, err := os.ReadFile(jsonOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(jsonBody) != stdout.String() {
+		t.Fatal("json --out 文件与 stdout 不一致")
+	}
+	if !strings.Contains(stdout.String(), `"ok": true`) {
+		t.Fatalf("json --out stdout = %s", stdout.String())
+	}
 }
 
 func TestVerifyPackCLIDetectsFailureAndRejectsBadFlags(t *testing.T) {
@@ -4219,6 +4255,121 @@ func TestVerifyPackCLIDetectsFailureAndRejectsBadFlags(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), `"ok": false`) || !strings.Contains(stdout.String(), "compare.md") {
 		t.Fatalf("失败报告应点名 compare.md: %s", stdout.String())
+	}
+
+	failJSON := stdout.String()
+	failOut := filepath.Join(t.TempDir(), "verify-fail.json")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "json", "--out", failOut}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("篡改后 --out 应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	failBody, err := os.ReadFile(failOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(failBody) != stdout.String() || stdout.String() != failJSON {
+		t.Fatal("失败时 --out 与 stdout 应写出同一份完整诊断")
+	}
+
+	failTextOut := filepath.Join(t.TempDir(), "verify-fail.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--out", failTextOut}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("篡改后 text --out 应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	failTextBody, err := os.ReadFile(failTextOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(failTextBody) != stdout.String() {
+		t.Fatal("失败时 text --out 与 stdout 不一致")
+	}
+	if !strings.Contains(stdout.String(), "未通过") || !strings.Contains(stdout.String(), "compare.md") {
+		t.Fatalf("失败 text 报告应点名 compare.md: %s", stdout.String())
+	}
+}
+
+func TestVerifyPackCLIOutGuards(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "pack")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"trade-pack",
+		"--spec", "../../configs/packs/default-sso-trade-pack.json",
+		"--out-dir", outDir,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+	}
+	before := map[string]string{}
+	entries, err := os.ReadDir(outDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		body, readErr := os.ReadFile(filepath.Join(outDir, entry.Name()))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		before[entry.Name()] = string(body)
+	}
+
+	inside := filepath.Join(outDir, "verify-report.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--out", inside}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("资料包内 --out 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "--out") {
+		t.Fatalf("资料包内 --out 应给出中文错误: %s", stderr.String())
+	}
+	if _, err := os.Stat(inside); !os.IsNotExist(err) {
+		t.Fatal("资料包内 --out 不应创建文件")
+	}
+
+	badFormatOut := filepath.Join(t.TempDir(), "bad-format.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", outDir, "--format", "xml", "--out", badFormatOut}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(badFormatOut); !os.IsNotExist(err) {
+		t.Fatal("非法 --format 不应创建 --out")
+	}
+
+	missingOut := filepath.Join(t.TempDir(), "missing-dir.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"verify-pack", "--dir", filepath.Join(t.TempDir(), "missing-pack"), "--out", missingOut}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺失目录应失败，code=%d stdout=%q", code, stdout.String())
+	}
+	if _, err := os.Stat(missingOut); !os.IsNotExist(err) {
+		t.Fatal("目录无法读取时不应创建 --out")
+	}
+
+	after, err := os.ReadDir(outDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("核验后资料包文件数变化: %d -> %d", len(before), len(after))
+	}
+	for name, body := range before {
+		got, readErr := os.ReadFile(filepath.Join(outDir, name))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if string(got) != body {
+			t.Fatalf("核验改写了资料包文件 %s", name)
+		}
 	}
 }
 
@@ -4444,8 +4595,9 @@ func TestCLIExitCodeAndStreamContract(t *testing.T) {
 		{name: "verify-pack-help", args: []string{"verify-pack", "--help"}, wantCode: 0, help: true},
 		{name: "verify-pack-unknown-flag", args: []string{"verify-pack", "--nope"}, wantCode: 2},
 		{name: "verify-pack-missing", args: []string{"verify-pack"}, wantCode: 2},
-		{name: "verify-pack-extra", args: []string{"verify-pack", "--dir", dir, "extra"}, wantCode: 2},
-		{name: "verify-pack-bad-format", args: []string{"verify-pack", "--dir", dir, "--format", "xml"}, wantCode: 2},
+		{name: "verify-pack-extra", args: []string{"verify-pack", "--dir", dir, "extra", "--out", outFile("verify-extra.txt")}, wantCode: 2, outPath: outFile("verify-extra.txt")},
+		{name: "verify-pack-bad-format", args: []string{"verify-pack", "--dir", dir, "--format", "xml", "--out", outFile("verify-format.txt")}, wantCode: 2, outPath: outFile("verify-format.txt")},
+		{name: "verify-pack-out-inside", args: []string{"verify-pack", "--dir", dir, "--out", filepath.Join(dir, "verify-inside.txt")}, wantCode: 2, outPath: filepath.Join(dir, "verify-inside.txt")},
 
 		{name: "show-pack-help", args: []string{"show-pack", "--help"}, wantCode: 0, help: true},
 		{name: "show-pack-unknown-flag", args: []string{"show-pack", "--nope"}, wantCode: 2},
@@ -5126,6 +5278,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat validate --scheme 方案.json [--format text|json] [--out 报告]",
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat list-presets [--format text|markdown|json] [--out 报告]",
+		"sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]",
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]",
 		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
@@ -5155,6 +5308,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat show-pack",
+			"sat verify-pack --dir /tmp/sso-trade-pack --out",
 			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",
@@ -5179,6 +5333,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat show-scheme",
 			"sat list-presets",
 			"sat show-pack",
+			"sat verify-pack --dir /tmp/sso-trade-pack",
+			"verify-pack --out",
 			"26 个子命令",
 			"二维权衡矩阵",
 			"色阶",

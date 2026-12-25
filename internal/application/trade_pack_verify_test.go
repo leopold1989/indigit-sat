@@ -2,9 +2,11 @@ package application
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -208,6 +210,80 @@ func TestVerifyTradePackDeterministicOutput(t *testing.T) {
 		}
 	}
 	assertSortedTradePackVerify(t, first)
+}
+
+func TestVerifyTradePackConcurrentReadOnly(t *testing.T) {
+	dir := writeVerifyTradePack(t)
+	before := snapshotTradePackDir(t, dir)
+	const workers = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			report, err := VerifyTradePack(dir)
+			if err != nil {
+				errs <- err
+				return
+			}
+			if !report.OK {
+				errs <- errors.New("并发核验应全部通过")
+				return
+			}
+			text := FormatTradePackVerifyText(report)
+			body, formatErr := FormatTradePackVerifyJSON(report)
+			if formatErr != nil {
+				errs <- formatErr
+				return
+			}
+			if text == "" || len(body) == 0 {
+				errs <- errors.New("并发核验应全部通过")
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+	assertTradePackDirUnchanged(t, dir, before)
+}
+
+func TestRequireTradePackVerifyOutOutside(t *testing.T) {
+	dir := writeVerifyTradePack(t)
+	outside := filepath.Join(t.TempDir(), "verify.txt")
+	if err := RequireTradePackVerifyOutOutside(dir, ""); err != nil {
+		t.Fatalf("空 --out 应通过: %v", err)
+	}
+	if err := RequireTradePackVerifyOutOutside(dir, outside); err != nil {
+		t.Fatalf("资料包外 --out 应通过: %v", err)
+	}
+	if err := RequireTradePackVerifyOutOutside(filepath.Join(dir, "missing-pack"), filepath.Join(dir, "report.txt")); err != nil {
+		t.Fatalf("目录尚不可解析时不应在这里报错: %v", err)
+	}
+
+	inside := filepath.Join(dir, "verify-report.txt")
+	if err := RequireTradePackVerifyOutOutside(dir, inside); err == nil {
+		t.Fatal("资料包内 --out 应拒绝")
+	} else if !strings.Contains(err.Error(), "--out") {
+		t.Fatalf("资料包内 --out 错误 = %v", err)
+	}
+	if err := RequireTradePackVerifyOutOutside(dir, dir); err == nil {
+		t.Fatal("--out 指向资料包目录本身应拒绝")
+	}
+	escaped := filepath.Join(dir, "..", filepath.Base(dir), "nested.txt")
+	if err := RequireTradePackVerifyOutOutside(dir, escaped); err == nil {
+		t.Fatal("经 .. 回到资料包内的 --out 应拒绝")
+	}
+
+	link := filepath.Join(t.TempDir(), "out-link.txt")
+	if err := os.Symlink(filepath.Join(dir, "compare.md"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequireTradePackVerifyOutOutside(dir, link); err == nil {
+		t.Fatal("解析后落入资料包的 --out 符号链接应拒绝")
+	}
 }
 
 func TestVerifyTradePackRejectsUnreadableManifest(t *testing.T) {

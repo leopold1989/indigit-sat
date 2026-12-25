@@ -102,7 +102,7 @@ func usage(w io.Writer) {
   sat trade-pack --spec 清单.json --out-dir 输出目录 [--root 基准目录]
   sat diff-pack --base 资料包目录 --head 资料包目录 [--format md|json] [--out 报告]
   sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]
-  sat verify-pack --dir 资料包目录 [--format text|json]
+  sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]
   sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]
   sat validate --scheme 方案.json [--format text|json] [--out 报告]
   sat init-scheme --out 方案.json [--from scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am] [--id 编号] [--name 名称] [--force]
@@ -137,7 +137,7 @@ sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当�
 sat trade-pack 读取一份声明式 JSON 清单，按清单复用现有对照报告、多方案权衡、一维扫频、可选二维网格、可选方案摘要和可选方案参数差异，写出可归档的工程资料包。--spec 指向清单，--out-dir 指向输出目录。方案相对路径默认相对清单所在目录解析；传入 --root 时相对该基准目录解析。清单至少包含 compare、batch_compare、sweeps、sweep_grids、scheme_summaries 或 scheme_diffs 之一。未写 sweep_grids、scheme_summaries 与 scheme_diffs 时产物与原先逐字节一致。成功时先在内存中算完全部产物，再创建输出目录并写出 compare.md、compare.json、batch-compare.md、batch-compare.json、batch-compare.csv、sweep-<id>.md、sweep-<id>.json、sweep-<id>.csv、sweep-grid-<id>.md、sweep-grid-<id>.json、sweep-grid-<id>.csv、scheme-summary-<id>.md、scheme-summary-<id>.json、scheme-diff-<id>.md、scheme-diff-<id>.json，以及总索引 README.md 与 manifest.json。失败时返回非 0，不留下半成品，也不改源方案文件。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat diff-pack 只读对比两份已经写出的离线权衡资料包。--base 与 --head 必填。默认格式是 md。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取两侧 manifest.json，核对清单相对路径与磁盘字节及 SHA-256，再按方案编号和相对路径列出 unchanged、changed、added 或 removed。不改 --base 或 --head 目录内的任何文件。失败时返回非 0，不写出 --out，也不产出半份报告。报告只记录逻辑身份、清单元信息与相对路径，不含时间戳、主机名或绝对磁盘路径。它只反映离线仿真资料包的字节与清单差异。输出写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat diff-scheme 只读对比两份方案 JSON 的全部参数字段。每一侧 --base 与 --base-preset、--head 与 --head-preset 严格互斥且二选一必填。--base-preset 与 --head-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。默认格式是 markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate、core.Identity 与源字节 SHA-256，不跑物理求解，不改写源文件。报告列出两侧路径标签（预设写成 preset:scheme-a）、scheme_id、源 SHA-256、冻结身份、是否完全一致、变更条目数，以及按字典序排列的 path / base / head。不作主观排名或优劣评判。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。文件不存在、JSON 解析失败或方案校验不通过返回 1，失败时不写出 --out。无论有无差异，正常对比返回 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
-sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0。报告不含时间戳或绝对磁盘路径。这不是科学验收。
+sat verify-pack 只读核验一份已经写出的离线权衡资料包。--dir 必填。默认格式是 text。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取 manifest.json，拒绝未知字段，核对清单相对路径、磁盘字节与 SHA-256，扫描未登记的多余文件，并核验 manifest 与 JSON 产物仍保留 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。不改 --dir 目录内的任何文件。--out 不能指向被核验资料包目录内部。全部通过返回 0；任一检查项失败仍先打印完整报告并写出 --out，再返回非 0。参数错误或目录、清单无法读取时把中文错误写到 stderr 并返回非 0，且不创建或改写 --out。报告不含时间戳或绝对磁盘路径。这不是科学验收。
 sat show-pack 只读展示一份已经写出的离线权衡资料包的静态清单摘要与产物索引。--dir 必填。默认格式是 text。Markdown 用 --format markdown。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它严格读取 manifest.json，拒绝未知字段、畸形 JSON、绝对路径、路径穿越与空字段，汇总资料包名称、spec_sha256、产物数量、总字节数、按 kind 排序的分组计数、方案冻结身份与相对路径索引。文本与 Markdown 只展示 SHA-256 前缀，JSON 保留完整 SHA-256。不核验磁盘哈希，不改 --dir 目录内的任何文件。缺少 --dir、非法 --format 或多余位置参数返回 2。目录、清单读取、解析或校验失败返回 1，失败时不写出 --out。正常返回 0。报告写明本命令仅展示静态清单摘要，完整性与磁盘哈希校验请运行 sat verify-pack，以及 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 sat validate 只读校验一份方案 JSON。--scheme 必填。默认格式是 text。JSON 用 --format json。--out 写出文件，stdout 仍打印同一份报告。它复用既有方案解析、core.Validate 与规范冻结身份，不执行完整仿真，不改源文件。校验通过时打印方案 ID、名称、轨道高度、升交点地方时 LTAN、母线负载与帆板/电池关键输入摘要，以及源 JSON SHA-256 和冻结身份。解析或字段不合法时仍把完整诊断写到 stdout 并返回 1。参数错误或文件无法读取时，默认 text 把中文错误写到 stderr 并返回 2；--format json 仍先写出完整 JSON 报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。校验通过只代表输入格式与工程约束成立，不是科学验收。
 sat init-scheme 从仓库四套预设克隆一份干净的方案 JSON。--out 必填。默认 --from scheme-a。--from 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，也接受不带 scheme- 前缀的 a、b、6u-dd、6u-am。--id 与 --name 若提供则只替换这两项，其余参数与结构保持预设原文。写出前经 schemejson.Decode 与 core.Validate 校验。目标已存在且未传 --force 时拒绝覆盖，不改原文件。成功时在 stdout 打印模板来源、方案 ID、名称、source_sha256、frozen_identity 和诚实边界。输出不含时间戳、主机名或绝对磁盘路径。生成文件仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
@@ -493,6 +493,7 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("verify-pack", stderr)
 	dir := fs.String("dir", "", "资料包目录")
 	format := fs.String("format", "text", "text 或 json")
+	out := fs.String("out", "", "可选的报告文件")
 	if code, stop := prepareCommand(fs, args, "verify-pack", stdout, stderr); stop {
 		return code
 	}
@@ -501,6 +502,10 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 	}
 	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
 	if !ok {
+		return 2
+	}
+	if err := application.RequireTradePackVerifyOutOutside(*dir, *out); err != nil {
+		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
 		return 2
 	}
 	report, err := application.VerifyTradePack(*dir)
@@ -516,7 +521,9 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
-	fmt.Fprint(stdout, text)
+	if code := publish(text, *out, stdout, stderr); code != 0 {
+		return code
+	}
 	if !report.OK {
 		return 1
 	}

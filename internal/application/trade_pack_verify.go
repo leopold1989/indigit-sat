@@ -202,6 +202,62 @@ func FormatTradePackVerifyJSON(report *TradePackVerifyReport) ([]byte, error) {
 	return encodeReportJSONBytes(report)
 }
 
+// RequireTradePackVerifyOutOutside 拒绝把核验报告写进被核验资料包目录。
+// outPath 为空，或 dir 尚不能解析时，不在这里报错，交给后续核验。
+func RequireTradePackVerifyOutOutside(dir, outPath string) error {
+	outPath = strings.TrimSpace(outPath)
+	if outPath == "" {
+		return nil
+	}
+	if err := requireExistingTradePackDir(dir, "dir"); err != nil {
+		return nil
+	}
+	realDir, err := resolveTradePackExisting(dir)
+	if err != nil {
+		return nil
+	}
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return &core.InputError{Path: "dir", Reason: "无法解析资料包目录"}
+	}
+	absOut, err := filepath.Abs(outPath)
+	if err != nil {
+		return &core.InputError{Path: "out", Reason: "无法解析 --out"}
+	}
+	if tradePackPathInside(absDir, absOut) || tradePackPathInside(realDir, absOut) {
+		return &core.InputError{Path: "out", Reason: "--out 不能指向被核验资料包目录内部"}
+	}
+	realOut, err := resolveTradePackVerifyOutPath(absOut)
+	if err != nil {
+		return &core.InputError{Path: "out", Reason: "无法解析 --out"}
+	}
+	if tradePackPathInside(realDir, realOut) || tradePackPathInside(absDir, realOut) {
+		return &core.InputError{Path: "out", Reason: "--out 不能指向被核验资料包目录内部"}
+	}
+	return nil
+}
+
+func resolveTradePackVerifyOutPath(absOut string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(absOut)
+	if err == nil {
+		return resolved, nil
+	}
+	parent := filepath.Dir(absOut)
+	realParent, parentErr := filepath.EvalSymlinks(parent)
+	if parentErr != nil {
+		return absOut, nil
+	}
+	return filepath.Join(realParent, filepath.Base(absOut)), nil
+}
+
+func tradePackPathInside(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	if err != nil {
+		return true
+	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))
+}
+
 func verifyTradePackManifestHonesty(manifest TradePackManifest) []TradePackVerifyCheck {
 	return verifyHonestyFields(tradePackManifestName, "honesty", manifest.Honesty, true)
 }
