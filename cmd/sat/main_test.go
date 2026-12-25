@@ -3832,6 +3832,156 @@ func TestReferenceEclipseCLI(t *testing.T) {
 	}
 }
 
+func TestReferenceEclipseCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
+	reference := "../../configs/reference/orekit-eclipse-umbra.json"
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	for _, id := range presets {
+		path := "../../configs/schemes/" + id + ".json"
+		var fileOut, fileErr bytes.Buffer
+		fileCode := Execute([]string{"reference-eclipse", "--scheme", path, "--reference", reference}, &fileOut, &fileErr)
+		var presetOut, presetErr bytes.Buffer
+		presetCode := Execute([]string{"reference-eclipse", "--preset", id, "--reference", reference}, &presetOut, &presetErr)
+		if fileCode != presetCode {
+			t.Fatalf("%s --preset 退出码 %d 应与 --scheme 的 %d 一致", id, presetCode, fileCode)
+		}
+		if fileOut.String() != presetOut.String() {
+			t.Fatalf("%s --preset stdout 应与 --scheme 磁盘文件逐字节一致", id)
+		}
+		if fileErr.String() != presetErr.String() {
+			t.Fatalf("%s --preset stderr 应与 --scheme 逐字节一致\nfile=%q\npreset=%q", id, fileErr.String(), presetErr.String())
+		}
+		switch id {
+		case "scheme-a", "scheme-b":
+			if fileCode != 0 || fileErr.Len() != 0 {
+				t.Fatalf("%s 应成功 exit %d\n%s", id, fileCode, fileErr.String())
+			}
+			for _, want := range []string{"simulated", "unverified", "role: reference_only", "energy_ledger: not_rewritten"} {
+				if !strings.Contains(fileOut.String(), want) {
+					t.Fatalf("%s 缺少 %q\n%s", id, want, fileOut.String())
+				}
+			}
+		default:
+			if fileCode == 0 || fileOut.Len() != 0 || !strings.Contains(fileErr.String(), "拒绝输入") || !strings.Contains(fileErr.String(), "这份参考夹具没有这一条轨道的记录") {
+				t.Fatalf("%s 拒绝输出不对 stdout=%q stderr=%q", id, fileOut.String(), fileErr.String())
+			}
+		}
+	}
+
+	schemeAPath, err := filepath.Abs("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemeBPath, err := filepath.Abs("../../configs/schemes/scheme-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	referencePath, err := filepath.Abs(reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var baselineAOut, baselineAErr bytes.Buffer
+	if code := Execute([]string{"reference-eclipse", "--scheme", schemeAPath, "--reference", referencePath}, &baselineAOut, &baselineAErr); code != 0 {
+		t.Fatalf("方案 A 基线 exit %d\n%s", code, baselineAErr.String())
+	}
+	var baselineBOut, baselineBErr bytes.Buffer
+	if code := Execute([]string{"reference-eclipse", "--scheme", schemeBPath, "--reference", referencePath}, &baselineBOut, &baselineBErr); code != 0 {
+		t.Fatalf("方案 B 基线 exit %d\n%s", code, baselineBErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"reference-eclipse", "--preset", "scheme-a", "--reference", referencePath}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("跨目录 --preset scheme-a exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineAOut.String() {
+		t.Fatal("跨目录 --preset scheme-a 输出应与 --scheme 方案 A 基线逐字节一致")
+	}
+	for _, want := range []string{"simulated", "unverified", "published_eclipse_duration_s: 0.000000"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("跨目录方案 A 缺少 %q", want)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{"reference-eclipse", "--preset", "scheme-b", "--reference", referencePath}, &stdout, &stderr)
+	if code != 0 || stderr.Len() != 0 {
+		t.Fatalf("跨目录 --preset scheme-b exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baselineBOut.String() {
+		t.Fatal("跨目录 --preset scheme-b 输出应与 --scheme 方案 B 基线逐字节一致")
+	}
+	for _, want := range []string{"simulated", "unverified", "difference_reference_minus_published_s: -9.353332"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Fatalf("跨目录方案 B 缺少 %q", want)
+		}
+	}
+}
+
+func TestReferenceEclipseCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	reference := "../../configs/reference/orekit-eclipse-umbra.json"
+	cases := [][]string{
+		{"reference-eclipse", "--scheme", "../../configs/schemes/scheme-a.json", "--preset", "scheme-a", "--reference", reference, "--out", out},
+		{"reference-eclipse", "--reference", reference, "--out", out},
+		{"reference-eclipse", "--preset", "scheme-unknown", "--reference", reference, "--out", out},
+		{"reference-eclipse", "--preset", "a", "--reference", reference, "--out", out},
+		{"reference-eclipse", "--preset", "", "--reference", reference, "--out", out},
+		{"reference-eclipse", "--preset", "scheme-a", "--out", out},
+		{"reference-eclipse", "--preset", "scheme-a", "--reference", reference, "extra", "--out", out},
+		{"reference-eclipse", "--scheme", "../../configs/schemes/scheme-a.json", "--reference", reference, "--unknown", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	kept := filepath.Join(dir, "kept.txt")
+	if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"reference-eclipse", "--preset", "scheme-unknown", "--reference", reference, "--out", kept}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("未知预设应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	body, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "kept" {
+		t.Fatal("未知预设改写了已有 --out")
+	}
+
+	var unknownOut, unknownErr bytes.Buffer
+	if code := Execute([]string{"reference-eclipse", "--preset", "scheme-unknown", "--reference", reference}, &unknownOut, &unknownErr); code != 2 {
+		t.Fatalf("未知预设应退出 2，code=%d", code)
+	}
+	for _, want := range []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"} {
+		if !strings.Contains(unknownErr.String(), want) {
+			t.Fatalf("未知预设错误应列出 %s\n%s", want, unknownErr.String())
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code = Execute([]string{"reference-eclipse", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("reference-eclipse --help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--preset") {
+		t.Fatalf("reference-eclipse --help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
 func TestLaunchConstraintCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Execute([]string{"launch-constraint", "--scheme", "../../configs/schemes/scheme-launch-match.json"}, &stdout, &stderr)
@@ -6083,6 +6233,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat apply-case --case hottest|coldest|unpowered (--base 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 工况.txt]",
 		"sat export-gltf (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --out 方案.gltf",
 		"sat launch-constraint (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 约束.txt]",
+		"sat reference-eclipse (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --reference 地影参考.json [--out 参考.txt]",
 	}
 	for _, needle := range flagNeedles {
 		if !strings.Contains(usageText, needle) {
@@ -6111,6 +6262,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"apply-case --case hottest --preset scheme-a",
 			"export-gltf --preset scheme-a",
 			"launch-constraint --preset scheme-a",
+			"reference-eclipse --preset scheme-a",
 			"sweep_grids",
 			"scheme_summaries",
 			"scheme_diffs",

@@ -104,7 +104,7 @@
 | `apply-case` | 套用命名工况并写出对照。`--base` 与 `--preset` 二选一 |
 | `access` | 成像访问采样序列 JSON |
 | `export-gltf` | 参数方案或内置预设导出 glTF |
-| `reference-eclipse` | 可选圆柱/圆锥地影参考并排 |
+| `reference-eclipse` | 可选圆柱/圆锥地影参考并排。`--scheme` 与 `--preset` 二选一 |
 | `launch-constraint` | 发射约束与入轨一致性 |
 | `coverage` | 多星成像覆盖与重访（至少两份访问） |
 | `isl` | 两至三轨星间几何视线 |
@@ -208,6 +208,8 @@ go run ./cmd/sat export-gltf --scheme configs/schemes/scheme-a.json --out /tmp/s
 go run ./cmd/sat export-gltf --preset scheme-a --out /tmp/scheme-a.gltf
 go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-a.json --reference configs/reference/orekit-eclipse-umbra.json
 go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-b.json --reference configs/reference/orekit-eclipse-umbra.json
+go run ./cmd/sat reference-eclipse --preset scheme-a --reference configs/reference/orekit-eclipse-umbra.json
+go run ./cmd/sat reference-eclipse --preset scheme-b --reference configs/reference/orekit-eclipse-umbra.json
 go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.json
 go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-mismatch.json
 go run ./cmd/sat launch-constraint --preset scheme-a
@@ -218,7 +220,7 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 
 `sat compare-factor` 从两份方案派生单因素对照。命令是 `go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude`，或 `go run ./cmd/sat compare-factor --base-preset scheme-a --other-preset scheme-b --factor altitude`。每一侧 `--base` 与 `--base-preset`、`--other` 与 `--other-preset` 严格互斥且二选一必填。`--base-preset` 与 `--other-preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--base-preset` 与 `--other-preset` 时，既有 `--base` / `--other` 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、缺少 `--factor` 或多余位置参数返回 2，且不创建或改写 `--out`。单因素对照不满足单一因素约束或文件错误返回 1，失败时不写出 `--out`。输出标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这不是科学验收。
 
-`sat reference-eclipse` 是可选命令。不运行它时，对照、三十个因素、三份命名工况和方案 A 的冻结身份保持原样。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 已经关闭。可选地影参考仍在。
+`sat reference-eclipse` 是可选命令。不运行它时，对照、三十个因素、三份命名工况和方案 A 的冻结身份保持原样。命令是 `go run ./cmd/sat reference-eclipse --scheme configs/schemes/scheme-a.json --reference configs/reference/orekit-eclipse-umbra.json`，或 `go run ./cmd/sat reference-eclipse --preset scheme-a --reference configs/reference/orekit-eclipse-umbra.json`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset`、缺少 `--reference` 或多余位置参数返回 2，且不创建或改写 `--out`。它只读取已经跑过的 Orekit 13.1.10 圆锥本影记录，并排打印本仓库圆柱本影地影时长。方案 A 两侧都是 0.000000 s，差值 0.000000 s，仍然不写入 `unchanged_quantities`。方案 B 已发表时长是 2062.580341 s，参考时长是 2053.227009 s，差值是 -9.353332 s。这个差来自圆锥本影比圆柱本影短，不是高度或 LTAN 设错。参考夹具只记录方案 A 与方案 B 这两条轨道；6U 预设与对应 `--scheme configs/schemes/<preset>.json` 一样拒绝，不另算参考时长。参考值不写回光照、地影或能量账。输出标记 simulated，科学状态 unverified。这不是飞行预测，也不是 STK 或 GMAT 的替代。议题 #62 已经关闭。可选地影参考仍在。
 
 `sat launch-constraint` 只打印方案里已经写下的质量、矩形包络和入轨假定，以及这些入轨数相对方案轨道高度和升交点地方时 LTAN 的一致性结论。命令是 `go run ./cmd/sat launch-constraint --scheme configs/schemes/scheme-launch-match.json`，或 `go run ./cmd/sat launch-constraint --preset scheme-a`。`--scheme` 与 `--preset` 严格互斥且二选一必填。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。同时传入或都未传入 `--scheme`/`--preset`、未知 `--preset` 或多余位置参数返回 2，且不创建或改写 `--out`。高度和 LTAN 仍是方案输入。质量、包络和入轨假定不进入能量账，也不是授权因素。JSON 缺省没有 `launch` 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。四套嵌入预设当前都没有 `launch` 字段，`--preset` 与对应 `--scheme configs/schemes/<preset>.json` 一样拒绝。示例是 assumed：质量 8 kg，包络 0.3 m、0.2 m、0.4 m。一份与方案轨道一致，结论是 consistent。另一份方案轨道仍是 500000 m 和 6 h，入轨假定是 600000 m 和 10.5 h，结论是 inconsistent。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 
