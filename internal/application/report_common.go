@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
@@ -97,6 +98,21 @@ func emptyAsMissing(value string) string {
 		return reportMissing
 	}
 	return value
+}
+
+// readSchemeJSONFile 只读读取一份方案 JSON 原文。空路径、缺失文件和读失败都返回带路径标签的 InputError。
+func readSchemeJSONFile(path, label string) ([]byte, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, &core.InputError{Path: label, Reason: "路径不能为空"}
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, &core.InputError{Path: label, Reason: "文件不存在"}
+		}
+		return nil, &core.InputError{Path: label, Reason: "无法读取方案文件"}
+	}
+	return raw, nil
 }
 
 // publishedRunQuantities 是一次 Run 已经发表、扫频和多方案权衡都会抄出的核心量。

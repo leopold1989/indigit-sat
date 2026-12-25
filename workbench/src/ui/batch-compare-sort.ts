@@ -4,6 +4,7 @@
  * 相等值保持原始预设顺序。不排名，不重算，也不改写导出顺序。
  */
 
+import { parsePublishedFinite } from "../published.ts";
 import type { BatchCompareRow } from "../types.ts";
 import type { CompareTableMetric } from "./compare-focus.ts";
 
@@ -42,19 +43,13 @@ export const BATCH_COMPARE_SORTABLE_METRICS = [
 
 export type BatchCompareSortableMetric = (typeof BATCH_COMPARE_SORTABLE_METRICS)[number];
 
-const PUBLISHED_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
-
 export function isBatchCompareSortableMetric(value: string): value is BatchCompareSortableMetric {
   return (BATCH_COMPARE_SORTABLE_METRICS as readonly string[]).includes(value);
 }
 
 /** 已发表数字保持有限值。missing、空串或非有限值返回 null，不改写成 0。 */
 export function parseBatchComparePublishedNumber(raw: string): number | null {
-  if (raw.length === 0 || raw === "missing") return null;
-  if (!PUBLISHED_NUMBER.test(raw)) return null;
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return null;
-  return value;
+  return parsePublishedFinite(raw);
 }
 
 export function batchCompareMetricText(row: BatchCompareRow, metric: BatchCompareSortableMetric): string {

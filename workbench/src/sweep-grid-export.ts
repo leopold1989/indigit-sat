@@ -1,5 +1,5 @@
 import { csvField } from "./csv.ts";
-import { publishedCell } from "./published.ts";
+import { parsePublishedFinite, publishedCell } from "./published.ts";
 import type { SweepGridPoint, SweepGridReport } from "./types.ts";
 
 export const SWEEP_GRID_CSV_FILENAME = "indigit-sat-sweep-grid-altitude-ltan.csv";
@@ -36,8 +36,6 @@ export const SWEEP_GRID_METRICS = [
 
 export type SweepGridMetricId = (typeof SWEEP_GRID_METRICS)[number]["id"];
 export type SweepGridExtremaMark = "min" | "max";
-
-const PUBLISHED_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 export const SWEEP_GRID_DETAIL_HONESTY =
   "simulated，unverified，SAT-REQ-007: not_satisfied，Stage F: not_met。浏览器不重算，不排名。";
@@ -252,7 +250,5 @@ function csvRow(report: SweepGridReport, point: SweepGridPoint): string[] {
 }
 
 function parseFinite(raw: string): number | null {
-  if (!PUBLISHED_NUMBER.test(raw)) return null;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : null;
+  return parsePublishedFinite(raw);
 }
