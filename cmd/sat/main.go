@@ -108,7 +108,7 @@ func usage(w io.Writer) {
   sat init-scheme --out 方案.json [--from scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am] [--id 编号] [--name 名称] [--force]
   sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--format markdown|json] [--out 报告]
   sat list-presets [--format text|markdown|json] [--out 报告]
-  sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
+  sat compare-factor (--base 方案.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) (--other 方案.json | --other-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 运行.txt]
   sat cases
   sat apply-case --case hottest|coldest|unpowered (--base 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am) [--out 工况.txt]
@@ -130,6 +130,7 @@ sat launch-constraint 只打印方案里已经写下的发射约束，以及入�
 sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 配第 n 个 --access。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
 sat compare 读取两份方案并打印方案差值。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设或多余位置参数返回 2。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
+sat compare-factor 从两份方案派生单因素对照。每一侧 --base 与 --base-preset、--other 与 --other-preset 严格互斥且二选一必填。--base-preset 与 --other-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --base-preset 与 --other-preset 时，既有 --base / --other 输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、缺少 --factor 或多余位置参数返回 2。单因素对照不满足单一因素约束或文件错误返回 1。失败时不写出 --out。输出标记 simulated，科学状态 unverified。SAT-REQ-007 仍是 not_satisfied，Stage F 仍是 not_met。这不是科学验收。
 sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。每一侧 --a 与 --a-preset、--b 与 --b-preset 严格互斥且二选一必填。--a-preset 与 --b-preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --a-preset 与 --b-preset 时，既有 --a / --b 输出与原先逐字节一致。默认格式是 md。markdown 与 md 写出同一份 Markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。任一侧同时传入或都未传入路径与预设、未知预设、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format 或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep-grid 读取一份方案，在两个不同的已授权扫频参数上做二维网格。--scheme 与 --preset 严格互斥且二选一必填。--preset 只接受 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am，从嵌入预设加载，不依赖当前工作目录。不传 --preset 时，既有 --scheme 输出与原先逐字节一致。每轴用 min、max 和 steps。两轴参数必须不同，且都在 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w、eclipse_load_w 之内。每轴步数必须在 2 到 11 之间，总网格点数不超过 64。每个网格点克隆方案并只改两轴参数，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行是一个 (x, y) 网格点，并带 output_marking、scientific_status、sat_req_007 和 stage_f。缺值保持 missing。同时传入或都未传入 --scheme/--preset、未知 --preset、非法 --format、参数非法或多余位置参数返回 2。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
@@ -960,39 +961,62 @@ func failSweepGrid(err error, stderr io.Writer) int {
 func cmdFactor(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("compare-factor", stderr)
 	base := fs.String("base", "", "初态方案 JSON")
+	basePreset := fs.String("base-preset", "", "内置初态预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
+	otherPreset := fs.String("other-preset", "", "内置对照侧预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、body_radiator_conductance、array_body_conductance、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare-factor", stdout, stderr); stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, *base == "" || *other == "" || *factor == ""); code != 0 {
-		return code
-	}
-	baseScheme, baseHash, otherScheme, _, code := loadSchemePair(*base, *other, stderr)
+	basePath, basePresetID, code := resolveExclusivePathOrPreset(fs, "base", "base-preset", *base, *basePreset, stderr)
 	if code != 0 {
 		return code
 	}
-	derived, err := application.DeriveSingleFactor(baseScheme, otherScheme, *factor)
-	if err != nil {
-		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-		return 1
+	otherPath, otherPresetID, code := resolveExclusivePathOrPreset(fs, "other", "other-preset", *other, *otherPreset, stderr)
+	if code != 0 {
+		return code
 	}
-	derivedHash, err := application.CanonicalSource(derived)
-	if err != nil {
-		return failEstimate(err, stderr)
+	if code := rejectMissingFlags(stderr, strings.TrimSpace(*factor) == ""); code != 0 {
+		return code
 	}
-	baseResult, err := application.Run(baseScheme, baseHash)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	derivedResult, err := application.Run(derived, derivedHash)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	cmp, err := application.CompareDerived(baseScheme, otherScheme, derived, baseResult, derivedResult, *factor)
-	if err != nil {
-		return failEstimate(err, stderr)
+	var cmp application.Comparison
+	if basePresetID == "" && otherPresetID == "" {
+		baseScheme, baseHash, otherScheme, _, loadCode := loadSchemePair(basePath, otherPath, stderr)
+		if loadCode != 0 {
+			return loadCode
+		}
+		derived, err := application.DeriveSingleFactor(baseScheme, otherScheme, *factor)
+		if err != nil {
+			fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+			return 1
+		}
+		derivedHash, err := application.CanonicalSource(derived)
+		if err != nil {
+			return failEstimate(err, stderr)
+		}
+		baseResult, err := application.Run(baseScheme, baseHash)
+		if err != nil {
+			return failRun(err, stderr)
+		}
+		derivedResult, err := application.Run(derived, derivedHash)
+		if err != nil {
+			return failRun(err, stderr)
+		}
+		cmp, err = application.CompareDerived(baseScheme, otherScheme, derived, baseResult, derivedResult, *factor)
+		if err != nil {
+			return failEstimate(err, stderr)
+		}
+	} else {
+		var err error
+		cmp, err = application.CompareFactorFromSources(
+			application.SchemeSource{Path: basePath, Preset: basePresetID},
+			application.SchemeSource{Path: otherPath, Preset: otherPresetID},
+			*factor,
+		)
+		if err != nil {
+			return failCompareReport(err, stderr)
+		}
 	}
 	return publish(application.FormatCompare(cmp), *out, stdout, stderr)
 }
