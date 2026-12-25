@@ -78,6 +78,12 @@ import {
 } from "./ui/compare-focus.ts";
 import { stateLine } from "./state-line.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
+import { hashRouteId } from "./ui/hash-route.ts";
+import {
+  parseCompareViewState,
+  replaceViewHash,
+  serializeCompareViewHash,
+} from "./ui/view-hash.ts";
 import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepPoint, SweepReport } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
@@ -315,7 +321,7 @@ export function renderWorkbench(
   ]);
 
   const openFold = (hash: string): void => {
-    const id = hash.startsWith("#") ? hash.slice(1) : "";
+    const id = hashRouteId(hash);
     if (id !== "temperature" && id !== "eclipse-energy" && id !== "evidence" && id !== "provenance") return;
     const fold = document.querySelector(`details[data-fold="${id}"]`);
     if (fold instanceof HTMLDetailsElement) fold.open = true;
@@ -1727,9 +1733,14 @@ function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
       const focus = COMPARE_FOCUS_OPTIONS.find((option) => option.id === next)?.id;
       if (focus === undefined) return;
       applyCompareFocus(host, focus);
+      replaceViewHash(serializeCompareViewHash(focus));
     });
   }
-  applyCompareFocus(host, COMPARE_FOCUS_ALL);
+  applyCompareFocus(host, parseCompareViewState(location.hash).focus);
+  window.addEventListener("hashchange", () => {
+    if (hashRouteId(location.hash) !== "compare") return;
+    applyCompareFocus(host, parseCompareViewState(location.hash).focus);
+  });
   return host;
 }
 

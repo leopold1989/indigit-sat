@@ -297,6 +297,7 @@ expect(appJs.includes("多方案权衡表，可横向滚动") && appJs.includes(
 expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: not_met"), "业务 JS 没有简报诚实边界");
 expect(appJs.includes("冻结基线与已加载夹具"), "业务 JS 没有冻结基线与已加载夹具摘要");
 expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
+expect(appJs.includes("复制当前筛选摘要") && appJs.includes("只改一项筛选摘要") && appJs.includes("replaceState"), "业务 JS 没有因素筛选摘要复制或只读 hash 视图状态");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
 expect(appJs.includes("sweep-trend-power-margin") && appJs.includes("温度上下界包络") && appJs.includes("role=\"img\"") && appJs.includes("折线断开"), "业务 JS 没有扫频纯 SVG 趋势图或断线说明");

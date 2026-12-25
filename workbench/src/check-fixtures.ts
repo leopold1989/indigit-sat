@@ -1677,6 +1677,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!firstScreenLoader.includes("batch-compare.json"), "首屏读取了多方案权衡夹具");
   expect(auditSource.includes("factor-filter") && auditSource.includes("清空筛选") && auditSource.includes("factorHitCounter") && auditSource.includes("检索单因素"), "只改一项没有领域筛选、检索或命中计数");
   expect(auditSource.includes('event.key !== "Escape"') && auditSource.includes("factor-filter-search") && auditSource.includes("stopPropagation"), "因素检索框不能用 Escape 清空检索词");
+  expect(auditSource.includes('event.key === "Enter"') && auditSource.includes("复制当前筛选摘要") && auditSource.includes("formatFactorFilterSummaryMarkdown") && auditSource.includes("replaceViewHash"), "因素检索不能用 Enter 聚焦首条命中，或没有筛选摘要复制与 hash 持久化");
+  expect(auditSource.includes('"aria-live": "polite"') && auditSource.includes("已复制当前筛选摘要"), "因素筛选摘要复制状态没有对读屏可见");
   expect(auditSource.includes('"aria-pressed"') && auditSource.includes("按领域筛选"), "领域筛选没有按下状态或名称");
   expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes('role: "status"') && renderSource.includes('"aria-live": "polite"') && renderSource.includes('"aria-atomic": "true"'), "复制或导出状态没有对读屏可见");
   expect(renderSource.includes("复制多方案权衡表（Markdown）") && renderSource.includes("batch-compare-copy-markdown") && renderSource.includes('"aria-label": "下载多方案 CSV"'), "多方案权衡表导出按钮没有可访问名称");
@@ -1745,6 +1747,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const geometryAt = rootBlock.indexOf('"方案几何"');
   expect(imagingAt !== -1 && compareAt > imagingAt && basisAt > compareAt && geometryAt > basisAt, "第一屏不是四张根卡，或区域成像没有排在前面");
   expect(treeViewFromHash("") === "root" && treeViewFromHash("#compare") === "compare", "#compare 没有把树展到方案对照");
+  expect(treeViewFromHash("#factors?q=高度") === "compare" && treeViewFromHash("#compare?focus=thermal") === "compare", "带查询参数的 #factors 或 #compare 没有把树展到方案对照");
   expect(treeViewFromHash("#access") === "playback" && treeParent("playback") === "imaging", "#access 没有进到过境的五拍");
   expect(treeViewFromHash("#access-region") === "imaging" && treeViewFromHash("#access-pass") === "imaging" && treeViewFromHash("#access-bus") === "imaging", "区域、过境或这趟母线没有展到区域成像");
   expect(treeViewFromHash("#provenance") === "basis" && treeViewFromHash("#evidence") === "basis", "来源或证据没有展到依据");
