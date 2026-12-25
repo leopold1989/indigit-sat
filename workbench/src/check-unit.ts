@@ -16,12 +16,18 @@ import { parseSweep } from "./parse-sweep.ts";
 import { parseSweepGrid } from "./parse-sweep-grid.ts";
 import {
   buildSweepGridMatrix,
+  formatSweepGridCellDetail,
   formatSweepGridCsv,
+  moveSweepGridSelection,
   publishedSweepGridCell,
+  sweepGridExtremaIndexes,
+  sweepGridExtremaLabel,
+  sweepGridExtremaMarks,
   sweepGridMetricValue,
-  sweepGridShadeBands,
+  sweepGridNormalize,
   SWEEP_GRID_CSV_FILENAME,
   SWEEP_GRID_CSV_HEADER,
+  SWEEP_GRID_DETAIL_HONESTY,
   SWEEP_GRID_METRICS,
 } from "./sweep-grid-export.ts";
 import {
@@ -311,13 +317,33 @@ expect(sweepGridMetricValue(grid.points[5]!, "array_temperature_envelope_low_k")
 const sunlitMatrix = buildSweepGridMatrix(grid, "illumination_sunlit_fraction");
 expect(sunlitMatrix.xValues.length === 5 && sunlitMatrix.yValues.length === 5, "二维网格矩阵轴长不对");
 expect(sunlitMatrix.cells[0]?.[0] === "1.000000" && sunlitMatrix.cells[4]?.[4] === "0.632964", "二维网格矩阵没有按 y 行 x 列抄下已发表日照分数");
-expect(sunlitMatrix.cells.every((row) => row.length === 5) && sunlitMatrix.shades.every((row) => row.length === 5), "二维网格矩阵行列不齐");
+expect(sunlitMatrix.cells.every((row) => row.length === 5) && sunlitMatrix.intensities.every((row) => row.length === 5) && sunlitMatrix.extrema.every((row) => row.length === 5), "二维网格矩阵行列不齐");
 const arrayLowMatrix = buildSweepGridMatrix(grid, "array_temperature_envelope_low_k");
-expect(arrayLowMatrix.cells[1]?.[0] === "missing" && arrayLowMatrix.shades[1]?.[0] === "none", "二维网格矩阵没有把 missing 保持为 missing，或给缺失上了层次");
+expect(arrayLowMatrix.cells[1]?.[0] === "missing" && arrayLowMatrix.intensities[1]?.[0] === null && arrayLowMatrix.extrema[1]?.[0] === null, "二维网格矩阵没有把 missing 保持为 missing，或给缺失上了层次");
 expect(arrayLowMatrix.cells[0]?.[0] === "305.188877", "二维网格矩阵没有抄下方案 A 已发表帆板低值");
-expect(sweepGridShadeBands(["missing", "", "missing"]).every((band) => band === "none"), "全缺失指标没有保持无层次");
-expect(sweepGridShadeBands(["1.000000", "1.000000"]).every((band) => band === "mid"), "全部相等的已发表值没有落在同一层次");
-expect(sweepGridShadeBands(["0.000000", "1.000000", "2.000000", "missing"]).join(",") === "low,mid,high,none", "二维网格层次没有按已发表有限值相对位置划分");
+expect(sweepGridNormalize(["missing", "", "missing"]).every((value) => value === null), "全缺失指标没有保持无层次");
+expect(sweepGridNormalize(["1.000000", "1.000000"]).every((value) => value === 0), "全部相等的已发表值没有落到统一低强度");
+expect(sweepGridNormalize(["1.000000", "1.000000"]).every((value) => value !== null && Number.isFinite(value)), "全部相等时归一化出现了 NaN");
+const ranged = sweepGridNormalize(["0.000000", "1.000000", "2.000000", "missing"]);
+expect(ranged[0] === 0 && ranged[1] === 0.5 && ranged[2] === 1 && ranged[3] === null, "二维网格归一化没有按已发表有限值线性映射");
+expect(ranged.every((value) => value === null || Number.isFinite(value)), "二维网格归一化出现了 NaN");
+expect(sweepGridExtremaMarks(["0.000000", "1.000000", "2.000000", "missing"]).join(",") === "min,,max,", "二维网格没有按当前指标标出最小与最大");
+expect(sweepGridExtremaIndexes(["0.000000", "1.000000", "2.000000", "missing"]).minIndexes.join(",") === "0" && sweepGridExtremaIndexes(["0.000000", "1.000000", "2.000000", "missing"]).maxIndexes.join(",") === "2", "二维网格极值索引不对");
+expect(sweepGridExtremaIndexes(["1.000000", "1.000000"]).labeled === false && sweepGridExtremaMarks(["1.000000", "1.000000"]).every((mark) => mark === null), "全相等时仍标注了最小或最大");
+expect(sweepGridExtremaIndexes(["missing", "missing"]).labeled === false, "无有效格时仍标注了极值");
+expect(sweepGridExtremaLabel("min") === "最小" && sweepGridExtremaLabel("max") === "最大" && sweepGridExtremaLabel(null) === "", "极值标注没有使用中立的最小或最大");
+expect(!["最优", "推荐", "最佳"].some((word) => sweepGridExtremaLabel("min").includes(word) || sweepGridExtremaLabel("max").includes(word)), "极值标注使用了主观排名词");
+expect(sunlitMatrix.extrema.flat().includes("min") && sunlitMatrix.extrema.flat().includes("max"), "日照分数矩阵没有标出最小或最大");
+const firstDetail = formatSweepGridCellDetail(grid, 0, 0);
+expect(firstDetail.includes("轨道高度 500000.000000 m") && firstDetail.includes("升交点地方时 LTAN 6.000000 h"), "详情条没有抄下选中格的高度或 LTAN");
+expect(firstDetail.includes("日照分数 1.000000") && firstDetail.includes("地影时长 s 0.000000") && firstDetail.includes("功率裕度 W 13.728951") && firstDetail.includes("本体低 K 255.729250") && firstDetail.includes("帆板低 K 305.188877"), "详情条没有列出五项已发表关键指标原文");
+expect(firstDetail.includes("simulated") && firstDetail.includes("unverified") && firstDetail.includes("SAT-REQ-007: not_satisfied") && firstDetail.includes("Stage F: not_met"), "详情条没有写下诚实边界");
+expect(firstDetail.includes(SWEEP_GRID_DETAIL_HONESTY) && !firstDetail.includes("最优") && !firstDetail.includes("推荐") && !firstDetail.includes("最佳"), "详情条丢掉了诚实说明或写成了主观排名");
+const missingArrayDetail = formatSweepGridCellDetail(grid, 0, 1);
+expect(missingArrayDetail.includes("帆板低 K missing"), "详情条没有把缺失帆板低值保持为 missing");
+expect(formatSweepGridCellDetail(grid, 9, 9).includes("missing"), "越界选中格没有保持 missing");
+expect(moveSweepGridSelection(0, 0, "ArrowLeft", 5, 5).xIndex === 0 && moveSweepGridSelection(0, 0, "ArrowUp", 5, 5).yIndex === 0, "矩阵方向键在边缘没有停住");
+expect(moveSweepGridSelection(0, 0, "ArrowRight", 5, 5).xIndex === 1 && moveSweepGridSelection(0, 0, "ArrowDown", 5, 5).yIndex === 1, "矩阵方向键没有切换选中格");
 
 const gridLines = gridCsv.trimEnd().split("\n");
 expect(gridLines.length === 26, "二维网格 CSV 行数不是表头加 25 点");
@@ -871,4 +897,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, sweep-grid parse/matrix/csv, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, sweep-grid parse/matrix/csv/normalize/detail, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
