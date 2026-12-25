@@ -343,6 +343,7 @@ import {
 import { exportViewFromHash, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { hashNeedsCompareLead, treeViewFromHash } from "./tree.ts";
 import { factorKeyFromHash } from "./partition.ts";
+import { createOnceLazyMount, lazyImport, mountTextExportIfCurrent } from "./lazy-export-bind.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -2405,9 +2406,107 @@ for (const [file, copyId, copyAria, sectionClass] of lazyExportBars) {
   expect(source.includes("mountSummaryExportBar") && source.includes(copyId) && source.includes(copyAria) && source.includes(`sectionClass: "${sectionClass}"`), `${file} 没有复用共享导出条，或改了按钮 id、可访问名称或分区 class`);
 }
 
+const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
+const lazyExportBindSource = readFileSync(join(workbench, "src/lazy-export-bind.ts"), "utf8");
+expect(mainSource.includes('from "./lazy-export-bind.ts"') && mainSource.includes("lazyImport") && mainSource.includes("mountTextExportIfCurrent") && mainSource.includes("createOnceLazyMount"), "主入口没有复用共享懒加载绑定");
+expect(lazyExportBindSource.includes("pending = undefined") && lazyExportBindSource.includes("不写出替代摘要") && !lazyExportBindSource.includes("export-bar") && !lazyExportBindSource.includes("import(") && !lazyExportBindSource.includes("summary-export-bar"), "共享懒加载绑定丢掉了失败重试或失败不写替代摘要，或把导出模块拉进了共享绑定");
+expect(mainSource.includes('import("./ui/geometry-export-bar.ts")') && mainSource.includes("treeViewNeedsGltf") && mainSource.includes("createOnceLazyMount"), "方案几何摘要没有在需要 glTF 的视图按需加载");
+expect(mainSource.includes('import("./ui/provenance-export-bar.ts")') && mainSource.includes('tree === "basis"') && mainSource.includes("bindProvenanceExport"), "来源账本摘要没有在依据视图按需加载");
+expect(mainSource.includes('import("./ui/launch-export-bar.ts")') && mainSource.includes('tree === "launch"') && mainSource.includes("bindLaunchExport"), "发射约束摘要没有在发射约束视图按需加载");
+expect(mainSource.includes('import("./ui/coverage-export-bar.ts")') && mainSource.includes('tree === "coverage"') && mainSource.includes("bindCoverageExport"), "覆盖与重访摘要没有在覆盖视图按需加载");
+expect(mainSource.includes('import("./ui/isl-export-bar.ts")') && mainSource.includes('tree === "isl"') && mainSource.includes("bindISLExport"), "星间视线摘要没有在星间视线视图按需加载");
+expect(mainSource.includes('import("./ui/reference-eclipse-export-bar.ts")') && mainSource.includes('tree === "records"') && mainSource.includes("bindReferenceEclipseExport"), "地影参考摘要没有在账本与记录视图按需加载");
+expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && mainSource.includes('tree === "validation"') && mainSource.includes("bindValidationExport"), "验证清单摘要没有在验证清单视图按需加载");
+expect(mainSource.includes('import("./ui/conductance-network-export-bar.ts")') && mainSource.includes('tree === "conductance-network"') && mainSource.includes("bindConductanceNetworkExport"), "导热网络摘要没有在导热网络视图按需加载");
+
+await (async () => {
+  let loads = 0;
+  const cached = lazyImport(async () => {
+    loads += 1;
+    return { n: loads };
+  });
+  const first = await cached();
+  const second = await cached();
+  expect(first === second && loads === 1, "懒加载没有缓存成功的动态导入");
+
+  let retryLoads = 0;
+  const retryable = lazyImport(async () => {
+    retryLoads += 1;
+    if (retryLoads === 1) throw new Error("first load failed");
+    return "ok";
+  });
+  let failed = false;
+  try {
+    await retryable();
+  } catch {
+    failed = true;
+  }
+  const retry = await retryable();
+  expect(failed && retry === "ok" && retryLoads === 2, "懒加载失败后没有允许重试");
+
+  let mounted = 0;
+  const host = { id: "host" };
+  let currentHost: typeof host | undefined = host;
+  let currentText: string | undefined = "published";
+  const mount = (): void => {
+    mounted += 1;
+  };
+  await mountTextExportIfCurrent(async () => ({ ok: true }), () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "宿主和原文齐全时没有挂上导出条");
+
+  currentHost = undefined;
+  await mountTextExportIfCurrent(async () => ({ ok: true }), () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "宿主缺失时仍挂了导出条");
+
+  currentHost = host;
+  currentText = undefined;
+  await mountTextExportIfCurrent(async () => ({ ok: true }), () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "原文缺失时仍挂了导出条");
+
+  currentHost = host;
+  currentText = "published";
+  await mountTextExportIfCurrent(async () => {
+    currentHost = { id: "stale-host" };
+    return { ok: true };
+  }, () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "加载期间宿主变化后仍挂到了过期节点");
+
+  currentHost = host;
+  currentText = "published";
+  await mountTextExportIfCurrent(async () => {
+    currentText = "changed";
+    return { ok: true };
+  }, () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "加载期间原文变化后仍挂了导出条");
+
+  currentHost = host;
+  currentText = "published";
+  await mountTextExportIfCurrent(async () => {
+    throw new Error("export bar load failed");
+  }, () => currentHost, () => currentText, mount);
+  expect(mounted === 1, "导出栏加载失败时仍挂了导出条或写出了替代摘要");
+
+  let onceMounts = 0;
+  const ensureOnce = createOnceLazyMount(async () => {
+    onceMounts += 1;
+  });
+  await ensureOnce();
+  await ensureOnce();
+  expect(onceMounts === 1, "几何或来源导出没有只挂一次");
+
+  let onceAttempts = 0;
+  const retryOnce = createOnceLazyMount(async () => {
+    onceAttempts += 1;
+    if (onceAttempts === 1) throw new Error("once failed");
+  });
+  await retryOnce();
+  await retryOnce();
+  expect(onceAttempts === 2, "一次挂载失败后没有允许重试");
+})();
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export bar, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
