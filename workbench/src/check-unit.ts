@@ -2497,7 +2497,11 @@ expect(!mainSource.includes('from "./render-audit.ts"') && mainSource.includes('
 const accessRenderSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
 expect(accessRenderSource.includes('import("./ui/access-export.ts")') && accessRenderSource.includes("lazyImport") && !accessRenderSource.includes('from "./ui/access-export.ts"') && !accessRenderSource.includes('from "../csv.ts"') && !accessRenderSource.includes("summary-export-format"), "过境摘要没有按需动态加载，或首屏渲染仍静态依赖 CSV / 共享摘要格式");
 expect(accessRenderSource.includes("过境摘要没有载入") && accessRenderSource.includes("不写出替代内容"), "过境摘要加载失败没有可读中文提示");
-expect(mainSource.includes('import("./trade-inspect.ts")') && !mainSource.includes('from "./trade-inspect.ts"') && renderSource.includes('import("./trade-inspect.ts")') && !renderSource.includes('from "./trade-inspect.ts"'), "对照悬停没有按需动态加载");
+const detailViewsSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
+expect(mainSource.includes('import("./trade-inspect.ts")') && !mainSource.includes('from "./trade-inspect.ts"') && detailViewsSource.includes('import("./trade-inspect.ts")') && !detailViewsSource.includes('from "./trade-inspect.ts"') && !renderSource.includes('from "./trade-inspect.ts"'), "对照悬停没有按需动态加载");
+expect(renderSource.includes('import("./render-detail-views.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('from "./render-detail-views.ts"') && renderSource.includes("ensureDetailViews") && renderSource.includes("DETAIL_VIEWS_LOADING_TEXT") && renderSource.includes("DETAIL_VIEWS_FAILED_TEXT"), "非首屏视图没有用字符串字面量按需动态加载，或加载失败没有诚实降级");
+expect(!mainSource.includes('from "./render-detail-views.ts"') && mainSource.includes("ensureDetailViews") && mainSource.includes('tree === "geometry"'), "主入口仍静态依赖非首屏视图，或没有在方案几何等层按需加载");
+expect(detailViewsSource.includes("export function buildDetailViews") && detailViewsSource.includes("export function buildImagingTrades") && detailViewsSource.includes("export function referenceLoaded") && detailViewsSource.includes("export function referenceFailed") && detailViewsSource.includes('id: "geometry"') && detailViewsSource.includes('id: "provenance"') && detailViewsSource.includes('id: "evidence"'), "非首屏视图懒块没有接上方案几何、来源、证据、区域成像或地影参考");
 
 await (async () => {
   let loads = 0;

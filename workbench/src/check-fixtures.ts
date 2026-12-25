@@ -1178,7 +1178,7 @@ for (const phrase of [
 }
 expect(!referenceText.includes("unchanged_quantities: eclipse_duration_s"), "地影参考把地影时长写成了不变");
 expect(!referenceText.includes("unchanged_quantities: illumination_sunlit_fraction"), "地影参考把日照分数写成了不变");
-const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
+const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
 const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
 const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
@@ -1632,8 +1632,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
-  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
+  const detailSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
   const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
   const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
@@ -1783,7 +1784,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const coverageFailedBody = secondarySource.slice(secondarySource.indexOf("function coverageFailed"), secondarySource.indexOf("function coverageSummary"));
   const islFailedBody = secondarySource.slice(secondarySource.indexOf("function islFailed"), secondarySource.indexOf("function validationLoaded"));
   const validationFailedBody = secondarySource.slice(secondarySource.indexOf("function validationFailed"), secondarySource.indexOf("function validationSummary"));
-  const referenceFailedBody = renderSource.slice(renderSource.indexOf("function referenceFailed"), renderSource.indexOf("function missionTrades"));
+  const referenceFailedBody = detailSource.slice(detailSource.indexOf("export function referenceFailed"), detailSource.indexOf("function schemeCard"));
   expect(renderSource.includes('id: "launch-export"') && !launchFailedBody.includes("launch-export"), "发射约束解析失败仍挂了导出条");
   expect(renderSource.includes('id: "coverage-export"') && !coverageFailedBody.includes("coverage-export"), "覆盖与重访解析失败仍挂了导出条");
   expect(renderSource.includes('id: "isl-export"') && !islFailedBody.includes("isl-export"), "星间视线解析失败仍挂了导出条");
@@ -1814,6 +1815,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(firstPaintRender.includes('import("./render-audit-views.ts")') && firstPaintRender.includes("lazyImport") && !firstPaintRender.includes('from "./render-audit-views.ts"') && !firstPaintRender.includes("caseSection,") && !firstPaintRender.includes("factorSection,"), "工况与只改一项没有用字符串字面量按需动态加载，或首屏渲染仍静态依赖审计视图");
   expect(!mainSource.includes('from "./render-audit-views.ts"') && !mainSource.includes("caseSection") && !mainSource.includes("factorSection"), "主入口仍静态依赖工况或只改一项渲染");
   expect(firstPaintRender.includes('import("./render-audit.ts")') && firstPaintRender.includes("lazyImport") && !firstPaintRender.includes('from "./render-audit.ts"') && firstPaintRender.includes("ensureAuditRecords") && firstPaintRender.includes("AUDIT_RECORDS_FAILED_TEXT"), "账本审计没有用字符串字面量按需动态加载，或首屏渲染仍静态依赖账本表辅助");
+  expect(firstPaintRender.includes('import("./render-detail-views.ts")') && firstPaintRender.includes("lazyImport") && !firstPaintRender.includes('from "./render-detail-views.ts"') && !firstPaintRender.includes('from "./provenance.ts"') && !firstPaintRender.includes('from "./evidence.ts"') && firstPaintRender.includes("ensureDetailViews") && firstPaintRender.includes("DETAIL_VIEWS_FAILED_TEXT"), "非首屏视图没有用字符串字面量按需动态加载，或首屏渲染仍静态依赖来源、证据或几何渲染");
   expect(!mainSource.includes('from "./render-audit.ts"') && mainSource.includes('import("./render-audit.ts")') && mainSource.includes("ensureAuditRecords") && mainSource.includes('tree === "records"'), "主入口仍静态依赖账本审计，或没有在账本与记录层按需加载");
   expect(accessSource.includes('import("./ui/access-export.ts")') && accessSource.includes("lazyImport") && !accessSource.includes('from "./ui/access-export.ts"') && accessSource.includes("过境摘要没有载入"), "过境摘要没有按需动态加载，或加载失败没有可读中文提示");
   expect(readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8").includes("export function caseSection") && readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8").includes("export function factorSection") && !readFileSync(join(workbench, "src/render-audit.ts"), "utf8").includes("export function caseSection") && !readFileSync(join(workbench, "src/render-audit.ts"), "utf8").includes("export function factorSection"), "工况与只改一项没有拆到独立懒块，或共享审计辅助仍夹带这两张视图");
@@ -2093,7 +2095,7 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(!fineFacts.some((fact) => fact.label === "粗"), "细化悬停重复了已经等于原文的粗样本");
   const inspectSource = readFileSync(join(workbench, "src/trade-inspect.ts"), "utf8");
   const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
-  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}`;
   const mainSource = readFileSync(join(workbench, "src/main.ts"), "utf8");
   const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
   const workbenchDoc = readFileSync(join(repo, "docs/WORKBENCH.md"), "utf8");
@@ -2113,11 +2115,11 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(workbenchDoc.includes("还没写出来的已发表字段") && workbenchDoc.includes("不把 carries 或 deficit 涂成通过或失败") && workbenchDoc.includes("SAT-REQ-007 仍未满足"), "工作台文档没有写明悬停边界，或改写了 SAT-REQ-007");
   expect(workbenchDoc.includes("render-audit-views") && workbenchDoc.includes("#cases"), "工作台架构文档没有写明工况与只改一项懒块");
   expect(workbenchDoc.includes("render-audit-*") && workbenchDoc.includes("#reference-eclipse"), "工作台架构文档没有写明账本审计懒块");
-  expect(workbenchDoc.includes("access-export-*") && workbenchDoc.includes("trade-inspect-*") && workbenchDoc.includes("provenance-summary-*") && workbenchDoc.includes("partition-*") && workbenchDoc.includes("parse-compare-*") && workbenchDoc.includes("load-compare-fixture-*") && workbenchDoc.includes("viewport-load-*") && workbenchDoc.includes("shortcut-help-*") && workbenchDoc.includes("125,000"), "工作台架构文档没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块或首屏 125,000 B 预算");
+  expect(workbenchDoc.includes("access-export-*") && workbenchDoc.includes("trade-inspect-*") && workbenchDoc.includes("provenance-summary-*") && workbenchDoc.includes("partition-*") && workbenchDoc.includes("parse-compare-*") && workbenchDoc.includes("load-compare-fixture-*") && workbenchDoc.includes("viewport-load-*") && workbenchDoc.includes("shortcut-help-*") && workbenchDoc.includes("100,000") && workbenchDoc.includes("render-detail-views"), "工作台架构文档没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块、非首屏视图懒块或首屏 100,000 B 预算");
   expect(readme.includes("不把已发表的 carries 或 deficit 涂成通过或失败"), "工作台说明没有写明悬停不评分");
   expect(readme.includes("render-audit-views") && readme.includes("check-demo-bundle") && readme.includes("#cases"), "工作台 README 没有写明 render-audit-views 懒块或演示包校验");
   expect(readme.includes("render-audit-*") && readme.includes("#reference-eclipse"), "工作台 README 没有写明 render-audit 懒块");
-  expect(readme.includes("access-export-*") && readme.includes("trade-inspect-*") && readme.includes("provenance-summary-*") && readme.includes("partition-*") && readme.includes("parse-compare-*") && readme.includes("load-compare-fixture-*") && readme.includes("viewport-load-*") && readme.includes("shortcut-help-*") && readme.includes("125,000"), "工作台 README 没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块或首屏 125,000 B 预算");
+  expect(readme.includes("access-export-*") && readme.includes("trade-inspect-*") && readme.includes("provenance-summary-*") && readme.includes("partition-*") && readme.includes("parse-compare-*") && readme.includes("load-compare-fixture-*") && readme.includes("viewport-load-*") && readme.includes("shortcut-help-*") && readme.includes("100,000") && readme.includes("render-detail-views"), "工作台 README 没有写明过境摘要、对照悬停、冻结基线、对照分区、主对照解析、对照夹具、视口加载懒块、非首屏视图懒块或首屏 100,000 B 预算");
   const rootReadme = readFileSync(join(repo, "README.md"), "utf8");
   expect(rootReadme.includes("go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json"), "根 README 没有主对照命令");
   expect(rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json") && rootReadme.includes("--format json"), "根 README 没有 compare-report 的 Markdown 或 JSON 入口");

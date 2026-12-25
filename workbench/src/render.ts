@@ -1,9 +1,7 @@
 import type { FullBriefFixtureState } from "./ui/full-brief.ts";
 import type { ProvenanceSummary } from "./ui/provenance-summary.ts";
-import { tableScroll } from "./ui/table-scroll.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { h } from "./dom.ts";
-import { buildEvidence } from "./evidence.ts";
 import {
   currentNavHref,
   exportControlName,
@@ -14,23 +12,18 @@ import {
 import type { LoadedExportText } from "./export-view.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import type { AccessFirstResult } from "./load-fixture.ts";
-import type { AccessBeat, AccessDocument } from "./parse-access.ts";
+import type { AccessDocument } from "./parse-access.ts";
 import { renderAccessError, renderAccessSection, type AccessMount } from "./render-access.ts";
 import {
   differenceIntro,
-  displayCliNumber,
   GEOMETRY_AUTHORITY_NOTE,
   showsSimulatedBadge,
-  GEOMETRY_VIEWPORT_HONESTY_NOTE,
   VIEWPORT_LIGHT_NOTE,
 } from "./labels.ts";
-import { isRecord } from "./json.ts";
 import { lazyImport } from "./lazy-export-bind.ts";
 import { publicUrl } from "./load-fixture.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
-import { scanFact, scanLine } from "./render-reading.ts";
 import type { CaseKey, FactorKey } from "./audit-keys.ts";
-import { buildProvenance, geometryRelation } from "./provenance.ts";
 import {
   createShortcutHelpTrigger,
   decideShortcutHelpAction,
@@ -42,7 +35,7 @@ import { deferredShell, failedShell, setShellStatus } from "./render-shell.ts";
 import type { CompareLeadMount } from "./render-compare.ts";
 import { isTreeView, treeCrumbs, treeHash, treeParent, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
-import type { BatchCompareReport, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
+import type { BatchCompareReport, CaseFixture, FactorFixture, ProvenanceItem, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
   "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不解已发表的线性导热网络，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
@@ -64,12 +57,14 @@ export interface WorkbenchView {
   auditViewsMounted: () => boolean;
   ensureAuditRecords: () => Promise<void>;
   auditRecordsMounted: () => boolean;
+  ensureDetailViews: () => Promise<void>;
+  detailViewsMounted: () => boolean;
   armAccess: () => void;
   fillAccess: (doc: AccessDocument, gltfUrl: string) => AccessMount | null;
   failAccess: (message: string) => void;
   armReference: () => void;
-  fillReference: (text: string) => void;
-  failReference: (message: string) => void;
+  fillReference: (text: string) => Promise<void>;
+  failReference: (message: string) => Promise<void>;
   armLaunch: () => void;
   fillLaunch: (text: string) => Promise<void>;
   failLaunch: (message: string, retry?: () => void) => void;
@@ -169,10 +164,16 @@ export const AUDIT_RECORDS_LOADING_TEXT = "正在加载账本与记录…";
 export const AUDIT_RECORDS_FAILED_TEXT =
   "账本与记录没有载入。这里不编造数字，也不写出替代内容。可重试。";
 
+export const DETAIL_VIEWS_LOADING_TEXT = "正在加载非首屏视图…";
+export const DETAIL_VIEWS_FAILED_TEXT =
+  "非首屏视图没有载入。这里不编造数字，也不写出替代内容。可重试。";
+export const DETAIL_VIEWS_PENDING_TEXT =
+  "打开这一节时读取已发表的方案几何、来源、证据、冻结方案或账本记录。浏览器不求解。";
+
 const loadSecondaryAudit = lazyImport(() => import("./render-secondary.ts"));
 const loadAuditViews = lazyImport(() => import("./render-audit-views.ts"));
 const loadRenderAudit = lazyImport(() => import("./render-audit.ts"));
-const loadTradeInspect = lazyImport(() => import("./trade-inspect.ts"));
+const loadDetailViews = lazyImport(() => import("./render-detail-views.ts"));
 const loadPartition = lazyImport(() => import("./partition.ts"));
 const loadProvenanceSummary = lazyImport(() => import("./ui/provenance-summary.ts"));
 const loadShortcutHelp = lazyImport(() => import("./ui/shortcut-help.ts"));
@@ -194,8 +195,6 @@ export function renderWorkbench(
   access: AccessFirstResult,
 ): WorkbenchView {
   const compare = fixture.compare;
-  const provenance = buildProvenance(fixture);
-  const evidence = buildEvidence(fixture);
   const loaded: LoadedExportText = {
     compareText: fixture.cli_text,
     factors: {},
@@ -347,54 +346,11 @@ export function renderWorkbench(
     h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, shortcutTrigger, theme]),
   ]);
 
-  const schemes = h("section", { className: "card card-span-6", attrs: { id: "schemes" } }, [
-    h("h2", { text: "冻结方案" }),
-    schemeCard("方案 A", fixture.scheme_a, compare.schemeA.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeA", compare.scientificStatus, compare.schemeA),
-    schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
-  ]);
-
-  const caseNav = h("nav", { className: "factor-nav", attrs: { "aria-label": "命名工况" } });
-  const factorNav = h("nav", { className: "factor-nav", attrs: { "aria-label": "只改一项" } });
-  const workspace = h("section", { className: "card card-span-6 nav-wrap" }, [
-    h("h2", { text: "工作区" }),
-    h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
-      anchor("区域", "#access-region"),
-      anchor("过境", "#access-pass"),
-      anchor("这趟母线", "#access-bus"),
-      anchor("覆盖与重访", "#coverage"),
-      anchor("对照", "#compare"),
-      anchor("瓦特账本", "#ledger"),
-      anchor("地影能量", "#eclipse-energy"),
-      anchor("温度包络", "#temperature"),
-      anchor("不变的量", "#unchanged"),
-      anchor("工况", "#cases"),
-      anchor("只改一项", "#factors"),
-      anchor("成像过境", "#access"),
-      anchor("地影参考", "#reference-eclipse"),
-      anchor("发射约束", "#launch"),
-      anchor("导热网络", "#conductance-network"),
-      anchor("星间视线", "#isl"),
-      anchor("方案几何", "#geometry"),
-      anchor("来源", "#provenance"),
-      anchor("证据", "#evidence"),
-      anchor("验证清单", "#validation"),
-    ]),
-    h("p", { className: "side-title", text: "工况" }),
-    caseNav,
-    h("p", { className: "side-title", text: "只改一项" }),
-    factorNav,
-  ]);
-
-  const modelCard = h("section", { className: "card card-span-3" }, [
-    h("h2", { text: "模型层级" }),
-    modelRow("环境与时间", "ltan", "升交点地方时 LTAN。本屏只读。"),
-    modelRow("电源与热", "只读", "光照、地影、功率裕度、温度包络、瓦特账本和地影能量来自 Go 命令行。"),
-    modelRow("地影参考", "只读", "可选的 Orekit 圆锥本影记录。不是权威光照，浏览器不重算。"),
-    modelRow("刚体与姿态", "演示", "成像过境只播放 Go 的本体姿态和万向架采样。不是姿态控制，也不是六自由度。"),
-    modelRow("姿态控制", "后续", "不在第一切片。没有编辑或求解入口。"),
-    modelRow("CCSDS 交换", "后续", "不在第一切片。没有编辑或求解入口。"),
-    modelRow("精密星历", "后续", "不在第一切片。没有编辑或求解入口。"),
-  ]);
+  let schemes = detailPlaceholder("schemes", "冻结方案", DETAIL_VIEWS_PENDING_TEXT, "card-span-6");
+  let caseNav: HTMLElement | undefined;
+  let factorNav: HTMLElement | undefined;
+  let workspace = detailPlaceholder("workspace", "工作区", DETAIL_VIEWS_PENDING_TEXT, "card-span-6");
+  let modelCard = detailPlaceholder("model", "模型层级", DETAIL_VIEWS_PENDING_TEXT, "card-span-3");
 
   const openFold = (hash: string): void => {
     const id = hashRouteId(hash);
@@ -424,6 +380,7 @@ export function renderWorkbench(
       if (link.getAttribute("href") === href) link.setAttribute("aria-current", "true");
       else link.removeAttribute("aria-current");
     }
+    if (treeViewNeedsDetailViews(treeViewFromHash(hash))) void ensureDetailViews().catch(() => undefined);
   };
   let applyTree = (_hash: string, _animate: boolean): void => undefined;
   window.addEventListener("hashchange", () => {
@@ -433,73 +390,15 @@ export function renderWorkbench(
     openFold(location.hash);
   });
 
-  const mountA = viewport("方案 A", compare.schemeA.id, publicUrl(fixture.gltf.scheme_a));
-  const mountB = viewport("方案 B", compare.schemeB.id, publicUrl(fixture.gltf.scheme_b));
-  const geometryExportHost = h("div", { className: "geometry-export-host", attrs: { id: "geometry-export" } });
-  const geometry = h("section", { className: "card card-span-6", attrs: { id: "geometry" } }, [
-    h("h2", { text: "方案几何" }),
-    h("p", { text: geometryRelation(fixture.scheme_a, fixture.scheme_b) }),
-    geometryExportHost,
-    h("div", { className: "viewports" }, [mountA.article, mountB.article]),
-    h("details", { className: "card-fold" }, [
-      h("summary", { text: "export-gltf 原文" }),
-      h("pre", { text: fixture.export_gltf.scheme_a }),
-      h("pre", { text: fixture.export_gltf.scheme_b }),
-    ]),
-  ]);
-
-  const evidenceSection = h("section", { className: "card card-span-3", attrs: { id: "evidence" } }, [
-    h("h2", { text: "证据" }),
-    h("p", { className: "info", text: "全部已登记行在表里。科学状态在核对完成前是未验证。" }),
-    h("details", { className: "card-fold", attrs: { "data-fold": "evidence" } }, [
-      h("summary", { text: "证据表" }),
-      tableScroll("证据表，可横向滚动", [
-        h("table", {}, [
-          h("caption", { text: "数据项、来源、标记和科学状态。" }),
-          h("thead", {}, [
-            h("tr", {}, [
-              h("th", { text: "数据项", attrs: { scope: "col" } }),
-              h("th", { text: "来源", attrs: { scope: "col" } }),
-              h("th", { text: "标记", attrs: { scope: "col" } }),
-              h("th", { text: "科学状态", attrs: { scope: "col" } }),
-            ]),
-          ]),
-          h(
-            "tbody",
-            {},
-            evidence.map((row) =>
-              h("tr", {}, [
-                h("th", { text: row.item, attrs: { scope: "row" } }),
-                h("td", { text: row.source }),
-                h("td", { text: row.mark }),
-                h("td", { text: row.status }),
-              ]),
-            ),
-          ),
-        ]),
-      ]),
-    ]),
-  ]);
-
-  const provenanceExportHost = h("div", { className: "provenance-export-host", attrs: { id: "provenance-export" } });
-  const provenanceSection = h("section", { className: "card card-span-3", attrs: { id: "provenance" } }, [
-    h("div", { className: "panel-title" }, [h("h2", { text: "来源" }), h("span", { className: "tag", text: "只读" })]),
-    h("p", { className: "info", text: "全部已登记输入在列表里。不确定度没有字段，记为缺失。" }),
-    provenanceExportHost,
-    h("details", { className: "card-fold", attrs: { "data-fold": "provenance" } }, [
-      h("summary", { text: "已登记来源" }),
-      h(
-        "div",
-        { className: "prov-list" },
-        provenance.map((item) => provenanceCard(item)),
-      ),
-    ]),
-    h("details", { className: "card-fold" }, [
-      h("summary", { text: "方案 JSON 原文" }),
-      h("pre", { text: fixture.scheme_a_text }),
-      h("pre", { text: fixture.scheme_b_text }),
-    ]),
-  ]);
+  let geometry = detailPlaceholder("geometry", "方案几何", DETAIL_VIEWS_PENDING_TEXT, "card-span-6");
+  let evidenceSection = detailPlaceholder("evidence", "证据", DETAIL_VIEWS_PENDING_TEXT, "card-span-3");
+  let provenanceSection = detailPlaceholder("provenance", "来源", DETAIL_VIEWS_PENDING_TEXT, "card-span-3");
+  let geometryExportHost: HTMLElement = h("div", { className: "geometry-export-host", attrs: { id: "geometry-export" } });
+  let provenanceExportHost: HTMLElement = h("div", { className: "provenance-export-host", attrs: { id: "provenance-export" } });
+  let gltfMounts: GltfMount[] = [];
+  const provenanceExportItems: ProvenanceItem[] = [];
+  let detailViewsReady = false;
+  let detailViewsJob: Promise<void> | undefined;
 
   let accessPlayback: { mount: AccessMount; doc: AccessDocument } | null = null;
   let accessNode: HTMLElement;
@@ -536,18 +435,8 @@ export function renderWorkbench(
   let auditRecordsReady = false;
   let auditRecordsJob: Promise<void> | undefined;
   let auditRecordsGeneration = 0;
-  const notesCard = h("section", { className: "card card-span-6" }, [
-    h("h2", { text: "命令行注释" }),
-    h(
-      "ul",
-      { className: "notes" },
-      compare.notes.map((note) => h("li", { text: note })),
-    ),
-    h("details", { className: "card-fold" }, [
-      h("summary", { text: "命令行原文" }),
-      h("pre", { text: fixture.cli_text }),
-    ]),
-  ]);
+  let notesCard = detailPlaceholder("notes", "命令行注释", DETAIL_VIEWS_PENDING_TEXT, "card-span-6");
+  let imagingTrades = imagingPlaceholder(DETAIL_VIEWS_PENDING_TEXT, "pending");
 
   const footer = h("footer", { className: "footer" }, [
     h("span", { text: "数值来自 Go 命令行夹具。浏览器不求解。" }),
@@ -635,23 +524,28 @@ export function renderWorkbench(
       syncProvenanceSummary();
     })
     .catch(() => undefined);
-  void loadPartition()
-    .then((mod) => {
-      caseNav.replaceChildren(...mod.CASE_VIEWS.map((view) => anchor(view.label, `#${mod.casePanelId(view.key)}`)));
-      factorNav.replaceChildren(
-        ...mod.FACTOR_GROUPS.map((group) =>
-          h("div", { className: "factor-nav-group" }, [
-            h("p", { className: "factor-nav-label", text: group.label }),
-            ...group.keys.map((key) => {
-              const view = mod.factorView(key);
-              return anchor(view.label, `#${mod.factorPanelId(view.key)}`);
-            }),
-          ]),
-        ),
-      );
-      syncExport(location.hash);
-    })
-    .catch(() => undefined);
+  const fillWorkspaceNav = (): void => {
+    if (caseNav === undefined || factorNav === undefined) return;
+    const caseHost = caseNav;
+    const factorHost = factorNav;
+    void loadPartition()
+      .then((mod) => {
+        caseHost.replaceChildren(...mod.CASE_VIEWS.map((view) => anchor(view.label, `#${mod.casePanelId(view.key)}`)));
+        factorHost.replaceChildren(
+          ...mod.FACTOR_GROUPS.map((group) =>
+            h("div", { className: "factor-nav-group" }, [
+              h("p", { className: "factor-nav-label", text: group.label }),
+              ...group.keys.map((key) => {
+                const view = mod.factorView(key);
+                return anchor(view.label, `#${mod.factorPanelId(view.key)}`);
+              }),
+            ]),
+          ),
+        );
+        syncExport(location.hash);
+      })
+      .catch(() => undefined);
+  };
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
@@ -722,7 +616,7 @@ export function renderWorkbench(
   ];
   const views: Record<TreeView, HTMLElement[]> = {
     root: rootCards,
-    imaging: [missionTrades(access), coverageDoor],
+    imaging: [imagingTrades, coverageDoor],
     playback: [accessNode],
     compare: [compareLeadNode, factorsNode, casesNode, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
@@ -1002,6 +896,92 @@ export function renderWorkbench(
     return auditRecordsJob;
   };
 
+  const replaceViewChild = (view: TreeView, current: HTMLElement, next: HTMLElement): void => {
+    const index = views[view].indexOf(current);
+    current.replaceWith(next);
+    if (index >= 0) views[view][index] = next;
+  };
+
+  const markDetailPlaceholders = (message: string, kind: "loading" | "error"): void => {
+    const retry = kind === "error"
+      ? (): void => {
+          detailViewsJob = undefined;
+          void ensureDetailViews().catch(() => undefined);
+        }
+      : undefined;
+    const next = (id: string, title: string, span: "card-span-3" | "card-span-6"): HTMLElement =>
+      kind === "error"
+        ? failedShell(id, title, message, span, retry)
+        : detailPlaceholder(id, title, message, span, "loading");
+    const nextSchemes = next("schemes", "冻结方案", "card-span-6");
+    const nextWorkspace = next("workspace", "工作区", "card-span-6");
+    const nextModel = next("model", "模型层级", "card-span-3");
+    const nextNotes = next("notes", "命令行注释", "card-span-6");
+    const nextGeometry = next("geometry", "方案几何", "card-span-6");
+    const nextEvidence = next("evidence", "证据", "card-span-3");
+    const nextProvenance = next("provenance", "来源", "card-span-3");
+    const nextImaging = imagingPlaceholder(message, kind, retry);
+    replaceViewChild("compare", schemes, nextSchemes);
+    replaceViewChild("records", workspace, nextWorkspace);
+    replaceViewChild("records", modelCard, nextModel);
+    replaceViewChild("records", notesCard, nextNotes);
+    replaceViewChild("geometry", geometry, nextGeometry);
+    replaceViewChild("basis", evidenceSection, nextEvidence);
+    replaceViewChild("basis", provenanceSection, nextProvenance);
+    replaceViewChild("imaging", imagingTrades, nextImaging);
+    schemes = nextSchemes;
+    workspace = nextWorkspace;
+    modelCard = nextModel;
+    notesCard = nextNotes;
+    geometry = nextGeometry;
+    evidenceSection = nextEvidence;
+    provenanceSection = nextProvenance;
+    imagingTrades = nextImaging;
+  };
+
+  const ensureDetailViews = (): Promise<void> => {
+    if (detailViewsReady) return Promise.resolve();
+    if (detailViewsJob !== undefined) return detailViewsJob;
+    markDetailPlaceholders(DETAIL_VIEWS_LOADING_TEXT, "loading");
+    detailViewsJob = loadDetailViews()
+      .then((mod) => {
+        const built = mod.buildDetailViews(fixture, compare);
+        const nextImaging = mod.buildImagingTrades(access);
+        replaceViewChild("compare", schemes, built.schemes);
+        replaceViewChild("records", workspace, built.workspace);
+        replaceViewChild("records", modelCard, built.modelCard);
+        replaceViewChild("records", notesCard, built.notesCard);
+        replaceViewChild("geometry", geometry, built.geometry);
+        replaceViewChild("basis", evidenceSection, built.evidenceSection);
+        replaceViewChild("basis", provenanceSection, built.provenanceSection);
+        replaceViewChild("imaging", imagingTrades, nextImaging);
+        schemes = built.schemes;
+        workspace = built.workspace;
+        modelCard = built.modelCard;
+        notesCard = built.notesCard;
+        geometry = built.geometry;
+        evidenceSection = built.evidenceSection;
+        provenanceSection = built.provenanceSection;
+        imagingTrades = nextImaging;
+        geometryExportHost = built.geometryExportHost;
+        provenanceExportHost = built.provenanceExportHost;
+        gltfMounts = [built.mountA, built.mountB];
+        provenanceExportItems.splice(0, provenanceExportItems.length, ...built.provenance);
+        caseNav = built.caseNav;
+        factorNav = built.factorNav;
+        detailViewsReady = true;
+        fillWorkspaceNav();
+        openFold(location.hash);
+        syncExport(location.hash);
+      })
+      .catch((error: unknown) => {
+        detailViewsJob = undefined;
+        markDetailPlaceholders(DETAIL_VIEWS_FAILED_TEXT, "error");
+        throw error instanceof Error ? error : new Error(DETAIL_VIEWS_FAILED_TEXT);
+      });
+    return detailViewsJob;
+  };
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (shortcuts.isOpen()) {
@@ -1044,10 +1024,15 @@ export function renderWorkbench(
   openFold(location.hash);
   if (treeViewFromHash(location.hash) === "compare") void ensureAuditViews();
   if (treeViewFromHash(location.hash) === "records") void ensureAuditRecords();
+  if (treeViewNeedsDetailViews(treeViewFromHash(location.hash))) void ensureDetailViews().catch(() => undefined);
 
   return {
-    gltf: [mountA.mount, mountB.mount],
-    geometryExportHost,
+    get gltf() {
+      return gltfMounts;
+    },
+    get geometryExportHost() {
+      return geometryExportHost;
+    },
     geometryExport: {
       scheme_a: {
         scheme: fixture.scheme_a,
@@ -1064,9 +1049,11 @@ export function renderWorkbench(
         gltf_path: fixture.gltf.scheme_b,
       },
     },
-    provenanceExportHost,
+    get provenanceExportHost() {
+      return provenanceExportHost;
+    },
     provenanceExport: {
-      items: provenance,
+      items: provenanceExportItems,
       scheme_a: {
         id: compare.schemeA.id,
         frozen_identity: compare.schemeA.frozenIdentity,
@@ -1128,6 +1115,8 @@ export function renderWorkbench(
     auditViewsMounted: () => auditViewsReady,
     ensureAuditRecords,
     auditRecordsMounted: () => auditRecordsReady,
+    ensureDetailViews,
+    detailViewsMounted: () => detailViewsReady,
     armAccess: () => {
       setShellStatus(accessNode, "access-status", "正在读取成像访问原文…");
     },
@@ -1147,15 +1136,27 @@ export function renderWorkbench(
     armReference: () => {
       setShellStatus(referenceNode, "reference-status", "正在读取地影参考原文…");
     },
-    fillReference: (text) => {
-      const built = referenceLoaded(text);
+    fillReference: async (text) => {
+      let detail: typeof import("./render-detail-views.ts");
+      try {
+        detail = await loadDetailViews();
+      } catch {
+        throw new Error(DETAIL_VIEWS_FAILED_TEXT);
+      }
+      const built = detail.referenceLoaded(text);
       const index = views.records.indexOf(referenceNode);
       referenceNode.replaceWith(built);
       referenceNode = built;
       if (index >= 0) views.records[index] = built;
     },
-    failReference: (message) => {
-      const built = referenceFailed(message);
+    failReference: async (message) => {
+      let built: HTMLElement;
+      try {
+        const detail = await loadDetailViews();
+        built = detail.referenceFailed(message);
+      } catch {
+        built = failedShell("reference-eclipse", "地影参考", message, "card-span-3");
+      }
       const index = views.records.indexOf(referenceNode);
       referenceNode.replaceWith(built);
       referenceNode = built;
@@ -1497,315 +1498,42 @@ function treeCard(view: TreeView, title: string, note: string): HTMLButtonElemen
   ]);
 }
 
-function referenceLoaded(text: string): HTMLElement {
-  return h("section", { className: "card card-span-3 reading", attrs: { id: "reference-eclipse" } }, [
-    h("h2", { text: "地影参考" }),
-    h("div", { className: "reading-marks" }, [h("span", { className: "badge", text: "参考 / 非权威" })]),
-    h("div", { className: "reference-eclipse-export-host", attrs: { id: "reference-eclipse-export" } }),
-    h("pre", { text }),
-  ]);
+function treeViewNeedsDetailViews(view: TreeView): boolean {
+  return view === "geometry" || view === "basis" || view === "compare" || view === "records" || view === "imaging";
 }
 
-function referenceFailed(message: string): HTMLElement {
-  return failedShell("reference-eclipse", "地影参考", message, "card-span-3");
-}
-
-function missionTrades(access: AccessFirstResult): HTMLElement {
-  if (!access.ok) {
+function imagingPlaceholder(message: string, kind: "pending" | "loading" | "error", retry?: () => void): HTMLElement {
+  if (kind === "error") {
     return h("div", { className: "lead-trades" }, [
-      missionErrorCard("区域", "access-region", access.message),
-      missionErrorCard("过境", "access-pass", access.message),
-      missionErrorCard("这趟母线", "access-bus", access.message),
+      failedShell("access-region", "区域", message, "card-span-3", retry),
+      failedShell("access-pass", "过境", message, "card-span-3", retry),
+      failedShell("access-bus", "这趟母线", message, "card-span-3", retry),
     ]);
   }
-  return h("div", { className: "lead-trades" }, [
-    regionCard(access.doc),
-    passCard(access.doc),
-    busCard(access.doc),
-  ]);
-}
-
-function missionErrorCard(title: string, id: string, message: string): HTMLElement {
-  return h("article", { className: "card lead-card state-shell", attrs: { id, "data-state": "error" } }, [
-    h("h2", { text: title }),
-    stateLine("读取失败", message, "error"),
-    h("p", { className: "card-note", text: "这里不编造区域、时间或瓦特。" }),
-  ]);
-}
-
-function regionCard(doc: AccessDocument): HTMLElement {
-  return h("article", { className: "card lead-card", attrs: { id: "access-region" } }, [
-    h("h2", { text: "区域" }),
-    h("div", { className: "scan-block" }, [
-      scanLine("访问", doc.access_id),
-      scanLine("假定目标", `${doc.target.source} · ${doc.target.marking}`),
-    ]),
-    h("p", { className: "info", text: "夹具没有地名。" }),
-    h("p", { className: "mission-kicker", text: "光照" }),
-    h("p", { text: doc.lighting.label }),
-    h("details", { className: "card-fold" }, [
-      h("summary", { text: "适用域" }),
-      h("p", { className: "info", text: doc.applicability }),
-    ]),
-  ]);
-}
-
-function passCard(doc: AccessDocument): HTMLElement {
-  const beats = doc.beats.length === 0
-    ? [h("p", { text: "夹具没有节拍时间窗。" })]
-    : doc.beats.map((beat) => beatScan(beat));
-  return h("article", { className: "card lead-card", attrs: { id: "access-pass" } }, [
-    h("h2", { text: "过境" }),
-    h("div", { className: "scan-facts" }, [
-      scanFact("判定", doc.lighting.verdict, true),
-      scanFact("几何可达", publishedBool(doc.lighting.geometry_reachable), false),
-      scanFact("光照差", publishedBool(doc.lighting.lighting_poor), false),
-    ]),
-    h("p", { className: "info", text: "已发表的一次访问，不是实时预报，也不是根据 TLE 或公开星历目录预测的下次过境。" }),
-    h("div", { className: "scan-block" }, [
-      h("p", { className: "mission-kicker", text: "节拍" }),
-      ...beats,
-    ]),
-    h("a", { text: "五拍播放", attrs: { href: "#access", "data-tree-open": "playback" } }),
-    h("details", { className: "card-fold" }, [
-      h("summary", { text: "合同字段" }),
-      h("div", { className: "scan-block" }, [
-        scanLine("verdict", doc.lighting.verdict),
-        scanLine("geometry_reachable", publishedBool(doc.lighting.geometry_reachable)),
-        scanLine("lighting_poor", publishedBool(doc.lighting.lighting_poor)),
-      ]),
-    ]),
-  ]);
-}
-
-function busCard(doc: AccessDocument): HTMLElement {
-  const summary = doc.summary;
-  if (!summary.not_orbit_average_ledger) {
-    return h("article", { className: "card lead-card", attrs: { id: "access-bus" } }, [
-      h("h2", { text: "这趟母线" }),
-      h("p", { className: "notice", text: "样本功率没有标成 not_orbit_average_ledger，这里不显示这些瓦特。", attrs: { role: "alert" } }),
-    ]);
-  }
-  return h("article", { className: "card lead-card", attrs: { id: "access-bus" } }, [
-    h("h2", { text: "这趟母线" }),
-    h("p", { className: "scan-headline" }, [
-      h("span", { className: "lead-side", text: "功率裕度变化" }),
-      h("strong", { className: "lead-figure", text: publishedWatt(summary.power_margin_change_w) }),
-    ]),
-    h("div", { className: "scan-block" }, [
-      scanLine("样本功率裕度", publishedWatt(summary.sample_power_margin_w)),
-      scanLine("巡航姿态功率裕度", publishedWatt(summary.cruise_power_margin_w)),
-      scanLine("样本发电", publishedWatt(summary.sample_generation_w)),
-      scanLine("巡航姿态发电", publishedWatt(summary.cruise_generation_w)),
-      scanLine("发电变化", publishedWatt(summary.generation_change_w)),
-    ]),
-    h("p", {
-      className: "info",
-      text: "稳住中点相对巡航姿态。not_orbit_average_ledger：不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。",
-    }),
-  ]);
-}
-
-function beatScan(beat: AccessBeat): HTMLElement {
-  return scanLine(beatShort(beat.id), `${publishedSeconds(beat.orbit_t0_s)}–${publishedSeconds(beat.orbit_t1_s)}`);
-}
-
-function beatShort(id: string): string {
-  switch (id) {
-    case "wide":
-      return "远景";
-    case "slew":
-      return "机动";
-    case "settle":
-      return "稳住";
-    case "magnify":
-      return "放大";
-    case "pullback":
-      return "拉回";
-    default:
-      return id;
-  }
-}
-
-/** 只排版已发表的 JSON 数字，不把样本瓦特加进轨道平均账本。 */
-function publishedWatt(value: number): string {
-  return `${value.toFixed(6)} W`;
-}
-
-function publishedSeconds(value: number): string {
-  return `${value.toFixed(6)} s`;
-}
-
-function publishedBool(value: boolean): string {
-  return value ? "true" : "false";
-}
-
-function schemeCard(
-  title: string,
-  scheme: unknown,
-  id: string,
-  altitude: CompareRow | undefined,
-  ltan: CompareRow | undefined,
-  side: "schemeA" | "schemeB",
-  scientificStatus: string,
-  identity: { frozenIdentity: string; sourceSha256: string },
-): HTMLElement {
-  const name = schemeName(scheme);
-  const note = schemeNote(scheme);
-  return h("article", { className: "scheme-card" }, [
-    h("h3", { text: title }),
-    h("p", { className: "scheme-name", text: `${name} · ${id}` }),
-    quantityLine("轨道高度", altitude, side, scientificStatus),
-    quantityLine("升交点地方时 LTAN", ltan, side, scientificStatus),
-    h("p", { className: "metric-line" }, [h("span", { text: "姿态模式" }), h("strong", { text: attitudeModeText(scheme) })]),
-    h("p", { className: "metric-line" }, [h("span", { text: "帆板指向" }), h("strong", { text: arrayPointingText(scheme) })]),
-    h("p", { className: "metric-line" }, [h("span", { text: "蓄电池" }), h("strong", { text: batteryText(scheme) })]),
-    h("p", { className: "hash", text: `冻结身份 ${identity.frozenIdentity || "未冻结"}` }),
-    h("p", { className: "hash", text: `源文件 ${identity.sourceSha256 || "缺失"}` }),
-    h("p", { className: "info", text: note }),
-  ]);
-}
-
-function attitudeModeText(scheme: unknown): string {
-  return modeTokenText(scheme, "attitude_mode");
-}
-
-function arrayPointingText(scheme: unknown): string {
-  return modeTokenText(scheme, "array_pointing");
-}
-
-function modeTokenText(scheme: unknown, field: "attitude_mode" | "array_pointing"): string {
-  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions[field])) return "缺失";
-  const mode = scheme.assumptions[field];
-  const token = typeof mode.mode === "string" ? mode.mode : "缺失";
-  const source = typeof mode.source === "string" ? mode.source : "缺失";
-  return `${token} · ${source}`;
-}
-
-function batteryText(scheme: unknown): string {
-  if (!isRecord(scheme) || !isRecord(scheme.assumptions) || !isRecord(scheme.assumptions.battery)) return "缺失";
-  const battery = scheme.assumptions.battery;
-  const capacity = isRecord(battery.energy_capacity_j) ? battery.energy_capacity_j : undefined;
-  const fraction = isRecord(battery.usable_fraction) ? battery.usable_fraction : undefined;
-  const efficiency = isRecord(battery.charge_discharge_efficiency) ? battery.charge_discharge_efficiency : undefined;
-  const capacityValue = capacity !== undefined && typeof capacity.value === "number" ? String(capacity.value) : "缺失";
-  const capacityUnit = capacity !== undefined && typeof capacity.unit === "string" ? capacity.unit : "缺失";
-  const fractionValue = fraction !== undefined && typeof fraction.value === "number" ? String(fraction.value) : "缺失";
-  const efficiencyValue = efficiency !== undefined && typeof efficiency.value === "number" ? String(efficiency.value) : "缺失";
-  const source = capacity !== undefined && typeof capacity.source === "string" ? capacity.source : "缺失";
-  return `${capacityValue} ${capacityUnit} · 可用比例 ${fractionValue} · 充放电效率 ${efficiencyValue} · ${source}`;
-}
-
-function quantityLine(label: string, row: CompareRow | undefined, side: "schemeA" | "schemeB", scientificStatus: string): HTMLElement {
-  if (!row) {
-    return h("p", { className: "metric-line" }, [h("span", { text: label }), h("strong", { className: "mark-gap", text: "缺失" })]);
-  }
-  const cell = row[side];
-  const quiet = row.marking === "simulated" || row.marking === scientificStatus ? "" : row.marking;
-  const line = h("p", { className: "metric-line" }, [
-    h("span", { text: `${label} · ${row.unit}` }),
-    h("strong", { text: displayCliNumber(cell.raw, cell.present), attrs: { title: `${cell.raw} · ${row.marking}` } }),
-  ]);
-  if (quiet.length > 0) line.append(h("small", { text: quiet }));
-  void loadTradeInspect()
-    .then((mod) => {
-      mod.bindTradeInspect(line, mod.READING_KICKER, mod.singleCellInspectFacts(label, cell, row.unit));
-    })
-    .catch(() => undefined);
-  return line;
-}
-
-function provenanceCard(item: ProvenanceItem): HTMLElement {
-  return h("article", { className: "prov-item" }, [
-    h("h3", { text: item.label }),
-    h("p", { className: "prov-value", text: item.valueText }),
-    definition("方案", item.scheme),
-    definition("来源类别", item.source),
-    definition("单位", item.unit),
-    definition("参考系或作用点", item.frame),
-    definition("适用域", item.domain),
-    definition("不确定度", item.uncertainty),
-    definition("登记或原始来源", item.origin),
-    definition("冻结配置身份", item.frozenIdentity),
-    definition("冻结状态", item.frozenState),
-  ]);
-}
-
-function definition(term: string, value: string): HTMLElement {
-  return h("p", { className: "def" }, [h("span", { text: term }), h("span", { text: value })]);
-}
-
-function viewport(title: string, schemeId: string, url: string): { article: HTMLElement; mount: GltfMount } {
-  const viewName = schemeId.length > 0 ? schemeId : "缺失";
-  const canvas = h("canvas", {
-    attrs: {
-      "aria-label": `${title} ${viewName} 的 glTF 显示副本。simulated，未验证。几何权威是参数化方案，不是这个场景。`,
-    },
-  });
-  const status = h("p", {
-    className: "gltf-status",
-    attrs: { role: "status", "data-state": "loading" },
-    text: "正在读取 glTF…",
-  });
-  const legend = h("p", { className: "info", text: GEOMETRY_VIEWPORT_HONESTY_NOTE });
-  const reset = h("button", {
-    className: "ghost viewport-reset",
-    text: "重置视角",
-    attrs: { type: "button", "aria-label": `重置${title}默认视角` },
-  });
-  const resetStatus = h("p", {
-    className: "viewport-reset-status",
-    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
-    text: "",
-  });
-  const frameBox = h("div", {
-    className: "viewport viewport-large",
-    attrs: {
-      tabindex: "0",
-      role: "application",
-      "aria-label": `${title} ${viewName} 三维视口。聚焦后按 R 重置默认视角。`,
-    },
-  }, [canvas]);
-  const titleNode = h("h3", { text: viewName });
-  const nodes = h("div", {
-    className: "node-tree",
-    attrs: { "aria-label": `${viewName} 的已发表节点` },
+  return h("div", {
+    className: "lead-trades state-shell",
+    attrs: { "data-state": kind, "aria-busy": kind === "loading" ? "true" : "false" },
   }, [
-    stateLine("正在读取", "正在读取已发表节点…", "loading"),
+    detailPlaceholder("access-region", "区域", message, "card-span-3", kind),
+    detailPlaceholder("access-pass", "过境", message, "card-span-3", kind),
+    detailPlaceholder("access-bus", "这趟母线", message, "card-span-3", kind),
   ]);
-  const prefixNote = h("div", { className: "prefix-note", attrs: { hidden: "hidden" } });
-  const article = h("article", { className: "gltf-card" }, [
-    h("p", { className: "mission-kicker", text: title }),
-    titleNode,
-    prefixNote,
-    h("div", { className: "gltf-bench" }, [nodes, frameBox]),
-    status,
-    reset,
-    resetStatus,
-    legend,
-  ]);
-  return {
-    article,
-    mount: {
-      canvas,
-      viewport: frameBox,
-      status,
-      legend,
-      reset,
-      resetStatus,
-      url,
-      title: titleNode,
-      nodes,
-      prefixNote,
-      requestedSchemeId: schemeId,
-    },
-  };
 }
 
-function modelRow(title: string, tag: string, detail: string): HTMLElement {
-  return h("div", { className: "model-row" }, [
-    h("div", { className: "model-head" }, [h("strong", { text: title }), h("span", { className: "tag", text: tag })]),
-    h("small", { text: detail }),
+function detailPlaceholder(
+  id: string,
+  title: string,
+  message: string,
+  span: "card-span-3" | "card-span-6",
+  kind: "pending" | "loading" = "pending",
+): HTMLElement {
+  return h("section", {
+    className: `card ${span} state-shell`,
+    attrs: { id, "aria-busy": kind === "loading" ? "true" : "false", "data-state": kind },
+  }, [
+    h("h2", { text: title }),
+    stateLine(kind === "loading" ? "正在读取" : "待读取", message, kind),
+    h("p", { className: "card-note", text: "这里只呈现已经发表的夹具。浏览器不求解。" }),
   ]);
 }
 
@@ -1819,18 +1547,4 @@ function metaList(entries: [string, string][]): HTMLDListElement {
     list.append(h("dt", { text: term }), h("dd", { text: value }));
   }
   return list;
-}
-
-function rowOf(compare: ParsedCompare, name: string): CompareRow | undefined {
-  return compare.rows.find((row) => row.name === name);
-}
-
-function schemeName(value: unknown): string {
-  if (typeof value === "object" && value !== null && "name" in value && typeof value.name === "string") return value.name;
-  return "缺失";
-}
-
-function schemeNote(value: unknown): string {
-  if (typeof value === "object" && value !== null && "note" in value && typeof value.note === "string") return value.note;
-  return "";
 }
