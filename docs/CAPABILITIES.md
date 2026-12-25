@@ -35,6 +35,7 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 在 **未验证模型** 的前提下，团队仍可在本仓库内做下列 **早期权衡与工程对照**（输出一律视为 simulated，科学状态 unverified）：
 
 - 冻结两份或多份 **方案 JSON**，运行 `compare` 看方案级差值，或用 `compare-report` 把同一对照写成可存档的中文 Markdown 或 JSON 报告，或用 `compare-factor` 在共享初态上 **只改一项授权参数** 做单因素对照（授权因素集合以命令行与 [WORKBENCH.md](WORKBENCH.md) 为准，当前为三十项级规模，不含任意扩展承诺）。
+- 使用公开教材量级的 **6U 立方星 SSO 预设**：`configs/schemes/scheme-6u-dd.json`（晨昏轨 LTAN 06:00）与 `scheme-6u-am.json`（上午轨 LTAN 10:30）。示例命令是 `sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。参数来源全部是 `assumed`，输出标记 **simulated**，科学状态 **unverified**。这不是飞行遥测，也不是已验收科学输入。
 - 查看 **能量/功率账本**：日照分数、地影时长、轨道平均发电、合成母线负载、功率裕度，以及账本旁的地影焦耳收支与 `eclipse_verdict`。
 - 查看 **温度包络**（稳态节点包络，非瞬态飞行预测）。
 - 使用 **命名工况**（`sat cases` / `sat apply-case`）组合已授权因素，理解多参数同时变化时的示意结果；其 `difference_class` 为 `named_case`，不是单因素结论。
