@@ -163,7 +163,9 @@ ok  	github.com/leopold1989/indigit-sat/internal/models/thermal	0.002s
 
 需要一次写出对照、权衡表和扫频时，可用 `./build/sat trade-pack --spec configs/packs/default-sso-trade-pack.json --out-dir /tmp/sso-trade-pack`。方案相对路径默认相对清单所在目录解析。清单可另写可选字段 `sweep_grids`，按项复用 `sat sweep-grid` 写出二维网格产物；也可另写可选字段 `scheme_summaries` 与 `scheme_diffs`，按项复用 `sat show-scheme` 与 `sat diff-scheme` 写出方案卡与参数差异产物。未写这些可选字段时默认资料包仍是 13 份产物。成功时打印产物数与输出目录，返回 0。失败时输出中文错误并返回非 0，不留下半成品。不要把临时输出目录提交进仓库。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
-二维网格可用 `./build/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param altitude_m --x-min 500000 --x-max 600000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 10.5 --y-steps 3`。两轴参数必须不同，步数 2 到 11，总点数不超过 64。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+一维扫频可用 `./build/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5`，或 `./build/sat sweep --preset scheme-a --param ltan_hours --from 6 --to 12 --step 1.5`。`--scheme` 与 `--preset` 二选一。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。JSON 用 `--format json`，CSV 用 `--format csv`。`--out` 写出文件，stdout 仍打印同一份报告。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
+二维网格可用 `./build/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param altitude_m --x-min 500000 --x-max 600000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 10.5 --y-steps 3`，或 `./build/sat sweep-grid --preset scheme-a --x-param altitude_m --x-min 500000 --x-max 600000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 10.5 --y-steps 3`。`--scheme` 与 `--preset` 二选一。`--preset` 只接受 `scheme-a`、`scheme-b`、`scheme-6u-dd`、`scheme-6u-am`，从嵌入预设加载，不依赖当前工作目录。不传 `--preset` 时，既有 `--scheme` 输出与原先逐字节一致。两轴参数必须不同，步数 2 到 11，总点数不超过 64。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 方案校验可用 `./build/sat validate --scheme configs/schemes/scheme-a.json`。默认格式是中文文本。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。它只读核对结构、参数边界、源 SHA-256 与冻结身份预览，不执行完整仿真。校验通过只代表输入格式与工程约束成立，不是科学验收。
 
