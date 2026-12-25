@@ -1686,6 +1686,25 @@ summary {
   color: var(--accent-ink);
   border-color: var(--accent);
 }
+.scheme-input-diff { min-width: 0; max-width: 100%; }
+.scheme-input-diff-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 0;
+}
+.scheme-input-diff-toggle button[aria-pressed="true"],
+.scheme-input-diff-toggle button[aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.scheme-input-diff-table { min-width: 0; }
+.scheme-input-diff-table .mark-gap { color: var(--warn); }
+.scheme-input-diff-changed th,
+.scheme-input-diff-changed td { background: var(--soft); }
 .batch-compare-table [data-compare-metric].compare-metric-dimmed {
   opacity: 0.38;
 }
@@ -1706,7 +1725,8 @@ summary {
   #compare .compare-brief,
   #compare .batch-compare,
   #compare .sweep-preview,
-  #compare .sweep-grid {
+  #compare .sweep-grid,
+  #compare .scheme-input-diff {
     min-width: 0;
     max-width: 100%;
   }
@@ -1722,15 +1742,26 @@ summary {
   #compare .compare-brief-actions,
   #compare .batch-compare .compare-brief-actions,
   #compare .sweep-preview .compare-brief-actions,
-  #compare .sweep-grid .compare-brief-actions {
+  #compare .sweep-grid .compare-brief-actions,
+  #compare .scheme-input-diff .compare-brief-actions {
     width: 100%;
     flex-wrap: wrap;
   }
   #compare .compare-brief-actions button,
   #compare .batch-compare .compare-brief-actions button,
   #compare .sweep-preview .compare-brief-actions button,
-  #compare .sweep-grid .compare-brief-actions button {
+  #compare .sweep-grid .compare-brief-actions button,
+  #compare .scheme-input-diff .compare-brief-actions button {
     flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  #compare .scheme-input-diff-toggle {
+    width: 100%;
+  }
+  #compare .scheme-input-diff-toggle button {
+    flex: 1 1 8rem;
     min-width: 0;
     max-width: 100%;
     white-space: normal;
@@ -1792,12 +1823,16 @@ summary {
   #compare .batch-compare .compare-brief-actions button,
   #compare .sweep-preview .compare-brief-actions button,
   #compare .sweep-grid .compare-brief-actions button,
+  #compare .scheme-input-diff .compare-brief-actions button,
   #compare .sweep-toggle button,
   #compare .sweep-grid-toggle button,
   #compare .compare-focus button,
+  #compare .scheme-input-diff-toggle button,
   #compare .batch-compare-column-view button {
     flex: 1 1 100%;
   }
+  .scheme-input-diff-table th,
+  .scheme-input-diff-table td { padding: 4px; }
   .batch-compare-extrema { font-size: 11px; }
   .shortcut-layer { padding: 16px 8px; }
   .shortcut-dialog { padding: 12px; }
@@ -1914,6 +1949,9 @@ summary {
   .shortcut-layer,
   .shortcut-help-trigger,
   .compare-focus,
+  .scheme-input-diff-toggle,
+  .scheme-input-diff-filter-status,
+  .scheme-input-diff-copy-status,
   .trade-inspect-panel,
   .tree-hint,
   .boot-panel,
@@ -1985,10 +2023,15 @@ summary {
   .batch-compare-table,
   .sweep-preview-table,
   .sweep-grid-table,
+  .scheme-input-diff-table,
   .case-factor-table {
     min-width: 0 !important;
     width: 100% !important;
   }
+
+  .scheme-input-diff-row[hidden] { display: table-row !important; }
+  .scheme-input-diff-changed th,
+  .scheme-input-diff-changed td { background: #ffffff !important; }
 
   .batch-compare-table th.batch-compare-scheme,
   .batch-compare-table thead th:first-child,

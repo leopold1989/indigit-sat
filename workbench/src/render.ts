@@ -33,6 +33,19 @@ import {
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { applyCopyStatus, bindCopyButton, copyText } from "./clipboard.ts";
 import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
+import {
+  SCHEME_INPUT_DIFF_HONESTY,
+  SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
+  SCHEME_INPUT_DIFF_MISSING,
+  SCHEME_INPUT_DIFF_VIEW_ALL,
+  SCHEME_INPUT_DIFF_VIEW_DIFF,
+  SCHEME_INPUT_DIFF_VIEW_OPTIONS,
+  buildSchemeInputDiff,
+  filterSchemeInputDiffRows,
+  formatSchemeInputDiffMarkdown,
+  type SchemeInputDiffReport,
+  type SchemeInputDiffViewId,
+} from "./ui/scheme-input-diff.ts";
 import { tableScroll } from "./ui/table-scroll.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
@@ -661,7 +674,7 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare, batchCompareNode, sweepNode, sweepGridNode, readFullBrief), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
+    compare: [leadTrades(compare, fixture, batchCompareNode, sweepNode, sweepGridNode, readFullBrief), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
@@ -1741,6 +1754,7 @@ function publishedBool(value: boolean): string {
 
 function leadTrades(
   compare: ParsedCompare,
+  fixture: ScreenFixture,
   batchCompare: HTMLElement,
   sweepPreview: HTMLElement,
   sweepGrid: HTMLElement,
@@ -1749,6 +1763,7 @@ function leadTrades(
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
     compareBriefBar(compare, readFullBrief),
     keyDeltaCard(compare),
+    schemeInputDiffCard(compare, fixture),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),
       leadEclipseCard(compare),
@@ -1758,6 +1773,135 @@ function leadTrades(
     sweepPreview,
     sweepGrid,
   ]);
+}
+
+function schemeInputDiffCard(compare: ParsedCompare, fixture: ScreenFixture): HTMLElement {
+  const report = buildSchemeInputDiff({
+    schemeA: fixture.scheme_a,
+    schemeB: fixture.scheme_b,
+    schemeAId: compare.schemeA.id,
+    schemeBId: compare.schemeB.id,
+    schemeASourceSha256: compare.schemeA.sourceSha256,
+    schemeBSourceSha256: compare.schemeB.sourceSha256,
+    schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+    schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+  });
+  let view: SchemeInputDiffViewId = SCHEME_INPUT_DIFF_VIEW_DIFF;
+  const filterStatus = liveStatus("compare-brief-status scheme-input-diff-filter-status");
+  const copyStatus = liveStatus("compare-brief-status scheme-input-diff-copy-status");
+  const tableHost = h("div", { className: "scheme-input-diff-table-host" });
+  const empty = h("p", {
+    className: "card-note scheme-input-diff-empty",
+    attrs: { id: "scheme-input-diff-empty" },
+  });
+  const buttons = SCHEME_INPUT_DIFF_VIEW_OPTIONS.map((option) =>
+    h("button", {
+      text: option.label,
+      attrs: {
+        type: "button",
+        id: `scheme-input-diff-${option.id}`,
+        "data-scheme-input-diff-view": option.id,
+        "aria-pressed": option.id === view ? "true" : "false",
+        "aria-label": option.label,
+      },
+    }),
+  );
+  const copy = h("button", {
+    text: "复制参数差异 Markdown",
+    attrs: { type: "button", id: "scheme-input-diff-copy-markdown", "aria-label": "复制参数差异 Markdown" },
+  });
+  bindCopyButton(copy, copyStatus, () => formatSchemeInputDiffMarkdown(report, view), "已复制参数差异 Markdown");
+  const applyView = (): void => {
+    for (const button of buttons) {
+      const pressed = button.getAttribute("data-scheme-input-diff-view") === view;
+      button.setAttribute("aria-pressed", pressed ? "true" : "false");
+    }
+    renderSchemeInputDiffTable(tableHost, empty, report, view);
+    filterStatus.textContent = view === SCHEME_INPUT_DIFF_VIEW_ALL ? "当前显示全部参数" : "当前显示仅差异";
+  };
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const next = button.getAttribute("data-scheme-input-diff-view") ?? "";
+      if (next !== SCHEME_INPUT_DIFF_VIEW_DIFF && next !== SCHEME_INPUT_DIFF_VIEW_ALL) return;
+      view = next;
+      applyView();
+    });
+  }
+  applyView();
+  return h("article", { className: "card scheme-input-diff", attrs: { id: "scheme-input-diff" } }, [
+    h("h2", { text: "方案 A / B 输入参数差异" }),
+    h("p", {
+      className: "card-note",
+      text: "只读已加载方案夹具里真实存在的输入字段。缺值保持缺失。差值是中立的 B − A，不排名。浏览器不求解。",
+    }),
+    h("p", { className: "hash", text: `方案 A ${report.identityA.schemeId} · 源 ${report.identityA.sourceSha256}` }),
+    h("p", { className: "hash", text: `方案 B ${report.identityB.schemeId} · 源 ${report.identityB.sourceSha256}` }),
+    h("p", { className: "card-note", text: SCHEME_INPUT_DIFF_HONESTY }),
+    h("div", { className: "scheme-input-diff-toggle", attrs: { role: "group", "aria-label": "输入参数差异筛选" } }, buttons),
+    filterStatus,
+    empty,
+    tableHost,
+    h("div", { className: "compare-brief" }, [
+      h("div", { className: "compare-brief-actions" }, [copy]),
+      copyStatus,
+    ]),
+  ]);
+}
+
+function renderSchemeInputDiffTable(
+  host: HTMLElement,
+  empty: HTMLElement,
+  report: SchemeInputDiffReport,
+  view: SchemeInputDiffViewId,
+): void {
+  const visible = filterSchemeInputDiffRows(report.rows, view);
+  host.replaceChildren();
+  if (report.identical) {
+    empty.hidden = false;
+    empty.textContent = SCHEME_INPUT_DIFF_IDENTICAL_NOTE;
+  } else if (visible.length === 0) {
+    empty.hidden = false;
+    empty.textContent = "当前筛选没有差异行。";
+  } else {
+    empty.hidden = true;
+    empty.textContent = "";
+  }
+  if (report.rows.length === 0) return;
+  const table = h("table", { className: "scheme-input-diff-table compact-table" });
+  table.append(
+    h("thead", {}, [
+      h("tr", {}, ["参数", "单位", "方案 A", "方案 B", "差值 B − A"].map((label) => h("th", { text: label }))),
+    ]),
+  );
+  const body = h("tbody");
+  for (const row of report.rows) {
+    const hidden = view === SCHEME_INPUT_DIFF_VIEW_DIFF && row.same;
+    body.append(
+      h("tr", {
+        className: row.same ? "scheme-input-diff-row scheme-input-diff-same" : "scheme-input-diff-row scheme-input-diff-changed",
+        attrs: {
+          "data-same": row.same ? "true" : "false",
+          ...(hidden ? { hidden: "hidden" } : {}),
+        },
+      }, [
+        h("th", { text: row.name, attrs: { "data-label": "参数" } }),
+        schemeInputDiffCell(row.unit, "单位"),
+        schemeInputDiffCell(row.schemeA, "方案 A"),
+        schemeInputDiffCell(row.schemeB, "方案 B"),
+        schemeInputDiffCell(row.delta, "差值 B − A"),
+      ]),
+    );
+  }
+  table.append(body);
+  host.append(tableScroll("方案 A / B 输入参数差异表，可横向滚动", [table]));
+}
+
+function schemeInputDiffCell(value: string, label: string): HTMLElement {
+  return h("td", {
+    className: value === SCHEME_INPUT_DIFF_MISSING ? "mark-gap" : undefined,
+    text: value,
+    attrs: { "data-label": label },
+  });
 }
 
 function batchComparePending(): HTMLElement {

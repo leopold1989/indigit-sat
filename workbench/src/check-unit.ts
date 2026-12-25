@@ -158,6 +158,16 @@ import {
   tableScrollLabel,
 } from "./ui/table-scroll.ts";
 import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
+import {
+  SCHEME_INPUT_DIFF_HONESTY,
+  SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
+  SCHEME_INPUT_DIFF_MISSING,
+  SCHEME_INPUT_DIFF_VIEW_ALL,
+  SCHEME_INPUT_DIFF_VIEW_DIFF,
+  buildSchemeInputDiff,
+  filterSchemeInputDiffRows,
+  formatSchemeInputDiffMarkdown,
+} from "./ui/scheme-input-diff.ts";
 import { hashRouteId, hashRouteSelector, parseViewHash, serializeViewHash } from "./ui/hash-route.ts";
 import {
   parseCompareViewState,
@@ -1068,9 +1078,73 @@ expect(ORBIT_VIEWPORT_HONESTY_NOTE.includes("SAT-REQ-007: not_satisfied") && ORB
 expect(!ORBIT_VIEWPORT_HONESTY_NOTE.includes("measured") && !ORBIT_VIEWPORT_HONESTY_NOTE.includes("已验证"), "轨道视口说明把仿真写成了测量或已验证");
 expect(GEOMETRY_VIEWPORT_HONESTY_NOTE.includes("不是轨道光照估算") && GEOMETRY_VIEWPORT_HONESTY_NOTE.includes("SAT-REQ-007: not_satisfied"), "方案几何视口说明没有保持显示光与阶段边界");
 
+const schemeAFixture = JSON.parse(readFileSync(join(fixtures, "scheme-a.json"), "utf8")) as unknown;
+const schemeBFixture = JSON.parse(readFileSync(join(fixtures, "scheme-b.json"), "utf8")) as unknown;
+const schemeInputDiff = buildSchemeInputDiff({
+  schemeA: schemeAFixture,
+  schemeB: schemeBFixture,
+  schemeAId: compare.schemeA.id,
+  schemeBId: compare.schemeB.id,
+  schemeASourceSha256: compare.schemeA.sourceSha256,
+  schemeBSourceSha256: compare.schemeB.sourceSha256,
+  schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
+  schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
+});
+const altitudeDiff = schemeInputDiff.rows.find((row) => row.key === "orbit.altitude_m");
+const ltanDiff = schemeInputDiff.rows.find((row) => row.key === "orbit.nodal_local_time_h");
+expect(altitudeDiff?.schemeA === "500000" && altitudeDiff.schemeB === "600000" && altitudeDiff.unit === "m" && altitudeDiff.delta === "100000" && altitudeDiff.same === false, "轨道高度没有按已加载夹具写出中立差值 B − A");
+expect(ltanDiff?.schemeA === "6" && ltanDiff.schemeB === "10.5" && ltanDiff.unit === "h" && ltanDiff.delta === "4.5" && ltanDiff.same === false, "升交点地方时 LTAN 没有按已加载夹具写出中立差值 B − A");
+expect(schemeInputDiff.rows.every((row) => row.key !== "assumptions.iam_b0" && row.key !== "assumptions.line_loss_fraction" && row.key !== "assumptions.design_margin_fraction"), "缺省未写入的可选字段被编造成差异行");
+expect(!schemeInputDiff.rows.some((row) => row.schemeA === "0" && row.key.includes("iam_b0")), "入射角修正缺省被写成 0");
+const onlyDiffRows = filterSchemeInputDiffRows(schemeInputDiff.rows, SCHEME_INPUT_DIFF_VIEW_DIFF);
+expect(onlyDiffRows.length === 2 && onlyDiffRows.every((row) => row.same === false), "仅差异筛选没有只保留真实差异行");
+expect(onlyDiffRows.map((row) => row.key).join(",") === "orbit.altitude_m,orbit.nodal_local_time_h", "仅差异筛选没有按已提取字段顺序列出高度与 LTAN");
+const allParamRows = filterSchemeInputDiffRows(schemeInputDiff.rows, SCHEME_INPUT_DIFF_VIEW_ALL);
+expect(allParamRows.length === schemeInputDiff.rows.length && allParamRows.length > onlyDiffRows.length, "全部参数筛选没有保留已提取字段");
+expect(allParamRows.some((row) => row.key === "assumptions.battery.energy_capacity_j" && row.same === true && row.delta === "0"), "全部参数没有保留相同的蓄电池容量，或相同数值差值不是中立 0");
+expect(schemeInputDiff.identical === false, "方案 A 与方案 B 被误判为输入完全一致");
+expect(schemeInputDiff.identityA.frozenIdentity === SCHEME_A_ID && schemeInputDiff.identityB.frozenIdentity === SCHEME_B_ID, "输入差异报告丢掉了方案 A 或方案 B 冻结身份");
+expect(schemeInputDiff.identityA.sourceSha256 === compare.schemeA.sourceSha256 && schemeInputDiff.identityB.sourceSha256 === compare.schemeB.sourceSha256, "输入差异报告丢掉了方案源 SHA-256");
+
+const missingSideDiff = buildSchemeInputDiff({
+  schemeA: { id: "scheme-a", orbit: { altitude_m: { value: 500000, unit: "m" } } },
+  schemeB: { id: "scheme-b", orbit: {} },
+});
+const missingAltitude = missingSideDiff.rows.find((row) => row.key === "orbit.altitude_m");
+expect(missingAltitude?.schemeA === "500000" && missingAltitude.schemeB === SCHEME_INPUT_DIFF_MISSING && missingAltitude.delta === SCHEME_INPUT_DIFF_MISSING && missingAltitude.same === false, "一侧缺失的轨道高度没有保持缺失，或被填了默认值");
+expect(!missingSideDiff.rows.some((row) => row.key === "orbit.nodal_local_time_h"), "两侧都没有的 LTAN 被编造成字段");
+
+const identicalDiff = buildSchemeInputDiff({
+  schemeA: schemeAFixture,
+  schemeB: schemeAFixture,
+  schemeAId: "scheme-a",
+  schemeBId: "scheme-a",
+  schemeAFrozenIdentity: SCHEME_A_ID,
+  schemeBFrozenIdentity: SCHEME_A_ID,
+});
+expect(identicalDiff.identical === true && filterSchemeInputDiffRows(identicalDiff.rows, SCHEME_INPUT_DIFF_VIEW_DIFF).length === 0, "相同方案没有给出完全一致空状态所需的零差异行");
+const identicalMarkdown = formatSchemeInputDiffMarkdown(identicalDiff, SCHEME_INPUT_DIFF_VIEW_DIFF);
+expect(identicalMarkdown.includes(SCHEME_INPUT_DIFF_IDENTICAL_NOTE), "完全一致时 Markdown 没有中立空状态说明");
+
+const diffMarkdown = formatSchemeInputDiffMarkdown(schemeInputDiff, SCHEME_INPUT_DIFF_VIEW_DIFF);
+expect(diffMarkdown.startsWith("# 方案 A / B 输入参数差异\n"), "输入差异 Markdown 标题不对");
+expect(diffMarkdown.includes("`scheme-a`") && diffMarkdown.includes("`scheme-b`"), "输入差异 Markdown 没有方案 A / B 标识");
+expect(diffMarkdown.includes(SCHEME_A_ID) && diffMarkdown.includes(SCHEME_B_ID), "输入差异 Markdown 丢掉了冻结身份");
+expect(diffMarkdown.includes(compare.schemeA.sourceSha256) && diffMarkdown.includes(compare.schemeB.sourceSha256), "输入差异 Markdown 丢掉了源 SHA-256");
+expect(diffMarkdown.includes("| 轨道高度 | m | 500000 | 600000 | 100000 | 否 |"), "输入差异 Markdown 没有抄下高度差值");
+expect(diffMarkdown.includes("| 升交点地方时 LTAN | h | 6 | 10.5 | 4.5 | 否 |"), "输入差异 Markdown 没有抄下 LTAN 差值");
+expect(!diffMarkdown.includes("蓄电池容量"), "仅差异 Markdown 列出了相同参数");
+expect(diffMarkdown.includes("`simulated`") && diffMarkdown.includes("`unverified`"), "输入差异 Markdown 丢掉了 simulated 或 unverified");
+expect(diffMarkdown.includes("SAT-REQ-007: not_satisfied") && diffMarkdown.includes("Stage F: not_met"), "输入差异 Markdown 没有写下阶段边界");
+expect(diffMarkdown.includes(SCHEME_INPUT_DIFF_HONESTY), "输入差异 Markdown 丢掉了诚实声明");
+expect(!diffMarkdown.includes("measured") && !diffMarkdown.includes("已验证"), "输入差异 Markdown 把仿真写成了测量或已验证");
+const allMarkdown = formatSchemeInputDiffMarkdown(schemeInputDiff, SCHEME_INPUT_DIFF_VIEW_ALL);
+expect(allMarkdown.includes("蓄电池容量") && allMarkdown.includes("- 筛选: 全部参数"), "全部参数 Markdown 没有列出相同字段或筛选说明");
+expect(formatSchemeInputDiffMarkdown(schemeInputDiff, SCHEME_INPUT_DIFF_VIEW_DIFF) === diffMarkdown, "同一份输入差异 Markdown 两次格式化结果不一致");
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset, scheme input diff and honesty notes");
