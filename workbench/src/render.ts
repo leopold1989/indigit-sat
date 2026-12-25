@@ -9,6 +9,8 @@ import {
 } from "./ui/provenance-summary.ts";
 import { renderSweepTrendCharts } from "./ui/sweep-trend-chart.ts";
 import { copyText } from "./clipboard.ts";
+import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
+import { tableScroll, tableScrollAttrs, TABLE_SCROLL_CLASS } from "./ui/table-scroll.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
 import { downloadFixtureFile } from "./download.ts";
@@ -367,7 +369,7 @@ export function renderWorkbench(
     h("p", { className: "info", text: "全部已登记行在表里。科学状态在核对完成前是未验证。" }),
     h("details", { className: "card-fold", attrs: { "data-fold": "evidence" } }, [
       h("summary", { text: "证据表" }),
-      h("div", { className: "sheet-scroll" }, [
+      tableScroll("证据表，可横向滚动", [
         h("table", {}, [
           h("caption", { text: "数据项、来源、标记和科学状态。" }),
           h("thead", {}, [
@@ -1715,7 +1717,7 @@ function batchCompareFocusHost(report: BatchCompareReport): HTMLElement {
       className: "card-note",
       text: "维度聚焦只改变对照表的阅读范围。数值、单位与 simulated / unverified 标识保持原文。完整工程简报始终导出全部维度。",
     }),
-    h("div", { className: "sheet-scroll" }, [table]),
+    tableScroll("多方案权衡表，可横向滚动", [table]),
   ]);
   const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>("button[data-compare-focus]"));
   for (const button of buttons) {
@@ -1834,7 +1836,7 @@ function sweepFailed(message: string): HTMLElement {
 /** 只呈现已经发表的方案 A 扫频 JSON。不排名，不涂通过或失败，缺值保持 missing。 */
 function sweepLoaded(altitude: SweepReport, ltan: SweepReport): HTMLElement {
   let current = altitude;
-  const tableHost = h("div", { className: "sheet-scroll" });
+  const tableHost = h("div", { className: TABLE_SCROLL_CLASS, attrs: tableScrollAttrs("参数扫频表，可横向滚动") });
   const chartHost = h("div", { className: "sweep-trend-host" });
   const honestyLine = h("p", { className: "card-note" });
   const note = h("p", { className: "card-note" });
@@ -2049,19 +2051,23 @@ function keyDeltaRow(
   sideB: string,
   differenceLabel: string,
 ): HTMLElement {
+  const label = quantityLabel(name);
+  const status = metricCopyStatus();
+  const copy = metricCopyControls(label, status, () => formatCompareMetricCopyFromParsed(compare, name));
   const row = findQuantity(compare, name);
   if (row === undefined) {
-    return h("p", { className: "key-delta-row" }, [
-      h("span", { className: "key-delta-name", text: quantityLabel(name) }),
+    return h("div", { className: "key-delta-row" }, [
+      h("span", { className: "key-delta-name", text: label }),
       h("span", { className: "mark-gap", text: "缺失" }),
+      copy,
     ]);
   }
   const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
   const shownDifference = differenceText(unchanged, name, row.difference);
   const cue = publishedScanDirection(compare.differenceClass, name, row.difference, unchanged);
-  const line = h("p", { className: "key-delta-row" }, [
-    h("span", { className: "key-delta-name", text: quantityLabel(name) }),
+  const line = h("div", { className: "key-delta-row" }, [
+    h("span", { className: "key-delta-name", text: label }),
     keyDeltaValue(sideA, shownA, row.unit),
     keyDeltaValue(sideB, shownB, row.unit),
     keyDeltaValue(differenceLabel, shownDifference, row.unit),
@@ -2069,6 +2075,7 @@ function keyDeltaRow(
       className: cue === "缺失" ? "key-delta-cue mark-gap" : "key-delta-cue",
       text: cue,
     }),
+    copy,
   ]);
   bindTradeInspect(line, READING_KICKER, readingInspectFacts({
     sideA,
@@ -2102,16 +2109,21 @@ function scanValue(value: string, unit: string): string {
 
 function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
   const row = findQuantity(compare, name);
+  const status = metricCopyStatus();
   return h("article", { className: "card lead-card" }, [
-    h("h2", { text: title }),
+    leadCardHead(title, quantityLabel(name), compare, name, status),
     h("div", { className: "scan-block" }, leadLines(compare, name, row)),
   ]);
 }
 
 function leadEclipseCard(compare: ParsedCompare): HTMLElement {
   const row = findQuantity(compare, "eclipse_energy_margin_j");
+  const status = metricCopyStatus();
   return h("article", { className: "card lead-card", attrs: { id: "eclipse-energy" } }, [
-    h("h2", { text: "地影能量" }),
+    h("div", { className: "lead-card-head" }, [
+      h("h2", { text: "地影能量" }),
+      metricCopyControls(quantityLabel("eclipse_energy_margin_j"), status, () => formatCompareMetricCopyFromParsed(compare, "eclipse_energy_margin_j")),
+    ]),
     h("div", { className: "scan-block" }, leadLines(compare, "eclipse_energy_margin_j", row)),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "a")} ${verdictLabel(compare.eclipseVerdictA)}` }),
     h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "b")} ${verdictLabel(compare.eclipseVerdictB)}` }),
@@ -2137,6 +2149,19 @@ function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
     );
   }
   return h("article", { className: "card lead-card", attrs: { id: "temperature" } }, children);
+}
+
+function leadCardHead(
+  title: string,
+  metricLabel: string,
+  compare: ParsedCompare,
+  name: string,
+  status: HTMLElement,
+): HTMLElement {
+  return h("div", { className: "lead-card-head" }, [
+    h("h2", { text: title }),
+    metricCopyControls(metricLabel, status, () => formatCompareMetricCopyFromParsed(compare, name)),
+  ]);
 }
 
 function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof findQuantity>): HTMLElement[] {
@@ -2171,16 +2196,22 @@ function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof 
   return lines;
 }
 
-function temperatureLeadLine(compare: ParsedCompare, row: ReturnType<typeof temperatureLedgerRows>[number]): HTMLElement {
+function temperatureLeadLine(
+  compare: ParsedCompare,
+  row: ReturnType<typeof temperatureLedgerRows>[number],
+): HTMLElement {
   const unchanged = unchangedNames(compare.unchangedQuantities);
   const shownDifference = differenceText(unchanged, row.name, row.difference);
   const cue = publishedScanDirection(compare.differenceClass, row.name, row.difference, unchanged);
   const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
+  const label = quantityLabel(row.name);
+  const status = metricCopyStatus();
   const line = scanLine(
-    quantityLabel(row.name),
+    label,
     `${scanValue(shownA, row.unit)} / ${scanValue(shownB, row.unit)} · ${differenceColumnLabel(compare.differenceClass)} ${scanValue(shownDifference, row.unit)} · ${cue}`,
   );
+  line.append(metricCopyControls(label, status, () => formatCompareMetricCopyFromParsed(compare, row.name)));
   bindTradeInspect(line, READING_KICKER, readingInspectFacts({
     sideA: schemeSideLabel(compare.differenceClass, "a"),
     sideB: schemeSideLabel(compare.differenceClass, "b"),
@@ -2196,6 +2227,44 @@ function temperatureLeadLine(compare: ParsedCompare, row: ReturnType<typeof temp
     ownerVisible: false,
   }));
   return line;
+}
+
+function metricCopyStatus(): HTMLElement {
+  return h("p", {
+    className: "compare-brief-status metric-copy-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+  });
+}
+
+function metricCopyControls(label: string, status: HTMLElement, readText: () => string): HTMLElement {
+  return h("span", { className: "metric-copy-controls" }, [
+    metricCopyButton(label, status, readText),
+    status,
+  ]);
+}
+
+function metricCopyButton(label: string, status: HTMLElement, readText: () => string): HTMLElement {
+  const button = h("button", {
+    className: "ghost metric-copy",
+    text: "复制",
+    attrs: { type: "button", "aria-label": `复制${label}` },
+  });
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void copyText(readText()).then((result) => {
+      if (typeof document !== "undefined") {
+        for (const node of document.querySelectorAll(".metric-copy-status")) {
+          if (node !== status) {
+            node.textContent = "";
+            node.classList.remove("mark-gap");
+          }
+        }
+      }
+      status.textContent = result.ok ? `已复制${label}` : result.reason;
+      status.classList.toggle("mark-gap", !result.ok);
+    });
+  });
+  return button;
 }
 
 function quantityMeta(compare: ParsedCompare, name: string): { role?: string; sign?: string; owner?: string } {

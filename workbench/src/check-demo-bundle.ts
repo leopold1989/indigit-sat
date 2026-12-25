@@ -241,6 +241,7 @@ for (const name of cssAssets) {
   expect(css.includes("case-factor-table") && css.includes("white-space:nowrap") && css.includes("table-layout:auto"), `dist/assets/${name} 没有保住工况因素表的长标识符`);
   expect(css.includes("@media print"), `dist/assets/${name} 没有 @media print 打印样式`);
   expect(css.includes("provenance-summary"), `dist/assets/${name} 没有冻结来源摘要样式`);
+  expect(css.includes("sheet-scroll") && css.includes("position:sticky") && css.includes("top:0"), `dist/assets/${name} 没有表格粘性表头`);
 }
 
 const jsBodies = jsAssets.map((name) => ({ name, text: readFileSync(join(assetsDir, name), "utf8") }));
@@ -261,6 +262,8 @@ expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs
 expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
 expect(appJs.includes("复制完整简报（Markdown）") && appJs.includes("下载完整简报（.md）") && appJs.includes("indigit-sat-full-brief.md"), "业务 JS 没有完整离线工程简报复制或下载");
+expect(appJs.includes("simulated / unverified") && appJs.includes("已复制") && appJs.includes("metric-copy"), "业务 JS 没有单条指标复制或诚实边界");
+expect(appJs.includes("多方案权衡表，可横向滚动") && appJs.includes("参数扫频表，可横向滚动") && appJs.includes("可横向滚动"), "业务 JS 没有多列表格无障碍滚动容器");
 expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: not_met"), "业务 JS 没有简报诚实边界");
 expect(appJs.includes("冻结基线与已加载夹具"), "业务 JS 没有冻结基线与已加载夹具摘要");
 expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
