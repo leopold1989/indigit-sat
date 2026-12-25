@@ -354,7 +354,9 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(entryJs.includes("coverage-export-bar"), "主入口没有按需引用覆盖与重访摘要懒块");
   expect(!entryJs.includes("星间视线只读摘要") && !entryJs.includes("indigit-sat-isl.md"), "主入口仍静态拉入星间视线摘要模块");
   expect(entryJs.includes("isl-export-bar"), "主入口没有按需引用星间视线摘要懒块");
-  expect(!html.includes("provenance-export-bar") && !html.includes("geometry-export-bar") && !html.includes("launch-export-bar") && !html.includes("coverage-export-bar") && !html.includes("isl-export-bar") && !html.includes("three-vendor"), "dist/index.html 仍引用几何、来源、发射约束、覆盖与重访、星间视线或 three-vendor 懒块");
+  expect(!entryJs.includes("地影参考只读摘要") && !entryJs.includes("indigit-sat-reference-eclipse.md"), "主入口仍静态拉入地影参考摘要模块");
+  expect(entryJs.includes("reference-eclipse-export-bar"), "主入口没有按需引用地影参考摘要懒块");
+  expect(!html.includes("provenance-export-bar") && !html.includes("geometry-export-bar") && !html.includes("launch-export-bar") && !html.includes("coverage-export-bar") && !html.includes("isl-export-bar") && !html.includes("reference-eclipse-export-bar") && !html.includes("three-vendor"), "dist/index.html 仍引用几何、来源、发射约束、覆盖与重访、星间视线、地影参考或 three-vendor 懒块");
   const lazyThree = jsBodies.filter((item) => item.name !== entryName && !item.name.startsWith("three-vendor") && item.text.includes("three-vendor"));
   expect(lazyThree.length > 0, "懒加载 3D chunk 没有引用 three-vendor");
   expect(lazyThree.some((item) => staticImportThreeVendor(item.text) || item.text.includes("three-vendor")), "懒加载 3D chunk 没有接上 three-vendor");

@@ -154,6 +154,7 @@ export interface WorkbenchView {
   launchExportHost: () => HTMLElement | undefined;
   coverageExportHost: () => HTMLElement | undefined;
   islExportHost: () => HTMLElement | undefined;
+  referenceEclipseExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -864,6 +865,10 @@ export function renderWorkbench(
       const host = islNode.querySelector("#isl-export");
       return host instanceof HTMLElement ? host : undefined;
     },
+    referenceEclipseExportHost: () => {
+      const host = referenceNode.querySelector("#reference-eclipse-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1148,6 +1153,7 @@ function referenceLoaded(text: string): HTMLElement {
   return h("section", { className: "card card-span-3 reading", attrs: { id: "reference-eclipse" } }, [
     h("h2", { text: "地影参考" }),
     h("div", { className: "reading-marks" }, [h("span", { className: "badge", text: "参考 / 非权威" })]),
+    h("div", { className: "reference-eclipse-export-host", attrs: { id: "reference-eclipse-export" } }),
     h("pre", { text }),
   ]);
 }

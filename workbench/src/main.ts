@@ -44,6 +44,7 @@ let compareLeadModule: Promise<CompareLeadModule> | undefined;
 let remountLaunchExport = (): void => undefined;
 let remountCoverageExport = (): void => undefined;
 let remountISLExport = (): void => undefined;
+let remountReferenceEclipseExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -69,12 +70,15 @@ try {
   remountCoverageExport = () => syncCoverageExport("coverage");
   const syncISLExport = bindISLExport(view);
   remountISLExport = () => syncISLExport("isl");
+  const syncReferenceEclipseExport = bindReferenceEclipseExport(view);
+  remountReferenceEclipseExport = () => syncReferenceEclipseExport("records");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
     syncLaunchExport(tree);
     syncCoverageExport(tree);
     syncISLExport(tree);
+    syncReferenceEclipseExport(tree);
   });
   const initialTree = treeViewFromHash(window.location.hash);
   syncThree(initialTree);
@@ -82,6 +86,7 @@ try {
   syncLaunchExport(initialTree);
   syncCoverageExport(initialTree);
   syncISLExport(initialTree);
+  syncReferenceEclipseExport(initialTree);
   openDeferred(view, window.location.hash);
   request.factor = (key) => {
     void loadFactor(view, key);
@@ -361,6 +366,33 @@ function bindISLExport(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
+function bindReferenceEclipseExport(view: WorkbenchView): (tree: TreeView) => void {
+  let referenceEclipseExportModule: Promise<typeof import("./ui/reference-eclipse-export-bar.ts")> | undefined;
+  const loadReferenceEclipseExportModule = (): Promise<typeof import("./ui/reference-eclipse-export-bar.ts")> => {
+    referenceEclipseExportModule ??= import("./ui/reference-eclipse-export-bar.ts").catch((error: unknown) => {
+      referenceEclipseExportModule = undefined;
+      throw error;
+    });
+    return referenceEclipseExportModule;
+  };
+  const ensureReferenceEclipseExport = async (): Promise<void> => {
+    const host = view.referenceEclipseExportHost();
+    const text = view.loaded.referenceText;
+    if (host === undefined || text === undefined) return;
+    try {
+      const mod = await loadReferenceEclipseExportModule();
+      const current = view.referenceEclipseExportHost();
+      if (current !== host || view.loaded.referenceText !== text) return;
+      mod.mountReferenceEclipseExportBar(host, { text });
+    } catch {
+      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
+    }
+  };
+  return (tree: TreeView): void => {
+    if (tree === "records") void ensureReferenceEclipseExport();
+  };
+}
+
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -494,7 +526,10 @@ function loadCaseText(key: CaseKey): Promise<string> {
 }
 
 async function loadReferenceInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.referenceText !== undefined) return;
+  if (view.loaded.referenceText !== undefined) {
+    remountReferenceEclipseExport();
+    return;
+  }
   if (referenceJob !== undefined) return referenceJob;
   view.armReference();
   referenceJob = loadReferenceEclipse()
@@ -502,6 +537,7 @@ async function loadReferenceInto(view: WorkbenchView): Promise<void> {
       view.loaded.referenceText = reference.text;
       view.fillReference(reference.text);
       view.syncExport();
+      remountReferenceEclipseExport();
     })
     .catch((error: unknown) => {
       referenceJob = undefined;
