@@ -393,32 +393,22 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 
 func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("batch-compare", stderr)
-	var sources batchCompareSourceList
-	fs.Var(&batchCompareSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份")
-	fs.Var(&batchComparePresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	var sources []application.BatchCompareSource
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
 	out := fs.String("out", "", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "batch-compare", stdout, stderr); stop {
 		return code
 	}
 	if !flagPassed(fs, "preset") {
-		return runBatchCompareFromSchemePaths(sources.paths(), *format, *out, stdout, stderr)
+		return runBatchCompareFromSchemePaths(multiSourcePaths(sources), *format, *out, stdout, stderr)
 	}
 	if code := rejectBatchCompareCountAndFormat(len(sources), *format, stderr); code != 0 {
 		return code
 	}
-	resolved := make([]application.BatchCompareSource, 0, len(sources))
-	for _, src := range sources {
-		if src.Preset != "" {
-			id, err := application.ResolveShowSchemePreset(src.Preset)
-			if err != nil {
-				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-				return 2
-			}
-			resolved = append(resolved, application.BatchCompareSource{Preset: id})
-			continue
-		}
-		resolved = append(resolved, src)
+	resolved, code := resolvePathPresetPresets(sources, stderr)
+	if code != 0 {
+		return code
 	}
 	report, err := application.BatchCompareSources(resolved)
 	if err != nil {
@@ -1267,153 +1257,28 @@ func (s *stringList) Set(value string) error {
 	return nil
 }
 
-type batchCompareSourceList []application.BatchCompareSource
-
-func (s batchCompareSourceList) paths() []string {
-	out := make([]string, 0, len(s))
-	for _, src := range s {
-		out = append(out, src.Path)
-	}
-	return out
-}
-
-type batchCompareSchemeFlag struct {
-	sources *batchCompareSourceList
-}
-
-func (f *batchCompareSchemeFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *batchCompareSchemeFlag) Set(value string) error {
-	if value == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.BatchCompareSource{Path: value})
-	return nil
-}
-
-type batchComparePresetFlag struct {
-	sources *batchCompareSourceList
-}
-
-func (f *batchComparePresetFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *batchComparePresetFlag) Set(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.BatchCompareSource{Preset: value})
-	return nil
-}
-
-type coverageSourceList []application.SchemeSource
-
-func (s coverageSourceList) paths() []string {
-	out := make([]string, 0, len(s))
-	for _, src := range s {
-		out = append(out, src.Path)
-	}
-	return out
-}
-
-func (s coverageSourceList) flagString() string {
-	parts := make([]string, 0, len(s))
-	for _, src := range s {
-		if src.Preset != "" {
-			parts = append(parts, src.Preset)
-			continue
-		}
-		parts = append(parts, src.Path)
-	}
-	return strings.Join(parts, ",")
-}
-
-type coverageSchemeFlag struct {
-	sources *coverageSourceList
-}
-
-func (f *coverageSchemeFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *coverageSchemeFlag) Set(value string) error {
-	if value == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Path: value})
-	return nil
-}
-
-type coveragePresetFlag struct {
-	sources *coverageSourceList
-}
-
-func (f *coveragePresetFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *coveragePresetFlag) Set(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Preset: value})
-	return nil
-}
-
-func (s batchCompareSourceList) flagString() string {
-	parts := make([]string, 0, len(s))
-	for _, src := range s {
-		if src.Preset != "" {
-			parts = append(parts, src.Preset)
-			continue
-		}
-		parts = append(parts, src.Path)
-	}
-	return strings.Join(parts, ",")
-}
-
 func cmdCoverage(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("coverage", stderr)
-	var sources coverageSourceList
+	var sources []application.SchemeSource
 	var accesses stringList
-	fs.Var(&coverageSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。第 n 个来源配第 n 个 --access")
-	fs.Var(&coveragePresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。第 n 个来源配第 n 个 --access", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	fs.Var(&accesses, "access", "成像访问 JSON，可重复。第 n 个配第 n 个方案来源")
 	out := fs.String("out", "", "可选的覆盖文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "coverage", stdout, stderr); stop {
 		return code
 	}
 	if !flagPassed(fs, "preset") {
-		return runCoverageFromSchemePaths(sources.paths(), accesses, *out, stdout, stderr)
+		return runCoverageFromSchemePaths(multiSourcePaths(sources), accesses, *out, stdout, stderr)
 	}
 	if code := rejectMissingFlags(stderr, len(sources) < 2 || len(sources) != len(accesses)); code != 0 {
 		return code
 	}
-	resolved := make([]application.CoverageSource, 0, len(sources))
-	for i, src := range sources {
-		if src.Preset != "" {
-			id, err := application.ResolveShowSchemePreset(src.Preset)
-			if err != nil {
-				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-				return 2
-			}
-			src.Preset = id
-		}
+	resolvedSources, code := resolvePathPresetPresets(sources, stderr)
+	if code != 0 {
+		return code
+	}
+	resolved := make([]application.CoverageSource, 0, len(resolvedSources))
+	for i, src := range resolvedSources {
 		access, err := loadAccessFile(accesses[i], stderr)
 		if err != nil {
 			return 1
@@ -1458,92 +1323,23 @@ func runCoverageFromSchemePaths(schemes []string, accesses []string, out string,
 	return publish(text, out, stdout, stderr)
 }
 
-type islSourceList []application.SchemeSource
-
-func (s islSourceList) paths() []string {
-	out := make([]string, 0, len(s))
-	for _, src := range s {
-		out = append(out, src.Path)
-	}
-	return out
-}
-
-func (s islSourceList) flagString() string {
-	parts := make([]string, 0, len(s))
-	for _, src := range s {
-		if src.Preset != "" {
-			parts = append(parts, src.Preset)
-			continue
-		}
-		parts = append(parts, src.Path)
-	}
-	return strings.Join(parts, ",")
-}
-
-type islSchemeFlag struct {
-	sources *islSourceList
-}
-
-func (f *islSchemeFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *islSchemeFlag) Set(value string) error {
-	if value == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Path: value})
-	return nil
-}
-
-type islPresetFlag struct {
-	sources *islSourceList
-}
-
-func (f *islPresetFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *islPresetFlag) Set(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Preset: value})
-	return nil
-}
-
 func cmdISL(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("isl", stderr)
-	var sources islSourceList
-	fs.Var(&islSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。两份或三份设计轨道")
-	fs.Var(&islPresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	var sources []application.SchemeSource
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。两份或三份设计轨道", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的星间视线文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "isl", stdout, stderr); stop {
 		return code
 	}
 	if !flagPassed(fs, "preset") {
-		return runISLFromSchemePaths(sources.paths(), *out, stdout, stderr)
+		return runISLFromSchemePaths(multiSourcePaths(sources), *out, stdout, stderr)
 	}
 	if code := rejectMissingFlags(stderr, len(sources) < 2 || len(sources) > 3); code != 0 {
 		return code
 	}
-	resolved := make([]application.SchemeSource, 0, len(sources))
-	for _, src := range sources {
-		if src.Preset != "" {
-			id, err := application.ResolveShowSchemePreset(src.Preset)
-			if err != nil {
-				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-				return 2
-			}
-			src.Preset = id
-		}
-		resolved = append(resolved, src)
+	resolved, code := resolvePathPresetPresets(sources, stderr)
+	if code != 0 {
+		return code
 	}
 	text, err := application.FormatISLFromSources(resolved)
 	if err != nil {
@@ -1571,92 +1367,23 @@ func runISLFromSchemePaths(schemes []string, out string, stdout, stderr io.Write
 	return publish(text, out, stdout, stderr)
 }
 
-type validationRecordSourceList []application.SchemeSource
-
-func (s validationRecordSourceList) paths() []string {
-	out := make([]string, 0, len(s))
-	for _, src := range s {
-		out = append(out, src.Path)
-	}
-	return out
-}
-
-func (s validationRecordSourceList) flagString() string {
-	parts := make([]string, 0, len(s))
-	for _, src := range s {
-		if src.Preset != "" {
-			parts = append(parts, src.Preset)
-			continue
-		}
-		parts = append(parts, src.Path)
-	}
-	return strings.Join(parts, ",")
-}
-
-type validationRecordSchemeFlag struct {
-	sources *validationRecordSourceList
-}
-
-func (f *validationRecordSchemeFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *validationRecordSchemeFlag) Set(value string) error {
-	if value == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Path: value})
-	return nil
-}
-
-type validationRecordPresetFlag struct {
-	sources *validationRecordSourceList
-}
-
-func (f *validationRecordPresetFlag) String() string {
-	if f == nil || f.sources == nil {
-		return ""
-	}
-	return f.sources.flagString()
-}
-
-func (f *validationRecordPresetFlag) Set(value string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("不能为空")
-	}
-	*f.sources = append(*f.sources, application.SchemeSource{Preset: value})
-	return nil
-}
-
 func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("validation-record", stderr)
-	var sources validationRecordSourceList
-	fs.Var(&validationRecordSchemeFlag{sources: &sources}, "scheme", "方案 JSON，可重复。可与 --preset 混用。至少一份已经写下的方案")
-	fs.Var(&validationRecordPresetFlag{sources: &sources}, "preset", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	var sources []application.SchemeSource
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少一份已经写下的方案", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的验证清单文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "validation-record", stdout, stderr); stop {
 		return code
 	}
 	if !flagPassed(fs, "preset") {
-		return runValidationRecordFromSchemePaths(sources.paths(), *out, stdout, stderr)
+		return runValidationRecordFromSchemePaths(multiSourcePaths(sources), *out, stdout, stderr)
 	}
 	if code := rejectMissingFlags(stderr, len(sources) == 0); code != 0 {
 		return code
 	}
-	resolved := make([]application.SchemeSource, 0, len(sources))
-	for _, src := range sources {
-		if src.Preset != "" {
-			id, err := application.ResolveShowSchemePreset(src.Preset)
-			if err != nil {
-				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
-				return 2
-			}
-			src.Preset = id
-		}
-		resolved = append(resolved, src)
+	resolved, code := resolvePathPresetPresets(sources, stderr)
+	if code != 0 {
+		return code
 	}
 	text, err := application.FormatValidationRecordFromSources(resolved)
 	if err != nil {
