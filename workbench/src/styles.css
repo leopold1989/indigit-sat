@@ -1353,6 +1353,43 @@ summary {
   font-weight: 600;
 }
 .shortcut-scope { grid-column: 2; color: var(--muted); font-size: 12px; }
+.shortcut-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shortcut-dialog-head h2 { margin: 0; }
+.shortcut-group { min-width: 0; }
+.shortcut-group-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.shortcut-help-trigger,
+.shortcut-help-close { min-width: 0; }
+
+.compare-focus-host { min-width: 0; max-width: 100%; }
+.compare-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 0;
+}
+.compare-focus button {
+  min-width: 0;
+  max-width: 100%;
+}
+.compare-focus button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.batch-compare-table [data-compare-metric].compare-metric-dimmed {
+  opacity: 0.38;
+}
 
 @media (max-width: 1100px) {
   .tree-stage, .viewports, .gltf-bench, .meta, .verdict-grid, .lead-trades { grid-template-columns: 1fr; }
@@ -1406,6 +1443,19 @@ summary {
     max-width: 100%;
     white-space: normal;
   }
+  #compare .compare-focus {
+    width: 100%;
+  }
+  #compare .compare-focus button {
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .shortcut-dialog {
+    width: min(32rem, 100%);
+    max-width: 100%;
+  }
   #compare .sheet-scroll {
     min-width: 0;
     max-width: 100%;
@@ -1427,9 +1477,12 @@ summary {
   #compare .compare-brief-actions button,
   #compare .batch-compare .compare-brief-actions button,
   #compare .sweep-preview .compare-brief-actions button,
-  #compare .sweep-toggle button {
+  #compare .sweep-toggle button,
+  #compare .compare-focus button {
     flex: 1 1 100%;
   }
+  .shortcut-layer { padding: 16px 8px; }
+  .shortcut-dialog { padding: 12px; }
   .card { padding: 12px; }
   .batch-compare-table th,
   .batch-compare-table td,
@@ -1521,6 +1574,8 @@ summary {
   button { display: none !important; }
 
   .shortcut-layer,
+  .shortcut-help-trigger,
+  .compare-focus,
   .trade-inspect-panel,
   .tree-hint,
   .boot-panel,
@@ -1591,6 +1646,10 @@ summary {
     position: static;
     box-shadow: none;
     background: #ffffff !important;
+  }
+
+  .batch-compare-table [data-compare-metric].compare-metric-dimmed {
+    opacity: 1 !important;
   }
 
   .viewport,
