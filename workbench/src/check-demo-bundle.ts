@@ -67,14 +67,40 @@ const assetsDir = join(dist, "assets");
 const assetNames = existsSync(assetsDir) ? readdirSync(assetsDir) : [];
 const jsAssets = assetNames.filter((name) => name.endsWith(".js"));
 const cssAssets = assetNames.filter((name) => name.endsWith(".css"));
+const mapAssets = existsSync(dist) && statSync(dist).isDirectory() ? listFiles(dist).filter((name) => name.endsWith(".map")) : [];
 expect(jsAssets.length > 0, "dist/assets 没有编译后的 JS");
 expect(cssAssets.length > 0, "dist/assets 没有编译后的 CSS");
+expect(mapAssets.length === 0, `dist/ 仍有 sourcemap：${mapAssets.join(", ")}`);
+expect(jsAssets.some((name) => name.startsWith("three-vendor")), "dist/assets 没有独立的 three-vendor chunk");
+expect(jsAssets.length >= 2, "dist/assets 没有把 three 与业务代码拆开");
+
+const CHUNK_LIMIT_BYTES = 800 * 1000;
+for (const name of [...jsAssets, ...cssAssets]) {
+  const size = statSync(join(assetsDir, name)).size;
+  expect(size <= CHUNK_LIMIT_BYTES, `dist/assets/${name} 是 ${String(size)} 字节，超过 800 kB`);
+}
 
 if (existsSync(join(dist, "index.html"))) {
   const html = readFileSync(join(dist, "index.html"), "utf8");
   expect(html.includes("数字卫星 · 第一切片对照"), "dist/index.html 标题不对");
   expect(html.includes('src="./assets/') || html.includes("src='./assets/"), "dist/index.html 的 JS 不是相对路径");
   expect(html.includes('href="./assets/') || html.includes("href='./assets/"), "dist/index.html 的 CSS 不是相对路径");
+  const referenced = new Set<string>();
+  for (const name of [...jsAssets, ...cssAssets]) {
+    if (html.includes(`./assets/${name}`)) referenced.add(name);
+  }
+  for (const name of jsAssets) {
+    const js = readFileSync(join(assetsDir, name), "utf8");
+    for (const other of jsAssets) {
+      if (js.includes(`./${other}`) || js.includes(`./assets/${other}`)) referenced.add(other);
+    }
+  }
+  for (const name of [...jsAssets, ...cssAssets]) {
+    expect(referenced.has(name), `dist/assets/${name} 没有被 index.html 或其他 chunk 引用`);
+  }
+  for (const name of cssAssets) {
+    expect(html.includes(`./assets/${name}`), `dist/index.html 没有引用 CSS chunk ${name}`);
+  }
   expect(html.includes('href="./favicon.svg"') && html.includes('type="image/svg+xml"'), "dist/index.html 没有相对路径 SVG 图标");
   expect(!html.includes('href="/favicon') && !html.includes("href='/favicon"), "dist/index.html 的图标用了根路径");
   expect(existsSync(join(dist, "favicon.svg")), "dist/ 缺少 favicon.svg");
@@ -156,23 +182,34 @@ for (const name of cssAssets) {
   expect(css.includes("case-factor-table") && css.includes("white-space:nowrap") && css.includes("table-layout:auto"), `dist/assets/${name} 没有保住工况因素表的长标识符`);
 }
 
-for (const name of jsAssets) {
-  const js = readFileSync(join(assetsDir, name), "utf8");
-  expect(js.includes("未验证") && js.includes("仿真"), `dist/assets/${name} 没有顶栏未验证或仿真标记`);
-  expect(js.includes("simulated") && js.includes("unverified"), `dist/assets/${name} 没有 simulated 或 unverified`);
-  expect(js.includes("fixtures/compare.txt") && js.includes("earth/land-ocean-ice-2048.jpg"), `dist/assets/${name} 没有首屏夹具或地球贴图路径`);
-  expect(!js.includes('"/fixtures/') && !js.includes("'/fixtures/") && !js.includes('"/earth/') && !js.includes("'/earth/"), `dist/assets/${name} 仍用根路径读取夹具或地球贴图`);
-  expect(js.includes("./") || js.includes("`./"), `dist/assets/${name} 没有相对 base`);
-  expect(js.includes("默认全景") && js.includes("贴近卫星") && js.includes("重置视角"), `dist/assets/${name} 没有成像过境视口视角按钮`);
-  expect(js.includes("样本 ") && js.includes("ArrowLeft") && js.includes("ArrowRight"), `dist/assets/${name} 没有样本读数或左右键步进`);
-  expect(js.includes("复制 Markdown 简报") && js.includes("下载 .md 文件") && js.includes("indigit-sat-compare.md"), `dist/assets/${name} 没有方案对照 Markdown 简报`);
-  expect(js.includes("SAT-REQ-007: not_satisfied") && js.includes("Stage F: not_met"), `dist/assets/${name} 没有简报诚实边界`);
-  expect(js.includes("清空筛选") && js.includes("显示 ") && js.includes("检索单因素"), `dist/assets/${name} 没有单因素筛选或命中计数`);
-  expect(js.includes("复制多方案权衡表（Markdown）") && js.includes("下载多方案 CSV") && js.includes("indigit-sat-batch-compare.csv") && js.includes("fixtures/batch-compare.json"), `dist/assets/${name} 没有多方案权衡表或预计算夹具`);
+const jsBodies = jsAssets.map((name) => ({ name, text: readFileSync(join(assetsDir, name), "utf8") }));
+const bundledJs = jsBodies.map((item) => item.text).join("\n");
+const appJs = jsBodies.filter((item) => !item.name.startsWith("three-vendor")).map((item) => item.text).join("\n");
+const vendorJs = jsBodies.filter((item) => item.name.startsWith("three-vendor")).map((item) => item.text).join("\n");
+
+for (const item of jsBodies) {
+  expect(!item.text.includes('"/fixtures/') && !item.text.includes("'/fixtures/") && !item.text.includes('"/earth/') && !item.text.includes("'/earth/"), `dist/assets/${item.name} 仍用根路径读取夹具或地球贴图`);
+  expect(!item.text.includes("sourceMappingURL"), `dist/assets/${item.name} 仍指向 sourcemap`);
 }
+
+expect(appJs.includes("未验证") && appJs.includes("仿真"), "业务 JS 没有顶栏未验证或仿真标记");
+expect(appJs.includes("simulated") && appJs.includes("unverified"), "业务 JS 没有 simulated 或 unverified");
+expect(appJs.includes("fixtures/compare.txt") && appJs.includes("earth/land-ocean-ice-2048.jpg"), "业务 JS 没有首屏夹具或地球贴图路径");
+expect(appJs.includes("./") || appJs.includes("`./"), "业务 JS 没有相对 base");
+expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs.includes("重置视角"), "业务 JS 没有成像过境视口视角按钮");
+expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
+expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报");
+expect(appJs.includes("SAT-REQ-007: not_satisfied") && appJs.includes("Stage F: not_met"), "业务 JS 没有简报诚实边界");
+expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.includes("检索单因素"), "业务 JS 没有单因素筛选或命中计数");
+expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
+expect(appJs.includes("three-vendor"), "业务 JS 没有引用 three-vendor chunk");
+expect(vendorJs.length > 0 && !vendorJs.includes("复制 Markdown 简报") && !vendorJs.includes("检索单因素"), "three-vendor 混进了业务文案");
+expect(bundledJs.includes("未验证") && bundledJs.includes("fixtures/compare.txt"), "打包后的 JS 丢掉了工作台标记或夹具路径");
 
 const viteConfig = readFileSync(join(workbench, "vite.config.js"), "utf8");
 expect(viteConfig.includes('base: "./"'), "vite.config.js 没有把 base 设为 ./");
+expect(viteConfig.includes("sourcemap: false"), "vite.config.js 没有关掉 sourcemap");
+expect(viteConfig.includes("three-vendor") && viteConfig.includes("codeSplitting"), "vite.config.js 没有把 three 拆成独立 vendor chunk");
 
 const loadFixture = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
 expect(loadFixture.includes("import.meta.env.BASE_URL"), "publicUrl 没有读取 BASE_URL");

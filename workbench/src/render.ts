@@ -159,12 +159,13 @@ export function renderWorkbench(
   const theme = h("button", {
     className: "ghost",
     text: "深色",
-    attrs: { type: "button", "aria-pressed": "false" },
+    attrs: { type: "button", "aria-pressed": "false", "aria-label": "切换到深色" },
   });
   theme.addEventListener("click", () => {
     const dark = document.body.classList.toggle("dark");
     theme.textContent = dark ? "浅色" : "深色";
     theme.setAttribute("aria-pressed", dark ? "true" : "false");
+    theme.setAttribute("aria-label", dark ? "切换到浅色" : "切换到深色");
   });
 
   const badges = [
@@ -542,6 +543,7 @@ export function renderWorkbench(
         attrs: {
           type: "button",
           "data-tree-open": crumb.view,
+          "aria-label": current ? `当前位置 ${crumb.label}` : `打开 ${crumb.label}`,
           ...(current ? { "aria-current": "true" } : {}),
         },
       }));
@@ -804,7 +806,7 @@ export function renderWorkbench(
 function treeCard(view: TreeView, title: string, note: string): HTMLButtonElement {
   return h("button", {
     className: "card tree-card card-span-3",
-    attrs: { type: "button", "data-tree-open": view },
+    attrs: { type: "button", "data-tree-open": view, "aria-label": `打开 ${title}` },
   }, [
     h("span", { className: "tree-kicker", text: "打开" }),
     h("span", { className: "tree-title", text: title }),
@@ -1556,15 +1558,15 @@ function batchCompareLoaded(report: BatchCompareReport): HTMLElement {
 function batchCompareActions(report: BatchCompareReport): HTMLElement {
   const status = h("p", {
     className: "compare-brief-status",
-    attrs: { "aria-live": "polite" },
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   const copy = h("button", {
     text: "复制多方案权衡表（Markdown）",
-    attrs: { type: "button", id: "batch-compare-copy-markdown" },
+    attrs: { type: "button", id: "batch-compare-copy-markdown", "aria-label": "复制多方案权衡表（Markdown）" },
   });
   const download = h("button", {
     text: "下载多方案 CSV",
-    attrs: { type: "button", id: "batch-compare-download-csv" },
+    attrs: { type: "button", id: "batch-compare-download-csv", "aria-label": "下载多方案 CSV" },
   });
   copy.addEventListener("click", () => {
     const markdown = formatBatchCompareMarkdown(report);
@@ -1641,15 +1643,15 @@ function batchCompareCell(value: string): HTMLElement {
 function compareBriefBar(compare: ParsedCompare): HTMLElement {
   const status = h("p", {
     className: "compare-brief-status",
-    attrs: { "aria-live": "polite" },
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   const copy = h("button", {
     text: "复制 Markdown 简报",
-    attrs: { type: "button", id: "compare-copy-brief" },
+    attrs: { type: "button", id: "compare-copy-brief", "aria-label": "复制 Markdown 简报" },
   });
   const download = h("button", {
     text: "下载 .md 文件",
-    attrs: { type: "button", id: "compare-download-brief" },
+    attrs: { type: "button", id: "compare-download-brief", "aria-label": "下载方案对照 Markdown 文件" },
   });
   copy.addEventListener("click", () => {
     const markdown = formatCompareBrief(compare);
@@ -2001,7 +2003,7 @@ function modelRow(title: string, tag: string, detail: string): HTMLElement {
 }
 
 function anchor(text: string, href: string): HTMLAnchorElement {
-  return h("a", { text, attrs: { href } });
+  return h("a", { text, attrs: { href, "aria-label": text } });
 }
 
 function metaList(entries: [string, string][]): HTMLDListElement {

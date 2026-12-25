@@ -9,5 +9,18 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 800,
+    // Vite 8 / Rolldown：manualChunks 已弃用。three 与 three/addons 单独成 three-vendor。
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "three-vendor",
+              test: /node_modules[\\/]three(?:[\\/]|$)/,
+            },
+          ],
+        },
+      },
+    },
   },
 });
