@@ -454,6 +454,48 @@ func TestConcurrentBatchCompareStayByteIdentical(t *testing.T) {
 	}
 }
 
+func TestBatchCompareWorkbenchFixtureMatchesRun(t *testing.T) {
+	inputs := loadBatchInputs(t,
+		"../../configs/schemes/scheme-a.json",
+		"../../configs/schemes/scheme-b.json",
+		"../../configs/schemes/scheme-6u-dd.json",
+		"../../configs/schemes/scheme-6u-am.json",
+	)
+	report, err := RunBatchCompare(inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := FormatBatchCompareReportJSON(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/batch-compare.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(published) != js {
+		t.Fatal("batch-compare.json 与 RunBatchCompare 的 JSON 不一致")
+	}
+	if report.SchemeCount != 4 || len(report.Rows) != 4 {
+		t.Fatalf("方案数 = %d", report.SchemeCount)
+	}
+	if report.Rows[0].FrozenIdentity != "sha256:"+schemeAIdentity {
+		t.Fatalf("方案 A 冻结身份 = %s", report.Rows[0].FrozenIdentity)
+	}
+	if report.Rows[1].FrozenIdentity != "sha256:"+schemeBIdentity {
+		t.Fatalf("方案 B 冻结身份 = %s", report.Rows[1].FrozenIdentity)
+	}
+	if report.Rows[1].ArrayTemperatureEnvelopeLowK != "missing" {
+		t.Fatalf("方案 B 帆板低值应保持 missing，得到 %s", report.Rows[1].ArrayTemperatureEnvelopeLowK)
+	}
+	if report.Honesty.OutputMarking != "simulated" || report.Honesty.ScientificStatus != "unverified" {
+		t.Fatalf("诚实标记 = %#v", report.Honesty)
+	}
+	if report.Honesty.SatReq007 != SatReq007NotSatisfied || report.Honesty.StageF != StageFNotMet {
+		t.Fatalf("阶段边界 = %#v", report.Honesty)
+	}
+}
+
 func loadBatchInputs(t *testing.T, paths ...string) []BatchSchemeInput {
 	t.Helper()
 	out := make([]BatchSchemeInput, 0, len(paths))

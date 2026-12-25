@@ -2,9 +2,10 @@ import { mountAccess } from "./access-view.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { mountGltf } from "./gltf-view.ts";
 import { h } from "./dom.ts";
-import { fetchFixtureText, FIRST_PAINT_STEPS, loadFirstScreen, publicUrl } from "./load-fixture.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
+import { treeViewFromHash } from "./tree.ts";
 import type { CaseKey, FactorKey } from "./partition.ts";
 import { revealCaseControl, revealFactorControl } from "./render-audit.ts";
 import { renderLoadError, renderWorkbench } from "./render.ts";
@@ -26,6 +27,7 @@ let referenceJob: Promise<void> | undefined;
 let launchJob: Promise<void> | undefined;
 let networkJob: Promise<void> | undefined;
 let validationJob: Promise<void> | undefined;
+let batchCompareJob: Promise<void> | undefined;
 const request: DeferredRequest = {
   factor(key) {
     queuedFactors.push(key);
@@ -84,6 +86,22 @@ function openDeferred(view: WorkbenchView, hash: string): void {
   if (id === "conductance-network") void loadNetworkInto(view);
   if (id === "isl") void loadISLInto(view);
   if (id === "validation") void loadValidationInto(view);
+  if (treeViewFromHash(hash) === "compare") void loadBatchCompareInto(view);
+}
+
+async function loadBatchCompareInto(view: WorkbenchView): Promise<void> {
+  if (batchCompareJob !== undefined) return batchCompareJob;
+  view.armBatchCompare();
+  batchCompareJob = loadBatchCompare()
+    .then((loaded) => {
+      view.fillBatchCompare(loaded.report);
+    })
+    .catch((error: unknown) => {
+      batchCompareJob = undefined;
+      const message = error instanceof Error ? error.message : "无法读取多方案权衡汇总";
+      view.failBatchCompare(message);
+    });
+  return batchCompareJob;
 }
 
 async function loadFactor(view: WorkbenchView, key: FactorKey): Promise<void> {

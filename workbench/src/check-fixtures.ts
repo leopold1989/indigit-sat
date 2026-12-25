@@ -68,6 +68,8 @@ import {
   unchangedNames,
   wattLedgerRows,
 } from "./partition.ts";
+import { parseBatchCompare } from "./parse-batch-compare.ts";
+import { formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
 import {
@@ -960,6 +962,7 @@ expect(arrayBodyConductanceOnly.notes.some((note) => note.includes("Q = G (T_arr
 expect(FACTOR_VIEWS.map((view) => view.key).join(",") === "altitude,ltan,attitude,array_pointing,battery_capacity,battery_usable_fraction,battery_charge_discharge_efficiency,radiator_area,array_area,array_cell_efficiency,array_efficiency_temperature_coeff,array_packing_factor,iam,eol,line_loss,design_margin,array_solar_absorptance,array_substrate_solar_absorptance,eclipse_load,radiator_emissivity,radiator_solar_absorptance,albedo,earth_ir,sunlit_load,solar_declination,array_ir_emissivity,body_solar_absorptance,body_ir_emissivity,body_radiator_conductance,array_body_conductance", "授权因素登记顺序不对");
 expect(FACTOR_VIEWS.length === 30, "授权因素不是三十项");
 checkNamedCases(fixture);
+checkBatchCompareFixture();
 checkTradeInspect(parsed, arrayBodyConductanceOnly, bodyRadiatorConductanceOnly);
 expect(parsed.analysisCase === "" && parsed.caseFactors.length === 0 && parsed.differenceClass === "scheme", "主对照被写成了命名工况");
 expect(differenceColumnLabel("named_case") === "工况差值" && differenceColumnLabel("scheme") === "方案差值" && differenceColumnLabel("single_factor") === "单因素差值", "差值列标题不对");
@@ -1049,7 +1052,7 @@ const compareJsonBytes = statSync(join(fixtures, "compare.json")).size;
 const firstPaintFiles = ["compare.txt", "scheme-a.json", "scheme-b.json", "export-a.txt", "export-b.txt", "imaging-access.json"];
 const firstPaintBytes = firstPaintFiles.reduce((sum, name) => sum + statSync(join(fixtures, name)).size, 0);
 expect(compareJsonBytes > 1_000_000, "compare.json 应仍是构建与测试用的大夹具");
-expect(firstPaintFiles.includes("imaging-access.json") && !firstPaintFiles.includes("compare.json") && !firstPaintFiles.includes("reference-eclipse.txt"), "首屏读取清单不对");
+expect(firstPaintFiles.includes("imaging-access.json") && !firstPaintFiles.includes("compare.json") && !firstPaintFiles.includes("reference-eclipse.txt") && !firstPaintFiles.includes("batch-compare.json"), "首屏读取清单不对");
 expect(firstPaintBytes < 500_000 && firstPaintBytes < compareJsonBytes, "首屏原文没有小于 compare.json");
 
 const provenance = buildProvenance(fixture);
@@ -1642,7 +1645,7 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!indexHtml.includes('href="/favicon') && !indexHtml.includes("href='/favicon"), "入口图标用了根路径");
   expect(favicon.includes("#1F3D5C") && favicon.includes("<svg"), "图标没有沿用锁定墨蓝");
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
-  expect(!loadSource.includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
+  expect(!loadSource.replaceAll("batch-compare.json", "").includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
   expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json") && loadSource.includes("fixtures/imaging-access.json"), "首屏没有读取主对照、方案和成像过境原文");
   const renderCall = mainSource.indexOf("renderWorkbench(");
   const loadCall = mainSource.indexOf("loadFirstScreen(");
@@ -1657,8 +1660,16 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(cssSource.includes("150ms linear") && cssSource.includes("prefers-reduced-motion"), "没有 150 ms 的可减弱颜色过渡");
   expect(renderSource.includes("lead-trades") && renderSource.includes('id: "compare"') && renderSource.includes("功率裕度") && renderSource.includes('text: "地影能量"') && renderSource.includes('text: "温度包络"'), "方案对照三张卡片不在");
   expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes("下载 .md 文件") && renderSource.includes("formatCompareBrief") && renderSource.includes("已复制"), "方案对照没有 Markdown 简报复制或下载");
+  expect(renderSource.includes("复制多方案权衡表（Markdown）") && renderSource.includes("下载多方案 CSV") && renderSource.includes("formatBatchCompareMarkdown") && renderSource.includes("formatBatchCompareCsv") && renderSource.includes("BATCH_COMPARE_CSV_FILENAME"), "方案对照没有多方案权衡表复制或下载");
+  expect(renderSource.includes("missing") && renderSource.includes("不排名") && renderSource.includes("batch-compare"), "多方案权衡表没有保持 missing 或中立说明");
+  expect(loadSource.includes("fixtures/batch-compare.json") && loadSource.includes("loadBatchCompare"), "数据加载器没有读取预计算的多方案权衡夹具");
+  expect(mainSource.includes("loadBatchCompare") && mainSource.includes("fillBatchCompare"), "工作台没有在打开方案对照时读取多方案权衡夹具");
+  const firstScreenLoader = loadSource.slice(loadSource.indexOf("export async function loadFirstScreen"), loadSource.indexOf("async function loadAccessText"));
+  expect(!firstScreenLoader.includes("batch-compare.json"), "首屏读取了多方案权衡夹具");
   expect(auditSource.includes("factor-filter") && auditSource.includes("清空筛选") && auditSource.includes("factorHitCounter") && auditSource.includes("检索单因素"), "只改一项没有领域筛选、检索或命中计数");
   expect(cssSource.includes(".factor-filter") && cssSource.includes(".compare-brief") && cssSource.includes("flex-wrap: wrap"), "简报按钮或因素筛选没有可换行样式");
+  expect(cssSource.includes(".batch-compare-table") && cssSource.includes(".batch-compare-table .num { font-size: 13px; white-space: nowrap; }") && cssSource.includes("position: sticky") && cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "多方案权衡表没有沿用锁定配色，或方案列不能固定、数值会折行");
+  expect(renderSource.includes('h("span", {') && renderSource.includes('className: shown === "missing" ? "num mark-gap" : "num"'), "多方案权衡表没有把数值放进单元格内的 num 标记");
   const publishedSource = readFileSync(join(workbench, "src/compare-published.ts"), "utf8");
   expect(renderSource.includes("关键差值") && renderSource.includes("COMPARE_BRIEF_KEY_NAMES") && renderSource.includes("publishedScanDirection") && publishedSource.includes("illumination_sunlit_fraction") && publishedSource.includes("eclipse_duration_s") && publishedSource.includes("array_generation_w"), "方案对照没有列出已发表关键差值");
   expect(auditSource.includes('className: "card card-span-6", attrs: { id: "factors" }') && auditSource.includes('className: "card card-span-6", attrs: { id: "cases" }'), "只改一项或工况没有铺满对照层，窄列会挤破长标识符");
@@ -1858,6 +1869,31 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(rootReadme.includes("configs/schemes/scheme-6u-dd.json") && rootReadme.includes("configs/schemes/scheme-6u-am.json") && rootReadme.includes("go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json"), "根 README 没有 6U 预设对照入口");
   expect(rootReadme.includes("npm run build:demo") && rootReadme.includes("docs/BUILD.md") && rootReadme.includes("docs/CAPABILITIES.md"), "根 README 没有演示包、低配构建或能力边界入口");
   expect(rootReadme.includes("simulated") && rootReadme.includes("unverified") && rootReadme.includes("SAT-REQ-007: not_satisfied") && rootReadme.includes("Stage F: not_met"), "根 README 丢掉了 simulated、unverified 或阶段 F 未退出的声明");
+}
+
+function checkBatchCompareFixture(): void {
+  const SCHEME_A_ID = "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92";
+  const SCHEME_B_ID = "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f";
+  const text = readFileSync(join(fixtures, "batch-compare.json"), "utf8");
+  const report = parseBatchCompare(text);
+  expect(report.headline === "indigit-sat batch-compare", "多方案权衡夹具命令名不对");
+  expect(report.scientific_status === "unverified" && report.output_marking === "simulated", "多方案权衡夹具丢掉了 unverified 或 simulated");
+  expect(report.node_kind === "ltan", "多方案权衡夹具的节点地方时不是 ltan");
+  expect(report.scheme_count === 4 && report.rows.length === 4, "多方案权衡夹具不是四套预设");
+  expect(report.rows.map((row) => row.scheme_id).join(",") === "scheme-a,scheme-b,scheme-6u-dd,scheme-6u-am", "多方案权衡夹具没有按固定顺序保留四套预设");
+  expect(report.rows[0]?.frozen_identity === SCHEME_A_ID, "多方案权衡夹具的方案 A 冻结身份变了");
+  expect(report.rows[1]?.frozen_identity === SCHEME_B_ID, "多方案权衡夹具的方案 B 冻结身份变了");
+  expect(report.rows[0]?.array_generation_w === "43.728951" && report.rows[0]?.power_margin_w === "13.728951", "多方案权衡夹具没有保留方案 A 已发表发电或功率裕度");
+  expect(report.rows[1]?.eclipse_duration_s === "2062.580341" && report.rows[1]?.array_temperature_envelope_low_k === "missing", "多方案权衡夹具没有保留方案 B 已发表地影时长或 missing 帆板低值");
+  expect(report.honesty.output_marking === "simulated" && report.honesty.scientific_status === "unverified", "多方案权衡诚实标记不对");
+  expect(report.honesty.sat_req_007 === "not_satisfied" && report.honesty.stage_f === "not_met", "多方案权衡夹具改写了 SAT-REQ-007 或 Stage F");
+  expect(report.honesty.note.includes("不排名") && report.honesty.note.includes("SAT-REQ-007: not_satisfied") && report.honesty.note.includes("Stage F: not_met"), "多方案权衡诚实说明不完整");
+  expect(!text.includes("measured") && !text.includes("calibrated"), "多方案权衡夹具把仿真写成了测量或校准");
+  const markdown = formatBatchCompareMarkdown(report);
+  const csv = formatBatchCompareCsv(report);
+  expect(markdown.includes("SAT-REQ-007: not_satisfied") && markdown.includes("Stage F: not_met") && markdown.includes("missing"), "多方案权衡 Markdown 丢掉了诚实边界或 missing");
+  expect(csv.includes("sat_req_007,stage_f") && csv.includes(",missing,239.983356,simulated,unverified,not_satisfied,not_met"), "多方案权衡 CSV 与命令行诚实列或 missing 不一致");
+  expect(FACTOR_VIEWS.length === 30, "多方案权衡不能变成第三十一个因素");
 }
 
 function checkNamedCases(fixture: DisplayFixture): void {
