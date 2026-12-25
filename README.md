@@ -13,9 +13,10 @@
 1. 方案对照：`go run ./cmd/sat compare --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json`。方案 A 冻结身份是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92`，方案 B 是 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。授权因素仍是三十项。
 2. 可存档报告：`go run ./cmd/sat compare-report --a configs/schemes/scheme-a.json --b configs/schemes/scheme-b.json` 默认写出中文 Markdown。JSON 用 `--format json`。`--out` 写出文件，stdout 仍打印同一份报告。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 3. 一维扫频：`go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--out` 写出文件，stdout 仍打印同一份报告。支持 `altitude_m`、`ltan_hours`、`battery_capacity_j`、`array_cell_efficiency`、`sunlit_load_w` 与 `eclipse_load_w`。每个采样点克隆方案并走现有 `Run`，不改源文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
-4. 6U 立方星 SSO 预设对照：`configs/schemes/scheme-6u-dd.json`（520000 m，LTAN 6 h）与 `configs/schemes/scheme-6u-am.json`（同一高度，LTAN 10.5 h）。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。来源全部是 assumed。这不是飞行遥测。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。
-5. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
-6. 低配构建路径见 [人工构建](docs/BUILD.md) 的「低配机器上的精简路径」。能力与边界见 [能力与边界说明（草案）](docs/CAPABILITIES.md)。
+4. 多方案权衡汇总：`go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--scheme` 可重复，至少两份，最多 20 份。`--out` 写出文件，stdout 仍打印同一份报告。每份方案走现有 `Run`，按输入顺序保留。这是中立工程表，不排名，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+5. 6U 立方星 SSO 预设对照：`configs/schemes/scheme-6u-dd.json`（520000 m，LTAN 6 h）与 `configs/schemes/scheme-6u-am.json`（同一高度，LTAN 10.5 h）。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。来源全部是 assumed。这不是飞行遥测。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。
+6. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
+7. 低配构建路径见 [人工构建](docs/BUILD.md) 的「低配机器上的精简路径」。能力与边界见 [能力与边界说明（草案）](docs/CAPABILITIES.md)。
 
 ## 当前交付
 
@@ -27,7 +28,7 @@
 - [TypeScript 工作台](workbench/README.md)：读取 Go 命令行对照和 glTF 显示夹具。不在浏览器里求解。
 - [人工构建](docs/BUILD.md)：从取得私有仓库到核对 Go 与 Node、测试并构建命令行、检查工作台、开发服务器、生产预览，以及低配机器上的精简路径。
 - [能力与边界说明（草案）](docs/CAPABILITIES.md)：试用前可读的能力与限制，供人工审阅，不对外分发承诺。
-- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并用 `compare-report` 写出 Markdown 或 JSON 报告，再用 `sweep` 沿高度、LTAN 或能源参数写出一维权衡表与 CSV，再导出 glTF。用法见下文。
+- 命令行 `cmd/sat`：读取两份冻结方案，打印未验证差值、能量/功率账本、账本旁的地影焦耳收支和单因素对照，并用 `compare-report` 写出 Markdown 或 JSON 报告，再用 `sweep` 沿高度、LTAN 或能源参数写出一维权衡表与 CSV，再用 `batch-compare` 对至少两份冻结方案写出横向权衡表，再导出 glTF。用法见下文。
 
 网页无外部服务依赖、没有真实卫星求解器。界面样例值、资产和播放数据属于产品交互示意，科学验证状态为未验证。
 
@@ -57,6 +58,9 @@ go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours
 go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5 --format json
 go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param array_cell_efficiency --from 0.3 --to 0.4 --step 0.1 --format csv
 go run ./cmd/sat sweep --scheme configs/schemes/scheme-b.json --param battery_capacity_j --from 54000 --to 108000 --step 54000 --format csv
+go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json
+go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --format json
+go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --format csv
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor altitude
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-b.json --factor ltan
 go run ./cmd/sat compare-factor --base configs/schemes/scheme-a.json --other configs/schemes/scheme-attitude.json --factor attitude
@@ -111,6 +115,8 @@ go run ./cmd/sat validation-record --scheme configs/schemes/scheme-a.json --sche
 `sat compare-report` 读取与 `compare` 相同的两份方案，走同一条权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。`--out` 写出文件，stdout 仍打印同一份报告。数值只抄已经发表的对照，不另算。方案 A 与方案 B 的冻结身份仍是 `sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92` 与 `sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f`。日照分数、地影时长、发电、功率裕度和温度包络与 `compare` 的六位小数一致。方案 B 的帆板低值保持 missing。差值为 0 的量写成不变。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 `sat sweep` 读取一份冻结方案，沿 `altitude_m`、`ltan_hours`、`battery_capacity_j`、`array_cell_efficiency`、`sunlit_load_w` 或 `eclipse_load_w` 做一维扫频。`battery_capacity_j` 改 `assumptions.battery.energy_capacity_j`，单位 J，不换算成 Wh。`array_cell_efficiency` 同步改各翼共同的 `cell_efficiency`。每个采样点克隆输入方案，只改指定参数，再走现有 `Run` 与内核端口，不改源文件，也不另写求解器。默认格式是 markdown。`--format csv` 用标准库写出表头与每一行的诚实列。点数上限 50。数值保留六位小数，缺值保持 missing。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。方案 A 的冻结身份不变。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
+
+`sat batch-compare` 读取至少两份已经写下的冻结方案，按 `--scheme` 的输入顺序逐份走现有 `Run` 与内核端口，写出中立工程权衡表。默认格式是 markdown。JSON 用 `--format json`。`--format csv` 用标准库写出表头与每一行的诚实列。方案数上限 20。`--out` 写出文件，stdout 仍打印同一份报告。汇总 `scheme_id`、源文件 SHA-256、冻结身份、轨道高度、升交点地方时 LTAN、日照分数、地影时长、发电、母线负载、功率裕度、地影结论和本体/帆板温度包络。缺值保持 missing。不排名，不写推荐方案，也不另作判定。方案 A 与方案 B 的冻结身份不变。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
 
 `configs/schemes/scheme-6u-dd.json` 与 `scheme-6u-am.json` 是公开教材量级的 6U 立方星太阳同步早期权衡预设。晨昏轨是 520000 m、LTAN 6 h；上午轨是同一高度、LTAN 10.5 h。本体 0.30 m × 0.10 m × 0.20 m 是圆整示意包络。两份方案的来源词全部是 `assumed`。方案合同不接受 `literature`。这些数不是任何真实型号的飞行遥测、实测或专有航天器数据，也不是已登记文献抄进方案的数值。对照命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。上午轨在当前圆柱本影里地影时长大于 0。输出标记 simulated，科学状态 unverified。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。授权因素仍是三十项。
 
