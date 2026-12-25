@@ -1645,6 +1645,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!indexHtml.includes('href="/favicon') && !indexHtml.includes("href='/favicon"), "入口图标用了根路径");
   expect(favicon.includes("#1F3D5C") && favicon.includes("<svg"), "图标没有沿用锁定墨蓝");
   expect(cssSource.includes(":focus-visible") && cssSource.includes('aria-current="true"'), "焦点或当前项不可见");
+  expect(cssSource.includes(".factor-filter-search:focus-visible") && cssSource.includes("--focus: #1F3D5C") && cssSource.includes("--focus: #8FA8C4"), "检索框焦点没有沿用锁定配色");
+  expect(cssSource.includes(".tree-path button:focus-visible") && cssSource.includes(".tree-card:focus-visible") && cssSource.includes(".factor-filter-pill:focus-visible"), "路径、树卡或领域筛选没有 :focus-visible");
   expect(!loadSource.replaceAll("batch-compare.json", "").includes("compare.json") && !mainSource.includes("compare.json"), "首屏仍读取 compare.json");
   expect(loadSource.includes("fixtures/compare.txt") && loadSource.includes("fixtures/scheme-a.json") && loadSource.includes("fixtures/scheme-b.json") && loadSource.includes("fixtures/imaging-access.json"), "首屏没有读取主对照、方案和成像过境原文");
   const renderCall = mainSource.indexOf("renderWorkbench(");
@@ -1667,6 +1669,12 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const firstScreenLoader = loadSource.slice(loadSource.indexOf("export async function loadFirstScreen"), loadSource.indexOf("async function loadAccessText"));
   expect(!firstScreenLoader.includes("batch-compare.json"), "首屏读取了多方案权衡夹具");
   expect(auditSource.includes("factor-filter") && auditSource.includes("清空筛选") && auditSource.includes("factorHitCounter") && auditSource.includes("检索单因素"), "只改一项没有领域筛选、检索或命中计数");
+  expect(auditSource.includes('event.key !== "Escape"') && auditSource.includes("factor-filter-search") && auditSource.includes("stopPropagation"), "因素检索框不能用 Escape 清空检索词");
+  expect(auditSource.includes('"aria-pressed"') && auditSource.includes("按领域筛选"), "领域筛选没有按下状态或名称");
+  expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes('role: "status"') && renderSource.includes('"aria-live": "polite"') && renderSource.includes('"aria-atomic": "true"'), "复制或导出状态没有对读屏可见");
+  expect(renderSource.includes("复制多方案权衡表（Markdown）") && renderSource.includes("batch-compare-copy-markdown") && renderSource.includes('"aria-label": "下载多方案 CSV"'), "多方案权衡表导出按钮没有可访问名称");
+  const viteSource = readFileSync(join(workbench, "vite.config.js"), "utf8");
+  expect(viteSource.includes("three-vendor") && viteSource.includes("codeSplitting") && viteSource.includes("sourcemap: false"), "演示包没有把 three 拆成独立 chunk，或仍写出 sourcemap");
   expect(cssSource.includes(".factor-filter") && cssSource.includes(".compare-brief") && cssSource.includes("flex-wrap: wrap"), "简报按钮或因素筛选没有可换行样式");
   expect(cssSource.includes(".batch-compare-table") && cssSource.includes(".batch-compare-table .num { font-size: 13px; white-space: nowrap; }") && cssSource.includes("position: sticky") && cssSource.includes("--bg: #F4F5F7") && cssSource.includes("--accent: #1F3D5C") && cssSource.includes("--bg: #12141A") && cssSource.includes("--accent: #8FA8C4"), "多方案权衡表没有沿用锁定配色，或方案列不能固定、数值会折行");
   expect(renderSource.includes('h("span", {') && renderSource.includes('className: shown === "missing" ? "num mark-gap" : "num"'), "多方案权衡表没有把数值放进单元格内的 num 标记");

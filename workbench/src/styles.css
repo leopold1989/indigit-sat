@@ -209,6 +209,23 @@ button.ghost {
   outline-offset: 2px;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+.tree-card:focus-visible,
+.tree-path button:focus-visible,
+.side-nav a:focus-visible,
+.factor-nav a:focus-visible,
+.factor-filter-pill:focus-visible,
+.factor-filter-search:focus-visible,
+.factor-tabs button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 button.primary:focus-visible,
 button[aria-pressed="true"]:focus-visible,
 button[aria-selected="true"]:focus-visible,
@@ -217,7 +234,8 @@ button[aria-selected="true"]:focus-visible,
 .access-camera button[aria-pressed="true"]:focus-visible,
 .side-nav a[aria-current="true"]:focus-visible,
 .factor-nav a[aria-current="true"]:focus-visible,
-.factor-tabs button[aria-selected="true"]:focus-visible {
+.factor-tabs button[aria-selected="true"]:focus-visible,
+.tree-path button[aria-current="true"]:focus-visible {
   outline-color: var(--text);
 }
 
@@ -586,6 +604,11 @@ h3 { font-size: 14px; font-weight: 700; line-height: 1.3; }
   background: var(--bg);
   color: var(--text);
   padding: 8px 12px;
+}
+.factor-filter-search:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--accent);
 }
 .factor-filter-count {
   flex: 0 1 auto;

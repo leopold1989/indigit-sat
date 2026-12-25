@@ -302,7 +302,7 @@ export function factorSection(request: (key: FactorKey) => void): {
   const counter = h("p", {
     className: "factor-filter-count",
     text: factorHitCounter(catalog.length),
-    attrs: { "aria-live": "polite" },
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
   });
   const search = h("input", {
     className: "factor-filter-search",
@@ -317,7 +317,7 @@ export function factorSection(request: (key: FactorKey) => void): {
   const reset = h("button", {
     className: "ghost",
     text: "清空筛选",
-    attrs: { type: "button", id: "factor-filter-reset" },
+    attrs: { type: "button", id: "factor-filter-reset", "aria-label": "清空筛选" },
   });
   reset.hidden = true;
   const pills = factorFilterDomains().map((domain) => {
@@ -327,6 +327,7 @@ export function factorSection(request: (key: FactorKey) => void): {
       attrs: {
         type: "button",
         "aria-pressed": domain === FACTOR_FILTER_ALL ? "true" : "false",
+        "aria-label": `按领域筛选：${domain}`,
       },
     });
     pill.dataset.domain = domain;
@@ -396,6 +397,15 @@ export function factorSection(request: (key: FactorKey) => void): {
 
   search.addEventListener("input", () => {
     filterKeyword = search.value;
+    applyFilter();
+  });
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (search.value.length === 0 && filterKeyword.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    filterKeyword = "";
+    search.value = "";
     applyFilter();
   });
   reset.addEventListener("click", () => {

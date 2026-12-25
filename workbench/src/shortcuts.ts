@@ -11,6 +11,7 @@ export const SHORTCUT_BINDINGS: readonly ShortcutBinding[] = [
   { keys: "Enter", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片" },
   { keys: "Space", label: "打开焦点所在的树节点", scope: "路径、根卡，以及带「打开」的卡片" },
   { keys: "Escape", label: "返回上一层。快捷键表开着时先关闭表", scope: "不在根层，且焦点不在输入框里" },
+  { keys: "Escape", label: "清空「只改一项」检索词", scope: "焦点在 #factors 的关键词输入框里，且检索词不是空的" },
   { keys: "← → ↑ ↓", label: "在当前这一组标签里切换", scope: "焦点在「只改一项」或「命名工况」里" },
   { keys: "Home", label: "切到这一组的第一项", scope: "焦点在「只改一项」或「命名工况」里" },
   { keys: "End", label: "切到这一组的最后一项", scope: "焦点在「只改一项」或「命名工况」里" },
