@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/leopold1989/indigit-sat/internal/adapters/atomicfile"
 	"github.com/leopold1989/indigit-sat/internal/adapters/gltf"
 	"github.com/leopold1989/indigit-sat/internal/adapters/schemejson"
 	"github.com/leopold1989/indigit-sat/internal/application"
@@ -162,10 +161,7 @@ sat validation-record 只读已经写下的方案，把已发表的对照量、�
 
 func cmdCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("compare", stderr)
-	a := fs.String("a", "", "方案 A 的 JSON")
-	aPreset := fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	b := fs.String("b", "", "方案 B 的 JSON")
-	bPreset := fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	a, aPreset, b, bPreset := comparePairFlags(fs)
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare", stdout, stderr); stop {
 		return code
@@ -200,14 +196,10 @@ func cmdCompare(args []string, stdout, stderr io.Writer) int {
 
 func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("compare-report", stderr)
-	a := fs.String("a", "", "方案 A 的 JSON")
-	aPreset := fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	b := fs.String("b", "", "方案 B 的 JSON")
-	bPreset := fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	format := fs.String("format", application.ReportFormatMD, "md、markdown 或 json")
+	a, aPreset, b, bPreset := comparePairFlags(fs)
+	format, out := formatOutFlags(fs, application.ReportFormatMD, "md、markdown 或 json", "可选的报告文件。失败时不写出")
 	var sweeps stringList
 	fs.Var(&sweeps, "sweep", "sat sweep --format json 写出的扫频报告，可重复")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare-report", stdout, stderr); stop {
 		return code
 	}
@@ -219,7 +211,7 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
-	textFormat, ok := requireNamedFormat(*format, compareReportOutputFormat, "md、markdown 或 json", stderr)
+	textFormat, ok := requireNamedFormat(*format, compareReportFormat, stderr)
 	if !ok {
 		return 2
 	}
@@ -257,14 +249,12 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 
 func cmdSweep(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("sweep", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	param := fs.String("param", "", "altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w")
 	fromRaw := fs.String("from", "", "扫频起点")
 	toRaw := fs.String("to", "", "扫频终点")
 	stepRaw := fs.String("step", "", "扫频步长，必须大于 0")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown、json 或 csv", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "sweep", stdout, stderr); stop {
 		return code
 	}
@@ -319,8 +309,7 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 
 func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("sweep-grid", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	xParam := fs.String("x-param", "", "X 轴参数")
 	xMinRaw := fs.String("x-min", "", "X 轴最小值")
 	xMaxRaw := fs.String("x-max", "", "X 轴最大值")
@@ -329,8 +318,7 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	yMinRaw := fs.String("y-min", "", "Y 轴最小值")
 	yMaxRaw := fs.String("y-max", "", "Y 轴最大值")
 	yStepsRaw := fs.String("y-steps", "", "Y 轴步数，2 到 11")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown、json 或 csv", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "sweep-grid", stdout, stderr); stop {
 		return code
 	}
@@ -344,39 +332,9 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	if rejectReportFormat(*format, true, stderr) {
 		return 2
 	}
-	xMin, code := parseSweepGridFloat("x-min", *xMinRaw, stderr)
+	params, code := parseSweepGridAxes(*xParam, *xMinRaw, *xMaxRaw, *xStepsRaw, *yParam, *yMinRaw, *yMaxRaw, *yStepsRaw, stderr)
 	if code != 0 {
 		return code
-	}
-	xMax, code := parseSweepGridFloat("x-max", *xMaxRaw, stderr)
-	if code != 0 {
-		return code
-	}
-	xSteps, code := parseSweepGridSteps("x-steps", *xStepsRaw, stderr)
-	if code != 0 {
-		return code
-	}
-	yMin, code := parseSweepGridFloat("y-min", *yMinRaw, stderr)
-	if code != 0 {
-		return code
-	}
-	yMax, code := parseSweepGridFloat("y-max", *yMaxRaw, stderr)
-	if code != 0 {
-		return code
-	}
-	ySteps, code := parseSweepGridSteps("y-steps", *yStepsRaw, stderr)
-	if code != 0 {
-		return code
-	}
-	params := application.SweepGridParams{
-		XParam: *xParam,
-		XMin:   xMin,
-		XMax:   xMax,
-		XSteps: xSteps,
-		YParam: *yParam,
-		YMin:   yMin,
-		YMax:   yMax,
-		YSteps: ySteps,
 	}
 	var report application.SweepGridReport
 	var err error
@@ -403,8 +361,7 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("batch-compare", stderr)
 	var sources []application.BatchCompareSource
 	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown、json 或 csv")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown、json 或 csv", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "batch-compare", stdout, stderr); stop {
 		return code
 	}
@@ -471,12 +428,11 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	root := fs.String("root", ".", "仓库根目录")
 	dist := fs.String("dist", "", "可选的离线静态演示包目录")
 	pack := fs.String("pack", "", "可选的离线权衡资料包目录")
-	format := fs.String("format", "md", "md 或 json")
-	out := fs.String("out", "", "可选的报告文件")
+	format, out := formatOutFlags(fs, "md", "md 或 json", "可选的报告文件")
 	if code, stop := prepareCommand(fs, args, "doctor", stdout, stderr); stop {
 		return code
 	}
-	textFormat, ok := requireNamedFormat(*format, doctorOutputFormat, "md 或 json", stderr)
+	textFormat, ok := requireNamedFormat(*format, doctorFormat, stderr)
 	if !ok {
 		return 2
 	}
@@ -484,26 +440,18 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "拒绝输入: --root 不能为空\n")
 		return 2
 	}
-	distDir := strings.TrimSpace(*dist)
-	if flagPassed(fs, "dist") && distDir == "" {
-		fmt.Fprintf(stderr, "拒绝输入: --dist 不能为空\n")
-		return 2
+	if code := rejectEmptyPassedFlag(fs, "dist", *dist, stderr); code != 0 {
+		return code
 	}
-	packDir := strings.TrimSpace(*pack)
-	if flagPassed(fs, "pack") && packDir == "" {
-		fmt.Fprintf(stderr, "拒绝输入: --pack 不能为空\n")
-		return 2
+	if code := rejectEmptyPassedFlag(fs, "pack", *pack, stderr); code != 0 {
+		return code
 	}
-	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{DistDir: distDir, PackDir: packDir})
-	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
+	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{DistDir: strings.TrimSpace(*dist), PackDir: strings.TrimSpace(*pack)})
+	if code := publishMarkdownJSON(textFormat, *out, func() (string, error) {
 		return application.FormatDoctorReportJSON(report)
 	}, func() string {
 		return application.FormatDoctorReportMarkdown(report)
-	}, stderr)
-	if code != 0 {
-		return code
-	}
-	if code := publish(text, *out, stdout, stderr); code != 0 {
+	}, stdout, stderr); code != 0 {
 		return code
 	}
 	if !report.OK {
@@ -572,8 +520,8 @@ func cmdTradePack(args []string, stdout, stderr io.Writer) int {
 
 func cmdDiffPack(args []string, stdout, stderr io.Writer) int {
 	base, head, textFormat, out, code, stop := parseBaseHeadReportFlags(
-		args, "diff-pack", "基线资料包目录", "对照资料包目录", "md", "md 或 json", "md 或 json",
-		doctorOutputFormat, stdout, stderr,
+		args, "diff-pack", "基线资料包目录", "对照资料包目录", "md", "md 或 json",
+		doctorFormat, stdout, stderr,
 	)
 	if stop {
 		return code
@@ -596,8 +544,7 @@ func cmdDiffScheme(args []string, stdout, stderr io.Writer) int {
 	basePreset := fs.String("base-preset", "", "内置基线预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
 	head := fs.String("head", "", "对照方案 JSON")
 	headPreset := fs.String("head-preset", "", "内置对照预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown 或 json", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "diff-scheme", stdout, stderr); stop {
 		return code
 	}
@@ -609,7 +556,7 @@ func cmdDiffScheme(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
-	textFormat, ok := requireNamedFormat(*format, schemeDiffOutputFormat, "markdown 或 json", stderr)
+	textFormat, ok := requireNamedFormat(*format, schemeDiffFormat, stderr)
 	if !ok {
 		return 2
 	}
@@ -625,38 +572,27 @@ func cmdDiffScheme(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("verify-pack", stderr)
-	dir := fs.String("dir", "", "资料包目录")
-	format := fs.String("format", "text", "text 或 json")
-	out := fs.String("out", "", "可选的报告文件")
-	if code, stop := prepareCommand(fs, args, "verify-pack", stdout, stderr); stop {
+	dir, textFormat, out, code, stop := parseDirFormatCommand(
+		args, "verify-pack", "text", "text 或 json", "可选的报告文件",
+		textOrJSONFormat, stdout, stderr,
+	)
+	if stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dir) == ""); code != 0 {
-		return code
-	}
-	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
-	if !ok {
-		return 2
-	}
-	if err := application.RequireTradePackVerifyOutOutside(*dir, *out); err != nil {
+	if err := application.RequireTradePackVerifyOutOutside(dir, out); err != nil {
 		fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
 		return 2
 	}
-	report, err := application.VerifyTradePack(*dir)
+	report, err := application.VerifyTradePack(dir)
 	if err != nil {
 		return failRun(err, stderr)
 	}
-	text, code := formatMarkdownOrJSON(textFormat, func() (string, error) {
+	if code := publishMarkdownJSON(textFormat, out, func() (string, error) {
 		body, formatErr := application.FormatTradePackVerifyJSON(report)
 		return string(body), formatErr
 	}, func() string {
 		return application.FormatTradePackVerifyText(report)
-	}, stderr)
-	if code != 0 {
-		return code
-	}
-	if code := publish(text, *out, stdout, stderr); code != 0 {
+	}, stdout, stderr); code != 0 {
 		return code
 	}
 	if !report.OK {
@@ -666,59 +602,39 @@ func cmdVerifyPack(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdShowPack(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("show-pack", stderr)
-	dir := fs.String("dir", "", "资料包目录")
-	format := fs.String("format", application.ReportFormatText, "text、markdown 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
-	if code, stop := prepareCommand(fs, args, "show-pack", stdout, stderr); stop {
+	dir, textFormat, out, code, stop := parseDirFormatCommand(
+		args, "show-pack", application.ReportFormatText, "text、markdown 或 json", "可选的报告文件。失败时不写出",
+		listPresetsFormat, stdout, stderr,
+	)
+	if stop {
 		return code
 	}
-	if code := rejectMissingFlags(stderr, strings.TrimSpace(*dir) == ""); code != 0 {
-		return code
-	}
-	textFormat, ok := requireNamedFormat(*format, listPresetsOutputFormat, "text、markdown 或 json", stderr)
-	if !ok {
-		return 2
-	}
-	summary, err := application.BuildTradePackSummary(*dir)
+	summary, err := application.BuildTradePackSummary(dir)
 	if err != nil {
 		return failRun(err, stderr)
 	}
 	return publishFormattedReport(func() (string, error) {
 		return application.FormatTradePackSummaryReport(summary, textFormat)
-	}, failRun, *out, stdout, stderr)
+	}, failRun, out, stdout, stderr)
 }
 
 func cmdShowScheme(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("show-scheme", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	format := fs.String("format", application.ReportFormatMarkdown, "markdown 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
+	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown 或 json", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "show-scheme", stdout, stderr); stop {
 		return code
 	}
-	schemeSet := flagPassed(fs, "scheme")
-	presetSet := flagPassed(fs, "preset")
-	if schemeSet == presetSet {
-		usage(stderr)
-		return 2
+	if code := rejectExclusivePathOrPresetPresence(fs, "scheme", "preset", *schemePath, *preset, stderr); code != 0 {
+		return code
 	}
-	if schemeSet && strings.TrimSpace(*schemePath) == "" {
-		usage(stderr)
-		return 2
-	}
-	if presetSet && strings.TrimSpace(*preset) == "" {
-		usage(stderr)
-		return 2
-	}
-	textFormat, ok := requireNamedFormat(*format, schemeDiffOutputFormat, "markdown 或 json", stderr)
+	textFormat, ok := requireNamedFormat(*format, schemeDiffFormat, stderr)
 	if !ok {
 		return 2
 	}
 	var report application.SchemeSummaryReport
 	var err error
-	if presetSet {
+	if flagPassed(fs, "preset") {
 		if _, resolveErr := application.ResolveShowSchemePreset(*preset); resolveErr != nil {
 			fmt.Fprintf(stderr, "拒绝输入: %s\n", resolveErr)
 			return 2
@@ -738,15 +654,12 @@ func cmdShowScheme(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdListPresets(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("list-presets", stderr)
-	format := fs.String("format", application.ReportFormatText, "text、markdown 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
-	if code, stop := prepareCommand(fs, args, "list-presets", stdout, stderr); stop {
+	textFormat, out, code, stop := parseFormatOutCommand(
+		args, "list-presets", application.ReportFormatText, "text、markdown 或 json", "可选的报告文件。失败时不写出",
+		listPresetsFormat, stdout, stderr,
+	)
+	if stop {
 		return code
-	}
-	textFormat, ok := requireNamedFormat(*format, listPresetsOutputFormat, "text、markdown 或 json", stderr)
-	if !ok {
-		return 2
 	}
 	report, err := application.BuildPresetCatalog()
 	if err != nil {
@@ -754,35 +667,19 @@ func cmdListPresets(args []string, stdout, stderr io.Writer) int {
 	}
 	return publishFormattedReport(func() (string, error) {
 		return application.FormatPresetCatalogReport(report, textFormat)
-	}, failRun, *out, stdout, stderr)
-}
-
-func listPresetsOutputFormat(format string) (string, bool) {
-	switch format {
-	case application.ReportFormatText, "":
-		return application.ReportFormatText, true
-	case application.ReportFormatMarkdown:
-		return application.ReportFormatMarkdown, true
-	case application.ReportFormatJSON:
-		return application.ReportFormatJSON, true
-	default:
-		return "", false
-	}
+	}, failRun, out, stdout, stderr)
 }
 
 func cmdListPacks(args []string, stdout, stderr io.Writer) int {
-	fs := commandFlagSet("list-packs", stderr)
-	format := fs.String("format", application.ReportFormatText, "text、markdown、md 或 json")
-	out := fs.String("out", "", "可选的报告文件。失败时不写出")
-	if code, stop := prepareCommand(fs, args, "list-packs", stdout, stderr); stop {
+	textFormat, out, code, stop := parseFormatOutCommand(
+		args, "list-packs", application.ReportFormatText, "text、markdown、md 或 json", "可选的报告文件。失败时不写出",
+		listPacksFormat, stdout, stderr,
+	)
+	if stop {
 		return code
 	}
-	textFormat, ok := requireNamedFormat(*format, listPacksOutputFormat, "text、markdown、md 或 json", stderr)
-	if !ok {
-		return 2
-	}
-	if strings.TrimSpace(*out) != "" {
-		if info, err := os.Stat(*out); err == nil && info.IsDir() {
+	if strings.TrimSpace(out) != "" {
+		if info, err := os.Stat(out); err == nil && info.IsDir() {
 			fmt.Fprintf(stderr, "拒绝输入: 目标路径是目录，拒绝写入\n")
 			return 2
 		}
@@ -793,20 +690,7 @@ func cmdListPacks(args []string, stdout, stderr io.Writer) int {
 	}
 	return publishFormattedReport(func() (string, error) {
 		return application.FormatPackPresets(report, textFormat)
-	}, failRun, *out, stdout, stderr)
-}
-
-func listPacksOutputFormat(format string) (string, bool) {
-	switch format {
-	case application.ReportFormatText, "":
-		return application.ReportFormatText, true
-	case application.ReportFormatMarkdown, application.ReportFormatMD:
-		return application.ReportFormatMarkdown, true
-	case application.ReportFormatJSON:
-		return application.ReportFormatJSON, true
-	default:
-		return "", false
-	}
+	}, failRun, out, stdout, stderr)
 }
 
 func cmdInitScheme(args []string, stdout, stderr io.Writer) int {
@@ -869,10 +753,8 @@ func cmdInitPack(args []string, stdout, stderr io.Writer) int {
 
 func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("validate", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
-	format := fs.String("format", "text", "text 或 json")
-	out := fs.String("out", "", "可选的报告文件")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
+	format, out := formatOutFlags(fs, "text", "text 或 json", "可选的报告文件")
 	if code, stop := prepareCommand(fs, args, "validate", stdout, stderr); stop {
 		return code
 	}
@@ -880,7 +762,7 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
-	textFormat, ok := requireNamedFormat(*format, verifyPackOutputFormat, "text 或 json", stderr)
+	textFormat, ok := requireNamedFormat(*format, textOrJSONFormat, stderr)
 	if !ok {
 		return 2
 	}
@@ -935,65 +817,6 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func verifyPackOutputFormat(format string) (string, bool) {
-	switch format {
-	case "text", "":
-		return "text", true
-	case application.ReportFormatJSON:
-		return "json", true
-	default:
-		return "", false
-	}
-}
-
-func doctorOutputFormat(format string) (string, bool) {
-	switch format {
-	case "md", "markdown", "":
-		return "md", true
-	case application.ReportFormatJSON:
-		return "json", true
-	default:
-		return "", false
-	}
-}
-
-func compareReportOutputFormat(format string) (string, bool) {
-	switch format {
-	case "", application.ReportFormatMD, application.ReportFormatMarkdown:
-		return application.ReportFormatMarkdown, true
-	case application.ReportFormatJSON:
-		return application.ReportFormatJSON, true
-	default:
-		return "", false
-	}
-}
-
-func schemeDiffOutputFormat(format string) (string, bool) {
-	switch format {
-	case application.ReportFormatMarkdown, "":
-		return application.ReportFormatMarkdown, true
-	case application.ReportFormatJSON:
-		return application.ReportFormatJSON, true
-	default:
-		return "", false
-	}
-}
-
-func rejectReportFormat(format string, allowCSV bool, stderr io.Writer) bool {
-	if format == application.ReportFormatMarkdown || format == application.ReportFormatJSON {
-		return false
-	}
-	if allowCSV && format == application.ReportFormatCSV {
-		return false
-	}
-	if allowCSV {
-		rejectFormat(stderr, "markdown、json 或 csv")
-	} else {
-		rejectFormat(stderr, "markdown 或 json")
-	}
-	return true
-}
-
 func parseSweepFloat(name, raw string) (float64, error) {
 	value, err := strconv.ParseFloat(raw, 64)
 	if err != nil {
@@ -1019,10 +842,6 @@ func parseSweepFloatCode(name, raw string, failCode int, stderr io.Writer) (floa
 	return value, 0
 }
 
-func parseSweepGridFloat(name, raw string, stderr io.Writer) (float64, int) {
-	return parseSweepFloatCode(name, raw, 2, stderr)
-}
-
 func parseSweepGridSteps(name, raw string, stderr io.Writer) (int, int) {
 	value, err := parseSweepGridInt(name, raw)
 	if err != nil {
@@ -1032,17 +851,28 @@ func parseSweepGridSteps(name, raw string, stderr io.Writer) (int, int) {
 	return value, 0
 }
 
-func publishFormattedReport(
-	format func() (string, error),
-	fail func(error, io.Writer) int,
-	outPath string,
-	stdout, stderr io.Writer,
-) int {
-	text, err := format()
-	if err != nil {
-		return fail(err, stderr)
+func parseSweepGridAxes(xParam, xMinRaw, xMaxRaw, xStepsRaw, yParam, yMinRaw, yMaxRaw, yStepsRaw string, stderr io.Writer) (application.SweepGridParams, int) {
+	p := application.SweepGridParams{XParam: xParam, YParam: yParam}
+	var code int
+	if p.XMin, code = parseSweepFloatCode("x-min", xMinRaw, 2, stderr); code != 0 {
+		return application.SweepGridParams{}, code
 	}
-	return publish(text, outPath, stdout, stderr)
+	if p.XMax, code = parseSweepFloatCode("x-max", xMaxRaw, 2, stderr); code != 0 {
+		return application.SweepGridParams{}, code
+	}
+	if p.XSteps, code = parseSweepGridSteps("x-steps", xStepsRaw, stderr); code != 0 {
+		return application.SweepGridParams{}, code
+	}
+	if p.YMin, code = parseSweepFloatCode("y-min", yMinRaw, 2, stderr); code != 0 {
+		return application.SweepGridParams{}, code
+	}
+	if p.YMax, code = parseSweepFloatCode("y-max", yMaxRaw, 2, stderr); code != 0 {
+		return application.SweepGridParams{}, code
+	}
+	if p.YSteps, code = parseSweepGridSteps("y-steps", yStepsRaw, stderr); code != 0 {
+		return application.SweepGridParams{}, code
+	}
+	return p, 0
 }
 
 func failSweepGrid(err error, stderr io.Writer) int {
@@ -1172,8 +1002,7 @@ func cmdApplyCase(args []string, stdout, stderr io.Writer) int {
 
 func cmdRun(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("run", stderr)
-	path := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	path, preset := schemePresetFlags(fs, "方案 JSON")
 	out := fs.String("out", "", "可选的运行文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "run", stdout, stderr); stop {
 		return code
@@ -1216,56 +1045,37 @@ func loadSweepReports(paths []string, stderr io.Writer) ([]application.SweepRepo
 	return loaded, 0
 }
 
-func publish(text, outPath string, stdout, stderr io.Writer) int {
-	if outPath != "" {
-		if err := atomicfile.Write(outPath, []byte(text)); err != nil {
-			fmt.Fprintf(stderr, "写出失败: %s\n", err)
-			return 1
-		}
-	}
-	fmt.Fprint(stdout, text)
-	return 0
-}
-
 func cmdAccess(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("access", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	accessPath := fs.String("access", "", "成像访问的假定输入 JSON")
 	out := fs.String("out", "", "可选的序列 JSON。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "access", stdout, stderr); stop {
 		return code
 	}
-	if flagPassed(fs, "preset") {
-		resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, "scheme", "preset", *schemePath, *preset, stderr)
-		if code != 0 {
-			return code
-		}
-		if code := rejectMissingFlags(stderr, *accessPath == ""); code != 0 {
-			return code
-		}
-		access, err := loadAccessFile(*accessPath, stderr)
+	resolvedPath, resolvedPreset, usePreset, code := chooseSchemeOrPreset(fs, *schemePath, *preset, *accessPath == "", stderr)
+	if code != 0 {
+		return code
+	}
+	var scheme core.Scheme
+	var hash string
+	if !usePreset {
+		var err error
+		scheme, hash, err = loadScheme(resolvedPath, stderr)
 		if err != nil {
 			return 1
 		}
-		body, err := application.PublishImagingAccessFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset}, access)
-		if err != nil {
-			return failRun(err, stderr)
-		}
-		return publish(string(body), *out, stdout, stderr)
-	}
-	if code := rejectMissingFlags(stderr, *schemePath == "" || *accessPath == ""); code != 0 {
-		return code
-	}
-	scheme, hash, err := loadScheme(*schemePath, stderr)
-	if err != nil {
-		return 1
 	}
 	access, err := loadAccessFile(*accessPath, stderr)
 	if err != nil {
 		return 1
 	}
-	body, err := application.PublishImagingAccess(scheme, hash, access)
+	var body []byte
+	if usePreset {
+		body, err = application.PublishImagingAccessFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset}, access)
+	} else {
+		body, err = application.PublishImagingAccess(scheme, hash, access)
+	}
 	if err != nil {
 		return failRun(err, stderr)
 	}
@@ -1274,45 +1084,36 @@ func cmdAccess(args []string, stdout, stderr io.Writer) int {
 
 func cmdReferenceEclipse(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("reference-eclipse", stderr)
-	schemePath := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	referencePath := fs.String("reference", "", "已记录的地影参考 JSON")
 	out := fs.String("out", "", "可选的参考对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "reference-eclipse", stdout, stderr); stop {
 		return code
 	}
-	if flagPassed(fs, "preset") {
-		resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, "scheme", "preset", *schemePath, *preset, stderr)
-		if code != 0 {
-			return code
-		}
-		if code := rejectMissingFlags(stderr, *referencePath == ""); code != 0 {
-			return code
-		}
-		fixture, err := os.ReadFile(*referencePath)
-		if err != nil {
-			fmt.Fprintf(stderr, "读取失败: %s\n", err)
-			return 1
-		}
-		text, err := application.ReferenceEclipseFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset}, fixture)
-		if err != nil {
-			return failRun(err, stderr)
-		}
-		return publish(text, *out, stdout, stderr)
-	}
-	if code := rejectMissingFlags(stderr, *schemePath == "" || *referencePath == ""); code != 0 {
+	resolvedPath, resolvedPreset, usePreset, code := chooseSchemeOrPreset(fs, *schemePath, *preset, *referencePath == "", stderr)
+	if code != 0 {
 		return code
 	}
-	s, hash, err := loadScheme(*schemePath, stderr)
-	if err != nil {
-		return 1
+	var scheme core.Scheme
+	var hash string
+	if !usePreset {
+		var err error
+		scheme, hash, err = loadScheme(resolvedPath, stderr)
+		if err != nil {
+			return 1
+		}
 	}
 	fixture, err := os.ReadFile(*referencePath)
 	if err != nil {
 		fmt.Fprintf(stderr, "读取失败: %s\n", err)
 		return 1
 	}
-	text, err := application.FormatEclipseReference(s, hash, fixture)
+	var text string
+	if usePreset {
+		text, err = application.ReferenceEclipseFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset}, fixture)
+	} else {
+		text, err = application.FormatEclipseReference(scheme, hash, fixture)
+	}
 	if err != nil {
 		return failRun(err, stderr)
 	}
@@ -1321,31 +1122,26 @@ func cmdReferenceEclipse(args []string, stdout, stderr io.Writer) int {
 
 func cmdLaunchConstraint(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("launch-constraint", stderr)
-	path := fs.String("scheme", "", "携带发射约束的方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	path, preset := schemePresetFlags(fs, "携带发射约束的方案 JSON")
 	out := fs.String("out", "", "可选的约束文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "launch-constraint", stdout, stderr); stop {
 		return code
 	}
-	if flagPassed(fs, "preset") {
-		resolvedPath, resolvedPreset, code := resolveExclusivePathOrPreset(fs, "scheme", "preset", *path, *preset, stderr)
-		if code != 0 {
-			return code
-		}
-		text, err := application.LaunchConstraintFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset})
-		if err != nil {
-			return failRun(err, stderr)
-		}
-		return publish(text, *out, stdout, stderr)
-	}
-	if code := rejectMissingFlags(stderr, *path == ""); code != 0 {
+	resolvedPath, resolvedPreset, usePreset, code := chooseSchemeOrPreset(fs, *path, *preset, false, stderr)
+	if code != 0 {
 		return code
 	}
-	s, hash, err := loadScheme(*path, stderr)
-	if err != nil {
-		return 1
+	var text string
+	var err error
+	if usePreset {
+		text, err = application.LaunchConstraintFromSource(application.SchemeSource{Path: resolvedPath, Preset: resolvedPreset})
+	} else {
+		s, hash, loadErr := loadScheme(resolvedPath, stderr)
+		if loadErr != nil {
+			return 1
+		}
+		text, err = application.FormatLaunchConstraint(s, hash)
 	}
-	text, err := application.FormatLaunchConstraint(s, hash)
 	if err != nil {
 		return failRun(err, stderr)
 	}
@@ -1441,18 +1237,7 @@ func cmdISL(args []string, stdout, stderr io.Writer) int {
 	if !flagPassed(fs, "preset") {
 		return runISLFromSchemePaths(multiSourcePaths(sources), *out, stdout, stderr)
 	}
-	if code := rejectMissingFlags(stderr, len(sources) < 2 || len(sources) > 3); code != 0 {
-		return code
-	}
-	resolved, code := resolvePathPresetPresets(sources, stderr)
-	if code != 0 {
-		return code
-	}
-	text, err := application.FormatISLFromSources(resolved)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishResolvedSchemeSources(sources, len(sources) < 2 || len(sources) > 3, application.FormatISLFromSources, *out, stdout, stderr)
 }
 
 func runISLFromSchemePaths(schemes []string, out string, stdout, stderr io.Writer) int {
@@ -1485,18 +1270,7 @@ func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {
 	if !flagPassed(fs, "preset") {
 		return runValidationRecordFromSchemePaths(multiSourcePaths(sources), *out, stdout, stderr)
 	}
-	if code := rejectMissingFlags(stderr, len(sources) == 0); code != 0 {
-		return code
-	}
-	resolved, code := resolvePathPresetPresets(sources, stderr)
-	if code != 0 {
-		return code
-	}
-	text, err := application.FormatValidationRecordFromSources(resolved)
-	if err != nil {
-		return failRun(err, stderr)
-	}
-	return publish(text, *out, stdout, stderr)
+	return publishResolvedSchemeSources(sources, len(sources) == 0, application.FormatValidationRecordFromSources, *out, stdout, stderr)
 }
 
 func runValidationRecordFromSchemePaths(schemes []string, out string, stdout, stderr io.Writer) int {
@@ -1520,8 +1294,7 @@ func runValidationRecordFromSchemePaths(schemes []string, out string, stdout, st
 
 func cmdExport(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("export-gltf", stderr)
-	path := fs.String("scheme", "", "方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	path, preset := schemePresetFlags(fs, "方案 JSON")
 	out := fs.String("out", "", "glTF 输出路径")
 	if code, stop := prepareCommand(fs, args, "export-gltf", stdout, stderr); stop {
 		return code
