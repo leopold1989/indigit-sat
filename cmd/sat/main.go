@@ -32,6 +32,8 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "compare":
 		return cmdCompare(args[1:], stdout, stderr)
+	case "compare-report":
+		return cmdCompareReport(args[1:], stdout, stderr)
 	case "compare-factor":
 		return cmdFactor(args[1:], stdout, stderr)
 	case "run":
@@ -67,6 +69,7 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
+  sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--out 报告]
   sat compare-factor --base 方案.json --other 方案.json --factor altitude|ltan|attitude|array_pointing|battery_capacity|battery_usable_fraction|battery_charge_discharge_efficiency|radiator_area|radiator_emissivity|radiator_solar_absorptance|array_area|array_cell_efficiency|array_efficiency_temperature_coeff|array_packing_factor|iam|eol|line_loss|design_margin|body_radiator_conductance|array_body_conductance|array_solar_absorptance|array_substrate_solar_absorptance|array_ir_emissivity|body_solar_absorptance|body_ir_emissivity|eclipse_load|sunlit_load|solar_declination|albedo|earth_ir [--out 对照.txt]
   sat run --scheme 方案.json [--out 运行.txt]
   sat cases
@@ -88,6 +91,7 @@ sat reference-eclipse 只打印一份可选的地影参考对照。权威地影�
 sat launch-constraint 只打印方案里已经写下的发射约束，以及入轨假定相对方案轨道高度和升交点地方时 LTAN 的一致性结论。高度和 LTAN 仍是方案输入，不因入轨约束改写。质量、包络和入轨假定不进入能量账，也不是授权的单因素。JSON 缺省没有 launch 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 配第 n 个 --access。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
+sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat validation-record 只读已经写下的方案，把已发表的对照量、辅助量、能量账和地影焦耳抄进验证台账。模型输出仍标 simulated，科学状态仍是 unverified。参考测量、误差和不确定度写成 missing。校准来源与验证来源分开，两侧都是 missing。已登记文献仍是 input，不升为校准集或独立验证集。仿真不写成测量，也不当作 SAT-REQ-007 的参考。可选地影参考和时间细化的绝对差不写入误差。精度门仍是 pending_owner_and_domain_review。sat_req_007 写成 not_satisfied，stage_f_exit 写成 not_met。不改写轨道输入，不改写能量账，不新增授权因素。
 失败时不写出半成品，也不替换已有输出。
 `)
@@ -128,6 +132,57 @@ func cmdCompare(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return publish(application.FormatCompare(cmp), *out, stdout, stderr)
+}
+
+func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("compare-report", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	a := fs.String("a", "", "方案 A 的 JSON")
+	b := fs.String("b", "", "方案 B 的 JSON")
+	format := fs.String("format", application.ReportFormatMarkdown, "markdown 或 json")
+	out := fs.String("out", "", "可选的报告文件。失败时不写出")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *a == "" || *b == "" {
+		usage(stderr)
+		return 2
+	}
+	if *format != application.ReportFormatMarkdown && *format != application.ReportFormatJSON {
+		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown 或 json\n")
+		return 2
+	}
+	as, aHash, err := loadScheme(*a, stderr)
+	if err != nil {
+		return 1
+	}
+	bs, bHash, err := loadScheme(*b, stderr)
+	if err != nil {
+		return 1
+	}
+	ar, err := application.Run(as, aHash)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	br, err := application.Run(bs, bHash)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	cmp, err := application.Compare(as, ar, bs, br)
+	if err != nil {
+		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+		return 1
+	}
+	report, err := application.BuildCompareReport(as, bs, cmp)
+	if err != nil {
+		fmt.Fprintf(stderr, "估算未完成: %s\n", err)
+		return 1
+	}
+	text, err := application.FormatCompareReport(report, *format)
+	if err != nil {
+		return failRun(err, stderr)
+	}
+	return publish(text, *out, stdout, stderr)
 }
 
 func cmdFactor(args []string, stdout, stderr io.Writer) int {

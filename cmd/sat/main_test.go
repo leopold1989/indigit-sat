@@ -49,6 +49,208 @@ func TestCompareCLIMarksSimulated(t *testing.T) {
 	}
 }
 
+func TestCompareReportCLIMarkdownJSONAndOut(t *testing.T) {
+	var compareOut, compareErr bytes.Buffer
+	if code := Execute([]string{
+		"compare",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &compareOut, &compareErr); code != 0 {
+		t.Fatalf("compare exit %d\n%s", code, compareErr.String())
+	}
+	compareText := compareOut.String()
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("markdown stderr = %s", stderr.String())
+	}
+	md := stdout.String()
+	for _, want := range []string{
+		"# 方案对比报告",
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f",
+		"`orbit.altitude_m.value`",
+		"500000.000000",
+		"600000.000000",
+		"`illumination_sunlit_fraction`",
+		"1.000000",
+		"0.644458",
+		"-0.355542",
+		"方案 B 低于方案 A",
+		"`eclipse_duration_s`",
+		"2062.580341",
+		"方案 B 高于方案 A",
+		"`array_generation_w`",
+		"43.728951",
+		"10.774676",
+		"`power_margin_w`",
+		"13.728951",
+		"-19.225324",
+		"`array_temperature_envelope_low_k`",
+		"missing",
+		"缺失",
+		"`bus_load_w`",
+		"不变",
+		"`simulated`",
+		"`unverified`",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("Markdown 缺少 %q\n%s", want, md)
+		}
+	}
+	if !strings.Contains(md, "| `array_temperature_envelope_low_k` | K | simulated | 305.188877 | missing | missing | 缺失 |") {
+		t.Fatalf("Markdown 没有把帆板低值保持为缺失\n%s", md)
+	}
+	for _, want := range []string{
+		"1.000000",
+		"0.644458",
+		"-0.355542",
+		"2062.580341",
+		"13.728951",
+		"-19.225324",
+		"-32.954275",
+		"255.729250",
+		"205.973620",
+		"43.728951",
+		"10.774676",
+		"missing",
+	} {
+		if !strings.Contains(compareText, want) {
+			t.Fatalf("compare 缺少 %q，报告无法对照", want)
+		}
+		if !strings.Contains(md, want) {
+			t.Fatalf("报告与 compare 不一致，缺少 %q", want)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("json exit %d\n%s", code, stderr.String())
+	}
+	js := stdout.String()
+	againStdout, againStderr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	}, &againStdout, &againStderr); code != 0 {
+		t.Fatalf("json 第二次 exit %d\n%s", code, againStderr.String())
+	}
+	if js != againStdout.String() {
+		t.Fatal("JSON 两次输出不一致")
+	}
+	for _, want := range []string{
+		`"frozen_identity": "sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"`,
+		`"frozen_identity": "sha256:fef0b5fbd514a69f8562859248cc95757e1dfce6017e188636bec82f9596793f"`,
+		`"name": "illumination_sunlit_fraction"`,
+		`"difference": "-0.355542"`,
+		`"direction": "decrease"`,
+		`"name": "eclipse_duration_s"`,
+		`"direction": "increase"`,
+		`"name": "array_temperature_envelope_low_k"`,
+		`"scheme_b": "missing"`,
+		`"direction": "missing"`,
+		`"name": "bus_load_w"`,
+		`"direction": "unchanged"`,
+		`"output_marking": "simulated"`,
+		`"scientific_status": "unverified"`,
+		`"sat_req_007": "not_satisfied"`,
+		`"stage_f": "not_met"`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("JSON 缺少 %q\n%s", want, js)
+		}
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "report.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != md {
+		t.Fatal("--out 文件与默认 Markdown 不一致")
+	}
+	if stdout.String() != md {
+		t.Fatal("--out 时 stdout 仍应打印同一份报告")
+	}
+}
+
+func TestCompareReportCLIRejectsBadFlags(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"compare-report"}, &stdout, &stderr)
+	if code != 2 || stdout.Len() != 0 {
+		t.Fatalf("缺 --a/--b 时应退出 2，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "用法:") {
+		t.Fatalf("缺参数时应打印用法: %s", stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "xml",
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("非法 format 应失败，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "拒绝输入") || !strings.Contains(stderr.String(), "markdown") {
+		t.Fatalf("非法 format 的中文错误 = %s", stderr.String())
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "missing.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", filepath.Join(dir, "no-a.json"),
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("缺文件时应失败，code=%d stdout=%q", code, stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "读取失败") {
+		t.Fatalf("缺文件 stderr = %s", stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("失败时不应写出报告")
+	}
+}
+
 func TestExportCLIWritesDeterministicFile(t *testing.T) {
 	dir := t.TempDir()
 	out := dir + "/a.gltf"
