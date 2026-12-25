@@ -1659,7 +1659,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(renderSource.includes("复制 Markdown 简报") && renderSource.includes("下载 .md 文件") && renderSource.includes("formatCompareBrief") && renderSource.includes("已复制"), "方案对照没有 Markdown 简报复制或下载");
   expect(auditSource.includes("factor-filter") && auditSource.includes("清空筛选") && auditSource.includes("factorHitCounter") && auditSource.includes("检索单因素"), "只改一项没有领域筛选、检索或命中计数");
   expect(cssSource.includes(".factor-filter") && cssSource.includes(".compare-brief") && cssSource.includes("flex-wrap: wrap"), "简报按钮或因素筛选没有可换行样式");
-  expect(renderSource.includes("关键差值") && renderSource.includes("illumination_sunlit_fraction") && renderSource.includes("eclipse_duration_s") && renderSource.includes("array_generation_w") && renderSource.includes("publishedDeltaCue"), "方案对照没有列出已发表关键差值");
+  const publishedSource = readFileSync(join(workbench, "src/compare-published.ts"), "utf8");
+  expect(renderSource.includes("关键差值") && renderSource.includes("COMPARE_BRIEF_KEY_NAMES") && renderSource.includes("publishedScanDirection") && publishedSource.includes("illumination_sunlit_fraction") && publishedSource.includes("eclipse_duration_s") && publishedSource.includes("array_generation_w"), "方案对照没有列出已发表关键差值");
   expect(auditSource.includes('className: "card card-span-6", attrs: { id: "factors" }') && auditSource.includes('className: "card card-span-6", attrs: { id: "cases" }'), "只改一项或工况没有铺满对照层，窄列会挤破长标识符");
   expect(!auditSource.includes('className: "card card-span-4", attrs: { id: "factors" }') && !auditSource.includes('className: "card card-span-2", attrs: { id: "cases" }'), "只改一项或工况仍停在四列加两列的窄排布");
   expect(cssSource.includes(".case-factor-table { width: max-content; min-width: 100%; table-layout: auto; }") && cssSource.includes("white-space: nowrap") && !cssSource.includes(".case-factor-table th, .case-factor-table td { overflow-wrap: anywhere; }"), "工况因素表仍会把长标识符从中间折断");

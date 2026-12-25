@@ -15,7 +15,7 @@
 3. 一维扫频：`go run ./cmd/sat sweep --scheme configs/schemes/scheme-a.json --param ltan_hours --from 6 --to 12 --step 1.5` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--out` 写出文件，stdout 仍打印同一份报告。支持 `altitude_m`、`ltan_hours`、`battery_capacity_j`、`array_cell_efficiency`、`sunlit_load_w` 与 `eclipse_load_w`。每个采样点克隆方案并走现有 `Run`，不改源文件。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 4. 多方案权衡汇总：`go run ./cmd/sat batch-compare --scheme configs/schemes/scheme-a.json --scheme configs/schemes/scheme-b.json --scheme configs/schemes/scheme-6u-dd.json --scheme configs/schemes/scheme-6u-am.json` 默认写出中文 Markdown 工程表。JSON 用 `--format json`，CSV 用 `--format csv`。`--scheme` 可重复，至少两份，最多 20 份。`--out` 写出文件，stdout 仍打印同一份报告。每份方案走现有 `Run`，按输入顺序保留。这是中立工程表，不排名，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 5. 6U 立方星 SSO 预设对照：`configs/schemes/scheme-6u-dd.json`（520000 m，LTAN 6 h）与 `configs/schemes/scheme-6u-am.json`（同一高度，LTAN 10.5 h）。命令是 `go run ./cmd/sat compare-report --a configs/schemes/scheme-6u-dd.json --b configs/schemes/scheme-6u-am.json`。来源全部是 assumed。这不是飞行遥测。方案 A 与方案 B 的文件和冻结身份不因这两份预设而改变。
-6. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
+6. 浏览器工作台：进入 `workbench/` 后执行 `npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`、`npm run check-unit`。开发时用 `npm run dev`。静态演示包用 `npm run build:demo`，产物在 `workbench/dist/`，不提交进仓库。工作台只呈现夹具，不在浏览器里求解。`#access` 可切换默认全景、贴近卫星、重置视角，左右方向键按已发表样本步进。
 7. 低配构建路径见 [人工构建](docs/BUILD.md) 的「低配机器上的精简路径」。能力与边界见 [能力与边界说明（草案）](docs/CAPABILITIES.md)。
 
 ## 当前交付
@@ -142,10 +142,11 @@ npm run versions
 npm run tsc
 npm run eslint
 npm run check-fixtures
+npm run check-unit
 npm run dev
 npm run build:demo
 ```
 
 `npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。`npm run build:demo` 先执行 `vite build`，再执行 `npm run check-demo-bundle`，写出可用相对路径打开的 `workbench/dist/`。显示夹具在 `workbench/public/fixtures/`，标记为 simulated 与 unverified，不是测量，也不是验证参考。`prototype/` 仍是交互原型。
 
-工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint` 和 `npm run check-fixtures`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。从取得仓库到这些检查、以及开发服务器和生产预览的顺序见 [人工构建](docs/BUILD.md)。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。
+工程验证在本地或 Agent 环境执行，不依赖 GitHub Actions。根目录运行 `go test ./...`（Go 1.27.4）。`workbench/` 用 `npm ci` 按锁定文件安装，再执行 `npm run tsc`、`npm run eslint`、`npm run check-fixtures` 和 `npm run check-unit`（Node.js 26.13.1 LTS，TypeScript 7.0.2，ESLint 10.15.0）。这些命令跑过只说明工程检查完成。不是科学验收，不表示阶段 F 或 SAT-REQ-007 已经完成。从取得仓库到这些检查、以及开发服务器和生产预览的顺序见 [人工构建](docs/BUILD.md)。议题 [#19](https://github.com/leopold1989/indigit-sat/issues/19) 为 not_planned，仓库已不再保留 Actions 工作流（见 [#80](https://github.com/leopold1989/indigit-sat/issues/80)）。

@@ -157,8 +157,7 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return 2
 	}
-	if *format != application.ReportFormatMarkdown && *format != application.ReportFormatJSON {
-		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown 或 json\n")
+	if rejectReportFormat(*format, false, stderr) {
 		return 2
 	}
 	as, aHash, err := loadScheme(*a, stderr)
@@ -211,8 +210,7 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return 2
 	}
-	if *format != application.ReportFormatMarkdown && *format != application.ReportFormatJSON && *format != application.ReportFormatCSV {
-		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown、json 或 csv\n")
+	if rejectReportFormat(*format, true, stderr) {
 		return 2
 	}
 	from, err := parseSweepFloat("from", *fromRaw)
@@ -266,8 +264,7 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 		usage(stderr)
 		return 2
 	}
-	if *format != application.ReportFormatMarkdown && *format != application.ReportFormatJSON && *format != application.ReportFormatCSV {
-		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown、json 或 csv\n")
+	if rejectReportFormat(*format, true, stderr) {
 		return 2
 	}
 	inputs := make([]application.BatchSchemeInput, 0, len(schemes))
@@ -291,6 +288,21 @@ func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 		return failRun(err, stderr)
 	}
 	return publish(text, *out, stdout, stderr)
+}
+
+func rejectReportFormat(format string, allowCSV bool, stderr io.Writer) bool {
+	if format == application.ReportFormatMarkdown || format == application.ReportFormatJSON {
+		return false
+	}
+	if allowCSV && format == application.ReportFormatCSV {
+		return false
+	}
+	if allowCSV {
+		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown、json 或 csv\n")
+	} else {
+		fmt.Fprintf(stderr, "拒绝输入: --format 只能是 markdown 或 json\n")
+	}
+	return true
 }
 
 func parseSweepFloat(name, raw string) (float64, error) {

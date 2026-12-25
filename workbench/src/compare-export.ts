@@ -1,18 +1,13 @@
-import { quantityLabel, schemeSideLabel } from "./labels.ts";
+import { quantityLabel } from "./labels.ts";
 import { findQuantity, unchangedNames } from "./partition.ts";
+import {
+  COMPARE_BRIEF_KEY_NAMES,
+  publishedBriefDirection,
+  publishedCompareCell,
+} from "./compare-published.ts";
 import type { CompareCell, CompareRow, EclipseEnergyRow, LedgerRow, ParsedCompare } from "./types.ts";
 
-/** 与 #compare 关键差值同一组已发表量。这里只抄原文，不重算。 */
-export const COMPARE_BRIEF_KEY_NAMES = [
-  "illumination_sunlit_fraction",
-  "eclipse_duration_s",
-  "array_generation_w",
-  "power_margin_w",
-  "body_temperature_envelope_low_k",
-  "body_temperature_envelope_high_k",
-  "array_temperature_envelope_low_k",
-  "array_temperature_envelope_high_k",
-] as const;
+export { COMPARE_BRIEF_KEY_NAMES };
 
 export const COMPARE_BRIEF_FILENAME = "indigit-sat-compare.md";
 
@@ -156,31 +151,5 @@ function quantityLine(
 ): string {
   const label = quantityLabel(name);
   const shownName = label === name ? `\`${name}\`` : `${label} \`${name}\``;
-  return `| ${shownName} | ${unit} | ${marking} | ${publishedCell(schemeA)} | ${publishedCell(schemeB)} | ${publishedCell(difference)} | ${publishedDirection(compare, name, difference, unchanged)} |`;
-}
-
-function publishedCell(cell: CompareCell): string {
-  if (!cell.present || cell.raw === "missing" || cell.raw.length === 0) return "missing";
-  return cell.raw;
-}
-
-/**
- * 方向只读已发表差值原文的正负。点名不变的量写成不变。
- * 原文为 0 但没有被点名时写成两侧数字相同，差值格子仍保留命令行数字。
- */
-function publishedDirection(
-  compare: ParsedCompare,
-  name: string,
-  cell: CompareCell,
-  unchanged: readonly string[],
-): string {
-  if (unchanged.includes(name)) return "不变";
-  if (!cell.present || cell.raw === "missing") return "缺失";
-  const raw = cell.raw;
-  const negative = raw.startsWith("-");
-  const digits = (negative ? raw.slice(1) : raw).replace(".", "");
-  if (digits.length > 0 && /^0+$/.test(digits)) return "两侧数字相同";
-  const higher = schemeSideLabel(compare.differenceClass, "b");
-  const lower = schemeSideLabel(compare.differenceClass, "a");
-  return negative ? `${higher} 低于${lower}` : `${higher} 高于${lower}`;
+  return `| ${shownName} | ${unit} | ${marking} | ${publishedCompareCell(schemeA)} | ${publishedCompareCell(schemeB)} | ${publishedCompareCell(difference)} | ${publishedBriefDirection(compare.differenceClass, name, difference, unchanged)} |`;
 }

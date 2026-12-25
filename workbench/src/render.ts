@@ -1,5 +1,6 @@
 import { copyText } from "./clipboard.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
+import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
@@ -1479,17 +1480,6 @@ function publishedBool(value: boolean): string {
   return value ? "true" : "false";
 }
 
-const KEY_DELTA_NAMES = [
-  "illumination_sunlit_fraction",
-  "eclipse_duration_s",
-  "array_generation_w",
-  "power_margin_w",
-  "body_temperature_envelope_low_k",
-  "body_temperature_envelope_high_k",
-  "array_temperature_envelope_low_k",
-  "array_temperature_envelope_high_k",
-] as const;
-
 function leadTrades(compare: ParsedCompare): HTMLElement {
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
     compareBriefBar(compare),
@@ -1549,7 +1539,7 @@ function keyDeltaCard(compare: ParsedCompare): HTMLElement {
     h(
       "div",
       { className: "key-delta-list" },
-      KEY_DELTA_NAMES.map((name) => keyDeltaRow(compare, name, unchanged, sideA, sideB, differenceLabel)),
+      COMPARE_BRIEF_KEY_NAMES.map((name) => keyDeltaRow(compare, name, unchanged, sideA, sideB, differenceLabel)),
     ),
   ]);
 }
@@ -1572,7 +1562,7 @@ function keyDeltaRow(
   const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
   const shownDifference = differenceText(unchanged, name, row.difference);
-  const cue = publishedDeltaCue(compare, name, row.difference, unchanged);
+  const cue = publishedScanDirection(compare.differenceClass, name, row.difference, unchanged);
   const line = h("p", { className: "key-delta-row" }, [
     h("span", { className: "key-delta-name", text: quantityLabel(name) }),
     keyDeltaValue(sideA, shownA, row.unit),
@@ -1611,27 +1601,6 @@ function keyDeltaValue(label: string, value: string, unit: string): HTMLElement 
 function scanValue(value: string, unit: string): string {
   if (value === "缺失" || value === "不变" || unit.length === 0 || unit === "1") return value;
   return `${value} ${unit}`;
-}
-
-/**
- * 方向只读已发表差值原文。点名不变的量写成不变。
- * 原文为 0 但没有被点名时仍显示数字，方向写成两侧数字相同。
- */
-function publishedDeltaCue(
-  compare: ParsedCompare,
-  name: string,
-  cell: { raw: string; present: boolean },
-  unchanged: readonly string[],
-): string {
-  if (unchanged.includes(name)) return "不变";
-  if (!cell.present || cell.raw === "missing") return "缺失";
-  const raw = cell.raw;
-  const negative = raw.startsWith("-");
-  const digits = (negative ? raw.slice(1) : raw).replace(".", "");
-  if (digits.length > 0 && /^0+$/.test(digits)) return "两侧数字相同";
-  const higher = schemeSideLabel(compare.differenceClass, "b");
-  const lower = schemeSideLabel(compare.differenceClass, "a");
-  return negative ? `${higher} 低于 ${lower}` : `${higher} 高于 ${lower}`;
 }
 
 function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
@@ -1680,7 +1649,7 @@ function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof 
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
   const unchanged = unchangedNames(compare.unchangedQuantities);
   const shownDifference = differenceText(unchanged, name, row.difference);
-  const cue = publishedDeltaCue(compare, name, row.difference, unchanged);
+  const cue = publishedScanDirection(compare.differenceClass, name, row.difference, unchanged);
   const lines = [
     leadLine(schemeSideLabel(compare.differenceClass, "a"), shownA, unit, false),
     leadLine(schemeSideLabel(compare.differenceClass, "b"), shownB, unit, false),
@@ -1708,7 +1677,7 @@ function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof 
 function temperatureLeadLine(compare: ParsedCompare, row: ReturnType<typeof temperatureLedgerRows>[number]): HTMLElement {
   const unchanged = unchangedNames(compare.unchangedQuantities);
   const shownDifference = differenceText(unchanged, row.name, row.difference);
-  const cue = publishedDeltaCue(compare, row.name, row.difference, unchanged);
+  const cue = publishedScanDirection(compare.differenceClass, row.name, row.difference, unchanged);
   const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
   const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
   const line = scanLine(

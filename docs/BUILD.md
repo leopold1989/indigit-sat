@@ -4,7 +4,7 @@
 
 这些步骤只说明工程构建。命令行和工作台打印的光照、地影、功率裕度、温度包络、能量账和 glTF 仍是 simulated，科学状态仍是 unverified。SAT-REQ-007 仍未满足，阶段 F 仍未退出。写入本文不是科学验收。静态演示包同样如此：打开 `dist/` 不要求阶段 F 退出，也不要求 SAT-REQ-007 满足。
 
-命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。
+命令清单的权威位置仍是根 [README.md](../README.md) 的「第一切片命令」和 [workbench/README.md](../workbench/README.md) 的「命令」。本文不另抄三十个因素命令。`sat sweep` 与 `sat batch-compare` 的入口也在根 README。
 
 Windows 11 机器 leiwu 上的测量写在下面标了 leiwu 的段落里。那些句子是这次补进本文的，不是原先这篇文章里已经写过的。低配机器先读「低配机器上的精简路径」。那里推迟的检查不算通过。本文没有在超低配机器上构建过。
 
@@ -159,7 +159,7 @@ leiwu 上，换行按第 1 节恢复之后，`go test ./...` 退出码 0。各�
 
 PowerShell 里 `& .\build\sat help` 捕获到的标准输出是空的。对同一个文件用 UTF-8 的 ProcessStartInfo 重定向标准输出，读到的正文以「用法:」开头。空的 PowerShell 捕获不能当成这个二进制没有打印用法。在 cmd.exe 里运行 `build\sat help` 没有记录。把文件改名为 `sat.exe` 再运行，也没有记录。
 
-用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。普通构建不必把那些命令逐条跑一遍。
+用法里的对照、因素、工况和导出命令见根 README「第一切片命令」。`sat sweep` 与 `sat batch-compare` 也在那一节。普通构建不必把那些命令逐条跑一遍。
 
 ## 4. 工作台安装与检查
 
@@ -171,9 +171,10 @@ npm run versions
 npm run tsc
 npm run eslint
 npm run check-fixtures
+npm run check-unit
 ```
 
-2026-12-01 这次，上面五条命令的退出码都是 0。`node --version` 在这些命令前是 `v26.13.1`，`npm --version` 是 `11.20.0`。
+2026-12-01 这次，上面当时的五条命令（`npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`）的退出码都是 0。`npm run check-unit` 是后来加入的工作台纯逻辑检查，当时那次没有跑。当前人工构建要把这一条一并跑过。`node --version` 在这些命令前是 `v26.13.1`，`npm --version` 是 `11.20.0`。
 
 `npm ci` 先跑了 `package.json` 里的 `postinstall`：`node ./tools/link-tsc.mjs`。随后打印 `added 125 packages, and audited 126 packages in 2s`，以及 `1 critical severity vulnerability` 和升级到 npm 12 的 notice。退出码仍是 0。本文没有运行 `npm audit fix`，也没有改 `package-lock.json`。这一行审计提示留在安装日志里，不把 `npm ci` 记成失败。
 
@@ -190,7 +191,7 @@ v10.15.0
 
 `npm run check-fixtures` 打印 `fixtures ok: 9 value rows, 30 provenance items`，退出码 0。夹具仍标记为 simulated 与 unverified，不是测量，也不是验证参考。
 
-leiwu 上这五条命令的退出码都是 0。当时会话里的 npm 是 11.20.0。`npm ci` 的记录是 124 added、125 audited、1 critical。没有运行 `npm audit fix`，`package-lock.json` 没有改。`npm run versions` 对上 TypeScript 7.0.2 和 ESLint v10.15.0。`npm run check-fixtures` 打印 `fixtures ok: 9 value rows, 30 provenance items`。`npm run tsc` 和 `npm run eslint` 的诊断原文没有记下来，退出码是 0。
+leiwu 上当时那五条命令的退出码都是 0。当时会话里的 npm 是 11.20.0。`npm ci` 的记录是 124 added、125 audited、1 critical。没有运行 `npm audit fix`，`package-lock.json` 没有改。`npm run versions` 对上 TypeScript 7.0.2 和 ESLint v10.15.0。`npm run check-fixtures` 打印 `fixtures ok: 9 value rows, 30 provenance items`。`npm run tsc` 和 `npm run eslint` 的诊断原文没有记下来，退出码是 0。
 
 ## 5. 开发服务器
 
@@ -275,7 +276,7 @@ leiwu 上 `npm run build` 退出码 0，vite 8.4.0，35 个模块。`dist/index.
 npm run build:demo
 ```
 
-`npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
+`npm run build:demo` 的脚本是 `vite build && npm run check-demo-bundle`。`npm run build`、`npm run dev` 和 `npm run preview` 仍按原来的名字使用。`workbench/vite.config.js` 把 `base` 设为 `./`，生产构建不写出 sourcemap。`publicUrl` 读取 `import.meta.env.BASE_URL`，夹具、glTF 和地球贴图相对当前页面目录解析。
 
 2026-12-25 在工作副本 `/agent/repos/indigit-sat` 执行。当时起点是 main `75fa89bddae67bb922347e66959b087890c4e150`，工作区含本议题尚未合并的改动。`node --version` 是 `v26.13.1`。`npm run build:demo` 退出码 0。校验打印 `demo bundle ok: 59 public files, 1 js, 1 css`。`dist/index.html` 引用 `./assets/` 下的 JS 与 CSS。`git check-ignore -v workbench/dist` 的输出是 `.gitignore:2:dist/	workbench/dist`。不要把 `dist/` 提交进仓库。文件名里的内容哈希只属于这次构建。
 
@@ -300,7 +301,7 @@ npm run preview
 ## 常规人工构建不包含这些
 
 - Qt。它可选且延后，不是主工作台，不在上面的命令里。
-- 工作台运行时里的 Python，以及 `workbench/package.json` 的 npm scripts。本次读到的 scripts 是 `versions`、`postinstall`、`tsc`、`eslint`、`check-fixtures`、`check-demo-bundle`、`write-fixture`、`dev`、`build`、`build:demo`、`preview`。其中没有 Python。
+- 工作台运行时里的 Python，以及 `workbench/package.json` 的 npm scripts。本次读到的 scripts 是 `versions`、`postinstall`、`tsc`、`eslint`、`check-fixtures`、`check-unit`、`check-demo-bundle`、`write-fixture`、`dev`、`build`、`build:demo`、`preview`。其中没有 Python。
 - `workbench/tools/rasterize-land-mask.py`。它是离线作者工具，必须留在工作台运行时和 npm scripts 之外。常规构建不运行它。
 - FreeCAD 与 Blender。它们不是依赖，也不进入运行时。
 - GitHub Actions。工程验证在本地或 Agent 环境执行。本文不恢复工作流，也不把 Actions 的检查状态当作这些步骤的结果。
@@ -310,7 +311,7 @@ npm run preview
 
 这一节给内存、CPU、磁盘或网络紧张、并且可能没有管理员权限的人一条能走完的路：编出命令行，或在浏览器里打开工作台。本文没有在超低配机器上执行过这些步骤。leiwu 上的测量不表示那台机器是低配机器。
 
-精简路径仍然使用仓库里的 `go test`、`tsc`、`eslint` 和 `check-fixtures`。跑不动就停，并把没跑完的检查写成未通过。不要换成空测试或替身命令，也不要改 `package-lock.json`。
+精简路径仍然使用仓库里的 `go test`、`tsc`、`eslint`、`check-fixtures` 和 `check-unit`。跑不动就停，并把没跑完的检查写成未通过。不要换成空测试或替身命令，也不要改 `package-lock.json`。
 
 这一节仍然不运行 Qt、工作台运行时里的 Python、`workbench/tools/rasterize-land-mask.py`、FreeCAD、Blender、GitHub Actions、`npm run write-fixture` 和 `npm audit fix`。不要覆盖系统里的 Go 或 Node，也不要改用户级或机器级 PATH。
 
@@ -319,7 +320,7 @@ npm run preview
 1. 按第 1 节取得仓库，并让这次克隆的 `core.autocrlf` 为 false。不需要管理员。
 2. 按第 2 节准备 Go 1.27.4 和 Node.js 26.13.1。系统 Go 留在原地，由 GOTOOLCHAIN=auto 下载 go1.27.4。Node 用官方 zip 解压到自己能写的目录，只加到当前会话的 PATH。leiwu 上这两件事都这样做了，系统安装没有被换掉。
 3. `go test ./...` 如果机器撑不住：不要跑。这一检查未通过。需要命令行二进制时，仍执行第 3 节的 `mkdir` 和 `go build -o build/sat ./cmd/sat`。构建退出码 0 只说明编出了文件，不说明测试通过。Windows 上这个文件没有 `.exe` 后缀。看用法时记住第 3 节的 PowerShell 捕获是空的；UTF-8 重定向读到的正文以「用法:」开头。
-4. 要打开工作台时，第 4 节的五条命令都要真跑：`npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`。任何一条不是退出码 0 就停。不要运行 `npm audit fix`。
+4. 要打开工作台时，第 4 节的命令都要真跑：`npm ci`、`npm run versions`、`npm run tsc`、`npm run eslint`、`npm run check-fixtures`、`npm run check-unit`。任何一条不是退出码 0 就停。不要运行 `npm audit fix`。
 5. 第 5 节的 `npm run dev` 起来之后，在浏览器打开 http://127.0.0.1:5173/ 。用完结束该进程。不要同时开着预览服务器。2026-12-01 那次 Linux 核对曾经两个端口一起听着；低配机器上不要照那样同时开。
 6. 第 6 节的 `npm run build` 和 `npm run preview` 可以不做。没做的时候，生产构建和预览未通过。页面从第 5 节打开。要把演示包拿到另一台只提供静态文件的机器时，在构建机执行第 6.1 节的 `npm run build:demo`，再复制整个 `dist/`。
 7. 不要运行 `npm run write-fixture`。已提交的 `workbench/public/fixtures/` 直接给检查和开发服务器用。

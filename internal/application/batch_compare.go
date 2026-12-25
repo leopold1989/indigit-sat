@@ -1,21 +1,15 @@
 package application
 
 import (
-	"bytes"
-	"encoding/csv"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/leopold1989/indigit-sat/internal/core"
-	"github.com/leopold1989/indigit-sat/internal/models/ledger"
 )
 
 const (
 	MaxBatchCompareSchemes = 20
 	batchCompareHeadline   = "indigit-sat batch-compare"
-	batchCompareMissing    = "missing"
 )
 
 // BatchSchemeInput 是一份已经冻结的方案，配上源文件哈希和可选标签。
@@ -112,13 +106,7 @@ func RunBatchCompareWithPorts(inputs []BatchSchemeInput, ports Ports) (BatchComp
 		NodeKind:         nodeKind,
 		SchemeCount:      len(rows),
 		Rows:             rows,
-		Honesty: ReportHonesty{
-			OutputMarking:    core.OutputMarkingSimulated,
-			ScientificStatus: core.ScientificStatusUnverified,
-			SatReq007:        SatReq007NotSatisfied,
-			StageF:           StageFNotMet,
-			Note:             "计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。这是中立工程权衡表，不排名，不写推荐方案，也不另作判定。",
-		},
+		Honesty:          defaultReportHonesty("计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。这是中立工程权衡表，不排名，不写推荐方案，也不另作判定。"),
 		Notes: []string{
 			"这是多方案横向权衡表，不是单因素对照，也不是方案差值。",
 			"输入顺序按调用方给出的顺序原样保留。每份方案走现有 Run，不改源文件。",
@@ -142,14 +130,6 @@ func validateBatchCompareInputs(inputs []BatchSchemeInput) error {
 	return nil
 }
 
-func validSourceSHA256(hash string) bool {
-	if len(hash) != 64 {
-		return false
-	}
-	_, err := hex.DecodeString(hash)
-	return err == nil
-}
-
 func batchSchemeRef(input BatchSchemeInput) string {
 	if input.Scheme.ID != "" {
 		return input.Scheme.ID
@@ -169,45 +149,9 @@ func batchCompareRowFromResult(index int, input BatchSchemeInput, result Result)
 	if err != nil {
 		return BatchCompareRow{}, err
 	}
-	sunlit, err := publishedMarked(result.Values, "illumination_sunlit_fraction")
+	published, err := extractPublishedRunQuantities(result)
 	if err != nil {
 		return BatchCompareRow{}, err
-	}
-	eclipse, err := publishedMarked(result.Values, "eclipse_duration_s")
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	generation, err := publishedLedger(result.Ledger, "array_generation_w")
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	busLoad, err := publishedMarked(result.Auxiliary, "bus_load_w")
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	margin, err := publishedMarked(result.Values, "power_margin_w")
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	bodyLow, err := publishedMarked(result.Values, ledger.NameBodyTemperatureLow)
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	bodyHigh, err := publishedMarked(result.Values, ledger.NameBodyTemperatureHigh)
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	arrayLow, err := publishedMarked(result.Values, ledger.NameArrayTemperatureLow)
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	arrayHigh, err := publishedMarked(result.Values, ledger.NameArrayTemperatureHigh)
-	if err != nil {
-		return BatchCompareRow{}, err
-	}
-	verdict := result.Eclipse.Verdict
-	if verdict == "" {
-		verdict = batchCompareMissing
 	}
 	label := input.Label
 	if label == "" {
@@ -222,16 +166,16 @@ func batchCompareRowFromResult(index int, input BatchSchemeInput, result Result)
 		FrozenIdentity:                "sha256:" + result.FrozenIdentity,
 		AltitudeM:                     altitude,
 		LTANHours:                     ltan,
-		IlluminationSunlitFraction:    sunlit,
-		EclipseDurationS:              eclipse,
-		ArrayGenerationW:              generation,
-		BusLoadW:                      busLoad,
-		PowerMarginW:                  margin,
-		EclipseVerdict:                verdict,
-		BodyTemperatureEnvelopeLowK:   bodyLow,
-		BodyTemperatureEnvelopeHighK:  bodyHigh,
-		ArrayTemperatureEnvelopeLowK:  arrayLow,
-		ArrayTemperatureEnvelopeHighK: arrayHigh,
+		IlluminationSunlitFraction:    published.IlluminationSunlitFraction,
+		EclipseDurationS:              published.EclipseDurationS,
+		ArrayGenerationW:              published.ArrayGenerationW,
+		BusLoadW:                      published.BusLoadW,
+		PowerMarginW:                  published.PowerMarginW,
+		EclipseVerdict:                published.EclipseVerdict,
+		BodyTemperatureEnvelopeLowK:   published.BodyTemperatureEnvelopeLowK,
+		BodyTemperatureEnvelopeHighK:  published.BodyTemperatureEnvelopeHighK,
+		ArrayTemperatureEnvelopeLowK:  published.ArrayTemperatureEnvelopeLowK,
+		ArrayTemperatureEnvelopeHighK: published.ArrayTemperatureEnvelopeHighK,
 	}, nil
 }
 
@@ -292,26 +236,14 @@ func FormatBatchCompareReportMarkdown(report BatchCompareReport) string {
 	}
 	fmt.Fprintf(&b, "\n")
 
-	fmt.Fprintf(&b, "## 诚实与边界\n\n")
-	fmt.Fprintf(&b, "- output_marking: %s\n", report.Honesty.OutputMarking)
-	fmt.Fprintf(&b, "- scientific_status: %s\n", report.Honesty.ScientificStatus)
-	fmt.Fprintf(&b, "- SAT-REQ-007: %s\n", report.Honesty.SatReq007)
-	fmt.Fprintf(&b, "- Stage F: %s\n", report.Honesty.StageF)
-	fmt.Fprintf(&b, "- %s\n", report.Honesty.Note)
-	if len(report.Notes) > 0 {
-		fmt.Fprintf(&b, "\n## 权衡说明\n\n")
-		for _, note := range report.Notes {
-			fmt.Fprintf(&b, "- %s\n", note)
-		}
-	}
+	writeHonestyMarkdown(&b, report.Honesty)
+	writeNotesMarkdown(&b, "权衡说明", report.Notes)
 	return b.String()
 }
 
 // FormatBatchCompareReportCSV 用标准库 encoding/csv 写出权衡表。
 // 每一行都带诚实列，缺值保持 missing。
 func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
-	var buf bytes.Buffer
-	w := csv.NewWriter(&buf)
 	header := []string{
 		"index",
 		"label",
@@ -336,11 +268,9 @@ func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
 		"sat_req_007",
 		"stage_f",
 	}
-	if err := w.Write(header); err != nil {
-		return "", err
-	}
+	rows := make([][]string, 0, len(report.Rows))
 	for _, row := range report.Rows {
-		record := []string{
+		rows = append(rows, []string{
 			fmt.Sprintf("%d", row.Index),
 			row.Label,
 			row.SchemeID,
@@ -363,26 +293,12 @@ func FormatBatchCompareReportCSV(report BatchCompareReport) (string, error) {
 			report.Honesty.ScientificStatus,
 			report.Honesty.SatReq007,
 			report.Honesty.StageF,
-		}
-		if err := w.Write(record); err != nil {
-			return "", err
-		}
+		})
 	}
-	w.Flush()
-	if err := w.Error(); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return writeReportCSV(header, rows)
 }
 
 // FormatBatchCompareReportJSON 写出确定性 JSON。字段顺序由结构体决定。
 func FormatBatchCompareReportJSON(report BatchCompareReport) (string, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(report); err != nil {
-		return "", err
-	}
-	return buf.String(), nil
+	return encodeReportJSON(report)
 }
