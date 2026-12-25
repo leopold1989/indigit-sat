@@ -39,6 +39,7 @@ var (
 	benchImagingAccessSink    []byte
 	benchCoverageSink         string
 	benchISLSink              string
+	benchValidationRecordSink string
 )
 
 func BenchmarkRun(b *testing.B) {
