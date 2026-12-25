@@ -158,6 +158,9 @@ for (const name of jsAssets) {
   expect(js.includes("./") || js.includes("`./"), `dist/assets/${name} 没有相对 base`);
   expect(js.includes("默认全景") && js.includes("贴近卫星") && js.includes("重置视角"), `dist/assets/${name} 没有成像过境视口视角按钮`);
   expect(js.includes("样本 ") && js.includes("ArrowLeft") && js.includes("ArrowRight"), `dist/assets/${name} 没有样本读数或左右键步进`);
+  expect(js.includes("复制 Markdown 简报") && js.includes("下载 .md 文件") && js.includes("indigit-sat-compare.md"), `dist/assets/${name} 没有方案对照 Markdown 简报`);
+  expect(js.includes("SAT-REQ-007: not_satisfied") && js.includes("Stage F: not_met"), `dist/assets/${name} 没有简报诚实边界`);
+  expect(js.includes("清空筛选") && js.includes("显示 ") && js.includes("检索单因素"), `dist/assets/${name} 没有单因素筛选或命中计数`);
 }
 
 const viteConfig = readFileSync(join(workbench, "vite.config.js"), "utf8");

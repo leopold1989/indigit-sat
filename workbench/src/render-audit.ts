@@ -1,4 +1,12 @@
 import { h } from "./dom.ts";
+import {
+  FACTOR_FILTER_ALL,
+  factorFilterCatalog,
+  factorFilterDomains,
+  factorFilterIsActive,
+  factorHitCounter,
+  filterFactors,
+} from "./factor-filter.ts";
 import { stateLine } from "./state-line.ts";
 import { differenceColumnLabel, displayCliNumber, quantityLabel, schemeSideLabel, verdictLabel } from "./labels.ts";
 import {
@@ -237,8 +245,17 @@ export function factorSection(request: (key: FactorKey) => void): {
   fill: (key: FactorKey, fixture: FactorFixture) => void;
   fail: (key: FactorKey, message: string) => void;
 } {
+  const catalog = factorFilterCatalog();
   const groups: HTMLButtonElement[][] = [];
   const groupNodes: HTMLElement[] = [];
+  let filterDomain = FACTOR_FILTER_ALL;
+  let filterKeyword = "";
+  let selectedKey: FactorKey | undefined;
+
+  const visibleKeys = (): Set<string> => {
+    return new Set(filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword }).map((item) => item.key));
+  };
+
   for (const group of FACTOR_GROUPS) {
     const groupTabs = group.keys.map((key) => {
       const view = factorView(key);
@@ -260,7 +277,12 @@ export function factorSection(request: (key: FactorKey) => void): {
     groups.push(groupTabs);
     const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": group.label } }, groupTabs);
     tablist.addEventListener("keydown", (event) => {
-      moveWithinGroup(event, groupTabs, (key, tab) => {
+      const shown = visibleKeys();
+      const visibleTabs = groupTabs.filter((tab) => {
+        const key = tab.dataset.factor;
+        return key !== undefined && shown.has(key) && !tab.hidden;
+      });
+      moveWithinGroup(event, visibleTabs, (key, tab) => {
         // 选中状态写在这一次按键里。随后的 hashchange 再写一次，并更新侧栏当前项。
         select(key);
         const next = `#${factorPanelId(key)}`;
@@ -277,19 +299,112 @@ export function factorSection(request: (key: FactorKey) => void): {
   const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => emptyPanel(factorPanelId(key), factorTabId(key), "factor", key)));
   const waiting = stateLine("待读取", "还没有打开具体一项。点一个按钮后才读取已发表原文。", "pending");
 
+  const counter = h("p", {
+    className: "factor-filter-count",
+    text: factorHitCounter(catalog.length),
+    attrs: { "aria-live": "polite" },
+  });
+  const search = h("input", {
+    className: "factor-filter-search",
+    attrs: {
+      type: "search",
+      id: "factor-filter-search",
+      placeholder: "检索因素名、编号或说明",
+      "aria-label": "检索单因素",
+      autocomplete: "off",
+    },
+  });
+  const reset = h("button", {
+    className: "ghost",
+    text: "清空筛选",
+    attrs: { type: "button", id: "factor-filter-reset" },
+  });
+  reset.hidden = true;
+  const pills = factorFilterDomains().map((domain) => {
+    const pill = h("button", {
+      className: "factor-filter-pill",
+      text: domain,
+      attrs: {
+        type: "button",
+        "aria-pressed": domain === FACTOR_FILTER_ALL ? "true" : "false",
+      },
+    });
+    pill.dataset.domain = domain;
+    pill.addEventListener("click", () => {
+      filterDomain = domain;
+      applyFilter();
+    });
+    return pill;
+  });
+  const filterBar = h("div", { className: "factor-filter" }, [
+    h("div", { className: "factor-filter-pills", attrs: { role: "group", "aria-label": "按领域筛选" } }, pills),
+    search,
+    counter,
+    reset,
+  ]);
+
+  const applyFilter = (): void => {
+    const shown = visibleKeys();
+    const query = { domain: filterDomain, keyword: filterKeyword };
+    for (const pill of pills) {
+      pill.setAttribute("aria-pressed", pill.dataset.domain === filterDomain ? "true" : "false");
+    }
+    for (const [index] of FACTOR_GROUPS.entries()) {
+      const groupTabs = groups[index] ?? [];
+      let visibleInGroup = 0;
+      for (const tab of groupTabs) {
+        const key = tab.dataset.factor;
+        const on = key !== undefined && shown.has(key);
+        tab.hidden = !on;
+        if (on) visibleInGroup += 1;
+      }
+      const node = groupNodes[index];
+      if (node !== undefined) node.hidden = visibleInGroup === 0;
+    }
+    counter.textContent = factorHitCounter(shown.size);
+    reset.hidden = !factorFilterIsActive(query);
+    if (selectedKey !== undefined) select(selectedKey);
+    else {
+      for (const groupTabs of groups) {
+        const firstVisible = groupTabs.find((tab) => !tab.hidden);
+        for (const tab of groupTabs) tab.tabIndex = tab === firstVisible ? 0 : -1;
+      }
+    }
+  };
+
   const select = (key: FactorKey): void => {
+    selectedKey = key;
     waiting.hidden = true;
+    const shown = visibleKeys();
     for (const groupTabs of groups) {
       const selectedInGroup = groupTabs.some((tab) => tab.dataset.factor === key);
-      for (const [index, tab] of groupTabs.entries()) {
+      const firstVisible = groupTabs.find((tab) => {
+        const tabKey = tab.dataset.factor;
+        return tabKey !== undefined && shown.has(tabKey) && !tab.hidden;
+      });
+      for (const tab of groupTabs) {
         const on = tab.dataset.factor === key;
         tab.setAttribute("aria-selected", on ? "true" : "false");
-        tab.tabIndex = on || (!selectedInGroup && index === 0) ? 0 : -1;
+        if (on && !tab.hidden) tab.tabIndex = 0;
+        else if (!selectedInGroup && tab === firstVisible) tab.tabIndex = 0;
+        else tab.tabIndex = -1;
       }
     }
     showPanel(panels, "factor", key);
     request(key);
   };
+
+  search.addEventListener("input", () => {
+    filterKeyword = search.value;
+    applyFilter();
+  });
+  reset.addEventListener("click", () => {
+    filterDomain = FACTOR_FILTER_ALL;
+    filterKeyword = "";
+    search.value = "";
+    applyFilter();
+    search.focus();
+  });
 
   const fill = (key: FactorKey, fixture: FactorFixture): void => {
     const panel = panels.find((item) => item.dataset.factor === key);
@@ -310,6 +425,12 @@ export function factorSection(request: (key: FactorKey) => void): {
   const showFromHash = (hash: string, scroll: boolean): void => {
     const key = factorKeyFromHash(hash);
     if (key === undefined) return;
+    if (!visibleKeys().has(key)) {
+      filterDomain = FACTOR_FILTER_ALL;
+      filterKeyword = "";
+      search.value = "";
+      applyFilter();
+    }
     select(key);
     if (!scroll) return;
     revealFactorControl(key);
@@ -334,15 +455,11 @@ export function factorSection(request: (key: FactorKey) => void): {
 
   const initial = factorKeyFromHash(location.hash);
   if (initial !== undefined) select(initial);
-  else {
-    for (const groupTabs of groups) {
-      const first = groupTabs[0];
-      if (first) first.tabIndex = 0;
-    }
-  }
+  else applyFilter();
 
   const section = h("section", { className: "card card-span-6", attrs: { id: "factors" } }, [
     h("h2", { text: "只改一项" }),
+    filterBar,
     h("div", { className: "factor-groups" }, groupNodes),
     waiting,
     ...panels,

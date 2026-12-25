@@ -1,3 +1,5 @@
+import { copyText } from "./clipboard.ts";
+import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { h } from "./dom.ts";
 import { buildEvidence } from "./evidence.ts";
@@ -1490,12 +1492,45 @@ const KEY_DELTA_NAMES = [
 
 function leadTrades(compare: ParsedCompare): HTMLElement {
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
+    compareBriefBar(compare),
     keyDeltaCard(compare),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),
       leadEclipseCard(compare),
       leadTemperatureCard(compare),
     ]),
+  ]);
+}
+
+/** 只格式化已经加载的主对照。复制和下载都不调用 sat，也不重算。 */
+function compareBriefBar(compare: ParsedCompare): HTMLElement {
+  const status = h("p", {
+    className: "compare-brief-status",
+    attrs: { "aria-live": "polite" },
+  });
+  const copy = h("button", {
+    text: "复制 Markdown 简报",
+    attrs: { type: "button", id: "compare-copy-brief" },
+  });
+  const download = h("button", {
+    text: "下载 .md 文件",
+    attrs: { type: "button", id: "compare-download-brief" },
+  });
+  copy.addEventListener("click", () => {
+    const markdown = formatCompareBrief(compare);
+    void copyText(markdown).then((result) => {
+      status.textContent = result.ok ? "已复制" : result.reason;
+      status.classList.toggle("mark-gap", !result.ok);
+    });
+  });
+  download.addEventListener("click", () => {
+    downloadFixtureFile(COMPARE_BRIEF_FILENAME, formatCompareBrief(compare), "text/markdown");
+    status.textContent = `已下载 ${COMPARE_BRIEF_FILENAME}`;
+    status.classList.remove("mark-gap");
+  });
+  return h("div", { className: "compare-brief" }, [
+    h("div", { className: "compare-brief-actions" }, [copy, download]),
+    status,
   ]);
 }
 
