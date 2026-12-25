@@ -106,16 +106,14 @@ func BuildTradePackSummary(dir string) (TradePackSummary, error) {
 
 	for i, artifact := range manifest.Artifacts {
 		if strings.TrimSpace(artifact.Name) == "" {
-			return TradePackSummary{}, &core.InputError{
-				Path:   fmt.Sprintf("manifest.artifacts[%d].name", i),
-				Reason: "不能为空",
-			}
+			return TradePackSummary{}, &core.InputError{Path: fmt.Sprintf("manifest.artifacts[%d].name", i), Reason: "不能为空"}
 		}
 		if err := add(artifact.Name, artifact.SHA256, artifact.Bytes); err != nil {
 			return TradePackSummary{}, err
 		}
 	}
-	if err := add(tradePackManifestName, prefixedSHA256(core.HashBytes(raw)), len(raw)); err != nil {
+	manifestBytes, manifestSHA := tradePackContentDigest(raw)
+	if err := add(tradePackManifestName, manifestSHA, manifestBytes); err != nil {
 		return TradePackSummary{}, err
 	}
 
@@ -123,11 +121,7 @@ func BuildTradePackSummary(dir string) (TradePackSummary, error) {
 		return artifacts[i].Path < artifacts[j].Path
 	})
 
-	kinds := make([]string, 0, len(kindCount))
-	for kind := range kindCount {
-		kinds = append(kinds, kind)
-	}
-	sort.Strings(kinds)
+	kinds := sortedStringKeys(kindCount)
 	kindCounts := make([]TradePackSummaryKindCount, 0, len(kinds))
 	for _, kind := range kinds {
 		kindCounts = append(kindCounts, TradePackSummaryKindCount{
@@ -224,37 +218,30 @@ func FormatTradePackSummaryReportMarkdown(summary TradePackSummary) string {
 	fmt.Fprintf(&b, "\n")
 	writeHonestyMarkdown(&b, summary.Honesty)
 	fmt.Fprintf(&b, "\n## 按类别计数\n\n")
-	fmt.Fprintf(&b, "| 类别 | 数量 | 字节数 |\n")
-	fmt.Fprintf(&b, "|---|---|---|\n")
+	writeMarkdownTableHead(&b, "类别", "数量", "字节数")
 	for _, item := range summary.KindCounts {
-		fmt.Fprintf(&b, "| `%s` | %d | %d |\n",
-			markdownTableCell(item.Kind),
-			item.Count,
-			item.Bytes,
-		)
+		writeMarkdownTableRow(&b, tradePackMarkdownCode(markdownTableCell(item.Kind)), fmt.Sprintf("%d", item.Count), fmt.Sprintf("%d", item.Bytes))
 	}
 	fmt.Fprintf(&b, "\n## 方案冻结身份\n\n")
-	fmt.Fprintf(&b, "| 方案编号 | 冻结身份 | 源 SHA-256 |\n")
-	fmt.Fprintf(&b, "|---|---|---|\n")
+	writeMarkdownTableHead(&b, "方案编号", "冻结身份", "源 SHA-256")
 	if len(summary.Schemes) == 0 {
-		fmt.Fprintf(&b, "| missing | missing | missing |\n")
+		writeMarkdownTableRow(&b, reportMissing, reportMissing, reportMissing)
 	}
 	for _, scheme := range summary.Schemes {
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` |\n",
-			markdownTableCell(emptyAsMissing(scheme.SchemeID)),
-			markdownTableCell(emptyAsMissing(scheme.FrozenIdentity)),
-			markdownTableCell(emptyAsMissing(scheme.SourceSHA256)),
+		writeMarkdownTableRow(&b,
+			tradePackMarkdownCode(markdownTableCell(emptyAsMissing(scheme.SchemeID))),
+			tradePackMarkdownCode(markdownTableCell(emptyAsMissing(scheme.FrozenIdentity))),
+			tradePackMarkdownCode(markdownTableCell(emptyAsMissing(scheme.SourceSHA256))),
 		)
 	}
 	fmt.Fprintf(&b, "\n## 产物索引\n\n")
-	fmt.Fprintf(&b, "| 相对路径 | 类别 | 字节数 | SHA-256 前缀 |\n")
-	fmt.Fprintf(&b, "|---|---|---|---|\n")
+	writeMarkdownTableHead(&b, "相对路径", "类别", "字节数", "SHA-256 前缀")
 	for _, artifact := range summary.Artifacts {
-		fmt.Fprintf(&b, "| `%s` | `%s` | %d | `%s` |\n",
-			markdownTableCell(emptyAsMissing(artifact.Path)),
-			markdownTableCell(emptyAsMissing(artifact.Kind)),
-			artifact.Bytes,
-			markdownTableCell(tradePackSHA256Prefix(artifact.SHA256)),
+		writeMarkdownTableRow(&b,
+			tradePackMarkdownCode(markdownTableCell(emptyAsMissing(artifact.Path))),
+			tradePackMarkdownCode(markdownTableCell(emptyAsMissing(artifact.Kind))),
+			fmt.Sprintf("%d", artifact.Bytes),
+			tradePackMarkdownCode(markdownTableCell(tradePackSHA256Prefix(artifact.SHA256))),
 		)
 	}
 	fmt.Fprintf(&b, "\n本报告只记录相对路径与清单元数据，不含时间戳、主机名或绝对磁盘路径。\n")

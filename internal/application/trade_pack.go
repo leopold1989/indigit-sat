@@ -1,10 +1,7 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -142,14 +139,12 @@ type loadedTradePackScheme struct {
 
 // ParseTradePackSpec 严格解析清单 JSON。未知字段、多余内容和缺项都拒绝。
 func ParseTradePackSpec(raw []byte) (TradePackSpec, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var spec TradePackSpec
-	if err := dec.Decode(&spec); err != nil {
-		return TradePackSpec{}, &core.InputError{Path: "spec", Reason: "JSON 无法解析: " + err.Error()}
+	parseErr, extra := decodeTradePackJSON(raw, &spec, true)
+	if parseErr != nil {
+		return TradePackSpec{}, &core.InputError{Path: "spec", Reason: "JSON 无法解析: " + parseErr.Error()}
 	}
-	var extra struct{}
-	if err := dec.Decode(&extra); err != io.EOF {
+	if extra {
 		return TradePackSpec{}, &core.InputError{Path: "spec", Reason: "JSON 含有多余内容"}
 	}
 	if err := validateTradePackSpec(spec); err != nil {
@@ -281,10 +276,10 @@ func validateTradePackSpec(spec TradePackSpec) error {
 		return &core.InputError{Path: "spec", Reason: "至少需要 compare、batch_compare、sweeps、sweep_grids、scheme_summaries 或 scheme_diffs 之一"}
 	}
 	if spec.Compare != nil {
-		if err := validateTradePackSchemePath("compare.a", spec.Compare.A); err != nil {
-			return err
-		}
-		if err := validateTradePackSchemePath("compare.b", spec.Compare.B); err != nil {
+		if err := firstTradePackError(
+			validateTradePackSchemePath("compare.a", spec.Compare.A),
+			validateTradePackSchemePath("compare.b", spec.Compare.B),
+		); err != nil {
 			return err
 		}
 	}
@@ -354,22 +349,14 @@ func validateTradePackCountedList(path, tooFewReason, countWord string, n, min, 
 
 func validateTradePackSweep(index int, sweep TradePackSweep, seen map[string]bool) error {
 	prefix := fmt.Sprintf("sweeps[%d]", index)
-	if err := validateTradePackSafeID(prefix+".id", sweep.ID, seen); err != nil {
-		return err
-	}
-	if err := validateTradePackSchemePath(prefix+".scheme", sweep.Scheme); err != nil {
-		return err
-	}
-	if err := validateTradePackSweepParam(prefix+".param", sweep.Param); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".from", sweep.From); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".to", sweep.To); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".step", sweep.Step); err != nil {
+	if err := firstTradePackError(
+		validateTradePackSafeID(prefix+".id", sweep.ID, seen),
+		validateTradePackSchemePath(prefix+".scheme", sweep.Scheme),
+		validateTradePackSweepParam(prefix+".param", sweep.Param),
+		requireTradePackValue(prefix+".from", sweep.From),
+		requireTradePackValue(prefix+".to", sweep.To),
+		requireTradePackValue(prefix+".step", sweep.Step),
+	); err != nil {
 		return err
 	}
 	return validateSweepParams(SweepParams{
@@ -382,43 +369,31 @@ func validateTradePackSweep(index int, sweep TradePackSweep, seen map[string]boo
 
 func validateTradePackSweepGrid(index int, grid TradePackSweepGrid, seen map[string]bool) error {
 	prefix := fmt.Sprintf("sweep_grids[%d]", index)
-	if err := validateTradePackSafeID(prefix+".id", grid.ID, seen); err != nil {
-		return err
-	}
-	if err := validateTradePackSchemePath(prefix+".scheme", grid.Scheme); err != nil {
-		return err
-	}
-	if err := validateTradePackSweepParam(prefix+".x_param", grid.XParam); err != nil {
-		return err
-	}
-	if err := validateTradePackSweepParam(prefix+".y_param", grid.YParam); err != nil {
+	if err := firstTradePackError(
+		validateTradePackSafeID(prefix+".id", grid.ID, seen),
+		validateTradePackSchemePath(prefix+".scheme", grid.Scheme),
+		validateTradePackSweepParam(prefix+".x_param", grid.XParam),
+		validateTradePackSweepParam(prefix+".y_param", grid.YParam),
+	); err != nil {
 		return err
 	}
 	if grid.XParam == grid.YParam {
 		return &core.InputError{Path: prefix + ".y_param", Reason: "两轴参数不能同名"}
 	}
-	if err := requireTradePackValue(prefix+".x_min", grid.XMin); err != nil {
+	if err := firstTradePackError(
+		requireTradePackValue(prefix+".x_min", grid.XMin),
+		requireTradePackValue(prefix+".x_max", grid.XMax),
+		requireTradePackValue(prefix+".x_steps", grid.XSteps),
+		requireTradePackValue(prefix+".y_min", grid.YMin),
+		requireTradePackValue(prefix+".y_max", grid.YMax),
+		requireTradePackValue(prefix+".y_steps", grid.YSteps),
+	); err != nil {
 		return err
 	}
-	if err := requireTradePackValue(prefix+".x_max", grid.XMax); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".x_steps", grid.XSteps); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".y_min", grid.YMin); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".y_max", grid.YMax); err != nil {
-		return err
-	}
-	if err := requireTradePackValue(prefix+".y_steps", grid.YSteps); err != nil {
-		return err
-	}
-	if err := validateSweepGridAxis("x", *grid.XMin, *grid.XMax, *grid.XSteps); err != nil {
-		return err
-	}
-	if err := validateSweepGridAxis("y", *grid.YMin, *grid.YMax, *grid.YSteps); err != nil {
+	if err := firstTradePackError(
+		validateSweepGridAxis("x", *grid.XMin, *grid.XMax, *grid.XSteps),
+		validateSweepGridAxis("y", *grid.YMin, *grid.YMax, *grid.YSteps),
+	); err != nil {
 		return err
 	}
 	total := *grid.XSteps * *grid.YSteps
@@ -430,21 +405,19 @@ func validateTradePackSweepGrid(index int, grid TradePackSweepGrid, seen map[str
 
 func validateTradePackSchemeSummary(index int, item TradePackSchemeSummary, seen map[string]bool) error {
 	prefix := fmt.Sprintf("scheme_summaries[%d]", index)
-	if err := validateTradePackSafeID(prefix+".id", item.ID, seen); err != nil {
-		return err
-	}
-	return validateTradePackSchemePath(prefix+".scheme", item.Scheme)
+	return firstTradePackError(
+		validateTradePackSafeID(prefix+".id", item.ID, seen),
+		validateTradePackSchemePath(prefix+".scheme", item.Scheme),
+	)
 }
 
 func validateTradePackSchemeDiffItem(index int, item TradePackSchemeDiffItem, seen map[string]bool) error {
 	prefix := fmt.Sprintf("scheme_diffs[%d]", index)
-	if err := validateTradePackSafeID(prefix+".id", item.ID, seen); err != nil {
-		return err
-	}
-	if err := validateTradePackSchemePath(prefix+".base", item.Base); err != nil {
-		return err
-	}
-	return validateTradePackSchemePath(prefix+".head", item.Head)
+	return firstTradePackError(
+		validateTradePackSafeID(prefix+".id", item.ID, seen),
+		validateTradePackSchemePath(prefix+".base", item.Base),
+		validateTradePackSchemePath(prefix+".head", item.Head),
+	)
 }
 
 func validateTradePackSafeID(path, id string, seen map[string]bool) error {
@@ -813,9 +786,10 @@ func assembleTradePack(spec TradePackSpec, raw []byte, schemes []TradePackScheme
 	subArtifacts := artifactsFromFiles(subFiles)
 	readme := formatTradePackReadme(spec.Title, schemes, subArtifacts, honesty)
 	readmeFile := TradePackFile{Name: tradePackReadmeName, Bytes: []byte(readme)}
+	_, specSHA := tradePackContentDigest(raw)
 	manifest := TradePackManifest{
 		Title:      spec.Title,
-		SpecSHA256: prefixedSHA256(core.HashBytes(raw)),
+		SpecSHA256: specSHA,
 		Schemes:    schemes,
 		Artifacts:  append(append([]TradePackArtifact{}, subArtifacts...), artifactFromFile(readmeFile)),
 		Honesty:    honesty,
@@ -952,11 +926,8 @@ func artifactsFromFiles(files []TradePackFile) []TradePackArtifact {
 }
 
 func artifactFromFile(file TradePackFile) TradePackArtifact {
-	return TradePackArtifact{
-		Name:   file.Name,
-		Bytes:  len(file.Bytes),
-		SHA256: prefixedSHA256(core.HashBytes(file.Bytes)),
-	}
+	nbytes, sha := tradePackContentDigest(file.Bytes)
+	return TradePackArtifact{Name: file.Name, Bytes: nbytes, SHA256: sha}
 }
 
 func formatTradePackReadme(title string, schemes []TradePackScheme, artifacts []TradePackArtifact, honesty ReportHonesty) string {
@@ -967,16 +938,14 @@ func formatTradePackReadme(title string, schemes []TradePackScheme, artifacts []
 	fmt.Fprintf(&b, "- 机器可读清单: `%s`\n\n", tradePackManifestName)
 	writeHonestyMarkdown(&b, honesty)
 	fmt.Fprintf(&b, "\n## 参与方案冻结身份\n\n")
-	fmt.Fprintf(&b, "| 方案编号 | 冻结身份 | 源 SHA-256 |\n")
-	fmt.Fprintf(&b, "|---|---|---|\n")
+	writeMarkdownTableHead(&b, "方案编号", "冻结身份", "源 SHA-256")
 	for _, scheme := range schemes {
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` |\n", scheme.SchemeID, scheme.FrozenIdentity, scheme.SourceSHA256)
+		writeMarkdownTableRow(&b, tradePackMarkdownCode(scheme.SchemeID), tradePackMarkdownCode(scheme.FrozenIdentity), tradePackMarkdownCode(scheme.SourceSHA256))
 	}
 	fmt.Fprintf(&b, "\n## 产物清单\n\n")
-	fmt.Fprintf(&b, "| 文件名 | 字节数 | SHA-256 |\n")
-	fmt.Fprintf(&b, "|---|---|---|\n")
+	writeMarkdownTableHead(&b, "文件名", "字节数", "SHA-256")
 	for _, artifact := range artifacts {
-		fmt.Fprintf(&b, "| `%s` | %d | `%s` |\n", artifact.Name, artifact.Bytes, artifact.SHA256)
+		writeMarkdownTableRow(&b, tradePackMarkdownCode(artifact.Name), fmt.Sprintf("%d", artifact.Bytes), tradePackMarkdownCode(artifact.SHA256))
 	}
 	fmt.Fprintf(&b, "\n`%s` 记录同一份产物清单，并带上 `%s` 自身的字节数与 SHA-256。清单不含时间戳或机器绝对路径。\n", tradePackManifestName, tradePackReadmeName)
 	return b.String()

@@ -1,10 +1,7 @@
 package application
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -71,54 +68,24 @@ func VerifyTradePack(dir string) (*TradePackVerifyReport, error) {
 	declared := map[string]bool{tradePackManifestName: true}
 	seen := map[string]bool{}
 	for i, artifact := range manifest.Artifacts {
-		path := artifact.Name
 		idPrefix := fmt.Sprintf("artifact[%d]", i)
-		if err := validateTradePackRelPath(path); err != nil {
-			checks = append(checks, tradePackVerifyCheck(
-				idPrefix+".path",
-				TradePackVerifyKindPath,
-				path,
-				"name",
-				false,
-				err.Error(),
-			))
+		decl := inspectTradePackArtifactDecl(artifact.Name, artifact.Bytes, artifact.SHA256, seen, true)
+		if decl.pathErr != nil {
+			checks = append(checks, tradePackVerifyCheck(idPrefix+".path", TradePackVerifyKindPath, artifact.Name, "name", false, decl.pathErr.Error()))
 			continue
 		}
-		canon := canonicalTradePackRel(path)
-		if seen[canon] {
-			checks = append(checks, tradePackVerifyCheck(
-				idPrefix+".duplicate",
-				TradePackVerifyKindDuplicate,
-				canon,
-				"name",
-				false,
-				"清单内文件名重复: "+canon,
-			))
+		if decl.dup {
+			checks = append(checks, tradePackVerifyCheck(idPrefix+".duplicate", TradePackVerifyKindDuplicate, decl.key, "name", false, "清单内文件名重复: "+decl.key))
 			continue
 		}
-		seen[canon] = true
-		declared[canon] = true
-		if artifact.Bytes < 0 {
-			checks = append(checks, tradePackVerifyCheck(
-				idPrefix+".bytes",
-				TradePackVerifyKindBytes,
-				canon,
-				"bytes",
-				false,
-				"字节数不能为负",
-			))
+		declared[decl.key] = true
+		if decl.negBytes {
+			checks = append(checks, tradePackVerifyCheck(idPrefix+".bytes", TradePackVerifyKindBytes, decl.key, "bytes", false, "字节数不能为负"))
 		}
-		if strings.TrimSpace(artifact.SHA256) == "" {
-			checks = append(checks, tradePackVerifyCheck(
-				idPrefix+".sha256",
-				TradePackVerifyKindHash,
-				canon,
-				"sha256",
-				false,
-				"不能为空",
-			))
+		if decl.emptySHA {
+			checks = append(checks, tradePackVerifyCheck(idPrefix+".sha256", TradePackVerifyKindHash, decl.key, "sha256", false, "不能为空"))
 		}
-		checks = append(checks, verifyTradePackArtifact(dir, canon, artifact)...)
+		checks = append(checks, verifyTradePackArtifact(dir, decl.key, artifact)...)
 	}
 
 	if _, listed := declared[tradePackReadmeName]; !listed {
@@ -132,14 +99,7 @@ func VerifyTradePack(dir string) (*TradePackVerifyReport, error) {
 	checks = append(checks, extraChecks...)
 
 	sortTradePackVerifyChecks(checks)
-	passed, failed := 0, 0
-	for _, check := range checks {
-		if check.OK {
-			passed++
-		} else {
-			failed++
-		}
-	}
+	passed, failed := countTradePackVerifyResults(checks)
 	return &TradePackVerifyReport{
 		Command:    tradePackVerifyHeadline,
 		OK:         failed == 0,
@@ -169,14 +129,13 @@ func FormatTradePackVerifyText(report *TradePackVerifyReport) string {
 	fmt.Fprintf(&b, "- 合计: %d\n\n", report.Total)
 
 	fmt.Fprintf(&b, "## 检查项\n\n")
-	fmt.Fprintf(&b, "| 编号 | 类别 | 路径 | 字段 | 结果 | 详情 |\n")
-	fmt.Fprintf(&b, "|---|---|---|---|---|---|\n")
+	writeMarkdownTableHead(&b, "编号", "类别", "路径", "字段", "结果", "详情")
 	for _, check := range report.Checks {
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | %s | %s |\n",
-			check.ID,
-			check.Kind,
-			emptyAsMissing(check.Path),
-			emptyAsMissing(check.Field),
+		writeMarkdownTableRow(&b,
+			tradePackMarkdownCode(check.ID),
+			tradePackMarkdownCode(check.Kind),
+			tradePackMarkdownCode(emptyAsMissing(check.Path)),
+			tradePackMarkdownCode(emptyAsMissing(check.Field)),
 			tradePackVerifyCheckWord(check.OK),
 			check.Detail,
 		)
@@ -248,7 +207,6 @@ func verifyTradePackManifestHonesty(manifest TradePackManifest) []TradePackVerif
 }
 
 func verifyTradePackArtifact(dir, rel string, artifact TradePackArtifact) []TradePackVerifyCheck {
-	checks := make([]TradePackVerifyCheck, 0, 6)
 	body, err := readTradePackVerifyFile(dir, rel)
 	if err != nil {
 		kind := TradePackVerifyKindMissing
@@ -256,58 +214,23 @@ func verifyTradePackArtifact(dir, rel string, artifact TradePackArtifact) []Trad
 		if strings.Contains(detail, "路径") || strings.Contains(detail, "逃逸") || strings.Contains(detail, "符号链接") {
 			kind = TradePackVerifyKindPath
 		}
-		checks = append(checks, tradePackVerifyCheck(
-			"file."+rel,
-			kind,
-			rel,
-			"",
-			false,
-			detail,
-		))
-		return checks
+		return []TradePackVerifyCheck{tradePackVerifyCheck("file."+rel, kind, rel, "", false, detail)}
 	}
 
-	gotBytes := len(body)
-	gotSHA := prefixedSHA256(core.HashBytes(body))
+	gotBytes, gotSHA := tradePackContentDigest(body)
 	bytesOK := artifact.Bytes >= 0 && gotBytes == artifact.Bytes
 	hashOK := strings.TrimSpace(artifact.SHA256) != "" && gotSHA == artifact.SHA256
-	if bytesOK {
-		checks = append(checks, tradePackVerifyCheck(
-			"bytes."+rel,
-			TradePackVerifyKindBytes,
-			rel,
-			"bytes",
-			true,
-			fmt.Sprintf("字节数一致: %d", gotBytes),
-		))
-	} else {
-		checks = append(checks, tradePackVerifyCheck(
-			"bytes."+rel,
-			TradePackVerifyKindBytes,
-			rel,
-			"bytes",
-			false,
-			fmt.Sprintf("文件 %s 字节数与清单不符: 磁盘 %d，清单 %d", rel, gotBytes, artifact.Bytes),
-		))
+	bytesDetail := fmt.Sprintf("字节数一致: %d", gotBytes)
+	if !bytesOK {
+		bytesDetail = fmt.Sprintf("文件 %s 字节数与清单不符: 磁盘 %d，清单 %d", rel, gotBytes, artifact.Bytes)
 	}
-	if hashOK {
-		checks = append(checks, tradePackVerifyCheck(
-			"hash."+rel,
-			TradePackVerifyKindHash,
-			rel,
-			"sha256",
-			true,
-			"SHA-256 与清单一致",
-		))
-	} else {
-		checks = append(checks, tradePackVerifyCheck(
-			"hash."+rel,
-			TradePackVerifyKindHash,
-			rel,
-			"sha256",
-			false,
-			fmt.Sprintf("文件 %s SHA-256 与清单不符: 磁盘 %s，清单 %s", rel, gotSHA, emptyAsMissing(artifact.SHA256)),
-		))
+	hashDetail := "SHA-256 与清单一致"
+	if !hashOK {
+		hashDetail = fmt.Sprintf("文件 %s SHA-256 与清单不符: 磁盘 %s，清单 %s", rel, gotSHA, emptyAsMissing(artifact.SHA256))
+	}
+	checks := []TradePackVerifyCheck{
+		tradePackVerifyCheck("bytes."+rel, TradePackVerifyKindBytes, rel, "bytes", bytesOK, bytesDetail),
+		tradePackVerifyCheck("hash."+rel, TradePackVerifyKindHash, rel, "sha256", hashOK, hashDetail),
 	}
 	if strings.HasSuffix(strings.ToLower(rel), ".json") {
 		checks = append(checks, verifyTradePackJSONHonesty(rel, body)...)
@@ -317,49 +240,21 @@ func verifyTradePackArtifact(dir, rel string, artifact TradePackArtifact) []Trad
 
 func verifyTradePackJSONHonesty(rel string, body []byte) []TradePackVerifyCheck {
 	var payload tradePackJSONHonesty
-	dec := json.NewDecoder(bytes.NewReader(body))
-	if err := dec.Decode(&payload); err != nil {
-		return []TradePackVerifyCheck{tradePackVerifyCheck(
-			"json."+rel,
-			TradePackVerifyKindJSON,
-			rel,
-			"",
-			false,
-			"JSON 无法解析: "+err.Error(),
-		)}
+	parseErr, extra := decodeTradePackJSON(body, &payload, false)
+	if parseErr != nil {
+		return []TradePackVerifyCheck{tradePackVerifyCheck("json."+rel, TradePackVerifyKindJSON, rel, "", false, "JSON 无法解析: "+parseErr.Error())}
 	}
-	var extra struct{}
-	if err := dec.Decode(&extra); err != io.EOF {
-		return []TradePackVerifyCheck{tradePackVerifyCheck(
-			"json."+rel,
-			TradePackVerifyKindJSON,
-			rel,
-			"",
-			false,
-			"JSON 含有多余内容",
-		)}
+	if extra {
+		return []TradePackVerifyCheck{tradePackVerifyCheck("json."+rel, TradePackVerifyKindJSON, rel, "", false, "JSON 含有多余内容")}
 	}
 
 	checks := make([]TradePackVerifyCheck, 0, 8)
-	outputMarking := payload.OutputMarking
-	scientificStatus := payload.ScientificStatus
-	if strings.TrimSpace(outputMarking) == "" && payload.Honesty != nil {
-		outputMarking = payload.Honesty.OutputMarking
-	}
-	if strings.TrimSpace(scientificStatus) == "" && payload.Honesty != nil {
-		scientificStatus = payload.Honesty.ScientificStatus
-	}
+	outputMarking := tradePackJSONHonestyField(payload.OutputMarking, payload.Honesty, func(h ReportHonesty) string { return h.OutputMarking })
+	scientificStatus := tradePackJSONHonestyField(payload.ScientificStatus, payload.Honesty, func(h ReportHonesty) string { return h.ScientificStatus })
 	checks = append(checks, expectHonestyValue(rel, "output_marking", outputMarking, core.OutputMarkingSimulated))
 	checks = append(checks, expectHonestyValue(rel, "scientific_status", scientificStatus, core.ScientificStatusUnverified))
 	if payload.Honesty == nil {
-		checks = append(checks, tradePackVerifyCheck(
-			"honesty."+rel+".honesty",
-			TradePackVerifyKindHonesty,
-			rel,
-			"honesty",
-			false,
-			"缺少 honesty",
-		))
+		checks = append(checks, tradePackVerifyCheck("honesty."+rel+".honesty", TradePackVerifyKindHonesty, rel, "honesty", false, "缺少 honesty"))
 		return checks
 	}
 	checks = append(checks, verifyHonestyFields(rel, "honesty", *payload.Honesty, false)...)
@@ -374,14 +269,7 @@ func verifyHonestyFields(path, prefix string, honesty ReportHonesty, requireNote
 		expectHonestyValue(path, prefix+".stage_f", honesty.StageF, StageFNotMet),
 	}
 	if requireNote && strings.TrimSpace(honesty.Note) == "" {
-		checks = append(checks, tradePackVerifyCheck(
-			"honesty."+path+"."+prefix+".note",
-			TradePackVerifyKindHonesty,
-			path,
-			prefix+".note",
-			false,
-			"缺少 "+prefix+".note",
-		))
+		checks = append(checks, tradePackVerifyCheck("honesty."+path+"."+prefix+".note", TradePackVerifyKindHonesty, path, prefix+".note", false, "缺少 "+prefix+".note"))
 	}
 	return checks
 }
@@ -441,31 +329,14 @@ func scanTradePackExtraFiles(dir string, declared map[string]bool) ([]TradePackV
 				continue
 			}
 			seen[rel] = true
-			checks = append(checks, tradePackVerifyCheck(
-				"path."+rel,
-				TradePackVerifyKindPath,
-				rel,
-				"",
-				false,
-				"拒绝逃逸出资料包目录的符号链接: "+rel,
-			))
+			checks = append(checks, tradePackVerifyCheck("path."+rel, TradePackVerifyKindPath, rel, "", false, "拒绝逃逸出资料包目录的符号链接: "+rel))
 			continue
 		}
-		if declared[item] {
-			continue
-		}
-		if seen[item] {
+		if declared[item] || seen[item] {
 			continue
 		}
 		seen[item] = true
-		checks = append(checks, tradePackVerifyCheck(
-			"extra."+item,
-			TradePackVerifyKindExtra,
-			item,
-			"",
-			false,
-			"未在 manifest.json 登记的多余文件: "+item,
-		))
+		checks = append(checks, tradePackVerifyCheck("extra."+item, TradePackVerifyKindExtra, item, "", false, "未在 manifest.json 登记的多余文件: "+item))
 	}
 	return checks, nil
 }
