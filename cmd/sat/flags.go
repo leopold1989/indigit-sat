@@ -69,6 +69,16 @@ func rejectMissingFlags(stderr io.Writer, missing bool) int {
 	return 0
 }
 
+func flagPassed(fs *flag.FlagSet, name string) bool {
+	passed := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			passed = true
+		}
+	})
+	return passed
+}
+
 func prepareCommand(fs *flag.FlagSet, args []string, command string, stdout, stderr io.Writer) (int, bool) {
 	if code, stop := stopAfterFlagParse(parseCommandFlags(fs, args, stdout)); stop {
 		return code, true
