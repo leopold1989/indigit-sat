@@ -96,6 +96,10 @@ expect(jsAssets.some((name) => name.startsWith("csv-") && name.endsWith(".js")),
 expect(jsAssets.some((name) => name.startsWith("summary-export-format-") && name.endsWith(".js")), "dist/assets 没有独立的共享摘要格式懒加载 chunk");
 expect(jsAssets.some((name) => name.startsWith("access-export-") && name.endsWith(".js")), "dist/assets 没有独立的过境摘要懒加载 chunk");
 expect(jsAssets.some((name) => name.startsWith("trade-inspect-") && name.endsWith(".js")), "dist/assets 没有独立的对照悬停懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("provenance-summary-") && name.endsWith(".js")), "dist/assets 没有独立的冻结基线摘要懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("partition-") && name.endsWith(".js")), "dist/assets 没有独立的对照分区懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("parse-compare-") && name.endsWith(".js")), "dist/assets 没有独立的主对照解析懒加载 chunk");
+expect(jsAssets.some((name) => name.startsWith("load-compare-fixture-") && name.endsWith(".js")), "dist/assets 没有独立的对照夹具懒加载 chunk");
 expect(jsAssets.length >= 3, "dist/assets 没有把 three、#compare 与主入口拆开");
 
 const CHUNK_LIMIT_BYTES = 800 * 1000;
@@ -371,6 +375,9 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(!/render-audit-(?!views-)/.test(html), "dist/index.html 仍预加载账本审计懒块");
   expect(!html.includes("csv-") && !html.includes("summary-export-format"), "dist/index.html 仍预加载 CSV 或共享摘要格式懒块");
   expect(!html.includes("access-export") && !html.includes("trade-inspect"), "dist/index.html 仍预加载过境摘要或对照悬停懒块");
+  expect(!html.includes("provenance-summary-") && !html.includes("partition-") && !html.includes("parse-compare-") && !html.includes("load-compare-fixture-"), "dist/index.html 仍预加载冻结基线摘要、对照分区、主对照解析或对照夹具懒块");
+  expect(!html.includes("viewport-load-"), "dist/index.html 仍预加载三维视口加载助手");
+  expect(!html.includes("shortcut-help-"), "dist/index.html 仍预加载快捷键帮助表");
   const firstScreenJs = [entryName, ...jsAssets.filter((name) => html.includes(`./assets/${name}`))];
   for (const name of firstScreenJs) {
     const text = readFileSync(join(assetsDir, name), "utf8");
@@ -386,6 +393,12 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
     expect(!/(?:from|import)\s*["'][^"']*render-compare[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入 #compare 懒块`);
     expect(!/(?:from|import)\s*["'][^"']*access-export[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入过境摘要`);
     expect(!/(?:from|import)\s*["'][^"']*trade-inspect[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入对照悬停`);
+    expect(!/(?:from|import)\s*["'][^"']*provenance-summary[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入冻结基线摘要`);
+    expect(!/(?:from|import)\s*["'][^"']*partition-[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入对照分区`);
+    expect(!/(?:from|import)\s*["'][^"']*parse-compare[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入主对照解析`);
+    expect(!/(?:from|import)\s*["'][^"']*load-compare-fixture[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入对照夹具`);
+    expect(!/(?:from|import)\s*["'][^"']*viewport-load[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入三维视口加载助手`);
+    expect(!/(?:from|import)\s*["'][^"']*shortcut-help[^"']*["']/.test(text), `首屏 ${name} 仍静态拉入快捷键帮助表`);
   }
   expect(jsBodies.some((item) => item.text.includes("render-secondary")), "打包产物没有按需引用次级审计懒块");
   expect(jsBodies.some((item) => item.text.includes("render-audit-views")), "打包产物没有按需引用工况与只改一项懒块");
@@ -394,9 +407,17 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(jsBodies.some((item) => item.text.includes("summary-export-format")), "打包产物没有按需引用共享摘要格式懒块");
   expect(jsBodies.some((item) => item.text.includes("access-export")), "打包产物没有按需引用过境摘要懒块");
   expect(jsBodies.some((item) => item.text.includes("trade-inspect")), "打包产物没有按需引用对照悬停懒块");
+  expect(jsBodies.some((item) => item.text.includes("provenance-summary")), "打包产物没有按需引用冻结基线摘要懒块");
+  expect(jsBodies.some((item) => item.text.includes("partition-")), "打包产物没有按需引用对照分区懒块");
+  expect(jsBodies.some((item) => item.text.includes("parse-compare")), "打包产物没有按需引用主对照解析懒块");
+  expect(jsBodies.some((item) => item.text.includes("load-compare-fixture")), "打包产物没有按需引用对照夹具懒块");
+  expect(jsAssets.some((name) => name.startsWith("viewport-load-") && name.endsWith(".js")), "dist/assets 没有独立的三维视口加载懒加载 chunk");
+  expect(jsBodies.some((item) => item.text.includes("viewport-load")), "打包产物没有按需引用三维视口加载懒块");
+  expect(jsAssets.some((name) => name.startsWith("shortcut-help-") && name.endsWith(".js")), "dist/assets 没有独立的快捷键帮助懒加载 chunk");
+  expect(jsBodies.some((item) => item.text.includes("shortcut-help")), "打包产物没有按需引用快捷键帮助懒块");
   const firstScreenJsBytes = [...new Set(firstScreenJs)].reduce((sum, name) => sum + assetSize(name), 0);
-  expect(firstScreenJsBytes < 150000, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 150000 字节`);
-  expect(firstScreenJsBytes < 161577, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于第三十九轮基线 161577 字节`);
+  expect(firstScreenJsBytes < 125000, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于 125000 字节`);
+  expect(firstScreenJsBytes < 145361, `首屏 JS 合计 ${String(firstScreenJsBytes)} 字节，没有低于第四十一轮基线 145361 字节`);
   expect(!staticImportThreeVendor(entryJs), "主入口 index-*.js 仍静态 import three-vendor");
   expect(!entryJs.includes('from"./render-compare') && !entryJs.includes('from "./render-compare'), "主入口仍静态拉入 #compare 渲染模块");
   expect(entryJs.includes("render-compare"), "主入口没有按需引用 #compare 懒块");
@@ -450,7 +471,21 @@ const firstScreenJsBytesLogged = existsSync(join(dist, "index.html")) && entryNa
   : 0;
 console.log(`demo bundle ok: ${String(publicFiles.length)} public files, ${String(jsAssets.length)} js, ${String(cssAssets.length)} css`);
 console.log(`first-screen JS ${String(firstScreenJsBytesLogged)} bytes`);
+if (existsSync(join(dist, "index.html"))) {
+  const html = readFileSync(join(dist, "index.html"), "utf8");
+  const scriptHrefs = [...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/g)].map((match) => match[1] ?? "");
+  const preloadHrefs = [...html.matchAll(/<link\b[^>]*\brel=["']modulepreload["'][^>]*\bhref=["']([^"']+)["'][^>]*>/g)].map((match) => match[1] ?? "");
+  const listed = [...scriptHrefs, ...preloadHrefs];
+  let listedBytes = 0;
+  for (const href of listed) {
+    const rel = href.replace(/^\.\//, "");
+    const size = existsSync(join(dist, rel)) ? statSync(join(dist, rel)).size : 0;
+    listedBytes += size;
+    console.log(`first-screen asset ${href} ${String(size)} bytes`);
+  }
+  console.log(`first-screen script+modulepreload ${String(listedBytes)} bytes`);
+}
 console.log(`js chunks: ${sizeLine}`);
 console.log(
-  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}; secondary JS ${budgetSecondaryName ?? "missing"} ${String(budgetSecondaryBytes)}; audit-views JS ${budgetAuditViewsName ?? "missing"} ${String(budgetAuditViewsBytes)}; audit JS ${budgetAuditName ?? "missing"} ${String(budgetAuditBytes)}; csv JS ${budgetCsvName ?? "missing"} ${String(budgetCsvBytes)}; summary-export-format JS ${budgetSummaryFormatName ?? "missing"} ${String(budgetSummaryFormatBytes)}; access-export JS ${budgetAccessExportName ?? "missing"} ${String(budgetAccessExportBytes)}; trade-inspect JS ${budgetTradeInspectName ?? "missing"} ${String(budgetTradeInspectBytes)}; first-screen JS ${String(firstScreenJsBytesLogged)} / 150000`,
+  `bundle budget: ${budgetPart("entry JS", budgetEntryName, budgetEntryBytes, ENTRY_JS_BUDGET_BYTES)}; ${budgetPart("CSS", budgetCssName, budgetCssBytes, MAIN_CSS_BUDGET_BYTES)}; ${budgetPart("three-vendor", budgetVendorName, budgetVendorBytes, THREE_VENDOR_BUDGET_BYTES)}; compare JS ${budgetCompareName ?? "missing"} ${String(budgetCompareBytes)}; secondary JS ${budgetSecondaryName ?? "missing"} ${String(budgetSecondaryBytes)}; audit-views JS ${budgetAuditViewsName ?? "missing"} ${String(budgetAuditViewsBytes)}; audit JS ${budgetAuditName ?? "missing"} ${String(budgetAuditBytes)}; csv JS ${budgetCsvName ?? "missing"} ${String(budgetCsvBytes)}; summary-export-format JS ${budgetSummaryFormatName ?? "missing"} ${String(budgetSummaryFormatBytes)}; access-export JS ${budgetAccessExportName ?? "missing"} ${String(budgetAccessExportBytes)}; trade-inspect JS ${budgetTradeInspectName ?? "missing"} ${String(budgetTradeInspectBytes)}; first-screen JS ${String(firstScreenJsBytesLogged)} / 125000`,
 );

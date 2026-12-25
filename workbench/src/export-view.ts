@@ -1,5 +1,5 @@
-import { CASE_VIEWS, casePanelId, caseView, FACTOR_VIEWS, factorPanelId, factorView, caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
-import type { CaseKey, FactorKey } from "./partition.ts";
+import { CASE_VIEWS, casePanelId, caseView, FACTOR_VIEWS, factorPanelId, factorView, caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
+import type { CaseKey, FactorKey } from "./audit-keys.ts";
 import type { DisplayFixture } from "./types.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
 

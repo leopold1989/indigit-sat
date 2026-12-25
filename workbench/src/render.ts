@@ -1,10 +1,5 @@
 import type { FullBriefFixtureState } from "./ui/full-brief.ts";
-import {
-  AUTHORIZED_FACTOR_COUNT,
-  buildProvenanceSummary,
-  fixtureStatusText,
-  type ProvenanceSummary,
-} from "./ui/provenance-summary.ts";
+import type { ProvenanceSummary } from "./ui/provenance-summary.ts";
 import { tableScroll } from "./ui/table-scroll.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { h } from "./dom.ts";
@@ -32,11 +27,16 @@ import {
 import { isRecord } from "./json.ts";
 import { lazyImport } from "./lazy-export-bind.ts";
 import { publicUrl } from "./load-fixture.ts";
-import { CASE_VIEWS, caseKeyFromHash, casePanelId, FACTOR_GROUPS, factorKeyFromHash, factorPanelId, factorView, otherValueRows } from "./partition.ts";
+import { caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
 import { scanFact, scanLine } from "./render-reading.ts";
-import type { CaseKey, FactorKey } from "./partition.ts";
+import type { CaseKey, FactorKey } from "./audit-keys.ts";
 import { buildProvenance, geometryRelation } from "./provenance.ts";
-import { mountShortcutHelp } from "./ui/shortcut-help.ts";
+import {
+  createShortcutHelpTrigger,
+  decideShortcutHelpAction,
+  shortcutTargetFromEvent,
+} from "./ui/shortcut-keys.ts";
+import type { ShortcutHelp } from "./ui/shortcut-help.ts";
 import { stateLine } from "./state-line.ts";
 import { deferredShell, failedShell, setShellStatus } from "./render-shell.ts";
 import type { CompareLeadMount } from "./render-compare.ts";
@@ -173,6 +173,9 @@ const loadSecondaryAudit = lazyImport(() => import("./render-secondary.ts"));
 const loadAuditViews = lazyImport(() => import("./render-audit-views.ts"));
 const loadRenderAudit = lazyImport(() => import("./render-audit.ts"));
 const loadTradeInspect = lazyImport(() => import("./trade-inspect.ts"));
+const loadPartition = lazyImport(() => import("./partition.ts"));
+const loadProvenanceSummary = lazyImport(() => import("./ui/provenance-summary.ts"));
+const loadShortcutHelp = lazyImport(() => import("./ui/shortcut-help.ts"));
 
 export function renderLoadError(root: HTMLElement, message: string): void {
   root.replaceChildren(
@@ -284,9 +287,54 @@ export function renderWorkbench(
   const provenanceNote = h("details", {
     className: "status-note provenance-summary",
     attrs: { id: "provenance-summary" },
-  });
+  }, [
+    h("summary", { text: "冻结基线与已加载夹具" }),
+  ]);
 
-  const shortcuts = mountShortcutHelp();
+  const shortcutTrigger = createShortcutHelpTrigger();
+  let shortcuts: ShortcutHelp = {
+    trigger: shortcutTrigger,
+    isOpen: () => false,
+    open: () => undefined,
+    close: () => undefined,
+  };
+  let pendingShortcutOpen = false;
+  const shortcutsReady = loadShortcutHelp()
+    .then((mod) => {
+      shortcuts = mod.mountShortcutHelp(shortcutTrigger);
+      shortcutTrigger.removeEventListener("click", onEarlyShortcutClick);
+      document.removeEventListener("keydown", onEarlyShortcutKey, true);
+      if (pendingShortcutOpen) {
+        pendingShortcutOpen = false;
+        shortcuts.open();
+      }
+      return shortcuts;
+    })
+    .catch(() => shortcuts);
+  const onEarlyShortcutClick = (): void => {
+    pendingShortcutOpen = true;
+    void shortcutsReady;
+  };
+  const onEarlyShortcutKey = (event: KeyboardEvent): void => {
+    const action = decideShortcutHelpAction({
+      event: {
+        key: event.key,
+        code: event.code,
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+      },
+      target: shortcutTargetFromEvent(event),
+      dialogOpen: false,
+    });
+    if (action !== "toggle") return;
+    event.preventDefault();
+    pendingShortcutOpen = true;
+    void shortcutsReady;
+  };
+  shortcutTrigger.addEventListener("click", onEarlyShortcutClick);
+  document.addEventListener("keydown", onEarlyShortcutKey, true);
   const header = h("header", { className: "top" }, [
     h("div", { className: "brand" }, [
       h("span", { className: "brand-mark", text: "SL", attrs: { "aria-hidden": "true" } }),
@@ -296,7 +344,7 @@ export function renderWorkbench(
       h("h1", { text: `${compare.schemeA.id} / ${compare.schemeB.id}` }),
       h("small", { text: "已发表对照" }),
     ]),
-    h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, shortcuts.trigger, theme]),
+    h("div", { className: "top-actions" }, [...badges, disclosure, provenanceNote, exportButton, exportStatus, shortcutTrigger, theme]),
   ]);
 
   const schemes = h("section", { className: "card card-span-6", attrs: { id: "schemes" } }, [
@@ -305,6 +353,8 @@ export function renderWorkbench(
     schemeCard("方案 B", fixture.scheme_b, compare.schemeB.id, rowOf(compare, "orbit_altitude_m"), rowOf(compare, "nodal_local_time_h"), "schemeB", compare.scientificStatus, compare.schemeB),
   ]);
 
+  const caseNav = h("nav", { className: "factor-nav", attrs: { "aria-label": "命名工况" } });
+  const factorNav = h("nav", { className: "factor-nav", attrs: { "aria-label": "只改一项" } });
   const workspace = h("section", { className: "card card-span-6 nav-wrap" }, [
     h("h2", { text: "工作区" }),
     h("nav", { className: "side-nav", attrs: { "aria-label": "工作区" } }, [
@@ -330,25 +380,9 @@ export function renderWorkbench(
       anchor("验证清单", "#validation"),
     ]),
     h("p", { className: "side-title", text: "工况" }),
-    h(
-      "nav",
-      { className: "factor-nav", attrs: { "aria-label": "命名工况" } },
-      CASE_VIEWS.map((view) => anchor(view.label, `#${casePanelId(view.key)}`)),
-    ),
+    caseNav,
     h("p", { className: "side-title", text: "只改一项" }),
-    h(
-      "nav",
-      { className: "factor-nav", attrs: { "aria-label": "只改一项" } },
-      FACTOR_GROUPS.map((group) =>
-        h("div", { className: "factor-nav-group" }, [
-          h("p", { className: "factor-nav-label", text: group.label }),
-          ...group.keys.map((key) => {
-            const view = factorView(key);
-            return anchor(view.label, `#${factorPanelId(view.key)}`);
-          }),
-        ]),
-      ),
-    ),
+    factorNav,
   ]);
 
   const modelCard = h("section", { className: "card card-span-3" }, [
@@ -579,21 +613,45 @@ export function renderWorkbench(
       }
     }
   };
+  let provenanceSummaryMod: Awaited<ReturnType<typeof loadProvenanceSummary>> | undefined;
   const syncProvenanceSummary = (): void => {
-    paintProvenanceSummary(provenanceNote, buildProvenanceSummary({
+    if (provenanceSummaryMod === undefined) return;
+    paintProvenanceSummary(provenanceNote, provenanceSummaryMod.buildProvenanceSummary({
       schemeAId: compare.schemeA.id,
       schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
       schemeBId: compare.schemeB.id,
       schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
-      authorizedFactorCount: AUTHORIZED_FACTOR_COUNT,
+      authorizedFactorCount: provenanceSummaryMod.AUTHORIZED_FACTOR_COUNT,
       compare: { status: "loaded" },
       batchCompare: briefLoad(batchCompareBrief),
       sweepAltitude: briefLoad(sweepAltitudeBrief),
       sweepLtan: briefLoad(sweepLtanBrief),
       sweepGrid: briefLoad(sweepGridBrief),
-    }));
+    }), provenanceSummaryMod.fixtureStatusText);
   };
-  syncProvenanceSummary();
+  void loadProvenanceSummary()
+    .then((mod) => {
+      provenanceSummaryMod = mod;
+      syncProvenanceSummary();
+    })
+    .catch(() => undefined);
+  void loadPartition()
+    .then((mod) => {
+      caseNav.replaceChildren(...mod.CASE_VIEWS.map((view) => anchor(view.label, `#${mod.casePanelId(view.key)}`)));
+      factorNav.replaceChildren(
+        ...mod.FACTOR_GROUPS.map((group) =>
+          h("div", { className: "factor-nav-group" }, [
+            h("p", { className: "factor-nav-label", text: group.label }),
+            ...group.keys.map((key) => {
+              const view = mod.factorView(key);
+              return anchor(view.label, `#${mod.factorPanelId(view.key)}`);
+            }),
+          ]),
+        ),
+      );
+      syncExport(location.hash);
+    })
+    .catch(() => undefined);
   let launchNode = deferredShell("launch", "发射约束", "打开这一节时读取已发表的发射约束原文。", "launch-status");
   launchNode.classList.remove("card-span-3");
   launchNode.classList.add("card-span-6");
@@ -893,8 +951,8 @@ export function renderWorkbench(
     refinementNode = replaceRecordsPlaceholder(refinementNode, "refinement", "一轨采样与时间细化", AUDIT_RECORDS_LOADING_TEXT, "card-span-6", replaceRecordsChild);
     otherValueNode = replaceRecordsPlaceholder(otherValueNode, "value-other", "对照量", AUDIT_RECORDS_LOADING_TEXT, "card-span-3", replaceRecordsChild);
     auxiliaryNode = replaceRecordsPlaceholder(auxiliaryNode, "value-auxiliary", "辅助输出", AUDIT_RECORDS_LOADING_TEXT, "card-span-3", replaceRecordsChild);
-    auditRecordsJob = loadRenderAudit()
-      .then((mod) => {
+    auditRecordsJob = Promise.all([loadRenderAudit(), loadPartition()])
+      .then(([mod, partition]) => {
         if (generation !== auditRecordsGeneration) return;
         const nextLedger = mod.ledgerCard(compare);
         const supporting = mod.supportingCards(compare);
@@ -908,7 +966,7 @@ export function renderWorkbench(
           mod.quantitySheet(
             "对照量",
             "命令行 value 段里除温度包络以外的行。温度在温度包络卡片。列入 unchanged_quantities 的差值写成不变。标记列是命令行原文。",
-            otherValueRows(compare.rows),
+            partition.otherValueRows(compare.rows),
             compare,
             "h2",
           ),
@@ -1394,7 +1452,11 @@ function identityFold(label: string, prefix: string, frozenIdentity: string): HT
   ]);
 }
 
-function paintProvenanceSummary(host: HTMLElement, summary: ProvenanceSummary): void {
+function paintProvenanceSummary(
+  host: HTMLElement,
+  summary: ProvenanceSummary,
+  fixtureStatusText: (fixture: ProvenanceSummary["fixtures"][number]) => string,
+): void {
   const open = host instanceof HTMLDetailsElement ? host.open : false;
   const identityOpen = new Set(
     [...host.querySelectorAll("details.provenance-identity")].flatMap((node, index) =>
