@@ -159,6 +159,65 @@ func TestValidateSchemeFormatDeterministic(t *testing.T) {
 	}
 }
 
+func TestDiagnoseSchemeFileJSONContract(t *testing.T) {
+	path := "../../configs/schemes/scheme-a.json"
+	diag := DiagnoseSchemeFile(path)
+	if !diag.Valid || diag.ReadFailed {
+		t.Fatalf("方案 A 应通过: %#v", diag)
+	}
+	if diag.SchemePath != path || diag.SchemeID != "scheme-a" {
+		t.Fatalf("身份 = %#v", diag)
+	}
+	if diag.SourceSHA256 == "" || !strings.HasPrefix(diag.SourceSHA256, "sha256:") {
+		t.Fatalf("source_sha256 = %s", diag.SourceSHA256)
+	}
+	if diag.Error != "" {
+		t.Fatalf("成功时 error = %q", diag.Error)
+	}
+	if diag.OutputMarking != "simulated" || diag.ScientificStatus != "unverified" || diag.SatReq007 != SatReq007NotSatisfied || diag.StageF != StageFNotMet {
+		t.Fatalf("诚实边界 = %#v", diag)
+	}
+	body1, err := FormatSchemeValidationDiagnosticJSON(diag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body2, err := FormatSchemeValidationDiagnosticJSON(diag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(body1, body2) {
+		t.Fatal("诊断 JSON 不是逐字节一致")
+	}
+	if !bytes.HasSuffix(body1, []byte("\n")) {
+		t.Fatal("诊断 JSON 应带尾换行")
+	}
+	if bytes.Contains(body1, []byte("/agent/")) {
+		t.Fatal("诊断 JSON 含有绝对磁盘路径")
+	}
+
+	missing := DiagnoseSchemeFile(filepath.Join(t.TempDir(), "missing.json"))
+	if missing.Valid || !missing.ReadFailed || missing.SourceSHA256 != "" || missing.SchemeID != "" {
+		t.Fatalf("缺失文件诊断 = %#v", missing)
+	}
+	if !strings.Contains(missing.Error, "文件不存在") {
+		t.Fatalf("缺失文件 error = %q", missing.Error)
+	}
+
+	bad := DiagnoseSchemeFile(writeTempScheme(t, []byte("{")))
+	if bad.Valid || bad.ReadFailed || bad.SourceSHA256 == "" || bad.Error == "" {
+		t.Fatalf("畸形 JSON 诊断 = %#v", bad)
+	}
+}
+
+func writeTempScheme(t *testing.T, raw []byte) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "scheme.json")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestValidateSchemeFileSummaryMatchesSchemeA(t *testing.T) {
 	report, err := ValidateSchemeFile("../../configs/schemes/scheme-a.json")
 	if err != nil {
