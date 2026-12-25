@@ -1705,6 +1705,36 @@ summary {
 .scheme-input-diff-table .mark-gap { color: var(--warn); }
 .scheme-input-diff-changed th,
 .scheme-input-diff-changed td { background: var(--soft); }
+.batch-pair-diff { min-width: 0; max-width: 100%; margin-top: 12px; }
+.batch-pair-diff-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 0;
+}
+.batch-pair-diff-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.batch-pair-diff-controls select {
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-height: 36px;
+}
+.batch-pair-diff-table { min-width: 0; }
+.batch-pair-diff-table .mark-gap { color: var(--warn); }
+.batch-pair-diff-same { color: var(--muted); }
 .batch-compare-table [data-compare-metric].compare-metric-dimmed {
   opacity: 0.38;
 }
@@ -1726,7 +1756,8 @@ summary {
   #compare .batch-compare,
   #compare .sweep-preview,
   #compare .sweep-grid,
-  #compare .scheme-input-diff {
+  #compare .scheme-input-diff,
+  #compare .batch-pair-diff {
     min-width: 0;
     max-width: 100%;
   }
@@ -1743,7 +1774,8 @@ summary {
   #compare .batch-compare .compare-brief-actions,
   #compare .sweep-preview .compare-brief-actions,
   #compare .sweep-grid .compare-brief-actions,
-  #compare .scheme-input-diff .compare-brief-actions {
+  #compare .scheme-input-diff .compare-brief-actions,
+  #compare .batch-pair-diff .compare-brief-actions {
     width: 100%;
     flex-wrap: wrap;
   }
@@ -1751,7 +1783,8 @@ summary {
   #compare .batch-compare .compare-brief-actions button,
   #compare .sweep-preview .compare-brief-actions button,
   #compare .sweep-grid .compare-brief-actions button,
-  #compare .scheme-input-diff .compare-brief-actions button {
+  #compare .scheme-input-diff .compare-brief-actions button,
+  #compare .batch-pair-diff .compare-brief-actions button {
     flex: 1 1 10rem;
     min-width: 0;
     max-width: 100%;
@@ -1765,6 +1798,11 @@ summary {
     min-width: 0;
     max-width: 100%;
     white-space: normal;
+  }
+  #compare .batch-pair-diff-controls,
+  #compare .batch-pair-diff-label,
+  #compare .batch-pair-diff-controls select {
+    width: 100%;
   }
   #compare .sweep-toggle,
   #compare .sweep-grid-toggle {
@@ -1828,11 +1866,15 @@ summary {
   #compare .sweep-grid-toggle button,
   #compare .compare-focus button,
   #compare .scheme-input-diff-toggle button,
-  #compare .batch-compare-column-view button {
+  #compare .batch-compare-column-view button,
+  #compare .batch-pair-diff-controls button,
+  #compare .batch-pair-diff .compare-brief-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
-  .scheme-input-diff-table td { padding: 4px; }
+  .scheme-input-diff-table td,
+  .batch-pair-diff-table th,
+  .batch-pair-diff-table td { padding: 4px; }
   .batch-compare-extrema { font-size: 11px; }
   .shortcut-layer { padding: 16px 8px; }
   .shortcut-dialog { padding: 12px; }
@@ -1952,6 +1994,9 @@ summary {
   .scheme-input-diff-toggle,
   .scheme-input-diff-filter-status,
   .scheme-input-diff-copy-status,
+  .batch-pair-diff-controls,
+  .batch-pair-diff-status,
+  .batch-pair-diff-copy-status,
   .trade-inspect-panel,
   .tree-hint,
   .boot-panel,
@@ -2024,6 +2069,7 @@ summary {
   .sweep-preview-table,
   .sweep-grid-table,
   .scheme-input-diff-table,
+  .batch-pair-diff-table,
   .case-factor-table {
     min-width: 0 !important;
     width: 100% !important;
