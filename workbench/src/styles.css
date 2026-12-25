@@ -1183,7 +1183,8 @@ pre {
 .access-summary .metric-line { min-width: 12rem; flex: 1 1 12rem; }
 .access-export,
 .cases-export,
-.geometry-export {
+.geometry-export,
+.provenance-export {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1194,7 +1195,8 @@ pre {
 }
 .access-export-actions,
 .cases-export-actions,
-.geometry-export-actions {
+.geometry-export-actions,
+.provenance-export-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1203,7 +1205,8 @@ pre {
 }
 .access-export-status,
 .cases-export-status,
-.geometry-export-status {
+.geometry-export-status,
+.provenance-export-status {
   flex: 1 1 100%;
   min-width: 0;
   margin: 0;
@@ -1212,7 +1215,8 @@ pre {
 }
 .access-export-status.mark-gap,
 .cases-export-status.mark-gap,
-.geometry-export-status.mark-gap { color: var(--warn); }
+.geometry-export-status.mark-gap,
+.provenance-export-status.mark-gap { color: var(--warn); }
 .access-sample {
   margin: 8px 0 0;
   font-family: "IBM Plex Mono", ui-monospace, monospace;
@@ -1766,10 +1770,13 @@ summary {
   .cases-export,
   .cases-export-actions,
   .geometry-export,
-  .geometry-export-actions { width: 100%; }
+  .geometry-export-actions,
+  .provenance-export,
+  .provenance-export-actions { width: 100%; }
   .access-export-actions button,
   .cases-export-actions button,
-  .geometry-export-actions button {
+  .geometry-export-actions button,
+  .provenance-export-actions button {
     flex: 1 1 10rem;
     min-width: 0;
     max-width: 100%;
@@ -1789,7 +1796,8 @@ summary {
   #compare .batch-pair-diff-controls button,
   .access-export-actions button,
   .cases-export-actions button,
-  .geometry-export-actions button {
+  .geometry-export-actions button,
+  .provenance-export-actions button {
     flex: 1 1 100%;
   }
   .scheme-input-diff-table th,
@@ -1937,6 +1945,9 @@ summary {
   .geometry-export,
   .geometry-export-actions,
   .geometry-export-status,
+  .provenance-export,
+  .provenance-export-actions,
+  .provenance-export-status,
   .side-nav,
   .gltf-bench .node-tree {
     display: none !important;

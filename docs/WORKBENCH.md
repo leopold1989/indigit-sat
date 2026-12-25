@@ -83,6 +83,8 @@
 
 配置未冻结的项在来源一栏标「未冻结」。操作台可以展示 Go 已经跑完并留下身份的结果；它不在浏览器里完成冻结。
 
+来源账本（`#provenance`）可复制只读摘要 Markdown，或下载 `indigit-sat-provenance.md` / `indigit-sat-provenance.csv`，只转写已发表的 30 项来源条目与方案 A / B 冻结身份、科学状态，缺值保持 `missing`，并写明 `simulated`、`unverified`、`SAT-REQ-007: not_satisfied`、`Stage F: not_met`。这只转写已发表离线夹具，不构成科学验收或实测认证。浏览器不重算，不补造。
+
 ## 证据与状态
 
 证据表保留原型的三列，并加上标记列：数据项、来源、标记、科学状态。

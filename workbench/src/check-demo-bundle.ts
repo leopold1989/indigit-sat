@@ -306,6 +306,7 @@ expect(appJs.includes("默认全景") && appJs.includes("贴近卫星") && appJs
 expect(appJs.includes("复制摘要 Markdown") && appJs.includes("下载 Markdown") && appJs.includes("下载 CSV") && appJs.includes("indigit-sat-access.md") && appJs.includes("indigit-sat-access.csv") && appJs.includes("成像过境只读摘要"), "业务 JS 没有成像过境只读摘要复制或下载");
 expect(appJs.includes("indigit-sat-cases.md") && appJs.includes("indigit-sat-cases.csv") && appJs.includes("命名工况只读摘要") && appJs.includes("difference_class: named_case"), "业务 JS 没有命名工况只读摘要复制或下载");
 expect(appJs.includes("indigit-sat-geometry.md") && appJs.includes("indigit-sat-geometry.csv") && appJs.includes("方案几何只读摘要") && appJs.includes("parametric_scheme") && appJs.includes("非 CAD/FreeCAD 详细结构件"), "业务 JS 没有方案几何只读摘要复制或下载");
+expect(appJs.includes("indigit-sat-provenance.md") && appJs.includes("indigit-sat-provenance.csv") && appJs.includes("来源账本只读摘要") && appJs.includes("不构成科学验收或实测认证"), "业务 JS 没有来源账本只读摘要复制或下载");
 expect(appJs.includes("样本 ") && appJs.includes("ArrowLeft") && appJs.includes("ArrowRight"), "业务 JS 没有样本读数或左右键步进");
 expect(appJs.includes("复制 Markdown 简报") && appJs.includes("下载 .md 文件") && appJs.includes("打印简报") && appJs.includes("indigit-sat-compare.md"), "业务 JS 没有方案对照 Markdown 简报或打印简报");
 expect(appJs.includes("复制差值摘要（Markdown）") && appJs.includes("已复制差值摘要 Markdown"), "业务 JS 没有关键差值摘要复制");
@@ -343,6 +344,9 @@ if (existsSync(join(dist, "index.html")) && entryName !== undefined) {
   expect(!entryJs.includes('from"./gltf-view') && !entryJs.includes('from "./gltf-view') && !entryJs.includes('from"./access-view') && !entryJs.includes('from "./access-view'), "主入口仍静态拉入三维视口模块");
   expect(!entryJs.includes("方案几何只读摘要") && !entryJs.includes("indigit-sat-geometry.md"), "主入口仍静态拉入方案几何摘要模块");
   expect(entryJs.includes("geometry-export-bar"), "主入口没有按需引用方案几何摘要懒块");
+  expect(!entryJs.includes("来源账本只读摘要") && !entryJs.includes("indigit-sat-provenance.md"), "主入口仍静态拉入来源账本摘要模块");
+  expect(entryJs.includes("provenance-export-bar"), "主入口没有按需引用方案账本来源摘要懒块");
+  expect(!html.includes("provenance-export-bar") && !html.includes("geometry-export-bar") && !html.includes("three-vendor"), "dist/index.html 仍引用几何、来源或 three-vendor 懒块");
   const lazyThree = jsBodies.filter((item) => item.name !== entryName && !item.name.startsWith("three-vendor") && item.text.includes("three-vendor"));
   expect(lazyThree.length > 0, "懒加载 3D chunk 没有引用 three-vendor");
   expect(lazyThree.some((item) => staticImportThreeVendor(item.text) || item.text.includes("three-vendor")), "懒加载 3D chunk 没有接上 three-vendor");

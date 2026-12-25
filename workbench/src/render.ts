@@ -135,6 +135,22 @@ export interface WorkbenchView {
       gltf_path: string;
     };
   };
+  provenanceExportHost: HTMLElement;
+  provenanceExport: {
+    items: ProvenanceItem[];
+    scheme_a: {
+      id: string;
+      frozen_identity: string;
+      source_sha256: string;
+    };
+    scheme_b: {
+      id: string;
+      frozen_identity: string;
+      source_sha256: string;
+    };
+    output_marking: string;
+    scientific_status: string;
+  };
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -427,9 +443,11 @@ export function renderWorkbench(
     ]),
   ]);
 
+  const provenanceExportHost = h("div", { className: "provenance-export-host", attrs: { id: "provenance-export" } });
   const provenanceSection = h("section", { className: "card card-span-3", attrs: { id: "provenance" } }, [
     h("div", { className: "panel-title" }, [h("h2", { text: "来源" }), h("span", { className: "tag", text: "只读" })]),
     h("p", { className: "info", text: "全部已登记输入在列表里。不确定度没有字段，记为缺失。" }),
+    provenanceExportHost,
     h("details", { className: "card-fold", attrs: { "data-fold": "provenance" } }, [
       h("summary", { text: "已登记来源" }),
       h(
@@ -814,6 +832,22 @@ export function renderWorkbench(
         source_sha256: compare.schemeB.sourceSha256,
         gltf_path: fixture.gltf.scheme_b,
       },
+    },
+    provenanceExportHost,
+    provenanceExport: {
+      items: provenance,
+      scheme_a: {
+        id: compare.schemeA.id,
+        frozen_identity: compare.schemeA.frozenIdentity,
+        source_sha256: compare.schemeA.sourceSha256,
+      },
+      scheme_b: {
+        id: compare.schemeB.id,
+        frozen_identity: compare.schemeB.frozenIdentity,
+        source_sha256: compare.schemeB.sourceSha256,
+      },
+      output_marking: compare.outputMarking,
+      scientific_status: compare.scientificStatus,
     },
     loaded,
     syncExport: () => {
