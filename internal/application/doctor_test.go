@@ -129,6 +129,26 @@ func TestRunDoctorTamperedSweepAltitudeFails(t *testing.T) {
 	}
 }
 
+func TestRunDoctorTamperedSweepGridFails(t *testing.T) {
+	root := copyDoctorTree(t)
+	path := filepath.Join(root, "workbench/public/fixtures/sweep-grid-altitude-ltan.json")
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(body, ' '), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	report := RunDoctor(root)
+	if report.OK {
+		t.Fatal("篡改 sweep-grid-altitude-ltan.json 后整体应失败")
+	}
+	assertDoctorCheckFailed(t, report, DoctorCheckFixtureBytes)
+	if !strings.Contains(doctorCheckDetail(t, report, DoctorCheckFixtureBytes), "sweep-grid-altitude-ltan.json") {
+		t.Fatalf("失败原因应点名 sweep-grid-altitude-ltan.json: %s", doctorCheckDetail(t, report, DoctorCheckFixtureBytes))
+	}
+}
+
 func TestRunDoctorTamperedSchemeAFails(t *testing.T) {
 	root := copyDoctorTree(t)
 	path := filepath.Join(root, "configs/schemes/scheme-a.json")

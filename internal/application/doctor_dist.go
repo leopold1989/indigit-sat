@@ -35,6 +35,7 @@ var doctorDistKeyFixtures = []string{
 	"batch-compare.json",
 	"sweep-altitude.json",
 	"sweep-ltan.json",
+	"sweep-grid-altitude-ltan.json",
 	"compare-altitude.txt",
 	"compare-ltan.txt",
 	"compare-attitude.txt",

@@ -196,6 +196,7 @@ const keyFixtures = [
   "fixtures/batch-compare.json",
   "fixtures/sweep-altitude.json",
   "fixtures/sweep-ltan.json",
+  "fixtures/sweep-grid-altitude-ltan.json",
   ...Object.values(FACTOR_EXPORT_FILES).map((file) => `fixtures/${file}`),
 ];
 for (const rel of keyFixtures) {
@@ -221,6 +222,7 @@ const extraFixtures = [
   "batch-compare.json",
   "sweep-altitude.json",
   "sweep-ltan.json",
+  "sweep-grid-altitude-ltan.json",
 ];
 for (const file of extraFixtures) {
   expect(existsSync(join(dist, "fixtures", file)), `dist/fixtures 缺少 ${file}`);
@@ -264,6 +266,13 @@ if (existsSync(join(dist, "fixtures/sweep-ltan.json"))) {
   expect(ltan.includes("\"sat_req_007\": \"not_satisfied\"") && ltan.includes("\"stage_f\": \"not_met\"") && ltan.includes("missing") && ltan.includes("simulated") && ltan.includes("unverified"), "打包后的 sweep-ltan.json 丢掉了诚实边界或 missing");
 }
 
+if (existsSync(join(dist, "fixtures/sweep-grid-altitude-ltan.json"))) {
+  const grid = readFileSync(join(dist, "fixtures/sweep-grid-altitude-ltan.json"), "utf8");
+  expect(grid.includes("\"x_param\": \"altitude_m\"") && grid.includes("\"y_param\": \"ltan_hours\"") && grid.includes("\"point_count\": 25") && grid.includes("sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92"), "打包后的 sweep-grid-altitude-ltan.json 丢掉了轴、点数或方案 A 冻结身份");
+  expect(grid.includes("\"sat_req_007\": \"not_satisfied\"") && grid.includes("\"stage_f\": \"not_met\"") && grid.includes("missing") && grid.includes("simulated") && grid.includes("unverified"), "打包后的 sweep-grid-altitude-ltan.json 丢掉了诚实边界或 missing");
+  expect(readFileSync(join(publicDir, "fixtures/sweep-grid-altitude-ltan.json")).equals(readFileSync(join(dist, "fixtures/sweep-grid-altitude-ltan.json"))), "dist/fixtures/sweep-grid-altitude-ltan.json 与 public 夹具不是逐字节一致");
+}
+
 for (const name of cssAssets) {
   const css = readFileSync(join(assetsDir, name), "utf8");
   expect(!/url\(\s*['"]?\//.test(css), `dist/assets/${name} 仍有以 / 开头的 url()`);
@@ -300,6 +309,8 @@ expect(appJs.includes("清空筛选") && appJs.includes("显示 ") && appJs.incl
 expect(appJs.includes("复制当前筛选摘要") && appJs.includes("只改一项筛选摘要") && appJs.includes("replaceState"), "业务 JS 没有因素筛选摘要复制或只读 hash 视图状态");
 expect(appJs.includes("复制多方案权衡表（Markdown）") && appJs.includes("下载多方案 CSV") && appJs.includes("indigit-sat-batch-compare.csv") && appJs.includes("fixtures/batch-compare.json"), "业务 JS 没有多方案权衡表或预计算夹具");
 expect(appJs.includes("参数扫频预览（Go 预计算 · 方案 A）") && appJs.includes("下载当前扫频 CSV") && appJs.includes("indigit-sat-sweep-altitude.csv") && appJs.includes("indigit-sat-sweep-ltan.csv") && appJs.includes("fixtures/sweep-altitude.json") && appJs.includes("fixtures/sweep-ltan.json"), "业务 JS 没有参数扫频预览或预计算夹具");
+expect(appJs.includes("二维权衡矩阵（Go 预计算 · 方案 A）") && appJs.includes("复制 CSV") && appJs.includes("下载 CSV") && appJs.includes("indigit-sat-sweep-grid-altitude-ltan.csv") && appJs.includes("fixtures/sweep-grid-altitude-ltan.json"), "业务 JS 没有二维权衡矩阵或预计算夹具");
+expect(appJs.includes("二维权衡矩阵，可横向滚动") && appJs.includes("基础方案源 SHA-256"), "业务 JS 没有二维权衡矩阵滚动容器或源哈希");
 expect(appJs.includes("sweep-trend-power-margin") && appJs.includes("温度上下界包络") && appJs.includes("role=\"img\"") && appJs.includes("折线断开"), "业务 JS 没有扫频纯 SVG 趋势图或断线说明");
 expect(vendorJs.length > 0 && !vendorJs.includes("复制 Markdown 简报") && !vendorJs.includes("检索单因素"), "three-vendor 混进了业务文案");
 expect(bundledJs.includes("未验证") && bundledJs.includes("fixtures/compare.txt"), "打包后的 JS 丢掉了工作台标记或夹具路径");

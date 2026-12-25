@@ -33,6 +33,13 @@ const (
 	doctorSweepLTANFrom     = 6
 	doctorSweepLTANTo       = 12
 	doctorSweepLTANStep     = 1
+
+	doctorSweepGridXMin   = 500000
+	doctorSweepGridXMax   = 600000
+	doctorSweepGridXSteps = 5
+	doctorSweepGridYMin   = 6
+	doctorSweepGridYMax   = 12
+	doctorSweepGridYSteps = 5
 )
 
 // doctorPresetSchemes 是自检要读取的四份预设方案，顺序固定。
@@ -49,6 +56,7 @@ var doctorWorkbenchFixtures = []string{
 	"workbench/public/fixtures/batch-compare.json",
 	"workbench/public/fixtures/sweep-altitude.json",
 	"workbench/public/fixtures/sweep-ltan.json",
+	"workbench/public/fixtures/sweep-grid-altitude-ltan.json",
 }
 
 // DoctorCheck 是一项只读自检。ok 只表示这一项工程核对是否成立。
@@ -80,7 +88,7 @@ type DoctorOptions struct {
 }
 
 // RunDoctor 对 root 做只读自检。检查顺序固定。
-// 它读取方案、因素登记和已发表夹具，并调用真实的 RunBatchCompare 与 RunSweep。
+// 它读取方案、因素登记和已发表夹具，并调用真实的 RunBatchCompare、RunSweep 与 RunSweepGrid。
 // 不改源文件。通过只说明这次工程核对成立，不是科学验收。
 // 发表路径使用 DefaultPorts 的三份第一方内核。
 func RunDoctor(root string) DoctorReport {
@@ -97,7 +105,7 @@ func RunDoctorWithOptions(root string, opts DoctorOptions) DoctorReport {
 }
 
 // RunDoctorWithPorts 用调用方给出的内核端口做只读自检。
-// 夹具逐字节核验走 RunBatchCompareWithPorts 与 RunSweepWithPorts。
+// 夹具逐字节核验走 RunBatchCompareWithPorts、RunSweepWithPorts 与 RunSweepGridWithPorts。
 // 端口缺字段或端口报错时，对应检查项标记失败并在 Detail 中报告错误，不 panic。
 func RunDoctorWithPorts(root string, ports Ports) DoctorReport {
 	return RunDoctorWithPortsAndOptions(root, ports, DoctorOptions{})
@@ -252,7 +260,7 @@ func checkDoctorWorkbenchFixtures(root string) DoctorCheck {
 		ID:     DoctorCheckWorkbenchFixtures,
 		Name:   "工作台夹具",
 		OK:     true,
-		Detail: "compare.txt、batch-compare.json、sweep-altitude.json 与 sweep-ltan.json 存在且非空。",
+		Detail: "compare.txt、batch-compare.json、sweep-altitude.json、sweep-ltan.json 与 sweep-grid-altitude-ltan.json 存在且非空。",
 	}
 }
 
@@ -270,6 +278,9 @@ func checkDoctorFixtureBytes(root string, ports Ports, portsErr error) DoctorChe
 		if err := compareDoctorSweepFixture(root, ports, "workbench/public/fixtures/sweep-ltan.json", SweepParamLTANHours, doctorSweepLTANFrom, doctorSweepLTANTo, doctorSweepLTANStep, 7); err != nil {
 			problems = append(problems, err.Error())
 		}
+		if err := compareDoctorSweepGridFixture(root, ports); err != nil {
+			problems = append(problems, err.Error())
+		}
 	}
 	if len(problems) > 0 {
 		return DoctorCheck{
@@ -283,7 +294,7 @@ func checkDoctorFixtureBytes(root string, ports Ports, portsErr error) DoctorChe
 		ID:     DoctorCheckFixtureBytes,
 		Name:   "夹具逐字节一致性",
 		OK:     true,
-		Detail: "batch-compare.json、sweep-altitude.json（450000 到 650000，步长 25000，9 点）与 sweep-ltan.json（6 到 12，步长 1，7 点）与当前 Go 计算结果逐字节一致。",
+		Detail: "batch-compare.json、sweep-altitude.json（450000 到 650000，步长 25000，9 点）、sweep-ltan.json（6 到 12，步长 1，7 点）与 sweep-grid-altitude-ltan.json（altitude_m 500000 到 600000、5 步，ltan_hours 6 到 12、5 步，25 点）与当前 Go 计算结果逐字节一致。",
 	}
 }
 
@@ -331,6 +342,37 @@ func compareDoctorSweepFixture(root string, ports Ports, rel, param string, from
 		return fmt.Errorf("%s：采样点数是 %d，期望 %d", filepath.Base(rel), report.PointCount, points)
 	}
 	got, err := FormatSweepReportJSON(report)
+	if err != nil {
+		return fmt.Errorf("%s：JSON 无法写出：%s", filepath.Base(rel), err.Error())
+	}
+	return compareDoctorFixtureBytes(root, rel, got)
+}
+
+func compareDoctorSweepGridFixture(root string, ports Ports) error {
+	const rel = "workbench/public/fixtures/sweep-grid-altitude-ltan.json"
+	scheme, hash, err := loadDoctorScheme(filepath.Join(root, "configs/schemes/scheme-a.json"))
+	if err != nil {
+		return fmt.Errorf("%s：无法读取方案 A：%s", filepath.Base(rel), err.Error())
+	}
+	report, err := RunSweepGridWithPorts(SweepGridParams{
+		Scheme:       scheme,
+		SourceSHA256: hash,
+		XParam:       SweepParamAltitudeM,
+		XMin:         doctorSweepGridXMin,
+		XMax:         doctorSweepGridXMax,
+		XSteps:       doctorSweepGridXSteps,
+		YParam:       SweepParamLTANHours,
+		YMin:         doctorSweepGridYMin,
+		YMax:         doctorSweepGridYMax,
+		YSteps:       doctorSweepGridYSteps,
+	}, ports)
+	if err != nil {
+		return fmt.Errorf("%s：RunSweepGrid 未完成：%s", filepath.Base(rel), err.Error())
+	}
+	if report.PointCount != 25 {
+		return fmt.Errorf("%s：网格点数是 %d，期望 25", filepath.Base(rel), report.PointCount)
+	}
+	got, err := FormatSweepGridReportJSON(report)
 	if err != nil {
 		return fmt.Errorf("%s：JSON 无法写出：%s", filepath.Base(rel), err.Error())
 	}

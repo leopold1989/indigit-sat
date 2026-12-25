@@ -1,5 +1,14 @@
 import { BATCH_COMPARE_CSV_FILENAME, formatBatchCompareCsv, formatBatchCompareMarkdown } from "./batch-compare-export.ts";
 import { formatSweepCsv, sweepCsvFilename } from "./sweep-export.ts";
+import {
+  SWEEP_GRID_CSV_FILENAME,
+  SWEEP_GRID_METRICS,
+  buildSweepGridMatrix,
+  formatSweepGridCsv,
+  isSweepGridMetricId,
+  sweepGridMetricLabel,
+  type SweepGridMetricId,
+} from "./sweep-grid-export.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import {
   AUTHORIZED_FACTOR_COUNT,
@@ -85,7 +94,7 @@ import {
   replaceViewHash,
   serializeCompareViewHash,
 } from "./ui/view-hash.ts";
-import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepPoint, SweepReport } from "./types.ts";
+import type { BatchCompareReport, BatchCompareRow, CaseFixture, CompareRow, FactorFixture, ParsedCompare, ProvenanceItem, ScreenFixture, SweepGridReport, SweepPoint, SweepReport } from "./types.ts";
 
 const BROWSER_DOES_NOT_SOLVE =
   "同时改高度和 LTAN 的主对照仍是方案差值。浏览器不派生方案，不旋转法向，不把发电法向换成太阳方向，不把容量乘可用比例，不把可用比例乘进可用能量，不把充放电效率乘进可用能量，不把宽度乘高度，不把电池效率乘进发电，不把效率温度系数乘进发电，不把装填因子乘进发电，不把入射角修正乘进发电，不把寿命末期退化乘进发电，不把线损乘进发电，不把设计裕度乘进发电，不把本体到散热面导热写进温度，不把帆板到本体导热写进温度，不解已发表的线性导热网络，不把帆板太阳吸收率写进热残差，不把基板太阳吸收率写进热残差，不把帆板红外发射率、本体太阳吸收率或本体红外发射率写进热账，不把地影负载乘地影时长，不把发射率写进热辐射或地球红外吸收，不把太阳吸收率写进太阳直射或反照吸收，不把地球反照率写进包络反照吸收，不把假定地球红外通量写进包络地球红外吸收，不把赤纬写进 β，也不重算发电、地影能量或温度。";
@@ -130,6 +139,9 @@ export interface WorkbenchView {
   armSweep: () => void;
   fillSweep: (altitude: SweepReport, ltan: SweepReport) => void;
   failSweep: (message: string) => void;
+  armSweepGrid: () => void;
+  fillSweepGrid: (report: SweepGridReport) => void;
+  failSweepGrid: (message: string) => void;
   accessPlayback: { mount: AccessMount; doc: AccessDocument } | null;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
@@ -224,7 +236,8 @@ export function renderWorkbench(
     h("p", { text: "验证清单在依据的下一层，锚点是 #validation。页面只显示已经发表的台账。模型输出仍是仿真，科学状态仍是未验证。参考测量、误差和不确定度保持缺失。浏览器不计算误差、残差或验证。SAT-REQ-007 未满足，阶段 F 未退出。" }),
     h("p", { text: "多方案权衡汇总在 #compare 里，读取 Go 预计算的 batch-compare.json。页面只显示四套冻结预设方案已经发表的高度、升交点地方时 LTAN、日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
     h("p", { text: "参数扫频预览在 #compare 里，读取 Go 预计算的 sweep-altitude.json 与 sweep-ltan.json。页面只显示方案 A 沿轨道高度或升交点地方时 LTAN 已经发表的日照分数、地影时长、发电、母线负载、功率裕度、地影结论和温度包络。趋势图只映射这些已发表点位。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
-    h("p", { text: "顶栏「冻结基线与已加载夹具」只读列出方案 A / 方案 B 的冻结身份、三十项授权因素，以及主对照、batch-compare.json、sweep-altitude.json、sweep-ltan.json 的已加载、待读取或读取失败。浏览器不重算。" }),
+    h("p", { text: "二维权衡矩阵在 #compare 里，读取 Go 预计算的 sweep-grid-altitude-ltan.json。页面只显示方案 A 在轨道高度 × 升交点地方时 LTAN 网格上已经发表的日照分数、地影时长、功率裕度和本体/帆板温度包络低值。浏览器不重算，不排名。缺值保持 missing。SAT-REQ-007: not_satisfied。Stage F: not_met。" }),
+    h("p", { text: "顶栏「冻结基线与已加载夹具」只读列出方案 A / 方案 B 的冻结身份、三十项授权因素，以及主对照、batch-compare.json、sweep-altitude.json、sweep-ltan.json、sweep-grid-altitude-ltan.json 的已加载、待读取或读取失败。浏览器不重算。" }),
     h("p", { text: "打开后第一屏只有四张根卡：区域成像、方案对照、依据、方案几何。点开一枝后路径更新，子卡换上，最多三层。Escape 返回上一层。区域成像里是区域、过境和这趟母线。过境是这一次已发表的访问，不是根据星历目录预测的下次过境，再进一层才是五拍播放。这趟母线的瓦特是稳住中点相对巡航姿态，不是轨道平均账本，不加入 power_margin_w，也不是方案级地影能量或温度包络。覆盖与重访在区域成像的下一层，锚点是 #coverage，打开后才读取已经发表的结论。浏览器不求解覆盖，不重算重访。方案对照里是功率裕度、地影能量和温度包络，只改一项和工况排在后面。轨道高度和升交点地方时 LTAN 仍是方案输入。" }),
     h("p", { text: "成像过境播放 Go 的采样，不另解轨道、姿态或成像几何。稳住中点的数字不是轨道平均账本。" }),
     h("p", { text: "适用域每一行是命令行 domain 段的原文。这是工程记录，不是领域评审通过。" }),
@@ -482,9 +495,13 @@ export function renderWorkbench(
   let sweepNode = sweepPending();
   sweepNode.classList.remove("card-span-3");
   sweepNode.classList.add("card-span-6");
+  let sweepGridNode = sweepGridPending();
+  sweepGridNode.classList.remove("card-span-3");
+  sweepGridNode.classList.add("card-span-6");
   let batchCompareBrief: FullBriefFixtureState<BatchCompareReport> = { status: "pending" };
   let sweepAltitudeBrief: FullBriefFixtureState<SweepReport> = { status: "pending" };
   let sweepLtanBrief: FullBriefFixtureState<SweepReport> = { status: "pending" };
+  let sweepGridBrief: FullBriefFixtureState<SweepGridReport> = { status: "pending" };
   const readFullBrief = () => formatFullEngineeringBriefMarkdown({
     compare,
     batchCompare: batchCompareBrief,
@@ -502,6 +519,7 @@ export function renderWorkbench(
       batchCompare: briefLoad(batchCompareBrief),
       sweepAltitude: briefLoad(sweepAltitudeBrief),
       sweepLtan: briefLoad(sweepLtanBrief),
+      sweepGrid: briefLoad(sweepGridBrief),
     }));
   };
   syncProvenanceSummary();
@@ -577,7 +595,7 @@ export function renderWorkbench(
     root: rootCards,
     imaging: [missionTrades(access), coverageDoor],
     playback: [accessNode],
-    compare: [leadTrades(compare, batchCompareNode, sweepNode, readFullBrief), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
+    compare: [leadTrades(compare, batchCompareNode, sweepNode, sweepGridNode, readFullBrief), factors.section, cases.section, schemes, launchDoor, islDoor, networkDoor, recordsDoor],
     launch: [launchNode],
     coverage: [coverageNode],
     "conductance-network": [networkNode],
@@ -885,6 +903,23 @@ export function renderWorkbench(
       const built = sweepFailed(message);
       sweepNode.replaceWith(built);
       sweepNode = built;
+      syncProvenanceSummary();
+    },
+    armSweepGrid: () => {
+      setShellStatus(sweepGridNode, "sweep-grid-status", "正在读取二维权衡矩阵…");
+    },
+    fillSweepGrid: (report) => {
+      sweepGridBrief = { status: "loaded", value: report };
+      const built = sweepGridLoaded(report);
+      sweepGridNode.replaceWith(built);
+      sweepGridNode = built;
+      syncProvenanceSummary();
+    },
+    failSweepGrid: (message) => {
+      sweepGridBrief = { status: "failed", reason: message };
+      const built = sweepGridFailed(message);
+      sweepGridNode.replaceWith(built);
+      sweepGridNode = built;
       syncProvenanceSummary();
     },
     accessPlayback,
@@ -1641,6 +1676,7 @@ function leadTrades(
   compare: ParsedCompare,
   batchCompare: HTMLElement,
   sweepPreview: HTMLElement,
+  sweepGrid: HTMLElement,
   readFullBrief: () => string,
 ): HTMLElement {
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
@@ -1653,6 +1689,7 @@ function leadTrades(
     ]),
     batchCompare,
     sweepPreview,
+    sweepGrid,
   ]);
 }
 
@@ -1968,6 +2005,133 @@ function sweepCell(value: string): HTMLElement {
       text: shown,
     }),
   ]);
+}
+
+function sweepGridPending(): HTMLElement {
+  return deferredShell(
+    "sweep-grid",
+    "二维权衡矩阵（Go 预计算 · 方案 A）",
+    "打开方案对照时读取 Go 预计算的方案 A 二维网格 JSON。",
+    "sweep-grid-status",
+  );
+}
+
+function sweepGridFailed(message: string): HTMLElement {
+  return failedShell("sweep-grid", "二维权衡矩阵（Go 预计算 · 方案 A）", message, "card-span-6");
+}
+
+/** 只呈现已经发表的方案 A 二维网格 JSON。不排名，不涂通过或失败，缺值保持 missing。 */
+function sweepGridLoaded(report: SweepGridReport): HTMLElement {
+  let current: SweepGridMetricId = "illumination_sunlit_fraction";
+  const tableHost = h("div", { className: TABLE_SCROLL_CLASS, attrs: tableScrollAttrs("二维权衡矩阵，可横向滚动") });
+  const metricLine = h("p", { className: "card-note" });
+  const buttons = SWEEP_GRID_METRICS.map((metric) => h("button", {
+    text: metric.label,
+    attrs: {
+      type: "button",
+      id: `sweep-grid-metric-${metric.id}`,
+      "aria-pressed": metric.id === current ? "true" : "false",
+      "aria-label": `显示${metric.label}`,
+    },
+  }));
+  const status = h("p", {
+    className: "compare-brief-status",
+    attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" },
+  });
+  const copy = h("button", {
+    text: "复制 CSV",
+    attrs: { type: "button", id: "sweep-grid-copy-csv", "aria-label": "复制二维权衡矩阵 CSV" },
+  });
+  const download = h("button", {
+    text: "下载 CSV",
+    attrs: { type: "button", id: "sweep-grid-download-csv", "aria-label": "下载二维权衡矩阵 CSV" },
+  });
+  const show = (metric: SweepGridMetricId): void => {
+    current = metric;
+    for (const [index, button] of buttons.entries()) {
+      const id = SWEEP_GRID_METRICS[index]?.id;
+      button.setAttribute("aria-pressed", id === metric ? "true" : "false");
+    }
+    metricLine.textContent = `当前指标 ${sweepGridMetricLabel(metric)}（${metric}）。行是 ${report.y_param}，列是 ${report.x_param}。`;
+    tableHost.replaceChildren(sweepGridTable(report, metric));
+    status.textContent = "";
+    status.classList.remove("mark-gap");
+  };
+  for (const [index, button] of buttons.entries()) {
+    button.addEventListener("click", () => {
+      const id = SWEEP_GRID_METRICS[index]?.id;
+      if (id === undefined || !isSweepGridMetricId(id)) return;
+      show(id);
+    });
+  }
+  bindCopyButton(copy, status, () => formatSweepGridCsv(report), "已复制 CSV");
+  bindDownload(download, status, SWEEP_GRID_CSV_FILENAME, () => formatSweepGridCsv(report), "text/csv");
+  show(current);
+  const details = h("details", { className: "card-fold sweep-grid-fold", attrs: { open: "open" } }, [
+    h("summary", { text: "二维权衡矩阵（Go 预计算 · 方案 A）" }),
+    h("p", {
+      className: "card-note",
+      text: "方案 A 在轨道高度 × 升交点地方时 LTAN 网格上的已发表日照分数、地影时长、功率裕度和本体/帆板温度包络低值。数字来自 Go 的 sat sweep-grid。浏览器不重算，不排名，也不把结论涂成通过或失败。缺值保持 missing。低饱和底色只表示当前指标已发表数值的相对层次。",
+    }),
+    h("p", {
+      className: "card-note",
+      text: `X 轴 ${report.x_param} 从 ${report.x_min} 到 ${report.x_max}，${String(report.x_steps)} 步；Y 轴 ${report.y_param} 从 ${report.y_min} 到 ${report.y_max}，${String(report.y_steps)} 步；共 ${String(report.point_count)} 点。`,
+    }),
+    h("p", { className: "hash", text: `基线冻结身份 ${report.baseline_frozen_identity}` }),
+    h("p", { className: "hash", text: `基础方案源 SHA-256 ${report.baseline_source_sha256}` }),
+    h("p", {
+      className: "card-note",
+      text: `simulated · unverified · SAT-REQ-007: not_satisfied · Stage F: not_met · output_marking: ${report.honesty.output_marking} · scientific_status: ${report.honesty.scientific_status}`,
+    }),
+    h("div", {
+      className: "sweep-grid-toggle",
+      attrs: { role: "group", "aria-label": "二维权衡矩阵指标" },
+    }, buttons),
+    metricLine,
+    h("div", { className: "compare-brief" }, [
+      h("div", { className: "compare-brief-actions" }, [copy, download]),
+      status,
+    ]),
+    tableHost,
+    h("p", { className: "card-note", text: report.honesty.note }),
+  ]);
+  return h("section", {
+    className: "card card-span-6 reading sweep-grid",
+    attrs: { id: "sweep-grid" },
+  }, [
+    h("h2", { text: "二维权衡矩阵（Go 预计算 · 方案 A）" }),
+    details,
+  ]);
+}
+
+function sweepGridTable(report: SweepGridReport, metric: SweepGridMetricId): HTMLElement {
+  const matrix = buildSweepGridMatrix(report, metric);
+  const header = h("tr", {}, [
+    h("th", { text: `${matrix.yParam} \\ ${matrix.xParam}` }),
+    ...matrix.xValues.map((value) => h("th", { text: value })),
+  ]);
+  return h("table", { className: "sweep-grid-table" }, [
+    h("caption", { className: "sweep-grid-caption", text: `${sweepGridMetricLabel(metric)} · ${metric}` }),
+    h("thead", {}, [header]),
+    h("tbody", {}, matrix.yValues.map((yValue, yIndex) => h("tr", {}, [
+      h("th", { className: "sweep-grid-axis", text: yValue }),
+      ...(matrix.cells[yIndex] ?? []).map((value, xIndex) => sweepGridCell(value, matrix.shades[yIndex]?.[xIndex] ?? "none")),
+    ]))),
+  ]);
+}
+
+function sweepGridCell(value: string, shade: string): HTMLElement {
+  const shown = publishedCell(value);
+  const cell = h("td", {}, [
+    h("span", {
+      className: shown === "missing" ? "num mark-gap" : "num",
+      text: shown,
+    }),
+  ]);
+  if (shown !== "missing" && (shade === "low" || shade === "mid" || shade === "high")) {
+    cell.classList.add(`sweep-grid-band-${shade}`);
+  }
+  return cell;
 }
 
 function bindDownload(

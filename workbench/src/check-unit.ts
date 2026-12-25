@@ -13,6 +13,17 @@ import {
 } from "./ui/provenance-summary.ts";
 import { parseBatchCompare } from "./parse-batch-compare.ts";
 import { parseSweep } from "./parse-sweep.ts";
+import { parseSweepGrid } from "./parse-sweep-grid.ts";
+import {
+  buildSweepGridMatrix,
+  formatSweepGridCsv,
+  publishedSweepGridCell,
+  sweepGridMetricValue,
+  sweepGridShadeBands,
+  SWEEP_GRID_CSV_FILENAME,
+  SWEEP_GRID_CSV_HEADER,
+  SWEEP_GRID_METRICS,
+} from "./sweep-grid-export.ts";
 import {
   formatSweepCsv,
   formatSweepMarkdown,
@@ -284,6 +295,58 @@ expect(altitudeMarkdown.includes("SAT-REQ-007: not_satisfied") && ltanMarkdown.i
 expect(!altitudeMarkdown.includes("go run") && !ltanMarkdown.includes("go run"), "扫频 Markdown 路径调用了 sat");
 expect(formatSweepMarkdown(altitudeSweep) === altitudeMarkdown && formatSweepMarkdown(ltanSweep) === ltanMarkdown, "同一份扫频两次 Markdown 格式化结果不一致");
 
+const gridText = readFileSync(join(fixtures, "sweep-grid-altitude-ltan.json"), "utf8");
+const grid = parseSweepGrid(gridText);
+const gridCsv = formatSweepGridCsv(grid);
+const gridHeader = SWEEP_GRID_CSV_HEADER.join(",");
+expect(SWEEP_GRID_CSV_FILENAME === "indigit-sat-sweep-grid-altitude-ltan.csv", "二维网格 CSV 文件名不对");
+expect(SWEEP_GRID_CSV_HEADER.length === 19, "二维网格 CSV 不是 19 列");
+expect(grid.point_count === 25 && grid.points.length === 25 && grid.x_steps === 5 && grid.y_steps === 5, "二维网格夹具点数不对");
+expect(grid.baseline_frozen_identity === SCHEME_A_ID && grid.baseline_source_sha256 === "sha256:f0c1ccc2eb24931c1cd1ebac500d99b84db209468a03a3f06adfa3f53b27fb47", "二维网格夹具丢掉了方案 A 冻结身份或源 SHA-256");
+expect(publishedSweepGridCell("missing") === "missing" && publishedSweepGridCell("") === "missing" && publishedSweepGridCell("13.728951") === "13.728951", "二维网格格子没有把缺失保持为 missing");
+expect(SWEEP_GRID_METRICS.map((metric) => metric.id).join(",") === "illumination_sunlit_fraction,eclipse_duration_s,power_margin_w,body_temperature_envelope_low_k,array_temperature_envelope_low_k", "二维网格指标清单不对");
+expect(sweepGridMetricValue(grid.points[0]!, "power_margin_w") === "13.728951", "二维网格没有抄下方案 A 已发表功率裕度");
+expect(sweepGridMetricValue(grid.points[5]!, "array_temperature_envelope_low_k") === "missing", "二维网格没有把帆板低值保持为 missing");
+
+const sunlitMatrix = buildSweepGridMatrix(grid, "illumination_sunlit_fraction");
+expect(sunlitMatrix.xValues.length === 5 && sunlitMatrix.yValues.length === 5, "二维网格矩阵轴长不对");
+expect(sunlitMatrix.cells[0]?.[0] === "1.000000" && sunlitMatrix.cells[4]?.[4] === "0.632964", "二维网格矩阵没有按 y 行 x 列抄下已发表日照分数");
+expect(sunlitMatrix.cells.every((row) => row.length === 5) && sunlitMatrix.shades.every((row) => row.length === 5), "二维网格矩阵行列不齐");
+const arrayLowMatrix = buildSweepGridMatrix(grid, "array_temperature_envelope_low_k");
+expect(arrayLowMatrix.cells[1]?.[0] === "missing" && arrayLowMatrix.shades[1]?.[0] === "none", "二维网格矩阵没有把 missing 保持为 missing，或给缺失上了层次");
+expect(arrayLowMatrix.cells[0]?.[0] === "305.188877", "二维网格矩阵没有抄下方案 A 已发表帆板低值");
+expect(sweepGridShadeBands(["missing", "", "missing"]).every((band) => band === "none"), "全缺失指标没有保持无层次");
+expect(sweepGridShadeBands(["1.000000", "1.000000"]).every((band) => band === "mid"), "全部相等的已发表值没有落在同一层次");
+expect(sweepGridShadeBands(["0.000000", "1.000000", "2.000000", "missing"]).join(",") === "low,mid,high,none", "二维网格层次没有按已发表有限值相对位置划分");
+
+const gridLines = gridCsv.trimEnd().split("\n");
+expect(gridLines.length === 26, "二维网格 CSV 行数不是表头加 25 点");
+expect(gridLines[0] === gridHeader, "二维网格 CSV 表头与 sat sweep-grid --format csv 不一致");
+expect(gridHeader === "x_param,x_value,y_param,y_value,frozen_identity,illumination_sunlit_fraction,eclipse_duration_s,array_generation_w,bus_load_w,power_margin_w,eclipse_verdict,body_temperature_envelope_low_k,body_temperature_envelope_high_k,array_temperature_envelope_low_k,array_temperature_envelope_high_k,output_marking,scientific_status,sat_req_007,stage_f", "二维网格 CSV 表头列名不对");
+expect(gridLines[1]?.includes("altitude_m,500000.000000,ltan_hours,6.000000") === true && gridLines[1]?.includes("43.728951") === true, "二维网格 CSV 没有抄下方案 A 已发表发电");
+expect(gridLines[6]?.includes(",missing,299.207543,simulated,unverified,not_satisfied,not_met") === true, "二维网格 CSV 没有把帆板低值保持为 missing，或丢掉了诚实列");
+expect(gridLines.slice(1).every((line) => line.endsWith(",simulated,unverified,not_satisfied,not_met")), "二维网格 CSV 没有在每一行写下诚实列");
+expect(grid.honesty.output_marking === "simulated" && grid.honesty.scientific_status === "unverified", "二维网格导出丢掉了 simulated 或 unverified");
+expect(grid.honesty.sat_req_007 === "not_satisfied" && grid.honesty.stage_f === "not_met", "二维网格导出改写了 SAT-REQ-007 或 Stage F");
+expect(!gridCsv.includes("go run"), "二维网格 CSV 路径调用了 sat");
+
+const missingGrid = parseSweepGrid(JSON.stringify({
+  ...JSON.parse(gridText) as Record<string, unknown>,
+  points: grid.points.map((point, index) => index === 0 ? { ...point, power_margin_w: "missing" } : point),
+}));
+const missingGridCsv = formatSweepGridCsv(missingGrid);
+expect(missingGridCsv.split("\n")[1]?.includes(",missing,carries,") === true, "二维网格 CSV 没有把缺失功率裕度保持为 missing");
+expect(!missingGridCsv.split("\n")[1]?.includes(",0.000000,carries,"), "缺失功率裕度被填成了 0");
+expect(formatSweepGridCsv(grid) === gridCsv && buildSweepGridMatrix(grid, "power_margin_w").cells[0]?.[0] === "13.728951", "同一份二维网格两次格式化结果不一致");
+
+let badGrid = false;
+try {
+  parseSweepGrid("{");
+} catch {
+  badGrid = true;
+}
+expect(badGrid, "畸形二维网格 JSON 没有被拒绝");
+
 expect(FULL_BRIEF_FILENAME === "indigit-sat-full-brief.md", "完整简报文件名不是 indigit-sat-full-brief.md");
 
 const fullBrief = formatFullEngineeringBriefMarkdown({
@@ -352,13 +415,14 @@ const loadedSummary = buildProvenanceSummary({
   batchCompare: { status: "loaded" },
   sweepAltitude: { status: "loaded" },
   sweepLtan: { status: "loaded" },
+  sweepGrid: { status: "loaded" },
 });
 expect(loadedSummary.title === PROVENANCE_SUMMARY_TITLE, "全加载摘要标题不对");
 expect(loadedSummary.schemeA.frozenIdentity === SCHEME_A_ID && loadedSummary.schemeB.frozenIdentity === SCHEME_B_ID, "全加载摘要丢掉了方案 A 或方案 B 的完整冻结身份");
 expect(loadedSummary.schemeA.prefix === "sha256:ddc56dd7…" && loadedSummary.schemeB.prefix === "sha256:fef0b5fb…", "全加载摘要没有展示冻结身份前缀");
 expect(loadedSummary.authorizedFactorCount === 30, "全加载摘要没有写出三十项授权因素");
-expect(loadedSummary.fixtures.length === 4 && loadedSummary.fixtures.every((item) => item.status === "loaded" && item.statusLabel === "已加载"), "全加载摘要没有把四份夹具标成已加载");
-expect(loadedSummary.fixtures.map((item) => item.filename).join(",") === "compare.txt,batch-compare.json,sweep-altitude.json,sweep-ltan.json", "全加载摘要没有按主对照与三份延后夹具列出文件名");
+expect(loadedSummary.fixtures.length === 5 && loadedSummary.fixtures.every((item) => item.status === "loaded" && item.statusLabel === "已加载"), "全加载摘要没有把五份夹具标成已加载");
+expect(loadedSummary.fixtures.map((item) => item.filename).join(",") === "compare.txt,batch-compare.json,sweep-altitude.json,sweep-ltan.json,sweep-grid-altitude-ltan.json", "全加载摘要没有按主对照与四份延后夹具列出文件名");
 expect(loadedSummary.honesty.outputMarking === "simulated" && loadedSummary.honesty.scientificStatus === "unverified", "全加载摘要丢掉了 simulated 或 unverified");
 expect(loadedSummary.honesty.satReq007 === "SAT-REQ-007: not_satisfied" && loadedSummary.honesty.stageF === "Stage F: not_met", "全加载摘要没有写下阶段边界");
 
@@ -371,6 +435,7 @@ const pendingSummary = buildProvenanceSummary({
   batchCompare: { status: "pending" },
   sweepAltitude: { status: "pending" },
   sweepLtan: { status: "pending" },
+  sweepGrid: { status: "pending" },
 });
 expect(pendingSummary.fixtures[0]?.status === "loaded" && pendingSummary.fixtures[0]?.statusLabel === "已加载", "待读取摘要丢掉了已加载的主对照");
 expect(pendingSummary.fixtures.slice(1).every((item) => item.status === "pending" && item.statusLabel === "待读取" && fixtureStatusText(item) === "待读取"), "待读取摘要没有把延后夹具标成待读取");
@@ -386,12 +451,14 @@ const failedSummary = buildProvenanceSummary({
   batchCompare: { status: "failed", reason: "无法读取 fixtures/batch-compare.json（404）" },
   sweepAltitude: { status: "failed", reason: "无法读取 fixtures/sweep-altitude.json" },
   sweepLtan: { status: "pending" },
+  sweepGrid: { status: "failed", reason: "无法读取 fixtures/sweep-grid-altitude-ltan.json（404）" },
 });
 const failedBatch = failedSummary.fixtures[1];
 const failedAltitude = failedSummary.fixtures[2];
 expect(failedBatch?.status === "failed" && failedBatch !== undefined && fixtureStatusText(failedBatch) === "读取失败：无法读取 fixtures/batch-compare.json（404）", "读取失败摘要没有写出多方案权衡原因");
 expect(failedAltitude?.status === "failed" && failedAltitude !== undefined && fixtureStatusText(failedAltitude) === "读取失败：无法读取 fixtures/sweep-altitude.json", "读取失败摘要没有写出高度扫频原因");
 expect(failedSummary.fixtures[3]?.status === "pending" && failedSummary.fixtures[3]?.statusLabel === "待读取", "一份扫频仍待读取时摘要没有保持待读取");
+expect(failedSummary.fixtures[4]?.status === "failed" && fixtureStatusText(failedSummary.fixtures[4]!) === "读取失败：无法读取 fixtures/sweep-grid-altitude-ltan.json（404）", "读取失败摘要没有写出二维网格原因");
 expect(failedSummary.schemeB.frozenIdentity === SCHEME_B_ID && failedSummary.honesty.scientificStatus === "unverified", "读取失败摘要丢掉了方案 B 冻结身份或 unverified");
 expect(failedSummary.authorizedFactorCount === 30 && failedSummary.honesty.stageF === "Stage F: not_met", "读取失败摘要丢掉了三十项授权因素或 Stage F");
 expect(buildProvenanceSummary({
@@ -403,6 +470,7 @@ expect(buildProvenanceSummary({
   batchCompare: { status: "loaded" },
   sweepAltitude: { status: "loaded" },
   sweepLtan: { status: "loaded" },
+  sweepGrid: { status: "loaded" },
 }).fixtures.every((item) => item.status === "loaded"), "同一份全加载摘要两次组装结果不一致");
 
 expect(parsePublishedFinite("13.728951") === 13.728951 && parsePublishedFinite("-17.420750") === -17.42075, "已发表有限数字没有按原文解析");
@@ -803,4 +871,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, sweep export, sweep-grid parse/matrix/csv, full engineering brief, sweep trend charts, provenance summary, three lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, view hash, viewport reset and honesty notes");
