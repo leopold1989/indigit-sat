@@ -229,6 +229,138 @@ func loadSchemePair(aPath, bPath string, stderr io.Writer) (core.Scheme, string,
 	return as, aHash, bs, bHash, 0
 }
 
+// pathPresetSource 约束 Path/Preset 二选一的 CLI 多来源列表元素类型。
+type pathPresetSource interface {
+	application.SchemeSource | application.BatchCompareSource
+}
+
+func multiSourcePath[S pathPresetSource](src S) string {
+	switch s := any(src).(type) {
+	case application.SchemeSource:
+		return s.Path
+	case application.BatchCompareSource:
+		return s.Path
+	default:
+		panic("pathPresetSource")
+	}
+}
+
+func multiSourcePreset[S pathPresetSource](src S) string {
+	switch s := any(src).(type) {
+	case application.SchemeSource:
+		return s.Preset
+	case application.BatchCompareSource:
+		return s.Preset
+	default:
+		panic("pathPresetSource")
+	}
+}
+
+func multiSourcePaths[S pathPresetSource](sources []S) []string {
+	out := make([]string, 0, len(sources))
+	for _, src := range sources {
+		out = append(out, multiSourcePath(src))
+	}
+	return out
+}
+
+func multiSourceFlagString[S pathPresetSource](sources []S) string {
+	parts := make([]string, 0, len(sources))
+	for _, src := range sources {
+		if preset := multiSourcePreset(src); preset != "" {
+			parts = append(parts, preset)
+			continue
+		}
+		parts = append(parts, multiSourcePath(src))
+	}
+	return strings.Join(parts, ",")
+}
+
+type multiSourceSchemeFlag[S pathPresetSource] struct {
+	sources *[]S
+}
+
+func (f *multiSourceSchemeFlag[S]) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return multiSourceFlagString(*f.sources)
+}
+
+func (f *multiSourceSchemeFlag[S]) Set(value string) error {
+	if value == "" {
+		return fmt.Errorf("不能为空")
+	}
+	var next S
+	switch any(next).(type) {
+	case application.SchemeSource:
+		*f.sources = append(*f.sources, any(application.SchemeSource{Path: value}).(S))
+	case application.BatchCompareSource:
+		*f.sources = append(*f.sources, any(application.BatchCompareSource{Path: value}).(S))
+	default:
+		panic("pathPresetSource")
+	}
+	return nil
+}
+
+type multiSourcePresetFlag[S pathPresetSource] struct {
+	sources *[]S
+}
+
+func (f *multiSourcePresetFlag[S]) String() string {
+	if f == nil || f.sources == nil {
+		return ""
+	}
+	return multiSourceFlagString(*f.sources)
+}
+
+func (f *multiSourcePresetFlag[S]) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("不能为空")
+	}
+	var next S
+	switch any(next).(type) {
+	case application.SchemeSource:
+		*f.sources = append(*f.sources, any(application.SchemeSource{Preset: value}).(S))
+	case application.BatchCompareSource:
+		*f.sources = append(*f.sources, any(application.BatchCompareSource{Preset: value}).(S))
+	default:
+		panic("pathPresetSource")
+	}
+	return nil
+}
+
+func varMultiSourceSchemePreset[S pathPresetSource](fs *flag.FlagSet, sources *[]S, schemeHelp, presetHelp string) {
+	fs.Var(&multiSourceSchemeFlag[S]{sources: sources}, "scheme", schemeHelp)
+	fs.Var(&multiSourcePresetFlag[S]{sources: sources}, "preset", presetHelp)
+}
+
+func resolvePathPresetPresets[S pathPresetSource](sources []S, stderr io.Writer) ([]S, int) {
+	resolved := make([]S, 0, len(sources))
+	for _, src := range sources {
+		if preset := multiSourcePreset(src); preset != "" {
+			id, err := application.ResolveShowSchemePreset(preset)
+			if err != nil {
+				fmt.Fprintf(stderr, "拒绝输入: %s\n", err)
+				return nil, 2
+			}
+			switch s := any(src).(type) {
+			case application.SchemeSource:
+				s.Preset = id
+				resolved = append(resolved, any(s).(S))
+			case application.BatchCompareSource:
+				s.Preset = id
+				resolved = append(resolved, any(s).(S))
+			default:
+				panic("pathPresetSource")
+			}
+			continue
+		}
+		resolved = append(resolved, src)
+	}
+	return resolved, 0
+}
+
 func runPublishedCompare(aPath, bPath string, stderr io.Writer) (core.Scheme, core.Scheme, application.Comparison, int) {
 	as, aHash, bs, bHash, code := loadSchemePair(aPath, bPath, stderr)
 	if code != 0 {
