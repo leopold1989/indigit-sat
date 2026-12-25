@@ -332,6 +332,218 @@ func TestCompareReportCLIRejectsBadFlags(t *testing.T) {
 	}
 }
 
+func TestCompareReportCLIWithoutSweepStaysByteStable(t *testing.T) {
+	var mdOut, mdErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &mdOut, &mdErr); code != 0 {
+		t.Fatalf("markdown exit %d\n%s", code, mdErr.String())
+	}
+	md := mdOut.String()
+	if strings.Contains(md, "参数扫频摘要") {
+		t.Fatalf("未传 --sweep 时 Markdown 不应追加扫频章节\n%s", md)
+	}
+
+	var jsOut, jsErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--format", "json",
+	}, &jsOut, &jsErr); code != 0 {
+		t.Fatalf("json exit %d\n%s", code, jsErr.String())
+	}
+	js := jsOut.String()
+	if strings.Contains(js, `"sweeps"`) {
+		t.Fatalf("未传 --sweep 时 JSON 不应含 sweeps 字段\n%s", js)
+	}
+
+	var mdAgain, mdAgainErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+	}, &mdAgain, &mdAgainErr); code != 0 {
+		t.Fatalf("markdown 第二次 exit %d\n%s", code, mdAgainErr.String())
+	}
+	if md != mdAgain.String() {
+		t.Fatal("未传 --sweep 时 Markdown 两次输出不一致")
+	}
+}
+
+func TestCompareReportCLISweepSummaries(t *testing.T) {
+	dir := t.TempDir()
+	altitude := filepath.Join(dir, "sweep-altitude.json")
+	ltan := filepath.Join(dir, "sweep-ltan.json")
+	writeSweepJSON(t, altitude, "altitude_m", "450000", "650000", "25000")
+	writeSweepJSON(t, ltan, "ltan_hours", "6", "12", "1")
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", altitude,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("一份扫频 markdown exit %d\n%s", code, stderr.String())
+	}
+	md := stdout.String()
+	for _, want := range []string{
+		"## 附：参数扫频摘要",
+		"### 扫频 1: `altitude_m`",
+		"源方案 ID: `scheme-a`",
+		"`orbit_period_s`",
+		"missing",
+		"`simulated`",
+		"`unverified`",
+		"SAT-REQ-007: not_satisfied",
+		"Stage F: not_met",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("一份扫频 Markdown 缺少 %q\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "### 扫频 2:") {
+		t.Fatal("只传一份扫频时不应出现第二份摘要")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", altitude,
+		"--sweep", ltan,
+		"--format", "json",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("两份扫频 json exit %d\n%s", code, stderr.String())
+	}
+	js := stdout.String()
+	againOut, againErr := bytes.Buffer{}, bytes.Buffer{}
+	if code := Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", altitude,
+		"--sweep", ltan,
+		"--format", "json",
+	}, &againOut, &againErr); code != 0 {
+		t.Fatalf("两份扫频 json 第二次 exit %d\n%s", code, againErr.String())
+	}
+	if js != againOut.String() {
+		t.Fatal("带两份扫频的 JSON 两次输出不一致")
+	}
+	for _, want := range []string{
+		`"sweeps": [`,
+		`"param": "altitude_m"`,
+		`"param": "ltan_hours"`,
+		`"orbit_period_s": "missing"`,
+		`"sat_req_007": "not_satisfied"`,
+		`"stage_f": "not_met"`,
+		`"output_marking": "simulated"`,
+		`"scientific_status": "unverified"`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Fatalf("两份扫频 JSON 缺少 %q\n%s", want, js)
+		}
+	}
+
+	out := filepath.Join(dir, "report.md")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-report",
+		"--a", "../../configs/schemes/scheme-a.json",
+		"--b", "../../configs/schemes/scheme-b.json",
+		"--sweep", altitude,
+		"--sweep", ltan,
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("两份扫频 --out exit %d\n%s", code, stderr.String())
+	}
+	written, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(written) != stdout.String() {
+		t.Fatal("--out 文件与 stdout 不一致")
+	}
+	if !strings.Contains(stdout.String(), "### 扫频 2: `ltan_hours`") {
+		t.Fatalf("两份扫频 Markdown 缺少第二份摘要\n%s", stdout.String())
+	}
+}
+
+func TestCompareReportCLIRejectsBadSweep(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "report.md")
+	broken := filepath.Join(dir, "broken.json")
+	if err := os.WriteFile(broken, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	illegal := filepath.Join(dir, "illegal.json")
+	if err := os.WriteFile(illegal, []byte(`{"headline":"indigit-sat sweep","points":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name string
+		path string
+		want string
+	}{
+		{name: "missing", path: filepath.Join(dir, "no-sweep.json"), want: "读取失败"},
+		{name: "broken", path: broken, want: "拒绝输入"},
+		{name: "illegal", path: illegal, want: "拒绝输入"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := Execute([]string{
+				"compare-report",
+				"--a", "../../configs/schemes/scheme-a.json",
+				"--b", "../../configs/schemes/scheme-b.json",
+				"--sweep", tc.path,
+				"--out", out,
+			}, &stdout, &stderr)
+			if code == 0 || stdout.Len() != 0 {
+				t.Fatalf("非法扫频应失败，code=%d stdout=%q", code, stdout.String())
+			}
+			if !strings.Contains(stderr.String(), tc.want) {
+				t.Fatalf("stderr = %s，期望包含 %q", stderr.String(), tc.want)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Fatal("失败时不应写出报告")
+			}
+			if leftover := leftoverTemps(t, dir); len(leftover) != 0 {
+				t.Fatalf("失败时留下临时文件: %v", leftover)
+			}
+		})
+	}
+}
+
+func writeSweepJSON(t *testing.T, path, param, from, to, step string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"sweep",
+		"--scheme", "../../configs/schemes/scheme-a.json",
+		"--param", param,
+		"--from", from,
+		"--to", to,
+		"--step", step,
+		"--format", "json",
+		"--out", path,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("sweep %s exit %d\n%s", param, code, stderr.String())
+	}
+}
+
 func TestSweepCLIMarkdownJSONAndOut(t *testing.T) {
 	schemePath := "../../configs/schemes/scheme-a.json"
 	before, err := os.ReadFile(schemePath)

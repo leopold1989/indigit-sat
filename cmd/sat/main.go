@@ -84,7 +84,7 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 func usage(w io.Writer) {
 	fmt.Fprintf(w, `用法:
   sat compare --a 方案A.json --b 方案B.json [--out 对照.txt]
-  sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--out 报告]
+  sat compare-report --a 方案A.json --b 方案B.json [--format markdown|json] [--sweep 扫频.json ...] [--out 报告]
   sat sweep --scheme 方案.json --param altitude_m|ltan_hours|battery_capacity_j|array_cell_efficiency|sunlit_load_w|eclipse_load_w --from 起点 --to 终点 --step 步长 [--format markdown|json|csv] [--out 报告]
   sat batch-compare --scheme 方案.json --scheme 方案.json [--scheme 方案.json ...] [--format markdown|json|csv] [--out 报告]
   sat doctor [--root 目录] [--format md|json] [--out 报告]
@@ -114,7 +114,7 @@ sat reference-eclipse 只打印一份可选的地影参考对照。权威地影�
 sat launch-constraint 只打印方案里已经写下的发射约束，以及入轨假定相对方案轨道高度和升交点地方时 LTAN 的一致性结论。高度和 LTAN 仍是方案输入，不因入轨约束改写。质量、包络和入轨假定不进入能量账，也不是授权的单因素。JSON 缺省没有 launch 时，方案 A 的冻结身份不变。没有这一字段的方案会被拒绝，不写出半成品。输出标记 simulated，科学状态 unverified。这不是火箭飞行，也不是运载选型。
 sat coverage 读取至少两份已经写下的成像访问。第 n 个 --scheme 配第 n 个 --access。沿轨角和跨轨角必须相同，这才是同一个假定区域。它用现有的 sat access 发表序列，只抄 geometry_reachable、光照结论，以及方案里的高度和升交点地方时 LTAN。重访间隔在访问夹具里没有发表时写成 missing，不从轨道周期、TLE 或公开星历目录推导。高度和 LTAN 仍是方案输入。覆盖不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是星历预报，也不是星间链路。
 sat isl 读取两份或三份已经写下的方案设计轨道。它只使用轨道高度、升交点地方时 LTAN，以及方案里已经写下的地球半径和太阳赤纬。地球半径和太阳赤纬必须相同。样本是各轨道的 ψ = 0，也就是已有定义里的轨道正午，来源 assumed，因为方案没有沿轨相位，也没有历元。距离单位 m。地球遮挡沿用球地球射线上的相交。不读取 TLE 或公开星历目录，不预报下一次建链。高度和 LTAN 仍是方案输入。视线不进入能量账，也不是授权因素。输出标记 simulated，科学状态 unverified。这不是星座运行台，也不是路由或调度。
-sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
+sat compare-report 读取两份方案，走与 compare 相同的权威对照路径，写出可存档的中文 Markdown 或 JSON 报告。默认格式是 markdown。数值只抄已经发表的对照，不另算。缺值保持 missing。差值为 0 写成不变。方向只由已发表差值的符号决定。可选、可重复的 --sweep 读取 sat sweep --format json 已经写出的扫频报告，按传入顺序附到同一份简报；不重算扫频数值，不排名，不涂通过或失败。不传 --sweep 时输出与原先逐字节一致。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat sweep 读取一份方案，沿 altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w 做一维扫频。battery_capacity_j 改 assumptions.battery.energy_capacity_j，单位 J。array_cell_efficiency 同步改各翼共同的 cell_efficiency。每个采样点克隆方案并只改这一项，再走现有 Run。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。点数上限 50。缺值保持 missing。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat batch-compare 读取至少两份已经写下的冻结方案，按 --scheme 的输入顺序逐份走现有 Run，写出中立工程权衡表。默认格式是 markdown。CSV 用 --format csv，每一行都带 output_marking、scientific_status、sat_req_007 和 stage_f。方案数上限 20。缺值保持 missing。不排名，不写推荐方案，也不另作判定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。
 sat doctor 对 --root 指向的仓库根做只读自检。默认根目录是当前目录。默认格式是 md。它核对 Go 运行时、四份预设方案与方案 A/B 冻结身份、三十项授权因素、工作台关键夹具，以及 batch-compare.json、sweep-altitude.json、sweep-ltan.json 与当前 Go 计算结果的逐字节一致性。不改仓库文件。全部通过返回 0；任一检查项失败仍先打印完整报告，再返回非 0。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。这不是科学验收。
@@ -151,6 +151,8 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 	a := fs.String("a", "", "方案 A 的 JSON")
 	b := fs.String("b", "", "方案 B 的 JSON")
 	format := fs.String("format", application.ReportFormatMarkdown, "markdown 或 json")
+	var sweeps stringList
+	fs.Var(&sweeps, "sweep", "sat sweep --format json 写出的扫频报告，可重复")
 	out := fs.String("out", "", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare-report", stdout, stderr); stop {
 		return code
@@ -168,6 +170,25 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 	report, err := application.BuildCompareReport(as, bs, cmp)
 	if err != nil {
 		return failEstimate(err, stderr)
+	}
+	if len(sweeps) > 0 {
+		loaded := make([]application.SweepReport, 0, len(sweeps))
+		for _, path := range sweeps {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				failLoad(err, stderr)
+				return 1
+			}
+			sweep, err := application.ParseSweepReportJSON(raw)
+			if err != nil {
+				return failRun(err, stderr)
+			}
+			loaded = append(loaded, sweep)
+		}
+		report, err = application.AttachCompareReportSweeps(report, loaded)
+		if err != nil {
+			return failRun(err, stderr)
+		}
 	}
 	text, err := application.FormatCompareReport(report, *format)
 	if err != nil {
