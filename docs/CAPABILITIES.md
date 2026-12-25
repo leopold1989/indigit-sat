@@ -41,6 +41,7 @@ indigit-sat 是 **硬件冻结前的早期方案权衡台**，服务对象是小
 - 使用 **命名工况**（`sat cases` / `sat apply-case`）组合已授权因素，理解多参数同时变化时的示意结果；其 `difference_class` 为 `named_case`，不是单因素结论。
 - 在浏览器中浏览 **方案对照、单因素、工况、glTF 几何**；按 [WORKBENCH.md](WORKBENCH.md) 分区查看成像过境演示、发射约束、覆盖与重访、星间几何视线、可选地影参考等 **已发表夹具**。
 - 用 `export-gltf` 从带单位的参数化方案导出 glTF；**几何权威是方案参数**，不是网格文件或 Three.js 场景图。
+- 用 `sat trade-pack` 按声明式清单一次写出可归档的离线工程资料包，再用 `sat diff-pack --base <dirA> --head <dirB>` 只读对比两份资料包的清单身份、方案集合与逐文件字节差异。默认 Markdown，JSON 用 `--format json`。它不改资料包目录，失败时不写出 `--out`。报告只反映离线仿真资料包的字节与清单差异，标记 **simulated**，科学状态 **unverified**，并写明 SAT-REQ-007 未满足、阶段 F 未退出。这不是科学验收。
 
 上述能力服务于 **方案权衡与可追溯对照**，不服务于在轨运行或签署级设计签收。
 

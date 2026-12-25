@@ -120,6 +120,80 @@ func TestTradePackDeterministicE2E(t *testing.T) {
 	}
 }
 
+func TestDiffPackDeterministicE2E(t *testing.T) {
+	first := filepath.Join(t.TempDir(), "pack-a")
+	second := filepath.Join(t.TempDir(), "pack-b")
+	runPack := func(outDir string) {
+		t.Helper()
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute([]string{
+			"trade-pack",
+			"--spec", "../../configs/packs/default-sso-trade-pack.json",
+			"--out-dir", outDir,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("trade-pack exit %d\n%s", code, stderr.String())
+		}
+	}
+	runPack(first)
+	runPack(second)
+
+	runDiff := func() []byte {
+		t.Helper()
+		stdout, stderr := bytes.Buffer{}, bytes.Buffer{}
+		code := Execute([]string{
+			"diff-pack",
+			"--base", first,
+			"--head", second,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("diff-pack exit %d\n%s", code, stderr.String())
+		}
+		if stderr.Len() != 0 {
+			t.Fatalf("stderr = %s", stderr.String())
+		}
+		return stdout.Bytes()
+	}
+	firstOut := runDiff()
+	secondOut := runDiff()
+	if !bytes.Equal(firstOut, secondOut) {
+		t.Fatal("两次 diff-pack 输出不是逐字节一致")
+	}
+	text := string(firstOut)
+	for _, want := range []string{"simulated", "unverified", "not_satisfied", "not_met", "unchanged"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("输出缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, first) || strings.Contains(text, second) {
+		t.Fatal("diff-pack 输出不应含绝对磁盘路径")
+	}
+
+	jsonOut, jsonErr := bytes.Buffer{}, bytes.Buffer{}
+	code := Execute([]string{
+		"diff-pack",
+		"--base", first,
+		"--head", second,
+		"--format", "json",
+	}, &jsonOut, &jsonErr)
+	if code != 0 {
+		t.Fatalf("diff-pack json exit %d\n%s", code, jsonErr.String())
+	}
+	jsonAgain, jsonAgainErr := bytes.Buffer{}, bytes.Buffer{}
+	code = Execute([]string{
+		"diff-pack",
+		"--base", first,
+		"--head", second,
+		"--format", "json",
+	}, &jsonAgain, &jsonAgainErr)
+	if code != 0 {
+		t.Fatalf("diff-pack json 第二次 exit %d\n%s", code, jsonAgainErr.String())
+	}
+	if !bytes.Equal(jsonOut.Bytes(), jsonAgain.Bytes()) {
+		t.Fatal("两次 diff-pack JSON 输出不是逐字节一致")
+	}
+}
+
 func assertDeterministicCLI(t *testing.T, args []string) {
 	t.Helper()
 	firstOut, firstErr := bytes.Buffer{}, bytes.Buffer{}
