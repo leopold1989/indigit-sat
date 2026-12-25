@@ -36,6 +36,7 @@ var (
 	benchExportGLTFSink       ExportGLTFResult
 	benchLaunchConstraintSink string
 	benchReferenceEclipseSink string
+	benchImagingAccessSink    []byte
 )
 
 func BenchmarkRun(b *testing.B) {
