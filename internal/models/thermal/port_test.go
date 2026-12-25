@@ -92,4 +92,33 @@ func TestSteadyNodesEnvelopeDelegatesToTheExistingSolvers(t *testing.T) {
 			t.Fatalf("耦合样本 %d 端口 %+v，函数 %+v", i, gotArray[i], wantArray[i])
 		}
 	}
+	network := coupled
+	network.ArrayRadiatorWPerK = 0.04
+	gotNetwork, err := port.Steady(network)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNetwork, err := SteadyNetwork(network.Surfaces, network.Estimate, network.Solar, network.Albedo, network.EarthIR, network.BusLoad, network.Samples, network.Pointing, network.ArrayBodyWPerK, network.BodyRadiatorWPerK, network.ArrayRadiatorWPerK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotNetwork != wantNetwork {
+		t.Fatalf("网络端口 %+v，函数 %+v", gotNetwork, wantNetwork)
+	}
+	gotNetworkArray, err := port.ArraySamples(network)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNetworkArray, err := NetworkArraySampleTemperatures(network.Surfaces, network.Estimate, network.Solar, network.Albedo, network.EarthIR, network.BusLoad, network.Samples, network.Pointing, network.ArrayBodyWPerK, network.BodyRadiatorWPerK, network.ArrayRadiatorWPerK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gotNetworkArray) != len(wantNetworkArray) {
+		t.Fatalf("网络样本数 %d %d", len(gotNetworkArray), len(wantNetworkArray))
+	}
+	for i := range gotNetworkArray {
+		if gotNetworkArray[i] != wantNetworkArray[i] {
+			t.Fatalf("网络样本 %d 端口 %+v，函数 %+v", i, gotNetworkArray[i], wantNetworkArray[i])
+		}
+	}
 }

@@ -10,6 +10,7 @@ import (
 
 // authoritativeKernels 返回发表路径上的三份第一方内核。
 // 具体类型写在这里。不接收外部传入的实现，也不扫描目录。
+// compare、compare-factor 和 apply-case 都经 Run 走到这里。
 func authoritativeKernels() (environment.Illumination, thermal.NodeEnvelope, ledger.PowerLedger, error) {
 	light := environment.CylindricalUmbra{}
 	heat := thermal.SteadyNodesEnvelope{}
