@@ -153,6 +153,7 @@ export interface WorkbenchView {
   };
   launchExportHost: () => HTMLElement | undefined;
   coverageExportHost: () => HTMLElement | undefined;
+  islExportHost: () => HTMLElement | undefined;
   subscribeTreeView: (listener: (view: TreeView) => void) => void;
 }
 
@@ -859,6 +860,10 @@ export function renderWorkbench(
       const host = coverageNode.querySelector("#coverage-export");
       return host instanceof HTMLElement ? host : undefined;
     },
+    islExportHost: () => {
+      const host = islNode.querySelector("#isl-export");
+      return host instanceof HTMLElement ? host : undefined;
+    },
     loaded,
     syncExport: () => {
       syncExport(location.hash);
@@ -1232,6 +1237,7 @@ function islLoaded(text: string): HTMLElement {
       honestyChip(publishedMark(report.scientificStatus)),
       honestyChip(publishedMark(report.outputMarking)),
     ]),
+    h("div", { className: "isl-export-host", attrs: { id: "isl-export" } }),
     h("div", { className: "lead-trades" }, [
       islSummary(report),
       ...report.craft.map((craft) => islCraftCard(craft)),
