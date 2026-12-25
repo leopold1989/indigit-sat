@@ -1748,6 +1748,10 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('tree === "conductance-network"') && mainSource.includes("bindConductanceNetworkExport"), "导热网络摘要没有在导热网络视图按需加载");
   expect(!conductanceNetworkExportBarSource.includes("three") && !conductanceNetworkExportBarSource.includes("gltf-view") && !conductanceNetworkExportSource.includes("three"), "导热网络摘要导出把三维库拉进了业务模块");
   expect(!conductanceNetworkExportSource.includes("parseFloat") && !conductanceNetworkExportSource.includes("Number(") && !conductanceNetworkExportSource.includes("Math."), "导热网络摘要把原文再解析成了浮点数");
+  const lazyExportBindSource = readFileSync(join(workbench, "src/lazy-export-bind.ts"), "utf8");
+  expect(mainSource.includes('from "./lazy-export-bind.ts"') && mainSource.includes("lazyImport") && mainSource.includes("mountTextExportIfCurrent") && mainSource.includes("createOnceLazyMount"), "主入口没有复用共享懒加载绑定");
+  expect(lazyExportBindSource.includes("pending = undefined") && lazyExportBindSource.includes("不写出替代摘要") && !lazyExportBindSource.includes("export-bar") && !lazyExportBindSource.includes("import(") && !lazyExportBindSource.includes("summary-export-bar"), "共享懒加载绑定丢掉了失败重试或失败不写替代摘要，或把导出模块拉进了共享绑定");
+  expect(mainSource.includes("treeViewNeedsGltf") && mainSource.includes("createOnceLazyMount"), "方案几何摘要没有在需要 glTF 的视图按需加载");
   const networkFailedStart = renderSource.indexOf("function networkFailed");
   const networkFailedEnd = renderSource.indexOf("function islLoaded");
   const networkFailedBody = networkFailedStart === -1 || networkFailedEnd === -1 ? "" : renderSource.slice(networkFailedStart, networkFailedEnd);

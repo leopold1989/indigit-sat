@@ -1,5 +1,6 @@
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { h } from "./dom.ts";
+import { createOnceLazyMount, lazyImport, mountTextExportIfCurrent } from "./lazy-export-bind.ts";
 import { fetchFixtureText, FIRST_PAINT_STEPS, loadBatchCompare, loadFirstScreen, loadSweepGrid, loadSweepReports, publicUrl } from "./load-fixture.ts";
 import { parseCompare } from "./parse-compare.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./partition.ts";
@@ -240,25 +241,11 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
     }
   };
 
-  let geometryExportMounted = false;
-  let geometryExportModule: Promise<typeof import("./ui/geometry-export-bar.ts")> | undefined;
-  const loadGeometryExportModule = (): Promise<typeof import("./ui/geometry-export-bar.ts")> => {
-    geometryExportModule ??= import("./ui/geometry-export-bar.ts").catch((error: unknown) => {
-      geometryExportModule = undefined;
-      throw error;
-    });
-    return geometryExportModule;
-  };
-  const ensureGeometryExport = async (): Promise<void> => {
-    if (geometryExportMounted) return;
-    try {
-      const mod = await loadGeometryExportModule();
-      mod.mountGeometryExportBar(view.geometryExportHost, view.geometryExport);
-      geometryExportMounted = true;
-    } catch {
-      geometryExportMounted = false;
-    }
-  };
+  const loadGeometryExportModule = lazyImport(() => import("./ui/geometry-export-bar.ts"));
+  const ensureGeometryExport = createOnceLazyMount(async () => {
+    const mod = await loadGeometryExportModule();
+    mod.mountGeometryExportBar(view.geometryExportHost, view.geometryExport);
+  });
 
   return (tree: TreeView): void => {
     if (treeViewNeedsGltf(tree)) {
@@ -271,189 +258,97 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
 }
 
 function bindProvenanceExport(view: WorkbenchView): (tree: TreeView) => void {
-  let provenanceExportMounted = false;
-  let provenanceExportModule: Promise<typeof import("./ui/provenance-export-bar.ts")> | undefined;
-  const loadProvenanceExportModule = (): Promise<typeof import("./ui/provenance-export-bar.ts")> => {
-    provenanceExportModule ??= import("./ui/provenance-export-bar.ts").catch((error: unknown) => {
-      provenanceExportModule = undefined;
-      throw error;
-    });
-    return provenanceExportModule;
-  };
-  const ensureProvenanceExport = async (): Promise<void> => {
-    if (provenanceExportMounted) return;
-    try {
-      const mod = await loadProvenanceExportModule();
-      mod.mountProvenanceExportBar(view.provenanceExportHost, view.provenanceExport);
-      provenanceExportMounted = true;
-    } catch {
-      provenanceExportMounted = false;
-    }
-  };
+  const loadProvenanceExportModule = lazyImport(() => import("./ui/provenance-export-bar.ts"));
+  const ensureProvenanceExport = createOnceLazyMount(async () => {
+    const mod = await loadProvenanceExportModule();
+    mod.mountProvenanceExportBar(view.provenanceExportHost, view.provenanceExport);
+  });
   return (tree: TreeView): void => {
     if (tree === "basis") void ensureProvenanceExport();
   };
 }
 
 function bindLaunchExport(view: WorkbenchView): (tree: TreeView) => void {
-  let launchExportModule: Promise<typeof import("./ui/launch-export-bar.ts")> | undefined;
-  const loadLaunchExportModule = (): Promise<typeof import("./ui/launch-export-bar.ts")> => {
-    launchExportModule ??= import("./ui/launch-export-bar.ts").catch((error: unknown) => {
-      launchExportModule = undefined;
-      throw error;
-    });
-    return launchExportModule;
-  };
-  const ensureLaunchExport = async (): Promise<void> => {
-    const host = view.launchExportHost();
-    const text = view.loaded.launchText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadLaunchExportModule();
-      const current = view.launchExportHost();
-      if (current !== host || view.loaded.launchText !== text) return;
-      mod.mountLaunchExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadLaunchExportModule = lazyImport(() => import("./ui/launch-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "launch") void ensureLaunchExport();
+    if (tree === "launch") {
+      void mountTextExportIfCurrent(
+        loadLaunchExportModule,
+        () => view.launchExportHost(),
+        () => view.loaded.launchText,
+        (mod, host, text) => mod.mountLaunchExportBar(host, { text }),
+      );
+    }
   };
 }
 
 function bindCoverageExport(view: WorkbenchView): (tree: TreeView) => void {
-  let coverageExportModule: Promise<typeof import("./ui/coverage-export-bar.ts")> | undefined;
-  const loadCoverageExportModule = (): Promise<typeof import("./ui/coverage-export-bar.ts")> => {
-    coverageExportModule ??= import("./ui/coverage-export-bar.ts").catch((error: unknown) => {
-      coverageExportModule = undefined;
-      throw error;
-    });
-    return coverageExportModule;
-  };
-  const ensureCoverageExport = async (): Promise<void> => {
-    const host = view.coverageExportHost();
-    const text = view.loaded.coverageText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadCoverageExportModule();
-      const current = view.coverageExportHost();
-      if (current !== host || view.loaded.coverageText !== text) return;
-      mod.mountCoverageExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadCoverageExportModule = lazyImport(() => import("./ui/coverage-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "coverage") void ensureCoverageExport();
+    if (tree === "coverage") {
+      void mountTextExportIfCurrent(
+        loadCoverageExportModule,
+        () => view.coverageExportHost(),
+        () => view.loaded.coverageText,
+        (mod, host, text) => mod.mountCoverageExportBar(host, { text }),
+      );
+    }
   };
 }
 
 function bindISLExport(view: WorkbenchView): (tree: TreeView) => void {
-  let islExportModule: Promise<typeof import("./ui/isl-export-bar.ts")> | undefined;
-  const loadISLExportModule = (): Promise<typeof import("./ui/isl-export-bar.ts")> => {
-    islExportModule ??= import("./ui/isl-export-bar.ts").catch((error: unknown) => {
-      islExportModule = undefined;
-      throw error;
-    });
-    return islExportModule;
-  };
-  const ensureISLExport = async (): Promise<void> => {
-    const host = view.islExportHost();
-    const text = view.loaded.islText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadISLExportModule();
-      const current = view.islExportHost();
-      if (current !== host || view.loaded.islText !== text) return;
-      mod.mountISLExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadISLExportModule = lazyImport(() => import("./ui/isl-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "isl") void ensureISLExport();
+    if (tree === "isl") {
+      void mountTextExportIfCurrent(
+        loadISLExportModule,
+        () => view.islExportHost(),
+        () => view.loaded.islText,
+        (mod, host, text) => mod.mountISLExportBar(host, { text }),
+      );
+    }
   };
 }
 
 function bindReferenceEclipseExport(view: WorkbenchView): (tree: TreeView) => void {
-  let referenceEclipseExportModule: Promise<typeof import("./ui/reference-eclipse-export-bar.ts")> | undefined;
-  const loadReferenceEclipseExportModule = (): Promise<typeof import("./ui/reference-eclipse-export-bar.ts")> => {
-    referenceEclipseExportModule ??= import("./ui/reference-eclipse-export-bar.ts").catch((error: unknown) => {
-      referenceEclipseExportModule = undefined;
-      throw error;
-    });
-    return referenceEclipseExportModule;
-  };
-  const ensureReferenceEclipseExport = async (): Promise<void> => {
-    const host = view.referenceEclipseExportHost();
-    const text = view.loaded.referenceText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadReferenceEclipseExportModule();
-      const current = view.referenceEclipseExportHost();
-      if (current !== host || view.loaded.referenceText !== text) return;
-      mod.mountReferenceEclipseExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadReferenceEclipseExportModule = lazyImport(() => import("./ui/reference-eclipse-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "records") void ensureReferenceEclipseExport();
+    if (tree === "records") {
+      void mountTextExportIfCurrent(
+        loadReferenceEclipseExportModule,
+        () => view.referenceEclipseExportHost(),
+        () => view.loaded.referenceText,
+        (mod, host, text) => mod.mountReferenceEclipseExportBar(host, { text }),
+      );
+    }
   };
 }
 
 function bindValidationExport(view: WorkbenchView): (tree: TreeView) => void {
-  let validationExportModule: Promise<typeof import("./ui/validation-export-bar.ts")> | undefined;
-  const loadValidationExportModule = (): Promise<typeof import("./ui/validation-export-bar.ts")> => {
-    validationExportModule ??= import("./ui/validation-export-bar.ts").catch((error: unknown) => {
-      validationExportModule = undefined;
-      throw error;
-    });
-    return validationExportModule;
-  };
-  const ensureValidationExport = async (): Promise<void> => {
-    const host = view.validationExportHost();
-    const text = view.loaded.validationText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadValidationExportModule();
-      const current = view.validationExportHost();
-      if (current !== host || view.loaded.validationText !== text) return;
-      mod.mountValidationExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadValidationExportModule = lazyImport(() => import("./ui/validation-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "validation") void ensureValidationExport();
+    if (tree === "validation") {
+      void mountTextExportIfCurrent(
+        loadValidationExportModule,
+        () => view.validationExportHost(),
+        () => view.loaded.validationText,
+        (mod, host, text) => mod.mountValidationExportBar(host, { text }),
+      );
+    }
   };
 }
 
 function bindConductanceNetworkExport(view: WorkbenchView): (tree: TreeView) => void {
-  let conductanceNetworkExportModule: Promise<typeof import("./ui/conductance-network-export-bar.ts")> | undefined;
-  const loadConductanceNetworkExportModule = (): Promise<typeof import("./ui/conductance-network-export-bar.ts")> => {
-    conductanceNetworkExportModule ??= import("./ui/conductance-network-export-bar.ts").catch((error: unknown) => {
-      conductanceNetworkExportModule = undefined;
-      throw error;
-    });
-    return conductanceNetworkExportModule;
-  };
-  const ensureConductanceNetworkExport = async (): Promise<void> => {
-    const host = view.conductanceNetworkExportHost();
-    const text = view.loaded.networkText;
-    if (host === undefined || text === undefined) return;
-    try {
-      const mod = await loadConductanceNetworkExportModule();
-      const current = view.conductanceNetworkExportHost();
-      if (current !== host || view.loaded.networkText !== text) return;
-      mod.mountConductanceNetworkExportBar(host, { text });
-    } catch {
-      // 导出栏加载失败时保留已发表卡片，不写出替代摘要。
-    }
-  };
+  const loadConductanceNetworkExportModule = lazyImport(() => import("./ui/conductance-network-export-bar.ts"));
   return (tree: TreeView): void => {
-    if (tree === "conductance-network") void ensureConductanceNetworkExport();
+    if (tree === "conductance-network") {
+      void mountTextExportIfCurrent(
+        loadConductanceNetworkExportModule,
+        () => view.conductanceNetworkExportHost(),
+        () => view.loaded.networkText,
+        (mod, host, text) => mod.mountConductanceNetworkExportBar(host, { text }),
+      );
+    }
   };
 }
 
