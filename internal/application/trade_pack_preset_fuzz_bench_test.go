@@ -13,6 +13,7 @@ import (
 func FuzzBuildTradePackFromPreset(f *testing.F) {
 	f.Add(packs.PresetDefaultSSO)
 	f.Add(packs.Preset6USSO)
+	f.Add(packs.Preset3USSO)
 	f.Add("")
 	f.Add("  default-sso  ")
 	f.Add(" 6u-sso ")

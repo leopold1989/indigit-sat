@@ -24,6 +24,8 @@ func FuzzPublishImagingAccessFromSourcePresets(f *testing.F) {
 	f.Add(schemes.PresetSchemeB)
 	f.Add(schemes.PresetScheme6UDD)
 	f.Add(schemes.PresetScheme6UAM)
+	f.Add(schemes.PresetScheme3UDD)
+	f.Add(schemes.PresetScheme3UAM)
 	f.Add("")
 	f.Add("  scheme-a  ")
 	f.Add("SCHEME-A")
@@ -82,12 +84,6 @@ func assertPublishImagingAccessFromSourceOneAccessFuzz(t *testing.T, source Sche
 			t.Fatalf("非法或绑定失败的预设 %q 配 %s 失败后仍返回序列: %d bytes", source.Preset, accessLabel, len(body))
 		}
 		if id, resolveErr := ResolveShowSchemePreset(source.Preset); resolveErr == nil {
-			if id == schemes.PresetScheme6UDD || id == schemes.PresetScheme6UAM {
-				if !strings.Contains(err.Error(), "scheme_id: 与方案 id 不一致") {
-					t.Fatalf("6U 预设 %q 配 %s 应因 scheme_id 不一致拒绝: %v", source.Preset, accessLabel, err)
-				}
-				return
-			}
 			if id == access.SchemeID {
 				t.Fatalf("合法预设 %q 配匹配访问夹具 %s 不应失败: %v", source.Preset, accessLabel, err)
 			}
@@ -106,7 +102,7 @@ func assertPublishImagingAccessFromSourceOneAccessFuzz(t *testing.T, source Sche
 		t.Fatalf("访问夹具 %s 绑定 scheme_id=%s，预设 %q 不应成功", accessLabel, access.SchemeID, source.Preset)
 	}
 	if id != schemes.PresetSchemeA && id != schemes.PresetSchemeB {
-		t.Fatalf("6U 预设 %q 配现有访问夹具不应成功", source.Preset)
+		t.Fatalf("非 A/B 预设 %q 配现有访问夹具不应成功", source.Preset)
 	}
 	assertImagingAccessHonesty(t, body)
 	if len(bytes.TrimSpace(body)) == 0 {
