@@ -65,7 +65,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 350
+const maxNonTestSourceLines = 300
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -467,6 +467,73 @@ func TestRound56StageSplitSourcesPresent(t *testing.T) {
 		}
 		if lines > maxRound56SplitSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十六轮 Stage 2/3 拆分文件 %d 行上限", rel, lines, maxRound56SplitSourceLines)
+		}
+	}
+}
+
+const maxRound57SplitSourceLines = 260
+
+func TestRound57StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"internal/application/sweep.go",
+		"internal/application/sweep_metrics.go",
+		"internal/application/sweep_format.go",
+		"internal/application/report_common.go",
+		"internal/application/report_published.go",
+		"internal/application/validate_scheme.go",
+		"internal/application/validate_scheme_format.go",
+		"internal/application/validate_scheme_diagnose.go",
+		"cmd/sat/cmd_export.go",
+		"cmd/sat/cmd_export_sources.go",
+		"internal/models/geometry/geometry.go",
+		"internal/models/geometry/geometry_mesh.go",
+		"internal/application/init_scheme.go",
+		"internal/application/init_scheme_json.go",
+		"internal/application/compare_inputs.go",
+		"internal/application/compare_unchanged.go",
+		"workbench/src/parse-compare.ts",
+		"workbench/src/parse-compare-rows.ts",
+		"workbench/src/ui/validation-export.ts",
+		"workbench/src/ui/validation-export-markdown.ts",
+		"workbench/src/ui/validation-export-csv.ts",
+		"workbench/src/ui/isl-export.ts",
+		"workbench/src/ui/isl-export-markdown.ts",
+		"workbench/src/gltf-view.ts",
+		"workbench/src/gltf-view-highlight.ts",
+		"workbench/src/gltf-view-keys.ts",
+		"workbench/src/ui/sweep-trend-chart-model.ts",
+		"workbench/src/ui/sweep-trend-chart-axes.ts",
+		"workbench/src/ui/conductance-network-export.ts",
+		"workbench/src/ui/conductance-network-export-markdown.ts",
+		"workbench/src/ui/scheme-input-diff.ts",
+		"workbench/src/ui/scheme-input-diff-fields.ts",
+		"workbench/src/trade-inspect.ts",
+		"workbench/src/trade-inspect-facts.ts",
+		"workbench/src/provenance.ts",
+		"workbench/src/provenance-geometry.ts",
+		"workbench/src/sweep-grid-export.ts",
+		"workbench/src/sweep-grid-matrix.ts",
+		"workbench/src/sweep-grid-metrics.ts",
+		"workbench/src/render-compare-sweep-grid.ts",
+		"workbench/src/render-compare-sweep-grid-table.ts",
+		"workbench/src/ui/access-export-parse.ts",
+		"workbench/src/ui/access-export-parse-fields.ts",
+		"workbench/src/main.ts",
+		"workbench/src/main-audit-loaders.ts",
+		"workbench/src/access-view.ts",
+		"workbench/src/access-view-keys.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound57SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十七轮 Stage 1/2 拆分文件 %d 行上限", rel, lines, maxRound57SplitSourceLines)
 		}
 	}
 }
