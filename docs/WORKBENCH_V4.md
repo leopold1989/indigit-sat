@@ -32,7 +32,7 @@
 | `render-detail-chrome.ts` | 工作区、模型层级、注释与地影参考 |
 | `render-detail-imaging.ts` | 区域、过境与这趟母线任务卡 |
 
-防漂移：`cmd/sat/repo_guards_test.go` 的 `TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
+防漂移：`cmd/sat/repo_round_splits_test.go` 的 `TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
 
 ## `#compare` 对照懒块（第五十一轮阶段一）
 
@@ -50,7 +50,7 @@
 | `render-compare-batch-logic.ts` | 列聚焦与中立极值辅助 |
 | `render-compare-sweep.ts` / `render-compare-sweep-grid.ts` / `render-compare-shared.ts` | 一维扫频、二维网格与共享类型 |
 
-防漂移：`cmd/sat/repo_guards_test.go` 的 `TestRound51StageSplitSourcesPresent` 要求上表所列 `render-compare*.ts`（含门面文件）每个不超过 **400 行**。
+防漂移：`cmd/sat/repo_round_splits_test.go` 的 `TestRound51StageSplitSourcesPresent` 要求上表所列 `render-compare*.ts`（含门面文件）每个不超过 **400 行**。
 
 ## 导出解析（第五十一轮阶段二）
 
@@ -118,9 +118,17 @@
 | 主 CSS `index-*.css` | ≤ 46,080 B（45 KiB） |
 | `three-vendor-*.js` | 仅 `#geometry` / `#access` 懒加载；chunk 单独上限见 `check-demo-bundle` 源码 |
 
-## 全仓库非测试源码门禁（第五十七轮阶段三收官）
+## 全仓库非测试源码门禁
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **270 行**（第六十九轮 #548 自 **300** 收紧）。第六十九轮阶段二把 `render-compare-sweep.ts` 拆到 **182** 行，把 `ui/geometry-export.ts` 拆到 **115** 行，把 `ui/access-export-parse.ts` 拆到 **80** 行；阶段一拆出上述 **16** 个 Go/TS 子模块（Go ≤ **208** 行、TS ≤ **201** 行，见 `TestRound69StageSplitSourcesPresent`）；阶段三收紧 `maxNonTestSourceLines` 至 **270**，最长非测试文件 `internal/application/trade_pack.go` **259** 行。第六十八轮阶段二把 `ui/factors-export.ts` 拆到 **207** 行，把 `render-tree.ts` 拆到 **91** 行，把 `access-view.ts` 拆到 **228** 行。第六十七轮阶段二把 `ui/launch-export.ts` 从 **274** 行拆到 **76** 行，把 `export-view.ts` 从 **272** 行拆到 **61** 行，把 `ui/coverage-export.ts` 从 **272** 行拆到 **19** 行。第六十六轮阶段二把 `render-factors-section.ts` 从 **289** 行拆到 **195** 行，把 `ui/shortcut-help.ts` 从 **275** 行拆到 **202** 行，把 `ui/reference-eclipse-export.ts` 从 **274** 行拆到 **83** 行。第六十五轮阶段二把 `render-cases-view.ts` 从 **292** 行拆到 **140** 行，把 `render-view.ts` 从 **290** 行拆到 **150** 行，把 `access-view-math.ts` 从 **290** 行拆到 **171** 行。第六十四轮阶段一把原先恰好 **300** 行的 `render-access.ts` 拆到 **184** 行，并新增 `render-access-helpers.ts`（**120** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
+**[第七十轮工程基线（#554）](BUILD.md#第七十轮工程收官2026-12-26)**
+
+- 非测试源码上限为 **270** 行。最长的 Go 文件 `internal/application/trade_pack.go` 为 **259** 行，最长的工作台 TS 文件 `workbench/src/ui/isl-export.ts` 为 **244** 行。
+- `TestRound70StageSplitSourcesPresent` 检查 8 个 Go 文件（各 ≤ 189 行）和 8 个 TS 文件（各 ≤ 166 行）。20 个 Go 包中，**19** 个包的语句覆盖率 **≥ 94.0%**，最低为 `internal/models/environment` 的 **93.1%**。
+- 首屏 JS **76,721 B**、主入口 JS **43,016 B**、主 CSS **42,086 B**、懒加载的 `three-vendor` **642,039 B**。
+
+输出为 simulated，科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **270 行**（第六十九轮 #548 自 **300** 收紧）。第六十九轮阶段二把 `render-compare-sweep.ts` 拆到 **182** 行，把 `ui/geometry-export.ts` 拆到 **115** 行，把 `ui/access-export-parse.ts` 拆到 **80** 行；阶段一拆出上述 **16** 个 Go/TS 子模块（Go ≤ **208** 行、TS ≤ **201** 行，见 `TestRound69StageSplitSourcesPresent`）；阶段三收紧 `maxNonTestSourceLines` 至 **270**，最长非测试文件 `internal/application/scheme_diff.go` **262** 行。第六十八轮阶段二把 `ui/factors-export.ts` 拆到 **207** 行，把 `render-tree.ts` 拆到 **91** 行，把 `access-view.ts` 拆到 **228** 行。第六十七轮阶段二把 `ui/launch-export.ts` 从 **274** 行拆到 **76** 行，把 `export-view.ts` 从 **272** 行拆到 **61** 行，把 `ui/coverage-export.ts` 从 **272** 行拆到 **19** 行。第六十六轮阶段二把 `render-factors-section.ts` 从 **289** 行拆到 **195** 行，把 `ui/shortcut-help.ts` 从 **275** 行拆到 **202** 行，把 `ui/reference-eclipse-export.ts` 从 **274** 行拆到 **83** 行。第六十五轮阶段二把 `render-cases-view.ts` 从 **292** 行拆到 **140** 行，把 `render-view.ts` 从 **290** 行拆到 **150** 行，把 `access-view-math.ts` 从 **290** 行拆到 **171** 行。第六十四轮阶段一把原先恰好 **300** 行的 `render-access.ts` 拆到 **184** 行，并新增 `render-access-helpers.ts`（**120** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
 
 ## 全仓库 Go 测试文件门禁（第五十八轮阶段三收官）
 

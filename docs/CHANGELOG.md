@@ -1,6 +1,6 @@
 # 工程变更日志（非科学验收）
 
-本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/repo_guards_test.go`、`cmd/sat/repo_round_splits_test.go`、`cmd/sat/repo_test_guards_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
+本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/repo_guards_test.go`、`cmd/sat/repo_round_splits_test.go`、`cmd/sat/repo_round_splits_late_test.go`、`cmd/sat/repo_test_guards_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
@@ -13,7 +13,7 @@
 - 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`；修复 `docs/ARCHITECTURE.md` 中重复的诚实边界句。
 - 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））已跑。**19** 个 Go 包语句覆盖 **≥ 94.0%**（最低 `internal/models/environment` **93.1%**）。
 - 演示包首屏 JS **76,721 B**、主入口 JS **43,016 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
-- 诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+- 输出仍标记为 simulated，科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #553 / `e233419`）
 
@@ -33,8 +33,8 @@
 
 ### 阶段三收官 — 全仓非测试源码门禁 300→270（#548）
 
-- 全仓库非测试源码行数上限 **300 → 270**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` / `maxNonTestSourceLines = 270`；最长非测试文件为 `internal/application/trade_pack.go`，**259** 行）。
-- 登记第六十九轮 Stage 1/2 共 **16** 个拆分文件于 `TestRound69StageSplitSourcesPresent`（见 `repo_round_splits_late_test.go`）（Go ≤ **208** 行、TS ≤ **201** 行）。仅改 `cmd/sat/repo_guards_test.go` 与九份核心文档；零生产 Go/TypeScript 行为变化。
+- 全仓库非测试源码行数上限 **300 → 270**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` / `maxNonTestSourceLines = 270`；最长非测试文件为 `internal/application/scheme_diff.go`，**262** 行）。
+- 登记第六十九轮 Stage 1/2 共 **16** 个拆分文件于 `TestRound69StageSplitSourcesPresent`（Go ≤ **208** 行、TS ≤ **201** 行）。仅改 `cmd/sat/repo_guards_test.go` 与九份核心文档；零生产 Go/TypeScript 行为变化。
 - 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
 - 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））已跑。**20** 个 Go 包语句覆盖均 **≥ 93.1%**（**19** 个 **≥ 94.0%**，最低 `internal/models/environment` **93.1%**）。
 - 演示包首屏 JS **76,721 B**、主入口 JS **43,016 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
