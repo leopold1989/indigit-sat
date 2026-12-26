@@ -1,6 +1,6 @@
 # 工作台实现说明（V4 懒加载拆分）
 
-本文描述 `workbench/` 第一切片的**源码模块布局**、Vite 懒加载 chunk 命名约定、演示包体积预算，以及与 `cmd/sat/repo_guards_test.go` 对齐的防漂移门禁。信息架构与诚实话语仍见 [WORKBENCH.md](WORKBENCH.md)；本文不重复界面分区，也不改写科学边界。
+本文描述 `workbench/` 第一切片的**源码模块布局**、Vite 懒加载 chunk 命名约定、演示包体积预算，以及与 `cmd/sat/repo_guards_test.go`、`cmd/sat/repo_test_guards_test.go` 对齐的防漂移门禁。信息架构与诚实话语仍见 [WORKBENCH.md](WORKBENCH.md)；本文不重复界面分区，也不改写科学边界。
 
 科学状态保持 **unverified**；光照、地影、功率裕度、温度与 glTF 仍标记 **simulated**。浏览器不求解；导出只转写已加载夹具原文。
 
@@ -121,6 +121,10 @@
 ## 全仓库非测试源码门禁（第五十七轮阶段三收官）
 
 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **300 行**（最长非测试文件 `render-access.ts` 恰好 **300** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
+
+## 全仓库 Go 测试文件门禁（第五十八轮阶段三收官）
+
+`TestGoTestSourcesUnderLineLimit`（`cmd/sat/repo_test_guards_test.go`）覆盖 `cmd/` + `internal/` + `configs/` 的全部 `*_test.go`，当前上限 **700** 行。第五十八轮阶段一把五个最大的 `cmd/sat` 测试文件、阶段二把其余七个超过 **700** 行的 Go 测试文件拆成同包 `*_test.go`；阶段三（#482）登记 **39** 个拆分测试于 `TestRound58StageSplitTestsPresent`（各 ≤ **700** 行）。
 
 ## 夹具检查模块（第五十六轮阶段一）
 
