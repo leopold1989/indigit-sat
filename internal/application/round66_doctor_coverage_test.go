@@ -157,11 +157,12 @@ func TestCheckDoctorDistFixturesMissingFiles(t *testing.T) {
 
 	root := t.TempDir()
 	srcDir := filepath.Join(root, "workbench/public/fixtures")
-	if err := os.MkdirAll(srcDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range doctorDistKeyFixtures {
-		if err := os.WriteFile(filepath.Join(srcDir, name), []byte(name), 0o644); err != nil {
+		target := filepath.Join(srcDir, name)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

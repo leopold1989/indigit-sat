@@ -280,21 +280,8 @@ func writeLegalCLIDist(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dist, "assets", "three-vendor-test.js"), []byte("export const vendor = 1;\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(filepath.Join(root, "workbench/public/fixtures"))
-	if err != nil {
+	if err := os.CopyFS(filepath.Join(dist, "fixtures"), os.DirFS(filepath.Join(root, "workbench/public/fixtures"))); err != nil {
 		t.Fatal(err)
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || entry.Name() == "README.md" {
-			continue
-		}
-		body, err := os.ReadFile(filepath.Join(root, "workbench/public/fixtures", entry.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dist, "fixtures", entry.Name()), body, 0o644); err != nil {
-			t.Fatal(err)
-		}
 	}
 	return dist
 }

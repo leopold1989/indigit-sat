@@ -62,3 +62,7 @@ go run ./cmd/sat doctor --dist workbench/dist --pack screening-pack
 分类有重叠。以 LTAN 8 h 的一维点为例，两侧最低温度都缺失。3U 裕度为 2.087384 W，低于 3 W，判为未通过。6U 裕度为 4.174769 W，已知指标满足条件，因缺温度判为数据不足。两份报告的判定均来自 Go。
 
 下载当前分类时，CSV 和 Markdown 每行保留公共序号、坐标以及带 `a_` 和 `b_` 前缀的原始值、状态、逐项结果和采样点身份。导出同时记录两侧来源、共同筛选条件、分类计数与科学状态。零匹配时两种下载均禁用。
+
+## 检查离线演示包
+
+在 `workbench/` 下执行 `npm run build:demo` 会同步核对菜单所需的 8 份 JSON。仓库根执行 `go run ./cmd/sat doctor --dist workbench/dist` 也会逐字节检查这些文件。两者发现漏打包或内容变化都会列出路径并以非零状态退出。仅执行默认 `doctor` 不读取演示包。

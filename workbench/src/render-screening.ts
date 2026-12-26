@@ -4,21 +4,13 @@ import { briefButton, liveStatus } from "./render-compare-shared.ts";
 import { parseScreening } from "./screening.ts";
 import { alignScreening } from "./screening-compare.ts";
 import { pairResults, singleResults } from "./render-screening-results.ts";
-
-const examples = [
-  ["pair-ltan", "3U 与 6U · 地方时对照", ["pair/sweep-3u-ltan", "pair/sweep-6u-ltan"]],
-  ["pair-grid", "3U 与 6U · 高度与地方时对照", ["pair/sweep-grid-3u", "pair/sweep-grid-6u"]],
-  ["scheme-3u-dd", "3U · 地方时扫频", ["scheme-3u-dd"]],
-  ["grid-3u", "3U · 高度与地方时网格", ["grid-3u"]],
-  ["scheme-6u-dd", "6U · 地方时扫频", ["scheme-6u-dd"]],
-  ["scheme-a", "方案 A · 地方时扫频", ["scheme-a"]],
-] as const;
+import { screeningExamples } from "./screening-examples.ts";
 
 /** 文件只在本地读取。快速切换报告时仅最后一次读取可以更新视图。 */
 export function screeningCard(): HTMLElement {
   const select = h("select", { attrs: { "aria-label": "选择已筛选的示例报告" } }, [
     h("option", { text: "选择示例报告", attrs: { value: "" } }),
-    ...examples.map(([value, text]) => h("option", { text, attrs: { value } })),
+    ...screeningExamples.map(([value, text]) => h("option", { text, attrs: { value } })),
   ]);
   const input = h("input", { attrs: { type: "file", accept: ".json,application/json", hidden: "", multiple: "" } });
   const open = briefButton("打开本地 JSON", "screening-open");
@@ -54,7 +46,7 @@ export function screeningCard(): HTMLElement {
     }
   }
   select.addEventListener("change", () => {
-    const files = examples.find(([id]) => id === select.value)?.[2];
+    const files = screeningExamples.find(([id]) => id === select.value)?.[2];
     void load(files ? () => Promise.all(files.map((file) => fetchFixtureText("fixtures/screening/" + file + ".json"))) : undefined);
   });
   open.addEventListener("click", () => input.click());
