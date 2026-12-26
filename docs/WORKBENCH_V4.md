@@ -32,7 +32,7 @@
 | `render-detail-chrome.ts` | 工作区、模型层级、注释与地影参考 |
 | `render-detail-imaging.ts` | 区域、过境与这趟母线任务卡 |
 
-防漂移：`cmd/sat/main_test.go` 的 `TestRound52Stage1ViewSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
+防漂移：`cmd/sat/main_test.go` 的 `TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
 
 ## `#compare` 对照懒块（第五十一轮阶段一）
 
@@ -69,6 +69,19 @@
 
 第五十轮已拆分的 `#conductance-network` 解析仍在 `ui/conductance-network-export-parse.ts`（≤ 450 行，见 `TestRound50StageSplitSourcesPresent`）。
 
+## 扫频趋势与过境导出（第五十二轮阶段二）
+
+`#compare` 一维扫频趋势图与 `#access` 过境 Markdown/CSV 摘要：
+
+| 模块 | 职责 |
+|---|---|
+| `ui/sweep-trend-chart-model.ts` | 从已加载扫频夹具构建纯数据列、坐标刻度与点位索引 |
+| `ui/sweep-trend-chart.ts` | SVG 趋势图装配、焦点与详情条联动 |
+| `ui/access-export-parse.ts` | 从已加载过境夹具解析摘要字段 |
+| `ui/access-export.ts` | 复制/下载装配与诚实边界脚注 |
+
+防漂移：`TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。`sweep-trend-chart.ts` 由 `render-compare-sweep.ts` 按需引用；`access-export-*` 仍在过境懒块内动态加载，不进首屏。
+
 ## 其它主要懒块（摘要）
 
 - `#factors` / `#cases`：`render-audit-views.ts` 门面 + `render-factors-view.ts`、`render-cases-view.ts`、`render-audit-shared.ts` → `render-audit-views-*`。
@@ -88,8 +101,8 @@
 | 主 CSS `index-*.css` | ≤ 46,080 B（45 KiB） |
 | `three-vendor-*.js` | 仅 `#geometry` / `#access` 懒加载；chunk 单独上限见 `check-demo-bundle` 源码 |
 
-## 全仓库非测试源码门禁（第五十一轮阶段三）
+## 全仓库非测试源码门禁（第五十二轮阶段三）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **550 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块，每个不超过 **360 行**。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **500 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。
 
 工程验证在本地执行 `go test ./...` 与工作台 `npm run tsc`、`npm run eslint`、`npm run check-unit`、`npm run check-fixtures`、`npm run build:demo`。GitHub Actions 不是合并门。

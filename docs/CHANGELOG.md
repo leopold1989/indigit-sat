@@ -4,13 +4,24 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
-## 第五十二轮（#442）
+## 第五十二轮（#442 / #444 / #446）
 
 ### 阶段一 — 次级审计与详情视图拆分（#442）
 
 - `#launch` / `#coverage` / `#isl` / `#validation` / `#conductance-network`：`render-secondary.ts` 门面再导出 `render-secondary-launch.ts`、`render-secondary-coverage.ts`、`render-secondary-isl.ts`、`render-secondary-validation.ts`、`render-secondary-network.ts` 与 `render-secondary-shared.ts`。
 - `#geometry` 等详情：`render-detail-views.ts` 门面装配 `render-detail-geometry.ts`、`render-detail-basis.ts`、`render-detail-schemes.ts`、`render-detail-chrome.ts` 与 `render-detail-imaging.ts`。
-- 新增拆分门禁：上述门面与子模块每个 ≤ **360 行**（`TestRound52Stage1ViewSplitSourcesPresent`）。懒加载入口仍是 `import("./render-secondary.ts")` 与 `import("./render-detail-views.ts")`。
+- 懒加载入口仍是 `import("./render-secondary.ts")` 与 `import("./render-detail-views.ts")`。
+
+### 阶段二 — 扫频趋势图与过境导出解析拆分（#444）
+
+- `#compare` 扫频趋势：`sweep-trend-chart-model.ts`（纯数据与坐标模型）+ `sweep-trend-chart.ts`（SVG 装配）。
+- `#access` 过境摘要：`access-export-parse.ts`（解析）+ `access-export.ts`（Markdown/CSV 装配）。
+
+### 阶段三 — 全仓门禁收紧与文档同步（#446）
+
+- 全仓库非测试源码行数上限 **550 → 500**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`）。
+- 归并第五十二轮拆分防漂移测试至单一 `TestRound52StageSplitSourcesPresent`（视图、`sweep-trend-chart*`、`access-export*` 各 ≤ **360** 行）。
+- 同步 `docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`docs/CHANGELOG.md`、`workbench/README.md` 与根 `README.md`。
 
 ## 第五十一轮（#437 / #439 / #440）
 
