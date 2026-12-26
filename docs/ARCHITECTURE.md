@@ -77,7 +77,7 @@ flowchart TD
 
 ## 工程防漂移门禁（非科学验收）
 
-`cmd/sat/main_test.go` 中的 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 遍历 `cmd/`、`internal/` 与 `workbench/src/` 的非测试源码（排除 `*_test.go` 与 `check-*.ts`），当前上限为 **500 行**，防止单文件继续膨胀。第五十一轮起另有两组拆分文件门禁：`render-compare*.ts` 每个不超过 **400 行**；`validation-export*.ts` 与 `isl-export*.ts` 每个不超过 **360 行**（见 `TestRound51StageSplitSourcesPresent`）。第五十二轮另要求 `render-secondary*.ts`、`render-detail-*.ts`、`sweep-trend-chart*.ts` 与 `access-export*.ts` 门面及子模块每个不超过 **360 行**（见 `TestRound52StageSplitSourcesPresent`）。更早轮次保留的拆分上限（例如 `trade_pack`/`imaging` ≤ 350 行、第四十九轮六个模块 ≤ 700 行、第五十轮 `validate_*` ≤ 260 行等）仍在同一测试文件中登记。通过门禁只表示工程结构未回退，**不表示** SAT-REQ-007 满足或阶段 F 退出。变更摘要见 docs/CHANGELOG.md。
+`cmd/sat/main_test.go` 中的 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 遍历 `cmd/`、`internal/` 与 `workbench/src/` 的非测试源码（排除 `*_test.go` 与 `check-*.ts`），当前上限为 **500 行**，防止单文件继续膨胀。第五十一轮起另有两组拆分文件门禁：`render-compare*.ts` 每个不超过 **400 行**；`validation-export*.ts` 与 `isl-export*.ts` 每个不超过 **360 行**（见 `TestRound51StageSplitSourcesPresent`）。第五十二轮另要求 `render-secondary*.ts`、`render-detail-*.ts`、`sweep-trend-chart*.ts` 与 `access-export*.ts` 门面及子模块每个不超过 **360 行**（见 `TestRound52StageSplitSourcesPresent`）。第五十三轮阶段一要求 `internal/application` 的 `cases*.go`、`run*.go`、`doctor*.go` 非测试文件每个不超过 **350 行**（见 `TestRound53Stage1GoSplitSourcesPresent`）。更早轮次保留的拆分上限（例如 `trade_pack`/`imaging` ≤ 350 行、第四十九轮六个模块 ≤ 700 行、第五十轮 `validate_*` ≤ 260 行等）仍在同一测试文件中登记。通过门禁只表示工程结构未回退，**不表示** SAT-REQ-007 满足或阶段 F 退出。变更摘要见 docs/CHANGELOG.md。
 
 ## 首批验证原则
 
