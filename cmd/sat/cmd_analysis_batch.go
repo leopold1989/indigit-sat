@@ -10,7 +10,7 @@ import (
 func cmdBatchCompare(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("batch-compare", stderr)
 	var sources []application.BatchCompareSource
-	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少两份，最多 20 份", "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am，可重复，可与 --scheme 混用")
 	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown、json 或 csv", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "batch-compare", stdout, stderr); stop {
 		return code

@@ -60,7 +60,7 @@ func TestShowSchemeCLIFileAndPresetModes(t *testing.T) {
 		t.Fatalf("方案 B 冻结身份 = %#v", fileReport["frozen_identity"])
 	}
 
-	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am", "scheme-3u-dd", "scheme-3u-am"}
 	for _, preset := range presets {
 		stdout.Reset()
 		stderr.Reset()
@@ -264,7 +264,7 @@ func TestListPresetsCLIFormatsAndIdentities(t *testing.T) {
 		t.Fatal(err)
 	}
 	presets, ok := report["presets"].([]any)
-	if !ok || len(presets) != 4 {
+	if !ok || len(presets) != 6 {
 		t.Fatalf("json presets = %#v", report["presets"])
 	}
 	first, _ := presets[0].(map[string]any)
@@ -335,7 +335,7 @@ func TestListPresetsCLIOutAndFailureDoesNotWrite(t *testing.T) {
 }
 
 func TestRunCLIPresetMatchesSchemeFileAndWorksFromTempDir(t *testing.T) {
-	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	presets := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am", "scheme-3u-dd", "scheme-3u-am"}
 	for _, id := range presets {
 		path := "../../configs/schemes/" + id + ".json"
 		var fileOut, fileErr bytes.Buffer

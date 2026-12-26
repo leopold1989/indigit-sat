@@ -11,9 +11,9 @@ import (
 func cmdDiffScheme(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("diff-scheme", stderr)
 	base := fs.String("base", "", "基线方案 JSON")
-	basePreset := fs.String("base-preset", "", "内置基线预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	basePreset := fs.String("base-preset", "", "内置基线预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	head := fs.String("head", "", "对照方案 JSON")
-	headPreset := fs.String("head-preset", "", "内置对照预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	headPreset := fs.String("head-preset", "", "内置对照预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	format, out := formatOutFlags(fs, application.ReportFormatMarkdown, "markdown 或 json", "可选的报告文件。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "diff-scheme", stdout, stderr); stop {
 		return code
@@ -96,7 +96,7 @@ func cmdListPresets(args []string, stdout, stderr io.Writer) int {
 func cmdInitScheme(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("init-scheme", stderr)
 	out := fs.String("out", "", "新方案 JSON 输出路径")
-	from := fs.String("from", "scheme-a", "scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	from := fs.String("from", "scheme-a", "scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	id := fs.String("id", "", "可选的新方案 ID")
 	name := fs.String("name", "", "可选的新方案名称")
 	force := fs.Bool("force", false, "目标已存在时允许覆盖")

@@ -100,9 +100,9 @@ func cmdCompareReport(args []string, stdout, stderr io.Writer) int {
 func cmdFactor(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("compare-factor", stderr)
 	base := fs.String("base", "", "初态方案 JSON")
-	basePreset := fs.String("base-preset", "", "内置初态预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	basePreset := fs.String("base-preset", "", "内置初态预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	other := fs.String("other", "", "提供那一项新数值的方案 JSON")
-	otherPreset := fs.String("other-preset", "", "内置对照侧预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	otherPreset := fs.String("other-preset", "", "内置对照侧预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	factor := fs.String("factor", "", "altitude、ltan、attitude、array_pointing、battery_capacity、battery_usable_fraction、battery_charge_discharge_efficiency、radiator_area、radiator_emissivity、radiator_solar_absorptance、array_area、array_cell_efficiency、array_efficiency_temperature_coeff、array_packing_factor、iam、eol、line_loss、design_margin、body_radiator_conductance、array_body_conductance、array_solar_absorptance、array_substrate_solar_absorptance、array_ir_emissivity、body_solar_absorptance、body_ir_emissivity、eclipse_load、sunlit_load、solar_declination、albedo 或 earth_ir")
 	out := fs.String("out", "", "可选的对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "compare-factor", stdout, stderr); stop {

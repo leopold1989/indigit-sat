@@ -19,6 +19,8 @@ func TestSupportedInitSchemeFromValuesListsCanonicalNamesAndAliases(t *testing.T
 		schemes.PresetSchemeB, "b",
 		schemes.PresetScheme6UDD, "6u-dd",
 		schemes.PresetScheme6UAM, "6u-am",
+		schemes.PresetScheme3UDD, "3u-dd",
+		schemes.PresetScheme3UAM, "3u-am",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("取值数 = %d, want %d: %v", len(got), len(want), got)

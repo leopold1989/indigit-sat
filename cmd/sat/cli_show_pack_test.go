@@ -241,7 +241,7 @@ func TestListPacksCLIFormatsAndHashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	packs, ok := report["packs"].([]any)
-	if !ok || len(packs) != 2 {
+	if !ok || len(packs) != 3 {
 		t.Fatalf("json packs = %#v", report["packs"])
 	}
 	if report["output_marking"] != "simulated" || report["scientific_status"] != "unverified" {
@@ -259,7 +259,7 @@ func TestListPacksCLIFormatsAndHashes(t *testing.T) {
 		t.Fatalf("json 顺序 = %#v / %#v", first, second)
 	}
 
-	for _, from := range []string{"default-sso", "6u-sso"} {
+	for i, from := range []string{"default-sso", "6u-sso", "3u-sso"} {
 		specPath := filepath.Join(t.TempDir(), from+".json")
 		var initOut, initErr bytes.Buffer
 		initCode := Execute([]string{"init-pack", "--from", from, "--out", specPath}, &initOut, &initErr)
@@ -272,9 +272,9 @@ func TestListPacksCLIFormatsAndHashes(t *testing.T) {
 		}
 		sum := sha256.Sum256(body)
 		want := "sha256:" + hex.EncodeToString(sum[:])
-		entry := first
-		if from == "6u-sso" {
-			entry = second
+		entry, ok := packs[i].(map[string]any)
+		if !ok || entry["id"] != from {
+			t.Fatalf("模板顺序错误: %v", packs)
 		}
 		if entry["init_spec_sha256"] != want {
 			t.Fatalf("%s init_spec_sha256 = %v, init-pack = %s", from, entry["init_spec_sha256"], want)

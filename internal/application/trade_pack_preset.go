@@ -27,7 +27,7 @@ func ResolveTradePackPreset(preset string) (string, error) {
 	}
 	return "", &core.InputError{
 		Path:   "preset",
-		Reason: "只能是 default-sso 或 6u-sso",
+		Reason: "只能是 default-sso、6u-sso 或 3u-sso",
 	}
 }
 
@@ -151,7 +151,7 @@ func schemePresetIDFromTradePackRef(ref string) (string, error) {
 	if _, err := schemes.PresetFileName(id); err != nil {
 		return "", &core.InputError{
 			Path:   "scheme",
-			Reason: "内置资料包预设只能引用嵌入方案 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am",
+			Reason: "内置资料包预设只能引用嵌入方案 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am",
 		}
 	}
 	return id, nil

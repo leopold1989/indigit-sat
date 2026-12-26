@@ -12,7 +12,7 @@ import (
 func TestSupportedInitTradePackFromValuesMatchesEmbeddedPresets(t *testing.T) {
 	got := SupportedInitTradePackFromValues()
 	want := packs.PresetIDs()
-	if len(got) != len(want) || len(got) != 2 {
+	if len(got) != len(want) || len(got) != 3 {
 		t.Fatalf("资料包预设 = %v, want %v", got, want)
 	}
 	for i, id := range want {

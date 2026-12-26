@@ -131,7 +131,7 @@ var (
 	listPacksFormat     = namedOutputFormat{allowed: "text、markdown、md 或 json", aliases: [][2]string{{"", "text"}, {"text", "text"}, {"markdown", "markdown"}, {"md", "markdown"}, {"json", "json"}}}
 )
 
-const builtinSchemePresetHelp = "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am"
+const builtinSchemePresetHelp = "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am"
 
 func schemePresetFlags(fs *flag.FlagSet, schemeHelp string) (*string, *string) {
 	return fs.String("scheme", "", schemeHelp), fs.String("preset", "", builtinSchemePresetHelp)
@@ -143,9 +143,9 @@ func formatOutFlags(fs *flag.FlagSet, defaultFormat, formatHelp, outHelp string)
 
 func comparePairFlags(fs *flag.FlagSet) (a, aPreset, b, bPreset *string) {
 	a = fs.String("a", "", "方案 A 的 JSON")
-	aPreset = fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	aPreset = fs.String("a-preset", "", "内置方案 A 预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	b = fs.String("b", "", "方案 B 的 JSON")
-	bPreset = fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	bPreset = fs.String("b-preset", "", "内置方案 B 预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	return a, aPreset, b, bPreset
 }
 

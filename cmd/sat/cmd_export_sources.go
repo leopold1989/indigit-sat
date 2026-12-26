@@ -24,7 +24,7 @@ func cmdCoverage(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("coverage", stderr)
 	var sources []application.SchemeSource
 	var accesses stringList
-	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。第 n 个来源配第 n 个 --access", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。第 n 个来源配第 n 个 --access", "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am，可重复，可与 --scheme 混用")
 	fs.Var(&accesses, "access", "成像访问 JSON，可重复。第 n 个配第 n 个方案来源")
 	out := fs.String("out", "", "可选的覆盖文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "coverage", stdout, stderr); stop {
@@ -89,7 +89,7 @@ func runCoverageFromSchemePaths(schemes []string, accesses []string, out string,
 func cmdISL(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("isl", stderr)
 	var sources []application.SchemeSource
-	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。两份或三份设计轨道", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。两份或三份设计轨道", "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的星间视线文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "isl", stdout, stderr); stop {
 		return code
@@ -122,7 +122,7 @@ func runISLFromSchemePaths(schemes []string, out string, stdout, stderr io.Write
 func cmdValidationRecord(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("validation-record", stderr)
 	var sources []application.SchemeSource
-	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少一份已经写下的方案", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am，可重复，可与 --scheme 混用")
+	varMultiSourceSchemePreset(fs, &sources, "方案 JSON，可重复。可与 --preset 混用。至少一份已经写下的方案", "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am，可重复，可与 --scheme 混用")
 	out := fs.String("out", "", "可选的验证清单文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "validation-record", stdout, stderr); stop {
 		return code

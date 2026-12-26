@@ -50,7 +50,7 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 func cmdTradePack(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("trade-pack", stderr)
 	spec := fs.String("spec", "", "声明式权衡资料包清单 JSON")
-	preset := fs.String("preset", "", "内置资料包预设 default-sso 或 6u-sso")
+	preset := fs.String("preset", "", "内置资料包预设 default-sso、6u-sso 或 3u-sso")
 	outDir := fs.String("out-dir", "", "资料包输出目录")
 	root := fs.String("root", "", "可选的方案相对路径基准目录")
 	if code, stop := prepareCommand(fs, args, "trade-pack", stdout, stderr); stop {
@@ -198,7 +198,7 @@ func cmdListPacks(args []string, stdout, stderr io.Writer) int {
 func cmdInitPack(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("init-pack", stderr)
 	out := fs.String("out", "", "新资料包规范 JSON 输出路径")
-	from := fs.String("from", "default-sso", "default-sso 或 6u-sso")
+	from := fs.String("from", "default-sso", "default-sso、6u-sso 或 3u-sso")
 	force := fs.Bool("force", false, "目标已存在时允许覆盖")
 	if code, stop := prepareCommand(fs, args, "init-pack", stdout, stderr); stop {
 		return code

@@ -26,7 +26,7 @@ func cmdApplyCase(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("apply-case", stderr)
 	id := fs.String("case", "", "hottest、coldest 或 unpowered")
 	base := fs.String("base", "", "工况声明的初态方案 JSON")
-	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am")
+	preset := fs.String("preset", "", "内置预设 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am")
 	out := fs.String("out", "", "可选的工况对照文本。失败时不写出")
 	if code, stop := prepareCommand(fs, args, "apply-case", stdout, stderr); stop {
 		return code
