@@ -4,6 +4,31 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十九轮（PR #545 / PR #547 / #548）
+
+### 阶段三收官 — 全仓非测试源码门禁 300→270（#548）
+
+- 全仓库非测试源码行数上限 **300 → 270**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` / `maxNonTestSourceLines = 270`；最长非测试文件为 `internal/application/scheme_diff.go`，**262** 行）。
+- 登记第六十九轮 Stage 1/2 共 **16** 个拆分文件于 `TestRound69StageSplitSourcesPresent`（Go ≤ **208** 行、TS ≤ **201** 行）。仅改 `cmd/sat/repo_guards_test.go` 与九份核心文档；零生产 Go/TypeScript 行为变化。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））已跑。**20** 个 Go 包语句覆盖均 **≥ 93.1%**（**19** 个 **≥ 94.0%**，最低 `internal/models/environment` **93.1%**）。
+- 演示包首屏 JS **76,721 B**、主入口 JS **43,016 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
+- 诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #547 / `413a2f7`）
+
+- `workbench/src/render-compare-sweep.ts` 拆到 **182** 行，新增 `render-compare-sweep-table.ts`（**78** 行）。
+- `workbench/src/ui/geometry-export.ts` 拆到 **115** 行，新增 `geometry-export-markdown.ts`（**142** 行）。
+- `workbench/src/ui/access-export-parse.ts` 拆到 **80** 行，新增 `access-export-parse-value.ts`（**52** 行）、`access-export-parse-csv.ts`（**201** 行）与 `access-export-parse-constants.ts`（**1** 行）。
+- 上述 **8** 个文件均 ≤ **201** 物理行（`bufio.Scanner`）。首屏预加载 JS **76,721 B**，主入口 JS **43,016 B**，主 CSS **42,086 B**，懒加载 `three-vendor` **642,039 B**。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分紧凑 Go 文件（PR #545 / `db2a368`）
+
+- `internal/application/trade_pack_spec.go` 拆到 **208** 行，新增 `trade_pack_spec_artifacts.go`（**71** 行）。
+- `internal/application/sweep_grid.go` 拆到 **147** 行，新增 `sweep_grid_axis.go`（**56** 行）与 `sweep_grid_validate.go`（**76** 行）。
+- `internal/models/ledger/ledger.go` 拆到 **103** 行，新增 `ledger_audit.go`（**103** 行）与 `ledger_compose.go`（**66** 行）。
+- 上述 **8** 个文件均 ≤ **208** 物理行（`bufio.Scanner`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十八轮（PR #539 / PR #541 / #542）
 
 ### 阶段三收官 — 覆盖补强与文档同步（#542）
