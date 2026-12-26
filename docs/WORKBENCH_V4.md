@@ -118,9 +118,9 @@
 | 主 CSS `index-*.css` | ≤ 46,080 B（45 KiB） |
 | `three-vendor-*.js` | 仅 `#geometry` / `#access` 懒加载；chunk 单独上限见 `check-demo-bundle` 源码 |
 
-## 全仓库非测试源码门禁（第五十六轮阶段三收官）
+## 全仓库非测试源码门禁（第五十七轮阶段三收官）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **350 行**。第五十六轮阶段三将全仓上限从 **400** 收紧至 **350**，并归并第五十六轮拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **300 行**（最长非测试文件 `render-access.ts` 恰好 **300** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
 
 ## 夹具检查模块（第五十六轮阶段一）
 
@@ -128,7 +128,7 @@
 
 ## 全仓库非测试源码门禁（第五十二轮阶段三 / 第五十三轮 / 第五十四轮阶段三，历史）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 历史上限曾为 **400 行**（第五十四轮阶段三）。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。第五十三轮阶段一把 `cases.go`、`run.go`、`doctor.go` 等 Go 应用层拆成门面与子模块；阶段二把 `main.ts`、`gltf-view.ts`、`provenance.ts` 与 `access-view.ts` 拆成门面与同目录子模块；阶段三将全仓上限从 **500** 收紧至 **450**，并归并第五十三轮拆分门禁至 `TestRound53StageSplitSourcesPresent`（Go 拆分各 ≤ **350** 行，工作台拆分各 ≤ **360** 行）。第五十四轮阶段一把 `cmd_analysis.go`、`gltf.go`、`report.go` 与 `trade_pack_verify.go` 拆成同包辅助文件；阶段二把 `geometry-export.ts`、`coverage-export.ts` 与 `cases-export.ts` 拆成门面与 `*-export-parse.ts`；阶段三将全仓上限从 **450** 收紧至 **400**，并归并第五十四轮拆分门禁至 `TestRound54StageSplitSourcesPresent`（各拆分文件 ≤ **320** 行）。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 历史上限曾为 **350 行**（第五十六轮阶段三）与 **400 行**（第五十四轮阶段三）。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。第五十三轮阶段一把 `cases.go`、`run.go`、`doctor.go` 等 Go 应用层拆成门面与子模块；阶段二把 `main.ts`、`gltf-view.ts`、`provenance.ts` 与 `access-view.ts` 拆成门面与同目录子模块；阶段三将全仓上限从 **500** 收紧至 **450**，并归并第五十三轮拆分门禁至 `TestRound53StageSplitSourcesPresent`（Go 拆分各 ≤ **350** 行，工作台拆分各 ≤ **360** 行）。第五十四轮阶段一把 `cmd_analysis.go`、`gltf.go`、`report.go` 与 `trade_pack_verify.go` 拆成同包辅助文件；阶段二把 `geometry-export.ts`、`coverage-export.ts` 与 `cases-export.ts` 拆成门面与 `*-export-parse.ts`；阶段三将全仓上限从 **450** 收紧至 **400**，并归并第五十四轮拆分门禁至 `TestRound54StageSplitSourcesPresent`（各拆分文件 ≤ **320** 行）。
 
 ## 无 mock 单元检查（`check-unit*.ts`，第五十五轮 #464）
 

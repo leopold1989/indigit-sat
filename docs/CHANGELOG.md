@@ -4,6 +4,15 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第五十七轮（#473 / #475 / #476）
+
+### 阶段三收官 — 全仓非测试源码门禁 350→300（#476）
+
+- 全仓库非测试源码行数上限 **350 → 300**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`；最长非测试文件为 `workbench/src/render-access.ts`，恰好 **300** 行）。
+- 登记第五十七轮 Stage 1/2 拆分文件至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第五十六轮（#466 / #468 / #470）
 
 ### 阶段三收官 — 工作台最后 6 个 >350 行非测试 TS 拆分与全仓门禁 400→350（#470）
