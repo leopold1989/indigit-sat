@@ -14,6 +14,8 @@ import { runCheckUnitConductanceNetwork } from "./check-unit-conductance-network
 import { runCheckUnitUiInteraction } from "./check-unit-ui-interaction.ts";
 import { runCheckUnitRenderSource } from "./check-unit-render-source.ts";
 import { runCheckUnitViewSplits } from "./check-unit-view-splits.ts";
+import { runCheckUnitPureParse } from "./check-unit-pure-parse.ts";
+import { runCheckUnitPureDisplay } from "./check-unit-pure-display.ts";
 
 const ctx = createCheckUnitContext();
 runCheckUnitCompareBatch(ctx);
@@ -28,4 +30,6 @@ runCheckUnitConductanceNetwork(ctx);
 runCheckUnitUiInteraction(ctx);
 await runCheckUnitRenderSource(ctx);
 runCheckUnitViewSplits(ctx);
+runCheckUnitPureParse(ctx);
+runCheckUnitPureDisplay(ctx);
 finishCheckUnit();
