@@ -4,6 +4,33 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十七轮（PR #533 / PR #535 / #536）
+
+### 阶段三收官 — `configs/packs`、`configs/schemes` 与 `internal/models/power` 覆盖与文档同步（#536）
+
+- `configs/packs` 新增 `presets_lookup_test.go`，覆盖未知资料包预设拒绝、规范文件名、独立副本，以及同包测试把 `presetFS` 换成空 `embed.FS` 后的嵌入读取失败路径。语句覆盖 **92.3%→100.0%**（**13/13**，**≥ 95.0%**）。生产 `.go` 未改。
+- `configs/schemes` 新增 `presets_embed_error_test.go`，覆盖同包测试把 `presetFS` 换成空 `embed.FS` 后的嵌入读取失败路径。语句覆盖 **92.3%→100.0%**（**13/13**，**≥ 95.0%**）。生产 `.go` 未改。
+- `internal/models/power` 新增 `round67_coverage_test.go`，覆盖轨道平均、样本发电与温度修正路径上的贡献失败、共同因子不一致、入射角修正非有限、线损后非有限，以及温度系数不一致。语句覆盖 **92.5%→99.2%**（**253/255**，**≥ 94.0%**）。仍未覆盖的是 `EclipseGenerationEnergyJ` 里地影样本 `contributionW` 的错误返回（`power.go:108`）与地影发电能量非有限拒绝（`power.go:119`）：当前模型地影样本贡献恒为 0 W，这两条在不改生产代码时不可达。生产 `.go` 未改。上述测试文件均 ≤ **700** 行，`gofmt` 干净。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
+- **20** 个 Go 包语句覆盖均 **≥ 93.1%**（最低 `internal/application` 与 `internal/models/environment` **93.1%**；`configs/packs` 与 `configs/schemes` **100.0%**；`internal/models/power` **99.2%**）。
+- 演示包首屏 JS **76,719 B**、主入口 JS **43,014 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
+- 零生产 Go / TypeScript 行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #535 / `6288803`）
+
+- `workbench/src/ui/launch-export.ts` **274 → 76** 行，新增 `launch-export-constants.ts`（**88** 行）、`launch-export-normalize.ts`（**31** 行）、`launch-export-markdown.ts`（**44** 行）、`launch-export-csv.ts`（**62** 行）。
+- `workbench/src/export-view.ts` **272 → 61** 行，新增 `export-view-types.ts`（**41** 行）、`export-view-files.ts`（**53** 行）、`export-view-resolve.ts`（**160** 行）。
+- `workbench/src/ui/coverage-export.ts` **272 → 19** 行，新增 `coverage-export-constants.ts`（**10** 行）、`coverage-export-markdown.ts`（**81** 行）、`coverage-export-csv.ts`（**186** 行）。
+- 上述 **13** 个文件均 ≤ **186** 实际行，循环依赖 **0**。首屏预加载 JS **76,719 B**（`< 80,000 B`），主入口 JS **43,014 B**（`< 45,000 B`），主 CSS **42,086 B**（`<= 46,080 B`），懒加载 `three-vendor` **642,039 B**（`<= 716,800 B`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分紧凑 Go 文件（PR #533 / `6162b22`）
+
+- `internal/models/thermal/array_body.go` **282 → 56** 行，新增 `array_body_coupled.go`（**235** 行）。
+- `internal/application/report.go` **281 → 139** 行，新增 `report_types.go`（**91** 行）、`report_compare_quantity.go`（**54** 行）。
+- `internal/application/doctor_checks.go` **275 → 124** 行，新增 `doctor_checks_fixture.go`（**159** 行）。
+- 上述 **7** 个文件均 ≤ **235** 行。AST 与 `go doc -all` 与拆分前一致。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十六轮（PR #527 / PR #529 / #530）
 
 ### 阶段三收官 — `internal/application` 覆盖与文档同步（#530）
