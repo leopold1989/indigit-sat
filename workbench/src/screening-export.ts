@@ -1,54 +1,93 @@
 import { csvField } from "./csv.ts";
-import { ruleText, statuses, visibleRows, type Screening, type View } from "./screening.ts";
+import { axes, coordinates, ruleText, statuses, visibleRows, type ScreenedPoint, type Screening, type View } from "./screening.ts";
+import { pairViews, type PairView, type ScreeningPair } from "./screening-compare.ts";
 
-export function axes(data: Screening): string[] {
-  const { report } = data;
-  return "param" in report ? [report.param] : [report.x_param, report.y_param];
+interface Sheet {
+  fields: string[];
+  rows: string[][];
+  meta: Record<string, string>;
 }
 
-function rows(data: Screening, view: View): string[][] {
-  return visibleRows(data, view).map(({ point, status, checks }) => [
-    String(point.index), ...("param_value" in point ? [point.param_value] : [point.x_value, point.y_value]),
-    point.power_margin_w, point.temp_min_c, point.temp_max_c, status,
-    checks.map((c) => `${c.metric}=${c.status}`).join(" / "), point.frozen_identity,
-  ]);
+const resultFields = ["power_margin_w", "temp_min_c", "temp_max_c", "status", "checks", "frozen_identity"];
+
+function resultCells({ point, status, checks }: ScreenedPoint): string[] {
+  return [point.power_margin_w, point.temp_min_c, point.temp_max_c, status,
+    checks.map((c) => c.metric + "=" + c.status).join(" / "), point.frozen_identity];
 }
 
-function columns(data: Screening): string[] {
-  return ["index", ...axes(data), "power_margin_w", "temp_min_c", "temp_max_c", "status", "checks", "frozen_identity"];
-}
-
-function metadata(data: Screening, view: View): Record<string, string> {
-  const { counts, report } = data;
+function identity({ report }: Screening, prefix = ""): Record<string, string> {
   return {
-    selection: view, selected_count: String(counts[view]), point_count: String(counts.all),
-    pass: String(counts.pass), fail: String(counts.fail), unknown: String(counts.unknown),
-    constraints: ruleText(data), baseline_id: report.baseline_id,
-    baseline_frozen_identity: report.baseline_frozen_identity, baseline_source_sha256: report.baseline_source_sha256,
-    output_marking: report.honesty.output_marking, scientific_status: report.honesty.scientific_status,
-    sat_req_007: report.honesty.sat_req_007, stage_f: report.honesty.stage_f,
+    [prefix + "baseline_id"]: report.baseline_id,
+    [prefix + "baseline_frozen_identity"]: report.baseline_frozen_identity,
+    [prefix + "baseline_source_sha256"]: report.baseline_source_sha256,
   };
 }
 
-export function screeningCsv(data: Screening, view: View): string {
-  const meta = metadata(data, view);
-  // 方案 ID 来自本地导入的文件。防止表格软件将其解释为公式。
-  if (/^\s*[=+@-]/.test(meta.baseline_id ?? "")) meta.baseline_id = "'" + meta.baseline_id;
+function boundary({ report: { honesty } }: Screening): Record<string, string> {
+  const { output_marking, scientific_status, sat_req_007, stage_f } = honesty;
+  return { output_marking, scientific_status, sat_req_007, stage_f };
+}
+
+function singleSheet(data: Screening, view: View): Sheet {
+  const { counts } = data;
+  return {
+    fields: ["index", ...axes(data), ...resultFields],
+    rows: visibleRows(data, view).map((row) => [String(row.point.index), ...coordinates(row), ...resultCells(row)]),
+    meta: {
+      selection: view, selected_count: String(counts[view]), point_count: String(counts.all),
+      pass: String(counts.pass), fail: String(counts.fail), unknown: String(counts.unknown),
+      constraints: ruleText(data), ...identity(data), ...boundary(data),
+    },
+  };
+}
+
+function pairSheet({ a, b, groups }: ScreeningPair, view: PairView): Sheet {
+  return {
+    fields: ["index", ...axes(a), ...resultFields.map((f) => "a_" + f), ...resultFields.map((f) => "b_" + f)],
+    rows: groups[view].map((row) => [
+      String(row.a.point.index), ...coordinates(row.a), ...resultCells(row.a), ...resultCells(row.b),
+    ]),
+    meta: {
+      selection: view, selected_count: String(groups[view].length), point_count: String(groups.all.length),
+      different: String(groups.different.length), both_pass: String(groups.both.length), missing: String(groups.missing.length),
+      model_id: a.report.model_id, node_kind: a.report.node_kind, constraints: ruleText(a),
+      ...identity(a, "a_"), ...identity(b, "b_"), ...boundary(a),
+    },
+  };
+}
+
+function csv({ fields, rows, meta }: Sheet): string {
+  // 方案及模型标识来自本地文件，避免被表格软件当作公式。
+  const metadata = Object.values(meta).map((cell) => /^\s*[=+@-]/.test(cell) ? "'" + cell : cell);
   const lines = [
-    [...columns(data), ...Object.keys(meta)],
-    ...rows(data, view).map((cells) => [...cells, ...Object.values(meta)]),
+    [...fields, ...Object.keys(meta)],
+    ...rows.map((cells) => [...cells, ...metadata]),
   ];
   return lines.map((cells) => cells.map(csvField).join(",")).join("\n") + "\n";
 }
 
-export function screeningMarkdown(data: Screening, view: View): string {
-  const fields = columns(data);
-  const meta = metadata(data, view);
+function markdown({ fields, rows, meta }: Sheet, title: string): string {
   const safe = (s: string) => s.replace(/[\r\n]/g, " ").replaceAll("`", "&#96;");
   return [
-    `# 采样点筛选 · ${statuses[view]}`, "",
-    ...Object.entries(meta).map(([key, value]) => `- ${key}: \`${safe(value)}\``),
+    "# " + title, "",
+    ...Object.entries(meta).map(([key, value]) => "- " + key + ": `" + safe(value) + "`"),
     "", "| " + fields.join(" | ") + " |", "|" + fields.map(() => "---").join("|") + "|",
-    ...rows(data, view).map((cells) => "| " + cells.join(" | ") + " |"), "",
+    ...rows.map((cells) => "| " + cells.join(" | ") + " |"), "",
   ].join("\n");
+}
+
+export function screeningCsv(data: Screening, view: View): string {
+  return csv(singleSheet(data, view));
+}
+
+export function screeningMarkdown(data: Screening, view: View): string {
+  return markdown(singleSheet(data, view), "采样点筛选 · " + statuses[view]);
+}
+
+export function pairCsv(pair: ScreeningPair, view: PairView): string {
+  return csv(pairSheet(pair, view));
+}
+
+export function pairMarkdown(pair: ScreeningPair, view: PairView): string {
+  return markdown(pairSheet(pair, view), "同坐标采样点对照 · " + pairViews[view]);
 }

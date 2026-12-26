@@ -117,3 +117,11 @@ export function reason(row: ScreenedPoint): string {
     metrics[metric].name + (status === "unknown" ? "缺失" : metric === "temp_max_c" ? "高于上限" : "低于下限")
   ).join("，") || "均满足";
 }
+
+export function axes({ report }: Screening): string[] {
+  return "param" in report ? [report.param] : [report.x_param, report.y_param];
+}
+
+export function coordinates({ point }: ScreenedPoint): string[] {
+  return "param_value" in point ? [point.param_value] : [point.x_value, point.y_value];
+}
