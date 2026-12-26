@@ -358,6 +358,15 @@ import { exportViewFromHash, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { hashNeedsCompareLead, treeViewFromHash } from "./tree.ts";
 import { factorKeyFromHash } from "./partition.ts";
 import { createOnceLazyMount, lazyImport, mountTextExportIfCurrent } from "./lazy-export-bind.ts";
+import { parseAccessDocument } from "./parse-access.ts";
+import {
+  beatIndexForTime,
+  frameToThree,
+  readoutLines,
+  samplesAround,
+  stepSample,
+} from "./access-view-math.ts";
+import { caseSection, factorSection } from "./render-audit-views.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -1377,6 +1386,49 @@ const pipeAccessMarkdown = formatAccessExportMarkdown({
 });
 expect(pipeAccessMarkdown.includes("几何\\|可达") && pipeAccessMarkdown.includes("远景\\|窗口") && pipeAccessMarkdown.includes("巡航\\|过境前"), "过境 Markdown 没有转义管道符");
 expect(!pipeAccessMarkdown.includes("| 几何|可达 |") && !pipeAccessMarkdown.includes("| 远景|窗口 |"), "过境 Markdown 管道符把表格列拆开了");
+
+const accessDoc = parseAccessDocument(JSON.parse(readFileSync(join(fixtures, "imaging-access.json"), "utf8")));
+const mapped = frameToThree([1_000_000, 2_000_000, 3_000_000]);
+expect(mapped.x === 1_000_000 && mapped.y === 3_000_000 && mapped.z === -2_000_000, "frameToThree 没有按 frame→Three 轴映射");
+const midSample = accessDoc.samples[Math.min(3, accessDoc.samples.length - 1)];
+expect(midSample !== undefined, "成像过境夹具没有足够样本做插值边界单测");
+if (midSample) {
+  const midTime = midSample.time_s;
+  const bracket = samplesAround(accessDoc.samples, midTime);
+  expect(bracket.a.time_s <= midTime && midTime <= bracket.b.time_s, "samplesAround 没有把目标时刻括在相邻样本之间");
+  const beatIdx = beatIndexForTime(accessDoc, midTime, 0);
+  expect(beatIdx >= 0 && beatIdx < accessDoc.beats.length, "beatIndexForTime 没有落到已发表拍索引");
+  const readout = readoutLines(midSample);
+  expect(readout.length >= 2 && readout.some((line) => line.includes("不是轨道平均账本")), "readoutLines 丢掉了样本读数或诚实说明");
+  const clock = { beat: beatIdx, elapsed: 0 };
+  const stepped = stepSample(accessDoc, clock, 1);
+  expect(typeof stepped === "boolean", "stepSample 没有返回是否移动");
+}
+expect(typeof caseSection === "function" && typeof factorSection === "function", "render-audit-views 门面没有导出 caseSection 或 factorSection");
+const accessMathSource = readFileSync(join(workbench, "src/access-view-math.ts"), "utf8");
+expect(
+  accessMathSource.includes("export function samplesAround") &&
+    accessMathSource.includes("export function readoutLines") &&
+    !accessMathSource.includes("document") &&
+    !accessMathSource.includes("HTMLElement"),
+  "access-view-math 没有导出纯数学助手或仍依赖 DOM",
+);
+const mainExportsSource = readFileSync(join(workbench, "src/main-exports.ts"), "utf8");
+const secondaryLoadersSource = readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8");
+expect(
+  mainExportsSource.includes("export function bindLaunchExport") &&
+    mainExportsSource.includes("lazyImport") &&
+    mainExportsSource.includes("remountLaunchExportBar") &&
+    !mainExportsSource.includes("loadLaunchInto"),
+  "main-exports 没有把导出条绑定与次级夹具加载拆开",
+);
+expect(
+  secondaryLoadersSource.includes("export async function loadLaunchInto") &&
+    secondaryLoadersSource.includes("export async function loadReferenceInto") &&
+    secondaryLoadersSource.includes("remountLaunchExportBar") &&
+    secondaryLoadersSource.includes("fetchFixtureText"),
+  "main-secondary-loaders 没有导出次级夹具懒加载或复用导出条重挂",
+);
 
 const escapedAccessCsv = formatAccessExportCsv({
   lighting: { label: "几何,可达\"差\n第二行" },
@@ -2500,6 +2552,8 @@ const auditViewsBundle = `${auditViewsSource}\n${auditCasesSource}\n${auditFacto
 const auditSharedSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
 expect(dispatchSource.includes('import("./render-audit-views.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && !branchSource.includes('from "./render-audit-views.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,") && !firstPaintSource.includes('from "./render-cases-view.ts"') && !firstPaintSource.includes('from "./render-factors-view.ts"') && !firstPaintSource.includes('from "./render-audit-shared.ts"'), "工况与只改一项没有用字符串字面量按需动态加载");
 expect(!mainSource.includes('from "./render-audit-views.ts"') && !mainSource.includes('from "./render-cases-view.ts"') && !mainSource.includes('from "./render-factors-view.ts"') && !mainSource.includes('from "./render-audit-shared.ts"') && mainSource.includes("ensureAuditViews") && mainSource.includes('tree === "compare"'), "主入口仍静态依赖工况或只改一项，或没有在对照层按需加载");
+const mainOnlySource = readFileSync(join(workbench, "src/main.ts"), "utf8");
+expect(mainOnlySource.includes('from "./main-exports.ts"') && mainOnlySource.includes('from "./main-secondary-loaders.ts"') && !mainOnlySource.includes("export async function loadLaunchInto"), "主入口没有拆出 main-exports 或 main-secondary-loaders，或仍内联次级夹具加载");
 expect(auditViewsSource.includes('export { caseSection } from "./render-cases-view.ts"') && auditViewsSource.includes('export { factorSection } from "./render-factors-view.ts"') && auditCasesSource.includes("export function caseSection") && auditFactorsSource.includes("export function factorSection") && auditViewsBundle.includes("factor-filter") && auditViewsBundle.includes("formatCasesExportMarkdown") && auditViewsBundle.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
 expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了对照与账本共用的表辅助");
 expect(dispatchSource.includes("AUDIT_VIEWS_LOADING_TEXT") && dispatchSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
@@ -2604,4 +2658,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
