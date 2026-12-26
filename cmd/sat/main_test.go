@@ -7543,6 +7543,15 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_common.go",
 			"trade_pack_common.go",
 			"trade_pack_common_test.go",
+			"compare_classify.go",
+			"compare_inputs.go",
+			"compare_zip.go",
+			"compare_report_sweep.go",
+			"compare_split_test.go",
+			"cmd_scheme.go",
+			"cmd_trade_pack.go",
+			"cmd_analysis.go",
+			"flags_sources.go",
 			"factor_paths.go",
 			"factor_checks.go",
 			"factor_optics.go",
@@ -7707,6 +7716,15 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_common_test.go",
 			"trade_pack_common.go",
 			"trade_pack_common_test.go",
+			"compare_classify.go",
+			"compare_inputs.go",
+			"compare_zip.go",
+			"compare_report_sweep.go",
+			"compare_split_test.go",
+			"cmd_scheme.go",
+			"cmd_trade_pack.go",
+			"cmd_analysis.go",
+			"flags_sources.go",
 			"factor_paths.go",
 			"factor_checks.go",
 			"factor_paths_checks_test.go",
@@ -7742,6 +7760,18 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 		"internal/application/factor_orbit.go",
 		"internal/application/factor_power.go",
 		"internal/application/factor_paths_checks_test.go",
+		"internal/application/compare_classify.go",
+		"internal/application/compare_inputs.go",
+		"internal/application/compare_zip.go",
+		"internal/application/compare_report_sweep.go",
+		"internal/application/compare_split_test.go",
+		"cmd/sat/cmd_scheme.go",
+		"cmd/sat/cmd_trade_pack.go",
+		"cmd/sat/cmd_analysis.go",
+		"cmd/sat/cmd_run.go",
+		"cmd/sat/cmd_export.go",
+		"cmd/sat/cmd_common.go",
+		"cmd/sat/flags_sources.go",
 		"workbench/src/render.ts",
 		"workbench/src/render-view.ts",
 		"workbench/src/render-tree.ts",
@@ -7777,7 +7807,12 @@ func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 		skip   func(string) bool
 	}{
 		{
-			dir:    "internal/application",
+			dir:    "cmd",
+			suffix: ".go",
+			skip: func(name string) bool { return strings.HasSuffix(name, "_test.go") },
+		},
+		{
+			dir:    "internal",
 			suffix: ".go",
 			skip: func(name string) bool { return strings.HasSuffix(name, "_test.go") },
 		},
@@ -7816,6 +7851,31 @@ func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestRound47StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"cmd/sat/main.go",
+		"cmd/sat/flags.go",
+		"cmd/sat/flags_sources.go",
+		"cmd/sat/cmd_scheme.go",
+		"cmd/sat/cmd_trade_pack.go",
+		"cmd/sat/cmd_analysis.go",
+		"cmd/sat/cmd_run.go",
+		"cmd/sat/cmd_export.go",
+		"cmd/sat/cmd_common.go",
+		"internal/application/compare.go",
+		"internal/application/compare_classify.go",
+		"internal/application/compare_inputs.go",
+		"internal/application/compare_zip.go",
+		"internal/application/compare_report.go",
+		"internal/application/compare_report_sweep.go",
+	} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
 	}
 }
 
