@@ -7821,12 +7821,12 @@ func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 		{
 			dir:    "cmd",
 			suffix: ".go",
-			skip: func(name string) bool { return strings.HasSuffix(name, "_test.go") },
+			skip:   func(name string) bool { return strings.HasSuffix(name, "_test.go") },
 		},
 		{
 			dir:    "internal",
 			suffix: ".go",
-			skip: func(name string) bool { return strings.HasSuffix(name, "_test.go") },
+			skip:   func(name string) bool { return strings.HasSuffix(name, "_test.go") },
 		},
 		{
 			dir:    "workbench/src",
@@ -8030,6 +8030,39 @@ func TestRound51StageSplitSourcesPresent(t *testing.T) {
 		}
 		if lines > maxRound51ExportSplitSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十一轮导出拆分文件 %d 行上限", rel, lines, maxRound51ExportSplitSourceLines)
+		}
+	}
+}
+
+const maxRound52ViewSplitSourceLines = 360
+
+func TestRound52Stage1ViewSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/render-secondary.ts",
+		"workbench/src/render-secondary-launch.ts",
+		"workbench/src/render-secondary-coverage.ts",
+		"workbench/src/render-secondary-isl.ts",
+		"workbench/src/render-secondary-validation.ts",
+		"workbench/src/render-secondary-network.ts",
+		"workbench/src/render-secondary-shared.ts",
+		"workbench/src/render-detail-views.ts",
+		"workbench/src/render-detail-geometry.ts",
+		"workbench/src/render-detail-basis.ts",
+		"workbench/src/render-detail-imaging.ts",
+		"workbench/src/render-detail-schemes.ts",
+		"workbench/src/render-detail-chrome.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound52ViewSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十二轮视图拆分文件 %d 行上限", rel, lines, maxRound52ViewSplitSourceLines)
 		}
 	}
 }

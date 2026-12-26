@@ -2660,7 +2660,14 @@ const nodesSource = readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")
 const provenancePaintSource = readFileSync(join(workbench, "src/render-provenance.ts"), "utf8");
 const firstPaintSource = `${renderSource}\n${headerSource}\n${nodesSource}\n${provenancePaintSource}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
 const dispatchSource = `${firstPaintSource}\n${branchSource}`;
-const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
+const secondaryFacadeSource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
+const secondaryLaunchSource = readFileSync(join(workbench, "src/render-secondary-launch.ts"), "utf8");
+const secondaryCoverageSource = readFileSync(join(workbench, "src/render-secondary-coverage.ts"), "utf8");
+const secondaryIslSource = readFileSync(join(workbench, "src/render-secondary-isl.ts"), "utf8");
+const secondaryValidationSource = readFileSync(join(workbench, "src/render-secondary-validation.ts"), "utf8");
+const secondaryNetworkSource = readFileSync(join(workbench, "src/render-secondary-network.ts"), "utf8");
+const secondarySharedSource = readFileSync(join(workbench, "src/render-secondary-shared.ts"), "utf8");
+const secondarySource = `${secondaryFacadeSource}\n${secondaryLaunchSource}\n${secondaryCoverageSource}\n${secondaryIslSource}\n${secondaryValidationSource}\n${secondaryNetworkSource}\n${secondarySharedSource}`;
 const loadFixtureSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
 expect(renderSource.includes('import("./render-branch.ts")') && renderSource.includes("lazyImport") && !renderSource.includes('import { createWorkbenchBranch } from "./render-branch.ts"') && (renderSource.includes('import type { AccessMount } from "./render-access.ts"') || nodesSource.includes('import type { AccessMount } from "./render-access.ts"')) && !firstPaintSource.includes("renderAccessSection") && !firstPaintSource.includes("renderAccessError") && renderSource.includes("ensureBranch") && renderSource.includes("ensureAccessViews"), "非首屏装配或成像过境没有用字符串字面量按需动态加载，或首屏渲染仍静态依赖 #access");
 expect(branchSource.includes('import("./render-access.ts")') && branchSource.includes("lazyImport") && !branchSource.includes('from "./render-access.ts"') && branchSource.includes("ensureAccessViews") && branchSource.includes("ACCESS_VIEWS_FAILED_TEXT"), "成像过境没有在非首屏装配里按需动态加载，或加载失败没有诚实降级");
@@ -2692,11 +2699,92 @@ expect(!mainSource.includes('from "./render-audit.ts"') && mainSource.includes('
 const accessRenderSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
 expect(accessRenderSource.includes('import("./ui/access-export.ts")') && accessRenderSource.includes("lazyImport") && !accessRenderSource.includes('from "./ui/access-export.ts"') && !accessRenderSource.includes('from "../csv.ts"') && !accessRenderSource.includes("summary-export-format"), "过境摘要没有按需动态加载，或首屏渲染仍静态依赖 CSV / 共享摘要格式");
 expect(accessRenderSource.includes("过境摘要没有载入") && accessRenderSource.includes("不写出替代内容"), "过境摘要加载失败没有可读中文提示");
-const detailViewsSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
+const detailViewsFacadeSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
+const detailGeometrySource = readFileSync(join(workbench, "src/render-detail-geometry.ts"), "utf8");
+const detailBasisSource = readFileSync(join(workbench, "src/render-detail-basis.ts"), "utf8");
+const detailImagingSource = readFileSync(join(workbench, "src/render-detail-imaging.ts"), "utf8");
+const detailSchemesSource = readFileSync(join(workbench, "src/render-detail-schemes.ts"), "utf8");
+const detailChromeSource = readFileSync(join(workbench, "src/render-detail-chrome.ts"), "utf8");
+const detailViewsSource = `${detailViewsFacadeSource}\n${detailGeometrySource}\n${detailBasisSource}\n${detailImagingSource}\n${detailSchemesSource}\n${detailChromeSource}`;
 expect(mainSource.includes('import("./trade-inspect.ts")') && !mainSource.includes('from "./trade-inspect.ts"') && detailViewsSource.includes('import("./trade-inspect.ts")') && !detailViewsSource.includes('from "./trade-inspect.ts"') && !renderSource.includes('from "./trade-inspect.ts"'), "对照悬停没有按需动态加载");
 expect(dispatchSource.includes('import("./render-detail-views.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-detail-views.ts"') && !branchSource.includes('from "./render-detail-views.ts"') && renderSource.includes("ensureDetailViews") && dispatchSource.includes("DETAIL_VIEWS_LOADING_TEXT") && dispatchSource.includes("DETAIL_VIEWS_FAILED_TEXT"), "非首屏视图没有用字符串字面量按需动态加载，或加载失败没有诚实降级");
 expect(!mainSource.includes('from "./render-detail-views.ts"') && mainSource.includes("ensureDetailViews") && mainSource.includes('tree === "geometry"'), "主入口仍静态依赖非首屏视图，或没有在方案几何等层按需加载");
 expect(detailViewsSource.includes("export function buildDetailViews") && detailViewsSource.includes("export function buildImagingTrades") && detailViewsSource.includes("export function referenceLoaded") && detailViewsSource.includes("export function referenceFailed") && detailViewsSource.includes('id: "geometry"') && detailViewsSource.includes('id: "provenance"') && detailViewsSource.includes('id: "evidence"'), "非首屏视图懒块没有接上方案几何、来源、证据、区域成像或地影参考");
+expect(
+  secondaryFacadeSource.includes('export { launchLoaded, launchFailed } from "./render-secondary-launch.ts"') &&
+    secondaryFacadeSource.includes('export { coverageLoaded, coverageFailed } from "./render-secondary-coverage.ts"') &&
+    secondaryFacadeSource.includes('export { islLoaded, islFailed } from "./render-secondary-isl.ts"') &&
+    secondaryFacadeSource.includes('export { validationLoaded, validationFailed } from "./render-secondary-validation.ts"') &&
+    secondaryFacadeSource.includes('export { networkLoaded, networkFailed } from "./render-secondary-network.ts"') &&
+    secondaryLaunchSource.includes("export function launchLoaded") &&
+    secondaryCoverageSource.includes("export function coverageLoaded") &&
+    secondaryIslSource.includes("export function islLoaded") &&
+    secondaryValidationSource.includes("export function validationLoaded") &&
+    secondaryNetworkSource.includes("export function networkLoaded") &&
+    !secondaryLaunchSource.includes('from "./render-secondary.ts"') &&
+    !secondaryCoverageSource.includes('from "./render-secondary.ts"') &&
+    !secondaryIslSource.includes('from "./render-secondary.ts"') &&
+    !secondaryValidationSource.includes('from "./render-secondary.ts"') &&
+    !secondaryNetworkSource.includes('from "./render-secondary.ts"') &&
+    !secondarySharedSource.includes('from "./render-secondary.ts"'),
+  "次级审计门面没有接到拆出的视图子模块，或子模块回指了门面",
+);
+expect(
+  detailViewsFacadeSource.includes("export function buildDetailViews") &&
+    detailViewsFacadeSource.includes('export { buildImagingTrades } from "./render-detail-imaging.ts"') &&
+    detailViewsFacadeSource.includes('export { referenceLoaded, referenceFailed } from "./render-detail-chrome.ts"') &&
+    detailGeometrySource.includes("export function buildGeometryViews") &&
+    detailBasisSource.includes("export function buildEvidenceSection") &&
+    detailBasisSource.includes("export function buildProvenanceSection") &&
+    detailSchemesSource.includes("export function buildSchemesSection") &&
+    detailChromeSource.includes("export function buildWorkspace") &&
+    detailImagingSource.includes("export function buildImagingTrades") &&
+    !detailGeometrySource.includes('from "./render-detail-views.ts"') &&
+    !detailBasisSource.includes('from "./render-detail-views.ts"') &&
+    !detailImagingSource.includes('from "./render-detail-views.ts"') &&
+    !detailSchemesSource.includes('from "./render-detail-views.ts"') &&
+    !detailChromeSource.includes('from "./render-detail-views.ts"'),
+  "详情视图门面没有接到拆出的子模块，或子模块回指了门面",
+);
+const round52SplitFiles = [
+  "render-secondary.ts",
+  "render-secondary-launch.ts",
+  "render-secondary-coverage.ts",
+  "render-secondary-isl.ts",
+  "render-secondary-validation.ts",
+  "render-secondary-network.ts",
+  "render-secondary-shared.ts",
+  "render-detail-views.ts",
+  "render-detail-geometry.ts",
+  "render-detail-basis.ts",
+  "render-detail-imaging.ts",
+  "render-detail-schemes.ts",
+  "render-detail-chrome.ts",
+] as const;
+for (const file of round52SplitFiles) {
+  const lines = readFileSync(join(workbench, "src", file), "utf8").split("\n").length;
+  expect(lines <= 360, `${file} 有 ${String(lines)} 行，超过 360 行上限`);
+}
+expect(
+  !firstPaintSource.includes('from "./render-secondary.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-launch.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-coverage.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-isl.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-validation.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-network.ts"') &&
+    !firstPaintSource.includes('from "./render-secondary-shared.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-views.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-geometry.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-basis.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-imaging.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-schemes.ts"') &&
+    !firstPaintSource.includes('from "./render-detail-chrome.ts"') &&
+    !mainSource.includes('from "./render-secondary-launch.ts"') &&
+    !mainSource.includes('from "./render-detail-geometry.ts"') &&
+    dispatchSource.includes('import("./render-secondary.ts")') &&
+    dispatchSource.includes('import("./render-detail-views.ts")'),
+  "首屏或主入口仍静态拉入次级或详情视图子模块，或懒加载入口被改掉",
+);
 
 await (async () => {
   let loads = 0;
@@ -2901,4 +2989,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, round51 render-compare split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, round51 render-compare split, round52 secondary and detail view split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
