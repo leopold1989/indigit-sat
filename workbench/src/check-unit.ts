@@ -327,6 +327,19 @@ import {
   VALIDATION_EXPORT_MISSING as VALIDATION_PARSE_MISSING,
 } from "./ui/validation-export-parse.ts";
 import {
+  geometryExportPublishedValue,
+  geometryExportSideIdentity,
+  GEOMETRY_EXPORT_MISSING as GEOMETRY_PARSE_MISSING,
+} from "./ui/geometry-export-parse.ts";
+import {
+  publishedReport as coveragePublishedReport,
+  COVERAGE_EXPORT_MISSING as COVERAGE_PARSE_MISSING,
+} from "./ui/coverage-export-parse.ts";
+import {
+  caseSlots as casesPublishedSlots,
+  CASES_EXPORT_MISSING as CASES_PARSE_MISSING,
+} from "./ui/cases-export-parse.ts";
+import {
   CONDUCTANCE_NETWORK_EXPORT_CSV_FILENAME,
   CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER,
   CONDUCTANCE_NETWORK_EXPORT_HONESTY,
@@ -1500,6 +1513,59 @@ expect(
     !validationExportSource.includes("parseValidationRecord"),
   "validation-export 没有拆出格式化门面，或仍内联 parseValidationRecord",
 );
+const geometryParseSource = readFileSync(join(workbench, "src/ui/geometry-export-parse.ts"), "utf8");
+const geometryExportGateSource = readFileSync(join(workbench, "src/ui/geometry-export.ts"), "utf8");
+expect(
+  geometryParseSource.includes("export function geometryExportSideIdentity") &&
+    geometryParseSource.includes("export function geometryExportPublishedValue") &&
+    geometryParseSource.includes("export function geometrySchemeCsvRecords") &&
+    !geometryParseSource.includes("document") &&
+    !geometryParseSource.includes("formatGeometryExportMarkdown") &&
+    !geometryParseSource.includes("csvField"),
+  "geometry-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  geometryExportGateSource.includes("formatGeometryExportMarkdown") &&
+    geometryExportGateSource.includes('from "./geometry-export-parse.ts"') &&
+    !geometryExportGateSource.includes("function sideIdentity") &&
+    !geometryExportGateSource.includes("function publishedValue"),
+  "geometry-export 没有拆出格式化门面，或仍内联 sideIdentity / publishedValue",
+);
+const coverageParseSource = readFileSync(join(workbench, "src/ui/coverage-export-parse.ts"), "utf8");
+const coverageExportGateSource = readFileSync(join(workbench, "src/ui/coverage-export.ts"), "utf8");
+expect(
+  coverageParseSource.includes("export function publishedReport") &&
+    coverageParseSource.includes("parseCoverageReport") &&
+    coverageParseSource.includes("export interface CoverageExportReport") &&
+    !coverageParseSource.includes("document") &&
+    !coverageParseSource.includes("formatCoverageExportMarkdown") &&
+    !coverageParseSource.includes("csvField"),
+  "coverage-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  coverageExportGateSource.includes("formatCoverageExportMarkdown") &&
+    coverageExportGateSource.includes('from "./coverage-export-parse.ts"') &&
+    !coverageExportGateSource.includes("parseCoverageReport") &&
+    !coverageExportGateSource.includes("function publishedReport"),
+  "coverage-export 没有拆出格式化门面，或仍内联 parseCoverageReport",
+);
+const casesParseSource = readFileSync(join(workbench, "src/ui/cases-export-parse.ts"), "utf8");
+const casesExportGateSource = readFileSync(join(workbench, "src/ui/cases-export.ts"), "utf8");
+expect(
+  casesParseSource.includes("export function caseSlots") &&
+    casesParseSource.includes("export interface CaseExportSlot") &&
+    !casesParseSource.includes("document") &&
+    !casesParseSource.includes("formatCasesExportMarkdown") &&
+    !casesParseSource.includes("csvField"),
+  "cases-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  casesExportGateSource.includes("formatCasesExportMarkdown") &&
+    casesExportGateSource.includes('from "./cases-export-parse.ts"') &&
+    !casesExportGateSource.includes("function caseSlots") &&
+    !casesExportGateSource.includes("function readCaseSlot"),
+  "cases-export 没有拆出格式化门面，或仍内联 caseSlots",
+);
 const islParseSource = readFileSync(join(workbench, "src/ui/isl-export-parse.ts"), "utf8");
 const islExportSource = readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8");
 expect(
@@ -1563,10 +1629,38 @@ expect(escapedAccessCsv.includes("\"远景,窗口\"") && escapedAccessCsv.includ
 expect(escapedAccessCsv.includes("summary,settle,") && escapedAccessCsv.includes("honesty,只读摘要,"), "过境 CSV 转义后没有保留记录");
 expect(splitCsvLine(escapedAccessCsv.split("\n")[0] ?? "").length === ACCESS_EXPORT_CSV_HEADER.length, "过境 CSV 转义表头列数不对");
 
+expect(
+  geometryExportPublishedValue(1.25) === "1.25" &&
+    geometryExportPublishedValue([]) === GEOMETRY_PARSE_MISSING &&
+    geometryExportPublishedValue(true) === "true",
+  "geometry-export-parse 没有把数字、空数组或布尔收成已发表文本",
+);
+expect(
+  geometryExportSideIdentity(undefined).scheme_id === GEOMETRY_PARSE_MISSING &&
+    geometryExportSideIdentity({ scheme: { output_marking: "simulated", scientific_status: "unverified" } }).output_marking === "simulated",
+  "geometry-export-parse 没有把空侧或缺省诚实标记收成 missing",
+);
+
 const hottestPublished = parseCompare(readFileSync(join(fixtures, "case-hottest.txt"), "utf8"));
 const coldestPublished = parseCompare(readFileSync(join(fixtures, "case-coldest.txt"), "utf8"));
 const unpoweredPublished = parseCompare(readFileSync(join(fixtures, "case-unpowered.txt"), "utf8"));
 const casesPublished = { hottest: hottestPublished, coldest: coldestPublished, unpowered: unpoweredPublished };
+const casesParsed = casesPublishedSlots(casesPublished);
+expect(
+  casesParsed.length === 3 &&
+    casesParsed[0]?.analysisCase === "hottest" &&
+    casesParsed.some((slot) => slot.quantities.some((row) => row.name === "power_margin_w" && row.named !== CASES_PARSE_MISSING)),
+  "cases-export-parse 没有按三槽位抄下已发表工况或对照量",
+);
+const emptyCasesParsed = casesPublishedSlots(null);
+const sparseCasesParsed = casesPublishedSlots({ hottest: { compare: { analysis_case: "hottest", scheme_a: { id: "scheme-gap" } } } });
+expect(
+  emptyCasesParsed.length === 3 &&
+    emptyCasesParsed.every((slot) => slot.analysisCase === CASES_PARSE_MISSING) &&
+    sparseCasesParsed[0]?.schemeAId === "scheme-gap" &&
+    sparseCasesParsed[0]?.schemeBId === CASES_PARSE_MISSING,
+  "cases-export-parse 没有把空输入收成三槽 missing，或没保留已发表标识",
+);
 expect(casesExportMarkdownFilename() === CASES_EXPORT_MARKDOWN_FILENAME && CASES_EXPORT_MARKDOWN_FILENAME === "indigit-sat-cases.md", "工况 Markdown 下载文件名不是 indigit-sat-cases.md");
 expect(casesExportCsvFilename() === CASES_EXPORT_CSV_FILENAME && CASES_EXPORT_CSV_FILENAME === "indigit-sat-cases.csv", "工况 CSV 下载文件名不是 indigit-sat-cases.csv");
 const casesMarkdown = formatCasesExportMarkdown(casesPublished);
@@ -1894,6 +1988,32 @@ expect(escapedLaunchCsv.includes("honesty,只读摘要,"), "发射约束 CSV 转
 expect(splitCsvLine(escapedLaunchCsv.split("\n")[0] ?? "").length === LAUNCH_EXPORT_CSV_HEADER.length, "发射约束 CSV 转义表头列数不对");
 
 const coveragePublished = readFileSync(join(fixtures, "coverage.txt"), "utf8");
+const coverageParsed = coveragePublishedReport(coveragePublished);
+expect(
+  coverageParsed.same_target !== COVERAGE_PARSE_MISSING &&
+    coverageParsed.schemes.length === 2 &&
+    coverageParsed.schemes.some((scheme) => scheme.scheme_id === "scheme-a"),
+  "coverage-export-parse 没有从已发表原文抄下区域或方案字段",
+);
+const emptyCoverageParsed = coveragePublishedReport(null);
+const brokenCoverageParsed = coveragePublishedReport("not a coverage-report");
+expect(
+  emptyCoverageParsed.schemes.length === 0 &&
+    emptyCoverageParsed.revisit_interval_s === COVERAGE_PARSE_MISSING &&
+    brokenCoverageParsed.schemes.length === 0 &&
+    brokenCoverageParsed.place_name === COVERAGE_PARSE_MISSING,
+  "coverage-export-parse 没有把空输入或非法原文收成 missing",
+);
+const missingCoverageParsed = coveragePublishedReport({
+  place_name: "缺失",
+  schemes: [{ scheme_id: "scheme-gap", coverage: "缺失" }],
+});
+expect(
+  missingCoverageParsed.place_name === COVERAGE_PARSE_MISSING &&
+    missingCoverageParsed.schemes[0]?.scheme_id === "scheme-gap" &&
+    missingCoverageParsed.schemes[0]?.coverage === COVERAGE_PARSE_MISSING,
+  "coverage-export-parse 没有把「缺失」收成 missing 或保留已发表标识",
+);
 expect(coverageExportMarkdownFilename() === COVERAGE_EXPORT_MARKDOWN_FILENAME && COVERAGE_EXPORT_MARKDOWN_FILENAME === "indigit-sat-coverage.md", "覆盖与重访 Markdown 下载文件名不是 indigit-sat-coverage.md");
 expect(coverageExportCsvFilename() === COVERAGE_EXPORT_CSV_FILENAME && COVERAGE_EXPORT_CSV_FILENAME === "indigit-sat-coverage.csv", "覆盖与重访 CSV 下载文件名不是 indigit-sat-coverage.csv");
 const coverageMarkdown = formatCoverageExportMarkdown(coveragePublished);
@@ -2659,11 +2779,14 @@ expect(!summaryExportFormatSource.includes("document") && !summaryExportFormatSo
 const summaryExportModules = [
   "access-export-parse.ts",
   "access-export.ts",
+  "cases-export-parse.ts",
   "cases-export.ts",
   "conductance-network-export-parse.ts",
   "conductance-network-export.ts",
+  "coverage-export-parse.ts",
   "coverage-export.ts",
   "factors-export.ts",
+  "geometry-export-parse.ts",
   "geometry-export.ts",
   "isl-export-parse.ts",
   "isl-export.ts",

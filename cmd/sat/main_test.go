@@ -8163,6 +8163,32 @@ func TestRound54Stage1GoSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound54Stage2WorkbenchSplitSourceLines = 320
+
+func TestRound54Stage2WorkbenchSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/ui/geometry-export-parse.ts",
+		"workbench/src/ui/geometry-export.ts",
+		"workbench/src/ui/coverage-export-parse.ts",
+		"workbench/src/ui/coverage-export.ts",
+		"workbench/src/ui/cases-export-parse.ts",
+		"workbench/src/ui/cases-export.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound54Stage2WorkbenchSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十四轮阶段二工作台导出拆分文件 %d 行上限", rel, lines, maxRound54Stage2WorkbenchSplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {

@@ -4,7 +4,15 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
-## 第五十四轮（#454）
+## 第五十四轮（#454 / #456）
+
+### 阶段二 — 拆解工作台 geometry / coverage / cases 导出（#456）
+
+- `workbench/src/ui/geometry-export.ts` 拆出纯解析 `geometry-export-parse.ts`（侧身份、已发表值与 CSV 行）。
+- `workbench/src/ui/coverage-export.ts` 拆出纯解析 `coverage-export-parse.ts`（`parseCoverageReport` 归一）。
+- `workbench/src/ui/cases-export.ts` 拆出纯解析 `cases-export-parse.ts`（三槽位工况与对照量）。
+- 上述 6 个文件每个 ≤ **320** 行（`TestRound54Stage2WorkbenchSplitSourcesPresent`）。全仓上限 `maxNonTestSourceLines` 本阶段仍保持 **450**。仓库不再存在 >400 行非测试源码。
+- 零行为变化；导出符号、Markdown/CSV 字节、首屏预加载与诚实边界保持不变。输出仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段一 — 拆解 Go 端最后 4 个 >400 行非测试文件（#454）
 
