@@ -1,8 +1,27 @@
 # 工程变更日志（非科学验收）
 
-本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/repo_guards_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
+本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/repo_guards_test.go`、`cmd/sat/repo_test_guards_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
+
+## 第五十八轮（#478 / #480 / #482）
+
+### 阶段三收官 — 全仓 Go 测试文件 ≤700 行门禁（#482）
+
+- 新增 `cmd/sat/repo_test_guards_test.go`：`TestGoTestSourcesUnderLineLimit` 递归检查 `cmd/`、`internal/`、`configs/` 下全部 `*_test.go`（≤ **700** 行，`bufio.Scanner` 行计数语义与 `repo_guards_test.go` 一致）。
+- 登记第五十八轮 Stage 1/2 拆分测试至 `TestRound58StageSplitTestsPresent`（**39** 个文件，各 ≤ **700** 行）。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 剩余 7 个 >700 行 Go 测试文件拆分（#480 / PR #481）
+
+- `ports_contract_test.go`、`cli_compare_test.go`、`cli_pack_test.go`、`factor_radiator_optics_test.go`、`factor_power_stack_test.go`、`benchmark_test.go`、`factor_array_power_test.go` 等同包拆成多个 `*_test.go`（各 ≤ **700** 行；测试与 `Benchmark*` 名称集与拆分前一致）。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 五个最大 `cmd/sat` 测试文件拆分（#478 / PR #479）
+
+- `cli_audit_test.go`、`cli_compare_factor_test.go`、`cli_sweep_test.go`、`e2e_determinism_test.go`、`cli_scheme_test.go` 按子命令职责拆成同包 `*_test.go`（各 ≤ **700** 行；`go test ./cmd/sat -list` 名称集与拆分前一致）。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ## 第五十七轮（#473 / #475 / #476）
 
