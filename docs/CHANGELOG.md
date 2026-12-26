@@ -8,7 +8,7 @@
 
 ### 阶段三收官 — 工作台零抑制护栏与文档同步（#512）
 
-- `cmd/sat/repo_test_guards_test.go`：新增 `TestWorkbenchSourcesContainNoLintOrTsSuppressions`，扫描 `workbench/src/` 下 `.ts` / `.tsx` / `.js` / `.mjs` / `.cjs`，识别 `//` 与 `/* ... */` 注释并跳过字符串与模板字面量，禁止 `eslint-disable` / `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck`；扫描计数 `> 0`；违规按路径与行号排序列出。另增 `TestWorkbenchSuppressionDetection` 验证普通注释与字符串字面量不误报。
+- `cmd/sat/repo_workbench_guards_test.go`：新增 `TestWorkbenchSourcesContainNoLintOrTsSuppressions`，扫描 `workbench/src/` 下 `.ts` / `.tsx` / `.js` / `.mjs` / `.cjs`，识别 `//` 与 `/* ... */` 注释并跳过字符串、模板字面量与正则字面量，禁止 `eslint-disable` / `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck`；扫描计数 `> 0`；违规按路径与行号排序列出。另增 `TestWorkbenchSuppressionDetection` 验证普通注释、字符串字面量、含引号或斜杠的正则，以及除法表达式不误报。`TestWorkbenchSuppressionNoBlindSpots` 在 `csv.ts` 等真实源文件的代码行后插入 `// @ts-ignore` 并要求检出。
 - 同步 `README.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/ROADMAP.md`，以及既有收官文档 `docs/ARCHITECTURE.md`、`docs/CHANGELOG.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`。议题列出的 `docs/DEVELOPMENT.md`、`docs/INDEX.md`、`docs/PROJECT_SPEC.md` 不在本仓库中，未新建。
 - 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
 - **20** 个 Go 包语句覆盖均 **≥ 90%**（最低 `internal/adapters/gltf` **90.6%**）。

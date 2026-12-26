@@ -132,7 +132,7 @@
 
 ## 工作台零抑制护栏（第六十三轮阶段三收官）
 
-第六十三轮阶段一（PR #509 / `85b5b00`）为 `internal/models/environment`（**89.2% → 93.1%**）、`internal/models/geometry`（**89.2% → 99.2%**）与 `internal/adapters/atomicfile`（**87.0% → 95.7%**）补齐边界单测。阶段二（PR #511 / `fc21f90`）为 `internal/application`（**86.0% → 91.4%**）补齐边界单测；**20** 个 Go 包语句覆盖均 **≥ 90%**（最低 `internal/adapters/gltf` **90.6%**）。阶段三（#512）新增 `TestWorkbenchSourcesContainNoLintOrTsSuppressions`：扫描 `workbench/src/` 下 `.ts` / `.tsx` / `.js` / `.mjs` / `.cjs`，识别 `//` 行注释与 `/* ... */` 块注释并跳过字符串与模板字面量，禁止 `eslint-disable` / `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck`，断言扫描计数 `> 0`，并按路径与行号列出全部违规；`TestWorkbenchSuppressionDetection` 验证普通注释与字符串字面量不误报。输出仍标记 **simulated**，科学状态 **unverified**；不表示 SAT-REQ-007 满足或阶段 F 退出。
+第六十三轮阶段一（PR #509 / `85b5b00`）为 `internal/models/environment`（**89.2% → 93.1%**）、`internal/models/geometry`（**89.2% → 99.2%**）与 `internal/adapters/atomicfile`（**87.0% → 95.7%**）补齐边界单测。阶段二（PR #511 / `fc21f90`）为 `internal/application`（**86.0% → 91.4%**）补齐边界单测；**20** 个 Go 包语句覆盖均 **≥ 90%**（最低 `internal/adapters/gltf` **90.6%**）。阶段三（#512）在 `cmd/sat/repo_workbench_guards_test.go` 新增 `TestWorkbenchSourcesContainNoLintOrTsSuppressions`：扫描 `workbench/src/` 下 `.ts` / `.tsx` / `.js` / `.mjs` / `.cjs`，识别 `//` 行注释与 `/* ... */` 块注释并跳过字符串、模板字面量与正则字面量，禁止 `eslint-disable` / `@ts-ignore` / `@ts-expect-error` / `@ts-nocheck`，断言扫描计数 `> 0`，并按路径与行号列出全部违规；`TestWorkbenchSuppressionDetection` 验证普通注释、字符串字面量、正则字面量与除法不误报。输出仍标记 **simulated**，科学状态 **unverified**；不表示 SAT-REQ-007 满足或阶段 F 退出。
 
 ## Go 零 nolint 护栏（第六十二轮阶段三收官）
 
