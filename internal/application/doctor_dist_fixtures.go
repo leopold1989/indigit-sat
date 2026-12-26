@@ -10,6 +10,8 @@ import (
 // doctorDistKeyFixtures 是演示包要与仓库 public/fixtures 逐字节对照的关键已发表夹具。
 // 名单与 check-demo-bundle.ts 的 keyFixtures、因素夹具、工况夹具和 extraFixtures 对齐。
 var doctorDistKeyFixtures = []string{
+	"catalog/gp-catnr-39084.csv",
+	"catalog/gp-catnr-25544.csv",
 	"compare.txt",
 	"compare.json",
 	"scheme-a.json",

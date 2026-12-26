@@ -1,3 +1,4 @@
+import { checkCatalogFixtures } from "./check-catalog.ts";
 import { checkScreeningFixtures } from "./check-fixtures-screening.ts";
 /**
  * 工作台夹具检查入口：按领域顺序执行各 check-fixtures-*.ts 模块。
@@ -25,6 +26,7 @@ runCheckFixturesFactorsThermal(ctx);
 runCheckFixturesNamedCases(ctx.fixture);
 runCheckFixturesBatchSweep();
 checkScreeningFixtures();
+await checkCatalogFixtures();
 runCheckFixturesTradeInspect(ctx.parsed, ctx.arrayBodyConductanceOnly, ctx.bodyRadiatorConductanceOnly);
 runCheckFixturesPartition(ctx);
 runCheckFixturesProvenance(ctx);

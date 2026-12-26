@@ -201,8 +201,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		}
 		commands = append(commands, cmd)
 	}
-	if len(commands) != 28 {
-		t.Fatalf("Execute switch 子命令数应为 28，解析到 %d: %v", len(commands), commands)
+	if len(commands) != 29 {
+		t.Fatalf("Execute switch 子命令数应为 29，解析到 %d: %v", len(commands), commands)
 	}
 
 	var usageBuf bytes.Buffer
@@ -226,6 +226,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 	}
 
 	flagNeedles := []string{
+		"sat catalog (--norad 编号 | --csv 单星文件) [--format json|csv] [--out 文件]",
 		"sat validate (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) [--format text|json] [--out 报告]",
 		"sat show-scheme (--scheme 方案.json | --preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) [--format markdown|json] [--out 报告]",
 		"sat list-presets [--format text|markdown|json] [--out 报告]",
@@ -297,7 +298,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"trade-pack --preset 6u-sso",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -382,7 +383,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"verify-pack --out",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",
@@ -470,7 +471,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sat validation-record --preset scheme-a",
 			"sat init-pack",
 			"preset:scheme-a",
-			"28 个子命令",
+			"29 个子命令",
 			"二维权衡矩阵",
 			"色阶",
 			"中立极值",

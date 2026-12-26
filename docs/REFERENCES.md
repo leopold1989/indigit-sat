@@ -42,6 +42,7 @@
 | REF-032 | Fernández-Soler 等，2023，热解石墨片作为立方星被动热控 | https://doi.org/10.1016/j.asr.2023.03.019 | CC BY-NC-ND 4.0；全文未入库 | 仅引用，无 SHA-256 | 展开帆板铰链与导热索的数量级，不写入求解器 | Advances in Space Research 71 (2023) 4431–4442 | unverified，不是科学验收输入 |
 | REF-033 | Natural Earth 1:110m 陆地，Kelso、Patterson 等 | https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson | 公有领域 | `references/land/ne_110m_land.geojson` | 先前的示意海陆掩膜，工作台不再用它填色 | 1:110m 岸线。贴到轨道几何帧上不是地固坐标 | 已登记，未用作验证 |
 | REF-034 | NASA Blue Marble，陆地、浅水与晕渲地形 | https://visibleearth.nasa.gov/images/57752/blue-marble-land-surface-shallow-water-and-shaded-topography | 美国政府作品，一般不受版权保护 | `references/land/land_ocean_ice_2048.jpg` | 工作台自然色地球示意，不进入轨道或热模型 | 2048×1024 等经纬度。贴到轨道几何帧上不是地固坐标 | 已登记，未用作验证 |
+| REF-035 | CelesTrak GP，Landsat 8 | https://celestrak.org/NORAD/elements/gp.php?CATNR=39084&FORMAT=CSV | 公开 GP，遵循使用政策 | `references/orbit/gp-catnr-39084.csv` | 公开平均根数 | 单星单历元 | 已登记，未用于验证 |
 
 ## 每条引用
 
@@ -359,6 +360,12 @@
 - 这次只用来选择圆锥本影作为唯一参考量，并记下它和已发表圆柱本影的设置差。文中的式子没有抄进求解器。不是已接受的科学输入。
 - scientific_status：unverified。不是已经科学验收的项目输入。不作为校准集或独立验证集。
 - 不改验收门槛，也不开始阶段 F / SAT-REQ-007。
+
+### REF-035
+
+- [CelesTrak](https://celestrak.org/NORAD/elements/gp.php?CATNR=39084&FORMAT=CSV) 的 Landsat 8 单星 GP 请求。HTTP Date 为 2026-12-26T16:03:26Z，原始 367 字节，SHA-256 为 `a4b6ebdb13027121311b2bdf67b8bcbc18ff3187b1fbb7ea5c56af429b98fc8f`。NORAD 39084，国际编号 2013-008A，UTC 历元 2026-12-26T03:54:20.443104Z。
+- [格式说明](https://celestrak.org/NORAD/documentation/gp-data-formats.php) 和[使用政策](https://celestrak.org/usage-policy.php) 与 REF-009 同源。CSV 未附单独许可字段，保存单条原始响应作格式回归和离线展示。GP 每两小时更新，按需查询，不批量抓取。
+- #565 对照 REF-011 的表 4-3 核对单位，复核该版原文哈希。参见 REF-008 的平均根数适用限制。数据标为 estimated，误差与独立真值缺失。与 REF-009 一样，仅用于独立的[公开卫星目录](PUBLIC_SATELLITES.md)，不作方案输入或验证参考。
 
 ## 明确没有入库的邻近来源
 
