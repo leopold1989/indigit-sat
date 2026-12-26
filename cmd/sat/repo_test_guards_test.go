@@ -2,7 +2,11 @@ package main
 
 import (
 	"bytes"
+	"fmt"
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"sort"
@@ -29,6 +33,137 @@ func goFileNameIgnoredByGo(name string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func lintSuppressionCommentBody(commentText string) (body string, ok bool) {
+	s := strings.TrimSpace(commentText)
+	if strings.HasPrefix(s, "//") {
+		return strings.TrimSpace(s[2:]), true
+	}
+	if strings.HasPrefix(s, "/*") {
+		inner := s[2:]
+		if end := strings.Index(inner, "*/"); end >= 0 {
+			inner = inner[:end]
+		}
+		return strings.TrimSpace(inner), true
+	}
+	return "", false
+}
+
+func commentTextIsLintSuppression(commentText string) bool {
+	body, ok := lintSuppressionCommentBody(commentText)
+	if !ok {
+		return false
+	}
+	lower := strings.ToLower(body)
+	return strings.HasPrefix(lower, "nolint") || strings.HasPrefix(lower, "lint:ignore")
+}
+
+func lintSuppressionViolationsInAST(fset *token.FileSet, relPath string, f *ast.File) []string {
+	var out []string
+	for _, cg := range f.Comments {
+		for _, c := range cg.List {
+			if !commentTextIsLintSuppression(c.Text) {
+				continue
+			}
+			pos := fset.Position(c.Pos())
+			out = append(out, fmt.Sprintf("%s:%d: %s", relPath, pos.Line, strings.TrimSpace(c.Text)))
+		}
+	}
+	return out
+}
+
+func collectLintSuppressionViolations(root, absPath string) ([]string, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, absPath, nil, parser.ParseComments)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := filepath.Rel(root, absPath)
+	if err != nil {
+		rel = absPath
+	}
+	rel = filepath.ToSlash(rel)
+	return lintSuppressionViolationsInAST(fset, rel, f), nil
+}
+
+func TestGoSourcesContainNoLintSuppressions(t *testing.T) {
+	root := filepath.Join("..", "..")
+	var violations []string
+	for _, top := range []string{"cmd", "internal", "configs"} {
+		top := top
+		scanned := 0
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if d.Name() == "testdata" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			base := filepath.Base(path)
+			if goFileNameIgnoredByGo(base) {
+				return nil
+			}
+			scanned++
+			found, err := collectLintSuppressionViolations(root, path)
+			if err != nil {
+				t.Fatalf("%s: %v", path, err)
+			}
+			violations = append(violations, found...)
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scanned == 0 {
+			t.Fatalf("%s/ 下未扫描到任何有效 .go 文件", top)
+		}
+	}
+	if len(violations) > 0 {
+		sort.Strings(violations)
+		t.Fatalf("发现静态检查豁免注释（nolint / lint:ignore）:\n%s", strings.Join(violations, "\n"))
+	}
+}
+
+func TestLintSuppressionCommentDetection(t *testing.T) {
+	tmp := t.TempDir()
+	srcPath := filepath.Join(tmp, "sample.go")
+	const src = `package sample
+
+const msg = "//nolint"
+
+//nolint
+// nolint:errcheck
+/* nolint */
+//lint:ignore
+// normal comment still allowed
+`
+	if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	violations, err := collectLintSuppressionViolations(tmp, srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"sample.go:5: //nolint",
+		"sample.go:6: // nolint:errcheck",
+		"sample.go:7: /* nolint */",
+		"sample.go:8: //lint:ignore",
+	}
+	sort.Strings(violations)
+	sort.Strings(want)
+	if len(violations) != len(want) {
+		t.Fatalf("got %d violations %v, want %d %v", len(violations), violations, len(want), want)
+	}
+	for i := range want {
+		if violations[i] != want[i] {
+			t.Fatalf("violation[%d] = %q, want %q", i, violations[i], want[i])
+		}
 	}
 }
 
