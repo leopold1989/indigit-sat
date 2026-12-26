@@ -10,25 +10,19 @@ import {
   loadAccessEarth,
   showWebGLUnavailable,
 } from "./access-view-scene.ts";
-import { loadGltf } from "./load-gltf.ts";
 import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessDocument } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout, writeSampleStatus } from "./render-access.ts";
 import { bindAccessViewportKeys } from "./access-view-keys.ts";
-import { disposeObject3D } from "./three-dispose.ts";
 import {
-  WEBGL_CONTEXT_LOST_TEXT,
   clearViewportFallback,
-  messageOf,
   mountStillCurrent,
-  replaceCanvas,
-  setViewportResetAvailable,
-  showViewportFallback,
   viewportHost,
   type MountOptions,
   type ViewportHandle,
 } from "./viewport-load.ts";
+import { loadGltf } from "./load-gltf.ts";
 import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 import {
   orbitTime,
@@ -44,6 +38,8 @@ import {
   type CameraPreset,
 } from "./access-view-math.ts";
 import { createAccessClock, createAccessPlayback } from "./access-view-playback.ts";
+import { loadAccessViewportMesh } from "./access-view-mount-mesh.ts";
+import { bindAccessViewportLifecycle } from "./access-view-mount-lifecycle.ts";
 
 // 这里只播放 Go 已经发表的位置、姿态轴、视线和功率。
 // 样本之间的插值只平滑显示，读数仍用不晚于当前时刻的那一个样本。
@@ -85,7 +81,7 @@ export async function mountAccess(
   scene.add(earthBundle.earth);
   if (earthBundle.atmosphere) scene.add(earthBundle.atmosphere);
   const { schematic, boresight, bodyAxis, footprint, satellite } = addAccessOrbitDecor(scene, doc);
-  let meshReady = false;
+  const meshReady = { current: false };
 
   const camera = new THREE.PerspectiveCamera(50, 1, 1000, 8e7);
   const clock = createAccessClock();
@@ -101,7 +97,7 @@ export async function mountAccess(
     const orbitT = orbitTime(beat, clock.elapsed);
     const bracket = samplesAround(doc.samples, orbitT);
     const pose = poseOf(bracket.a, bracket.b, reduceMotion() ? 0 : bracket.u);
-    placeSatellite(satellite, pose, doc.display.satellite_scale, beat.show_satellite && meshReady);
+    placeSatellite(satellite, pose, doc.display.satellite_scale, beat.show_satellite && meshReady.current);
     schematic.visible = beat.show_schematic;
     const shown = bracket.a;
     placeSegment(bodyAxis, pose.position, pose.bodyZ, doc.display.body_axis_length_m, beat.show_satellite);
@@ -177,80 +173,56 @@ export async function mountAccess(
   if (host) clearViewportFallback(host);
   draw();
 
-  const meshMeter = byteMeter(mount.status, "网格已接收字节");
-  try {
-    const gltf = await loadGltf(mount.gltfUrl, meshMeter.report);
-    if (!mountStillCurrent(options) || disposed) {
-      disposeObject3D(gltf.scene);
-      meshMeter.remove();
-      abort.abort();
-      observer?.disconnect();
-      stopReduceTimer();
-      disposeObject3D(scene);
-      renderer.dispose();
-      return null;
-    }
-    satellite.add(gltf.scene);
-    meshReady = true;
-    draw();
-  } catch (error) {
-    if (!mountStillCurrent(options) || disposed) {
-      meshMeter.remove();
-      abort.abort();
-      observer?.disconnect();
-      stopReduceTimer();
-      disposeObject3D(scene);
-      renderer.dispose();
-      return null;
-    }
-    mount.status.dataset.state = "error";
-    mount.status.textContent += `\n读取失败。网格没有载入。${messageOf(error)} 轨道和采样仍可播放。`;
-  } finally {
-    meshMeter.remove();
-  }
+  const meshOk = await loadAccessViewportMesh({
+    mount,
+    satellite,
+    meshReady,
+    draw,
+    disposed: () => disposed,
+    mountOptions: options,
+    scene,
+    renderer,
+    abort,
+    observer,
+    stopReduceTimer,
+    byteMeter,
+    loadGltf,
+  });
+  if (!meshOk) return null;
 
-  const context = bindWebGLContext(mount.canvas, {
-    onLost: () => {
-      resumePlay = clock.playing;
-      pause();
-      paused = true;
-      interactive = false;
-      setViewportResetAvailable(mount.cameraGroup, false);
-      if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
+  return bindAccessViewportLifecycle({
+    bindWebGLContext,
+    mount,
+    canvas: mount.canvas,
+    host,
+    scene,
+    renderer,
+    observer,
+    abort,
+    stopReduceTimer,
+    resize,
+    play,
+    getClockPlaying: () => clock.playing,
+    setClockPlaying: (playing) => {
+      clock.playing = playing;
     },
-    onRestored: () => {
-      paused = false;
-      interactive = true;
-      setViewportResetAvailable(mount.cameraGroup, true);
-      if (host) clearViewportFallback(host);
-      resize();
-      if (resumePlay) play();
-      resumePlay = false;
+    setClockLoop: (loop) => {
+      clock.loop = loop;
+    },
+    pause,
+    setPaused: (value) => {
+      paused = value;
+    },
+    setInteractive: (value) => {
+      interactive = value;
+    },
+    getResumePlay: () => resumePlay,
+    setResumePlay: (value) => {
+      resumePlay = value;
+    },
+    isDisposed: () => disposed,
+    setDisposed: (value) => {
+      disposed = value;
     },
   });
-
-  const onPageHide = (): void => {
-    dispose();
-  };
-  window.addEventListener("pagehide", onPageHide);
-
-  const dispose = (): void => {
-    if (disposed) return;
-    disposed = true;
-    paused = true;
-    clock.playing = false;
-    clock.loop = false;
-    stopReduceTimer();
-    abort.abort();
-    window.removeEventListener("pagehide", onPageHide);
-    context.unbind();
-    observer?.disconnect();
-    disposeObject3D(scene);
-    renderer.dispose();
-    if (host) clearViewportFallback(host);
-    mount.resetStatus.textContent = "";
-    mount.canvas = replaceCanvas(mount.canvas);
-  };
-
-  return { dispose };
 }
