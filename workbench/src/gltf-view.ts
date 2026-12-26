@@ -1,15 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { h } from "./dom.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
-import {
-  bindPick,
-  collectParts,
-  frame,
-  partCaption,
-  type NamedPart,
-} from "./gltf-view-scene.ts";
+import { frame } from "./gltf-view-scene.ts";
 import { createGltfHighlight } from "./gltf-view-highlight.ts";
 import {
   applySchemePrefix,
@@ -18,19 +11,17 @@ import {
   showReady,
   showWebGLUnavailable,
 } from "./gltf-view-status.ts";
-import { loadGltf } from "./load-gltf.ts";
 import { bindGltfViewportKeys } from "./gltf-view-keys.ts";
+import { loadGltf } from "./load-gltf.ts";
 import { byteMeter } from "./state-line.ts";
+import { mountGltfViewportMesh } from "./gltf-view-mount-load.ts";
+import { bindGltfViewportLifecycle } from "./gltf-view-mount-lifecycle.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
 import {
-  WEBGL_CONTEXT_LOST_TEXT,
-  clearViewportFallback,
   messageOf,
   mountStillCurrent,
-  replaceCanvas,
   setViewportResetAvailable,
-  showViewportFallback,
   viewportHost,
   type MountOptions,
   type ViewportHandle,
@@ -40,6 +31,10 @@ import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 export type { GltfMount } from "./gltf-mount.ts";
 
 export async function mountGltf(mount: GltfMount, options?: MountOptions): Promise<ViewportHandle | null> {
+  void frame;
+  void showReady;
+  void byteMeter;
+  void loadGltf;
   if (!mountStillCurrent(options)) return null;
 
   let meta: GltfMeta;
@@ -112,14 +107,6 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   });
 
   let fit = (): void => undefined;
-  let parts: NamedPart[] = [];
-  const selectPrefix = (prefixButton: HTMLButtonElement): void => {
-    highlight.selectPrefix(prefixButton, parts, draw);
-  };
-  const selectPart = (prefixButton: HTMLButtonElement, part: NamedPart): void => {
-    highlight.selectPart(prefixButton, part, parts, draw);
-  };
-
   const abort = new AbortController();
   let interactive = true;
   let framed = false;
@@ -131,115 +118,62 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     isInteractive: () => interactive && !paused && !disposed,
     isFramed: () => framed,
   });
-  const meshMeter = byteMeter(mount.status, "网格已接收字节");
-  try {
-    const gltf = await loadGltf(mount.url, meshMeter.report);
-    if (!mountStillCurrent(options) || disposed) {
-      abort.abort();
-      disposeObject3D(gltf.scene);
-      meshMeter.remove();
-      observer?.disconnect();
-      controls.dispose();
-      renderer.dispose();
-      return null;
-    }
-    scene.add(gltf.scene);
-    fit = frame(gltf.scene, camera, controls);
-    fit();
-    framed = true;
-    setViewportResetAvailable(mount.reset, true);
-    const viewName = mount.title.textContent ?? mount.requestedSchemeId;
-    const prefixButton = h("button", {
-      text: viewName,
-      attrs: { type: "button", "aria-current": "true", "aria-label": `当前视图 ${viewName}` },
-    });
-    parts = collectParts(gltf.scene).map((part) => {
-      const button = h("button", {
-        text: partCaption(part.name),
-        attrs: { type: "button" },
-      });
-      const named: NamedPart = { name: part.name, meshes: part.meshes, button };
-      button.addEventListener("click", () => {
-        selectPart(prefixButton, named);
-      }, { signal: abort.signal });
-      return named;
-    });
-    prefixButton.addEventListener("click", () => {
-      selectPrefix(prefixButton);
-    }, { signal: abort.signal });
-    const children: Node[] = [prefixButton, ...parts.map((part) => part.button)];
-    if (parts.length === 0) {
-      children.push(h("p", { className: "card-note", text: "没有已发表的命名网格。" }));
-    }
-    mount.nodes.replaceChildren(...children);
-    showReady(mount, meta);
-    if (host) clearViewportFallback(host);
-    draw();
-    bindPick(mount.canvas, camera, parts, () => {
-      selectPrefix(prefixButton);
-    }, (part) => {
-      selectPart(prefixButton, part);
-    }, abort.signal);
-  } catch (error) {
-    if (!mountStillCurrent(options) || disposed) {
-      abort.abort();
-      meshMeter.remove();
-      observer?.disconnect();
-      controls.dispose();
-      renderer.dispose();
-      return null;
-    }
-    failMount(mount, `Three.js 没有显示网格。${messageOf(error)}`);
-  } finally {
-    meshMeter.remove();
-  }
 
-  const themeObserver = new MutationObserver(() => {
-    highlight.syncThemeColor();
-    draw();
-  });
-  themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-
-  const context = bindWebGLContext(mount.canvas, {
-    onLost: () => {
-      paused = true;
-      interactive = false;
-      highlight.stopHighlightFade();
-      setViewportResetAvailable(mount.reset, false);
-      if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
+  const loadContinues = await mountGltfViewportMesh({
+    mount,
+    meta,
+    mountOptions: options,
+    scene,
+    camera,
+    controls,
+    host,
+    draw,
+    abort,
+    disposed: () => disposed,
+    highlight,
+    setFit: (next) => {
+      fit = next;
     },
-    onRestored: () => {
-      paused = false;
-      interactive = true;
-      setViewportResetAvailable(mount.reset, true);
-      if (host) clearViewportFallback(host);
-      resize();
+    setFramed: (next) => {
+      framed = next;
     },
+    setParts: () => undefined,
+    observer,
+    renderer,
   });
-
-  const onPageHide = (): void => {
-    dispose();
-  };
-  window.addEventListener("pagehide", onPageHide);
-
-  const dispose = (): void => {
-    if (disposed) return;
-    disposed = true;
-    paused = true;
+  if (!loadContinues) {
     abort.abort();
-    window.removeEventListener("pagehide", onPageHide);
-    context.unbind();
     observer?.disconnect();
-    themeObserver.disconnect();
-    highlight.stopHighlightFade();
-    highlight.clearHighlight();
     controls.dispose();
     disposeObject3D(scene);
     renderer.dispose();
-    if (host) clearViewportFallback(host);
-    mount.resetStatus.textContent = "";
-    mount.canvas = replaceCanvas(mount.canvas);
-  };
+    return null;
+  }
 
-  return { dispose };
+  return bindGltfViewportLifecycle({
+    bindWebGLContext,
+    mount,
+    canvas: mount.canvas,
+    host,
+    scene,
+    renderer,
+    controls,
+    observer,
+    abort,
+    highlight,
+    resize,
+    draw,
+    getPaused: () => paused,
+    setPaused: (next) => {
+      paused = next;
+    },
+    getInteractive: () => interactive,
+    setInteractive: (next) => {
+      interactive = next;
+    },
+    isDisposed: () => disposed,
+    setDisposed: (next) => {
+      disposed = next;
+    },
+  });
 }
