@@ -7809,7 +7809,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 500
+const maxNonTestSourceLines = 450
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -8071,9 +8071,11 @@ func TestRound52StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxRound53Stage1SplitSourceLines = 350
+const maxRound53GoSplitSourceLines = 350
 
-func TestRound53Stage1GoSplitSourcesPresent(t *testing.T) {
+const maxRound53WorkbenchSplitSourceLines = 360
+
+func TestRound53StageSplitSourcesPresent(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, rel := range []string{
 		"internal/application/cases.go",
@@ -8098,16 +8100,10 @@ func TestRound53Stage1GoSplitSourcesPresent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", rel, err)
 		}
-		if lines > maxRound53Stage1SplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十三轮阶段一拆分文件 %d 行上限", rel, lines, maxRound53Stage1SplitSourceLines)
+		if lines > maxRound53GoSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十三轮 Go 拆分文件 %d 行上限", rel, lines, maxRound53GoSplitSourceLines)
 		}
 	}
-}
-
-const maxRound53Stage2SplitSourceLines = 360
-
-func TestRound53Stage2WorkbenchSplitSourcesPresent(t *testing.T) {
-	root := filepath.Join("..", "..")
 	for _, rel := range []string{
 		"workbench/src/main.ts",
 		"workbench/src/main-view-state.ts",
@@ -8130,8 +8126,8 @@ func TestRound53Stage2WorkbenchSplitSourcesPresent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", rel, err)
 		}
-		if lines > maxRound53Stage2SplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十三轮阶段二拆分文件 %d 行上限", rel, lines, maxRound53Stage2SplitSourceLines)
+		if lines > maxRound53WorkbenchSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十三轮工作台拆分文件 %d 行上限", rel, lines, maxRound53WorkbenchSplitSourceLines)
 		}
 	}
 }
