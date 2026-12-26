@@ -100,7 +100,7 @@ export function runCheckFixturesExportUi(_fixture: DisplayFixture): void {
   expect(mainSource.includes('import("./ui/provenance-export-bar.ts")') && !mainSource.includes('from "./ui/provenance-export-bar.ts"') && !mainSource.includes('from "./ui/provenance-export.ts"'), "来源账本摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(mainSource.includes('tree === "basis"') && mainSource.includes("bindProvenanceExport"), "来源账本摘要没有在依据视图按需加载");
   expect(!provenanceExportBarSource.includes("three") && !provenanceExportBarSource.includes("gltf-view") && !provenanceExportSource.includes("three"), "来源摘要导出把三维库拉进了业务模块");
-  const launchExportSource = readFileSync(join(workbench, "src/ui/launch-export.ts"), "utf8");
+  const launchExportSource = `${readFileSync(join(workbench, "src/ui/launch-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/launch-export-constants.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/launch-export-csv.ts"), "utf8")}`;
   const launchExportBarSource = readFileSync(join(workbench, "src/ui/launch-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && launchExportBarSource.includes("mountSummaryExportBar") && launchExportBarSource.includes("formatLaunchExportMarkdown") && launchExportBarSource.includes("formatLaunchExportCsv") && launchExportBarSource.includes("launch-copy-markdown"), "发射约束没有只读摘要复制或 Markdown / CSV 下载");
   expect(launchExportBarSource.includes('copyAriaLabel: "复制发射约束摘要 Markdown"') && launchExportBarSource.includes('downloadMarkdownAriaLabel: "下载发射约束 Markdown 摘要"') && launchExportBarSource.includes('downloadCsvAriaLabel: "下载发射约束 CSV 摘要"') && launchExportBarSource.includes('sectionClass: "launch-export"'), "发射约束导出按钮没有可访问名称或状态反馈");
@@ -110,7 +110,7 @@ export function runCheckFixturesExportUi(_fixture: DisplayFixture): void {
   expect(mainSource.includes('import("./ui/launch-export-bar.ts")') && !mainSource.includes('from "./ui/launch-export-bar.ts"') && !mainSource.includes('from "./ui/launch-export.ts"'), "发射约束摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(mainSource.includes('tree === "launch"') && mainSource.includes("bindLaunchExport"), "发射约束摘要没有在发射约束视图按需加载");
   expect(!launchExportBarSource.includes("three") && !launchExportBarSource.includes("gltf-view") && !launchExportSource.includes("three"), "发射约束摘要导出把三维库拉进了业务模块");
-  const coverageExportSource = readFileSync(join(workbench, "src/ui/coverage-export.ts"), "utf8");
+  const coverageExportSource = `${readFileSync(join(workbench, "src/ui/coverage-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/coverage-export-constants.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/coverage-export-markdown.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/coverage-export-csv.ts"), "utf8")}`;
   const coverageExportBarSource = readFileSync(join(workbench, "src/ui/coverage-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && coverageExportBarSource.includes("mountSummaryExportBar") && coverageExportBarSource.includes("formatCoverageExportMarkdown") && coverageExportBarSource.includes("formatCoverageExportCsv") && coverageExportBarSource.includes("coverage-copy-markdown"), "覆盖与重访没有只读摘要复制或 Markdown / CSV 下载");
   expect(coverageExportBarSource.includes('copyAriaLabel: "复制覆盖与重访摘要 Markdown"') && coverageExportBarSource.includes('downloadMarkdownAriaLabel: "下载覆盖与重访 Markdown 摘要"') && coverageExportBarSource.includes('downloadCsvAriaLabel: "下载覆盖与重访 CSV 摘要"') && coverageExportBarSource.includes('sectionClass: "coverage-export"'), "覆盖与重访导出按钮没有可访问名称或状态反馈");
