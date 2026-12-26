@@ -15,12 +15,7 @@ import { byteMeter, markReadout } from "./state-line.ts";
 import { FRAME_AXIS_MAP, type AccessDocument } from "./parse-access.ts";
 import type { AccessMount } from "./render-access.ts";
 import { writeReadout, writeSampleStatus } from "./render-access.ts";
-import {
-  VIEWPORT_RESET_ANNOUNCEMENT,
-  resetAccessCameraPreset,
-  shouldResetViewportOnKey,
-} from "./viewport-camera.ts";
-import { isEditableShortcutTarget, shortcutDialogOpen, shortcutTargetFromEvent } from "./ui/shortcut-help.ts";
+import { bindAccessViewportKeys } from "./access-view-keys.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import {
   WEBGL_CONTEXT_LOST_TEXT,
@@ -163,63 +158,20 @@ export async function mountAccess(
     }, { signal: abort.signal });
   });
   let interactive = true;
-  const setCamera = (preset: CameraPreset): void => {
-    if (disposed || paused || !interactive) return;
-    cameraPreset = preset;
-    draw();
-  };
-  const resetCamera = (): void => {
-    if (disposed || paused || !interactive || mount.cameraReset.hidden || mount.cameraReset.disabled) return;
-    try {
-      setCamera(resetAccessCameraPreset(cameraPreset));
-      mount.resetStatus.textContent = VIEWPORT_RESET_ANNOUNCEMENT;
-    } catch {
-      // 降级模式下保持只读，不抛到页面。
-    }
-  };
-  mount.cameraWide.addEventListener("click", () => setCamera("wide"), { signal: abort.signal });
-  mount.cameraSatellite.addEventListener("click", () => setCamera("satellite"), { signal: abort.signal });
-  mount.cameraReset.addEventListener("click", resetCamera, { signal: abort.signal });
-  const keysRoot = mount.playbackKeys;
-  const onAccessKey = (event: KeyboardEvent): void => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (shortcutDialogOpen()) return;
-    const target = shortcutTargetFromEvent(event);
-    if (isEditableShortcutTarget(target)) return;
-    const active = document.activeElement;
-    const viewportFocused = active === mount.viewport || mount.viewport.contains(active);
-    if (shouldResetViewportOnKey({
-      key: event.key,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey,
-      target,
-      viewportFocused,
-      shortcutDialogOpen: shortcutDialogOpen(),
-      interactive: interactive && !paused && !disposed,
-    })) {
-      event.preventDefault();
-      resetCamera();
-      return;
-    }
-    if (!(active instanceof Node) || (!keysRoot.contains(active) && active !== mount.viewport && !mount.viewport.contains(active))) return;
-    if (event.key === " " || event.code === "Space") {
-      if (active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement) return;
-      event.preventDefault();
-      togglePlay();
-      return;
-    }
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      seekBySample(-1);
-      return;
-    }
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      seekBySample(1);
-    }
-  };
-  keysRoot.addEventListener("keydown", onAccessKey, { signal: abort.signal });
+  bindAccessViewportKeys({
+    mount,
+    abort,
+    draw,
+    togglePlay,
+    seekBySample,
+    getCameraPreset: () => cameraPreset,
+    setCameraPreset: (preset) => {
+      cameraPreset = preset;
+    },
+    isInteractive: () => interactive,
+    isDisposed: () => disposed,
+    isPaused: () => paused,
+  });
 
   markReadout(mount.status, accessViewportStatusState(earthBundle.earthNote), accessViewportStatusText(doc, earthBundle.earthNote));
   if (host) clearViewportFallback(host);

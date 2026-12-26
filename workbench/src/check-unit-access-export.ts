@@ -52,7 +52,7 @@ expect(
   "cases-export 没有拆出格式化门面，或仍内联 caseSlots",
 );
 const islParseSource = readFileSync(join(workbench, "src/ui/isl-export-parse.ts"), "utf8");
-const islExportSource = readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8");
+const islExportSource = `${readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/isl-export-markdown.ts"), "utf8")}`;
 expect(
   islParseSource.includes("export function publishedReport") &&
     islParseSource.includes("parseISLReport") &&

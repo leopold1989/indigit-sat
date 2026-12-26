@@ -8,9 +8,9 @@ import {
   collectParts,
   frame,
   partCaption,
-  selectionHex,
   type NamedPart,
 } from "./gltf-view-scene.ts";
+import { createGltfHighlight } from "./gltf-view-highlight.ts";
 import {
   applySchemePrefix,
   failMount,
@@ -19,11 +19,7 @@ import {
   showWebGLUnavailable,
 } from "./gltf-view-status.ts";
 import { loadGltf } from "./load-gltf.ts";
-import {
-  VIEWPORT_RESET_ANNOUNCEMENT,
-  shouldResetViewportOnKey,
-} from "./viewport-camera.ts";
-import { isEditableShortcutTarget, shortcutDialogOpen, shortcutTargetFromEvent } from "./ui/shortcut-help.ts";
+import { bindGltfViewportKeys } from "./gltf-view-keys.ts";
 import { byteMeter } from "./state-line.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
@@ -109,117 +105,32 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   const observer = view ? new ResizeObserver(() => resize()) : null;
   if (view && observer) observer.observe(view);
 
-  const highlights: THREE.LineSegments[] = [];
-  let edgeMaterial: THREE.LineBasicMaterial | null = null;
-  let highlightFade = 0;
-  const stopHighlightFade = (): void => {
-    if (highlightFade !== 0) cancelAnimationFrame(highlightFade);
-    highlightFade = 0;
-  };
-  const clearHighlight = (): void => {
-    stopHighlightFade();
-    for (const line of highlights) {
-      line.removeFromParent();
-      line.geometry.dispose();
-    }
-    highlights.length = 0;
-    edgeMaterial?.dispose();
-    edgeMaterial = null;
-  };
-  const fadeHighlight = (material: THREE.LineBasicMaterial): void => {
-    stopHighlightFade();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      material.opacity = 1;
-      draw();
-      return;
-    }
-    material.opacity = 0;
-    const start = performance.now();
-    const step = (now: number): void => {
-      if (disposed || paused) {
-        highlightFade = 0;
-        return;
-      }
-      const t = Math.min(1, (now - start) / 150);
-      material.opacity = t;
-      draw();
-      highlightFade = t < 1 ? requestAnimationFrame(step) : 0;
-    };
-    highlightFade = requestAnimationFrame(step);
-  };
-  const highlightMeshes = (meshes: readonly THREE.Mesh[]): void => {
-    clearHighlight();
-    edgeMaterial = new THREE.LineBasicMaterial({
-      color: selectionHex(),
-      depthTest: false,
-      depthWrite: false,
-      transparent: true,
-      opacity: 0,
-    });
-    for (const mesh of meshes) {
-      const edges = new THREE.EdgesGeometry(mesh.geometry);
-      const line = new THREE.LineSegments(edges, edgeMaterial);
-      line.renderOrder = 10;
-      mesh.add(line);
-      highlights.push(line);
-    }
-    fadeHighlight(edgeMaterial);
-  };
+  const highlight = createGltfHighlight({
+    draw,
+    isDisposed: () => disposed,
+    isPaused: () => paused,
+  });
 
   let fit = (): void => undefined;
   let parts: NamedPart[] = [];
   const selectPrefix = (prefixButton: HTMLButtonElement): void => {
-    clearHighlight();
-    prefixButton.setAttribute("aria-current", "true");
-    for (const part of parts) part.button.removeAttribute("aria-current");
-    draw();
+    highlight.selectPrefix(prefixButton, parts, draw);
   };
   const selectPart = (prefixButton: HTMLButtonElement, part: NamedPart): void => {
-    highlightMeshes(part.meshes);
-    prefixButton.removeAttribute("aria-current");
-    for (const item of parts) {
-      if (item === part) item.button.setAttribute("aria-current", "true");
-      else item.button.removeAttribute("aria-current");
-    }
-    draw();
+    highlight.selectPart(prefixButton, part, parts, draw);
   };
 
   const abort = new AbortController();
   let interactive = true;
   let framed = false;
-  const announceReset = (): void => {
-    mount.resetStatus.textContent = VIEWPORT_RESET_ANNOUNCEMENT;
-  };
-  const onReset = (): void => {
-    if (disposed || paused || !interactive || !framed || mount.reset.hidden || mount.reset.disabled) return;
-    try {
-      fit();
-      draw();
-      announceReset();
-    } catch {
-      // 降级或尚未取景时保持只读，不抛到页面。
-    }
-  };
-  const onViewportKey = (event: KeyboardEvent): void => {
-    const target = shortcutTargetFromEvent(event);
-    if (!shouldResetViewportOnKey({
-      key: event.key,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey,
-      target,
-      viewportFocused: document.activeElement === mount.viewport || mount.viewport.contains(document.activeElement),
-      shortcutDialogOpen: shortcutDialogOpen(),
-      interactive: interactive && !paused && !disposed,
-    })) {
-      return;
-    }
-    if (isEditableShortcutTarget(target)) return;
-    event.preventDefault();
-    onReset();
-  };
-  mount.reset.addEventListener("click", onReset, { signal: abort.signal });
-  mount.viewport.addEventListener("keydown", onViewportKey, { signal: abort.signal });
+  bindGltfViewportKeys({
+    mount,
+    abort,
+    fit: () => fit(),
+    draw,
+    isInteractive: () => interactive && !paused && !disposed,
+    isFramed: () => framed,
+  });
   const meshMeter = byteMeter(mount.status, "网格已接收字节");
   try {
     const gltf = await loadGltf(mount.url, meshMeter.report);
@@ -284,7 +195,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
   }
 
   const themeObserver = new MutationObserver(() => {
-    if (edgeMaterial) edgeMaterial.color.set(selectionHex());
+    highlight.syncThemeColor();
     draw();
   });
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -293,7 +204,7 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     onLost: () => {
       paused = true;
       interactive = false;
-      stopHighlightFade();
+      highlight.stopHighlightFade();
       setViewportResetAvailable(mount.reset, false);
       if (host) showViewportFallback(host, WEBGL_CONTEXT_LOST_TEXT, "error");
     },
@@ -320,8 +231,8 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     context.unbind();
     observer?.disconnect();
     themeObserver.disconnect();
-    stopHighlightFade();
-    clearHighlight();
+    highlight.stopHighlightFade();
+    highlight.clearHighlight();
     controls.dispose();
     disposeObject3D(scene);
     renderer.dispose();
