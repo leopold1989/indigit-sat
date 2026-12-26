@@ -1,14 +1,21 @@
-import { parsePublishedFinite, publishedCell as publishedShown } from "../published.ts";
+import { parsePublishedFinite } from "../published.ts";
+import {
+  PLOT_BOTTOM,
+  PLOT_LEFT,
+  PLOT_RIGHT,
+  PLOT_TOP,
+  VIEW_HEIGHT,
+  VIEW_WIDTH,
+  assertFiniteModel,
+  axisTicks,
+  emptyModel,
+  mapX,
+  mapY,
+  publishedCell,
+} from "./sweep-trend-chart-axes.ts";
 
 export const SWEEP_TREND_VIEWBOX = "0 0 400 210";
 export const SWEEP_TREND_EMPTY_TEXT = "没有可绘制的已发表有效点。缺值保持 missing，不补 0。";
-
-const VIEW_WIDTH = 400;
-const VIEW_HEIGHT = 210;
-const PLOT_LEFT = 62;
-const PLOT_RIGHT = 378;
-const PLOT_TOP = 22;
-const PLOT_BOTTOM = 158;
 
 export { parsePublishedFinite };
 
@@ -231,103 +238,10 @@ export function buildSweepTrendChartModel(spec: SweepTrendChartSpec): SweepTrend
   return model;
 }
 
-function publishedCell(value: string | undefined): string {
-  return publishedShown(value ?? "");
-}
-
-function emptyModel(spec: SweepTrendChartSpec): SweepTrendChartModel {
-  return {
-    id: spec.id,
-    title: spec.title,
-    xLabel: spec.xLabel,
-    yLabel: spec.yLabel,
-    empty: true,
-    emptyText: SWEEP_TREND_EMPTY_TEXT,
-    viewBox: SWEEP_TREND_VIEWBOX,
-    width: VIEW_WIDTH,
-    height: VIEW_HEIGHT,
-    plotLeft: PLOT_LEFT,
-    plotRight: PLOT_RIGHT,
-    plotTop: PLOT_TOP,
-    plotBottom: PLOT_BOTTOM,
-    xMin: 0,
-    xMax: 0,
-    yMin: 0,
-    yMax: 0,
-    xZeroSpan: true,
-    yZeroSpan: true,
-    zeroBaselineY: null,
-    series: spec.series.map((series) => ({
-      key: series.key,
-      label: series.label,
-      unit: series.unit,
-      dash: series.dash === true,
-      validCount: 0,
-      segments: [],
-      points: [],
-      publishedCells: spec.points.map((point) => `${point.xRaw} ${publishedCell(point.values[series.key])}`),
-    })),
-    xTicks: [],
-    yTicks: [],
-    ariaLabel: `${spec.title}。${SWEEP_TREND_EMPTY_TEXT}`,
-  };
-}
-
-function mapX(value: number, min: number, max: number, zeroSpan: boolean): number {
-  if (zeroSpan) return (PLOT_LEFT + PLOT_RIGHT) / 2;
-  return PLOT_LEFT + ((value - min) / (max - min)) * (PLOT_RIGHT - PLOT_LEFT);
-}
-
-function mapY(value: number, min: number, max: number, zeroSpan: boolean): number {
-  if (zeroSpan) return (PLOT_TOP + PLOT_BOTTOM) / 2;
-  return PLOT_BOTTOM - ((value - min) / (max - min)) * (PLOT_BOTTOM - PLOT_TOP);
-}
-
 function segmentFromPoints(points: SweepTrendMappedPoint[]): SweepTrendSegment {
   const polyline = points.map((point) => `${formatSvgNumber(point.sx)},${formatSvgNumber(point.sy)}`).join(" ");
   const path = points
     .map((point, index) => `${index === 0 ? "M" : "L"} ${formatSvgNumber(point.sx)} ${formatSvgNumber(point.sy)}`)
     .join(" ");
   return { points, polyline, path };
-}
-
-function axisTicks(values: number[], min: number, max: number, zeroSpan: boolean, axis: "x" | "y"): SweepTrendTick[] {
-  const unique = [...new Set(values)].sort((a, b) => a - b);
-  const picked = unique.length <= 3 ? unique : [unique[0], unique[Math.floor((unique.length - 1) / 2)], unique[unique.length - 1]].filter(
-    (value): value is number => value !== undefined,
-  );
-  return picked.map((value) => ({
-    value,
-    label: formatTickLabel(value),
-    sx: axis === "x" ? mapX(value, min, max, zeroSpan) : PLOT_LEFT,
-    sy: axis === "y" ? mapY(value, min, max, zeroSpan) : PLOT_BOTTOM,
-  }));
-}
-
-function formatTickLabel(value: number): string {
-  if (!Number.isFinite(value)) {
-    throw new Error("轴刻度不是有限值");
-  }
-  if (Number.isInteger(value)) return String(value);
-  return value.toFixed(3).replace(/\.?0+$/, "");
-}
-
-function assertFiniteModel(model: SweepTrendChartModel): void {
-  const numbers = [
-    model.xMin,
-    model.xMax,
-    model.yMin,
-    model.yMax,
-    model.plotLeft,
-    model.plotRight,
-    model.plotTop,
-    model.plotBottom,
-    ...model.xTicks.flatMap((tick) => [tick.value, tick.sx, tick.sy]),
-    ...model.yTicks.flatMap((tick) => [tick.value, tick.sx, tick.sy]),
-    ...model.series.flatMap((series) => series.points.flatMap((point) => [point.x, point.y, point.sx, point.sy])),
-  ];
-  if (model.zeroBaselineY !== null) numbers.push(model.zeroBaselineY);
-  if (numbers.some((value) => !Number.isFinite(value))) {
-    throw new Error("趋势图模型含有非有限坐标");
-  }
 }

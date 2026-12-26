@@ -280,7 +280,7 @@ expect(
   "main-secondary-loaders 没有导出次级夹具懒加载或复用导出条重挂",
 );
 const conductanceNetworkParseSource = `${readFileSync(join(workbench, "src/ui/conductance-network-export-parse.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/conductance-network-export-record.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/conductance-network-export-normalize.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/conductance-network-export-types.ts"), "utf8")}`;
-const conductanceNetworkExportSource = readFileSync(join(workbench, "src/ui/conductance-network-export.ts"), "utf8");
+const conductanceNetworkExportSource = `${readFileSync(join(workbench, "src/ui/conductance-network-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/conductance-network-export-markdown.ts"), "utf8")}`;
 expect(
   conductanceNetworkParseSource.includes("export function publishedRecord") &&
     conductanceNetworkParseSource.includes("parseCompare") &&
@@ -296,7 +296,7 @@ expect(
   "conductance-network-export 没有拆出格式化门面，或仍内联 parseCompare",
 );
 const validationParseSource = readFileSync(join(workbench, "src/ui/validation-export-parse.ts"), "utf8");
-const validationExportSource = readFileSync(join(workbench, "src/ui/validation-export.ts"), "utf8");
+const validationExportSource = `${readFileSync(join(workbench, "src/ui/validation-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/validation-export-markdown.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/validation-export-csv.ts"), "utf8")}`;
 expect(
   validationParseSource.includes("export function publishedRecord") &&
     validationParseSource.includes("parseValidationRecord") &&

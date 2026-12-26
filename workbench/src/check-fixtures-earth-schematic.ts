@@ -60,7 +60,7 @@ export function runCheckFixturesEarthSchematic(): void {
     "SHA256SUMS 没有登记蓝大理石影像",
   );
 
-  const accessView = `${readFileSync(join(workbench, "src/access-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-math.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-scene.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-playback.ts"), "utf8")}`;
+  const accessView = `${readFileSync(join(workbench, "src/access-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-math.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-scene.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-playback.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-keys.ts"), "utf8")}`;
   const textureSource = readFileSync(join(workbench, "src/earth-texture.ts"), "utf8");
   const renderAccess = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
