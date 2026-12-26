@@ -8132,6 +8132,37 @@ func TestRound53StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound54Stage1GoSplitSourceLines = 320
+
+func TestRound54Stage1GoSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"cmd/sat/cmd_analysis.go",
+		"cmd/sat/cmd_analysis_sweep.go",
+		"cmd/sat/cmd_analysis_batch.go",
+		"internal/adapters/gltf/gltf.go",
+		"internal/adapters/gltf/gltf_mesh.go",
+		"internal/adapters/gltf/gltf_encode.go",
+		"internal/application/report.go",
+		"internal/application/report_format.go",
+		"internal/application/trade_pack_verify.go",
+		"internal/application/trade_pack_verify_checks.go",
+		"internal/application/trade_pack_verify_format.go",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound54Stage1GoSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十四轮阶段一 Go 拆分文件 %d 行上限", rel, lines, maxRound54Stage1GoSplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
