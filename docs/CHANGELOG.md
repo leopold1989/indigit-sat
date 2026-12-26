@@ -4,6 +4,31 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十六轮（PR #527 / PR #529 / #530）
+
+### 阶段三收官 — `internal/application` 覆盖与文档同步（#530）
+
+- `internal/application` 新增 `round66_validate_coverage_test.go`、`round66_factor_coverage_test.go`、`round66_tradepack_coverage_test.go`、`round66_doctor_coverage_test.go` 与 `round66_more_coverage_test.go`，覆盖方案诊断空路径与不可读文件、校验格式边界、单因素派生拒绝句、资料包路径与清单边界、演示包自检辅助与体积预算。语句覆盖 **91.4%→93.1%**（**5276/5670**，**≥ 93.0%**）。生产 `.go` 未改。上述测试文件均 ≤ **700** 行，`gofmt` 干净。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
+- **20** 个 Go 包语句覆盖均 **≥ 92.3%**（最低 `configs/packs` 与 `configs/schemes` **92.3%**；`internal/application` **93.1%**）。
+- 演示包首屏 JS **76,719 B**、主入口 JS **43,014 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
+- 零生产 Go / TypeScript 行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #529 / `e971377`）
+
+- `workbench/src/render-factors-section.ts` **289 → 195** 行，新增 `render-factors-tabs.ts`（**45** 行）、`render-factors-filter.ts`（**85** 行）、`render-factors-actions.ts`（**83** 行）。
+- `workbench/src/ui/shortcut-help.ts` **275 → 202** 行，新增 `shortcut-help-bindings.ts`（**45** 行）、`shortcut-help-focus.ts`（**39** 行）。
+- `workbench/src/ui/reference-eclipse-export.ts` **274 → 83** 行，新增 `reference-eclipse-export-parse.ts`（**79** 行）、`reference-eclipse-export-csv.ts`（**95** 行）、`reference-eclipse-export-markdown.ts`（**45** 行）。
+- 上述 **11** 个文件均 ≤ **202** 行。首屏预加载 JS **76,719 B**（`< 80,000 B`），主入口 JS **43,014 B**（`< 45,000 B`），主 CSS **42,086 B**（`<= 46,080 B`），懒加载 `three-vendor` **642,039 B**（`<= 716,800 B`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分紧凑 Go 文件（PR #527 / `f274696`）
+
+- `internal/core/scheme.go` **289 → 116** 行，新增 `scheme_assumptions.go`（**115** 行）、`scheme_geometry.go`（**60** 行）。
+- `internal/application/doctor_dist.go` **288 → 114** 行，新增 `doctor_dist_budget.go`（**88** 行）、`doctor_dist_fixtures.go`（**101** 行）。
+- `internal/models/thermal/thermal.go` **287 → 108** 行，新增 `thermal_heat.go`（**126** 行）、`thermal_isolated.go`（**73** 行）。
+- 上述 **9** 个文件均 ≤ **126** 行。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十五轮（PR #521 / PR #523 / #524）
 
 ### 阶段三收官 — `for await` 正则边界、glTF 覆盖与文档同步（#524）
