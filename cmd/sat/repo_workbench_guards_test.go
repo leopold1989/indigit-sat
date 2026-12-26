@@ -112,6 +112,7 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 	block := false
 	prevValue := false
 	prevWord := ""
+	prevPrevWord := ""
 	emit := func() {
 		if workbenchCommentHasSuppression(comment) {
 			out = append(out, fmt.Sprintf("%s:%d: %s", relPath, commentLine, strings.TrimSpace(comment)))
@@ -159,13 +160,13 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 			if quote == '`' && c == '$' && i+1 < n && src[i+1] == '{' {
 				braces = append(braces, 1)
 				quote = 0
-				prevValue, prevWord = false, ""
+				prevValue, prevWord, prevPrevWord = false, "", ""
 				i += 2
 				continue
 			}
 			if c == quote {
 				quote = 0
-				prevValue, prevWord = true, ""
+				prevValue, prevWord, prevPrevWord = true, "", ""
 			}
 			i++
 			continue
@@ -191,7 +192,7 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 		}
 		if c == '/' && (i+1 >= n || src[i+1] != '=') && workbenchSlashStartsRegex(prevValue, prevWord) {
 			i = workbenchConsumeRegex(src, i)
-			prevValue, prevWord = true, ""
+			prevValue, prevWord, prevPrevWord = true, "", ""
 			continue
 		}
 		if c == '\'' || c == '"' || c == '`' {
@@ -205,6 +206,7 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 			for i < n && workbenchIdentPart(src[i]) {
 				i++
 			}
+			prevPrevWord = prevWord
 			prevWord = src[start:i]
 			prevValue = !workbenchRegexKeyword(prevWord)
 			continue
@@ -214,12 +216,13 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 			for i < n && (workbenchIdentPart(src[i]) || src[i] == '.') {
 				i++
 			}
-			prevValue, prevWord = true, ""
+			prevValue, prevWord, prevPrevWord = true, "", ""
 			continue
 		}
 		if c == '(' {
-			parens = append(parens, workbenchControlParen(prevWord))
-			prevValue, prevWord = false, ""
+			control := workbenchControlParen(prevWord) || (prevWord == "await" && prevPrevWord == "for")
+			parens = append(parens, control)
+			prevValue, prevWord, prevPrevWord = false, "", ""
 			i++
 			continue
 		}
@@ -230,15 +233,15 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 				parens = parens[:len(parens)-1]
 			}
 			if control {
-				prevValue, prevWord = false, ""
+				prevValue, prevWord, prevPrevWord = false, "", ""
 			} else {
-				prevValue, prevWord = true, ""
+				prevValue, prevWord, prevPrevWord = true, "", ""
 			}
 			i++
 			continue
 		}
 		if c == ']' {
-			prevValue, prevWord = true, ""
+			prevValue, prevWord, prevPrevWord = true, "", ""
 			i++
 			continue
 		}
@@ -248,7 +251,7 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 		}
 		if len(braces) > 0 && c == '{' {
 			braces[len(braces)-1]++
-			prevValue, prevWord = false, ""
+			prevValue, prevWord, prevPrevWord = false, "", ""
 			i++
 			continue
 		}
@@ -258,11 +261,11 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 				braces = braces[:len(braces)-1]
 				quote = '`'
 			}
-			prevValue, prevWord = false, ""
+			prevValue, prevWord, prevPrevWord = false, "", ""
 			i++
 			continue
 		}
-		prevValue, prevWord = false, ""
+		prevValue, prevWord, prevPrevWord = false, "", ""
 		i++
 	}
 	if commentLine > 0 {
@@ -342,7 +345,10 @@ func TestWorkbenchSuppressionDetection(t *testing.T) {
 		"// @ts-ignore\n" +
 		"(a + b) / c // @ts-ignore\n" +
 		"fn(x) / 2 // @ts-ignore\n" +
-		"if ((a + b) > 0) /[\"']/.test(s); // @ts-ignore\n"
+		"if ((a + b) > 0) /[\"']/.test(s); // @ts-ignore\n" +
+		"for await (const x of xs) /[\"']/.test(x); // @ts-ignore\n" +
+		"await (a + b) / c // @ts-ignore\n" +
+		"for await (const x of (xs)) /[\"']/.test(x); // @ts-ignore\n"
 	if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -369,6 +375,9 @@ func TestWorkbenchSuppressionDetection(t *testing.T) {
 		"sample.ts:30: // @ts-ignore",
 		"sample.ts:31: // @ts-ignore",
 		"sample.ts:32: // @ts-ignore",
+		"sample.ts:33: // @ts-ignore",
+		"sample.ts:34: // @ts-ignore",
+		"sample.ts:35: // @ts-ignore",
 	}
 	sort.Strings(violations)
 	sort.Strings(want)
