@@ -1,7 +1,26 @@
 import * as THREE from "three";
-import type { AccessBeat, AccessDocument, AccessSample, Triple } from "./parse-access.ts";
+import type { AccessBeat, AccessDocument, AccessSample } from "./parse-access.ts";
+import { frameToThree } from "./access-view-math-geom.ts";
 
 export type CameraPreset = "beat" | "wide" | "satellite";
+
+export {
+  arcLines,
+  frameToThree,
+  liftSurface,
+  loop,
+  marker,
+  polyline,
+  segment,
+} from "./access-view-math-geom.ts";
+export {
+  placeBoresight,
+  placeFootprint,
+  placeSatellite,
+  placeSegment,
+  poseOf,
+} from "./access-view-math-place.ts";
+export type { Pose } from "./access-view-math-place.ts";
 
 // 远景仍用已发表的 wide_camera_f_m。只把透视张角收到 36°，让地球盘约占画面高度的七成。不是新的相机解算。
 export const WIDE_VIEW_FOV_DEG = 36;
@@ -10,70 +29,6 @@ export interface Bracket {
   a: AccessSample;
   b: AccessSample;
   u: number;
-}
-
-export interface Pose {
-  position: THREE.Vector3;
-  bodyX: THREE.Vector3;
-  bodyY: THREE.Vector3;
-  bodyZ: THREE.Vector3;
-}
-
-export function arcLines(doc: AccessDocument, eclipse: boolean, color: number): THREE.Line[] {
-  const lines: THREE.Line[] = [];
-  let run: Triple[] = [];
-  const flush = (): void => {
-    if (run.length > 1) lines.push(polyline(run, color, false));
-    run = [];
-  };
-  for (let i = 0; i < doc.orbit_arc.length; i += 1) {
-    const point = doc.orbit_arc[i];
-    if (!point) continue;
-    if (point.in_eclipse !== eclipse) {
-      if (run.length > 0) {
-        run.push(point.position_f_m);
-        flush();
-      }
-      continue;
-    }
-    if (run.length === 0 && i > 0) {
-      const prev = doc.orbit_arc[i - 1];
-      if (prev) run.push(prev.position_f_m);
-    }
-    run.push(point.position_f_m);
-  }
-  flush();
-  return lines;
-}
-
-export function polyline(points: Triple[], color: number, closed: boolean): THREE.Line {
-  const vectors = points.map((point) => frameToThree(point));
-  if (closed && vectors.length > 2) {
-    const first = vectors[0];
-    if (first) vectors.push(first.clone());
-  }
-  const geom = new THREE.BufferGeometry().setFromPoints(vectors);
-  return new THREE.Line(geom, new THREE.LineBasicMaterial({ color }));
-}
-
-export function marker(position: Triple, radius: number, color: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 12), new THREE.MeshBasicMaterial({ color }));
-  mesh.position.copy(frameToThree(position));
-  return mesh;
-}
-
-export function segment(color: number): { line: THREE.Line; attr: THREE.BufferAttribute } {
-  const geom = new THREE.BufferGeometry();
-  const attr = new THREE.BufferAttribute(new Float32Array(6), 3);
-  geom.setAttribute("position", attr);
-  return { line: new THREE.Line(geom, new THREE.LineBasicMaterial({ color })), attr };
-}
-
-export function loop(color: number): { line: THREE.Line; attr: THREE.BufferAttribute } {
-  const geom = new THREE.BufferGeometry();
-  const attr = new THREE.BufferAttribute(new Float32Array(15), 3);
-  geom.setAttribute("position", attr);
-  return { line: new THREE.Line(geom, new THREE.LineBasicMaterial({ color, depthTest: false })), attr };
 }
 
 export function samplesAround(samples: AccessSample[], time: number): Bracket {
@@ -94,69 +49,6 @@ export function samplesAround(samples: AccessSample[], time: number): Bracket {
   const b = samples[hi] ?? a;
   const span = b.time_s - a.time_s;
   return { a, b, u: span <= 0 ? 0 : (time - a.time_s) / span };
-}
-
-export function poseOf(a: AccessSample, b: AccessSample, u: number): Pose {
-  const position = frameToThree(a.position_f_m).lerp(frameToThree(b.position_f_m), u);
-  const bodyX = frameToThree(a.body_x_f).lerp(frameToThree(b.body_x_f), u).normalize();
-  const bodyY = frameToThree(a.body_y_f).lerp(frameToThree(b.body_y_f), u);
-  bodyY.addScaledVector(bodyX, -bodyX.dot(bodyY)).normalize();
-  const bodyZ = new THREE.Vector3().crossVectors(bodyX, bodyY).normalize();
-  return { position, bodyX, bodyY, bodyZ };
-}
-
-export function placeSatellite(group: THREE.Group, pose: Pose, scale: number, visible: boolean): void {
-  const gltfX = pose.bodyX;
-  const gltfY = pose.bodyZ.clone().multiplyScalar(-1);
-  const gltfZ = pose.bodyY;
-  const basis = new THREE.Matrix4().makeBasis(gltfX, gltfY, gltfZ);
-  basis.scale(new THREE.Vector3(scale, scale, scale));
-  basis.setPosition(pose.position);
-  group.matrix.copy(basis);
-  group.matrixAutoUpdate = false;
-  group.matrixWorldNeedsUpdate = true;
-  group.visible = visible;
-}
-
-export function placeSegment(
-  item: { line: THREE.Line; attr: THREE.BufferAttribute },
-  origin: THREE.Vector3,
-  direction: THREE.Vector3,
-  length: number,
-  visible: boolean,
-): void {
-  const end = origin.clone().addScaledVector(direction, length);
-  item.attr.setXYZ(0, origin.x, origin.y, origin.z);
-  item.attr.setXYZ(1, end.x, end.y, end.z);
-  item.attr.needsUpdate = true;
-  item.line.visible = visible;
-}
-
-export function placeBoresight(item: { line: THREE.Line; attr: THREE.BufferAttribute }, sample: AccessSample, origin: THREE.Vector3, lift: number): void {
-  const show = sample.draw_boresight && sample.intersection_present;
-  item.line.visible = show;
-  if (!show) return;
-  const end = frameToThree(liftSurface(sample.intersection_f_m, lift));
-  item.attr.setXYZ(0, origin.x, origin.y, origin.z);
-  item.attr.setXYZ(1, end.x, end.y, end.z);
-  item.attr.needsUpdate = true;
-}
-
-export function placeFootprint(item: { line: THREE.Line; attr: THREE.BufferAttribute }, sample: AccessSample, lift: number): void {
-  const show = sample.draw_footprint && sample.footprint_f_m.length >= 4;
-  item.line.visible = show;
-  if (!show) return;
-  for (let i = 0; i < 4; i += 1) {
-    const point = sample.footprint_f_m[i];
-    if (!point) return;
-    const v = frameToThree(liftSurface(point, lift));
-    item.attr.setXYZ(i, v.x, v.y, v.z);
-  }
-  const first = sample.footprint_f_m[0];
-  if (!first) return;
-  const closed = frameToThree(liftSurface(first, lift));
-  item.attr.setXYZ(4, closed.x, closed.y, closed.z);
-  item.attr.needsUpdate = true;
 }
 
 export function placeCamera(
@@ -276,15 +168,4 @@ export function readoutLines(sample: AccessSample): string[] {
     `区间负载 ${sample.interval_load_name} ${sample.interval_load_w.toFixed(3)} W · assumed`,
     "不是轨道平均账本，也不是已验证的 GSD。",
   ];
-}
-
-export function liftSurface(point: Triple, lift: number): Triple {
-  const len = Math.hypot(point[0], Math.hypot(point[1], point[2]));
-  if (len === 0) return point;
-  const scale = (len + lift) / len;
-  return [point[0] * scale, point[1] * scale, point[2] * scale];
-}
-
-export function frameToThree(v: Triple): THREE.Vector3 {
-  return new THREE.Vector3(v[0], v[2], -v[1]);
 }
