@@ -2,45 +2,20 @@ import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBrief
 import { bindCompareCopyFeedback } from "./ui/compare-copy-feedback.ts";
 import { compareDeltaFocusLabel, formatCompareDeltaMarkdown } from "./ui/compare-delta-markdown.ts";
 import { formatCompareMetricCopyFromParsed } from "./ui/metric-copy.ts";
-import {
-  SCHEME_INPUT_DIFF_HONESTY,
-  SCHEME_INPUT_DIFF_IDENTICAL_NOTE,
-  SCHEME_INPUT_DIFF_MISSING,
-  SCHEME_INPUT_DIFF_VIEW_ALL,
-  SCHEME_INPUT_DIFF_VIEW_DIFF,
-  SCHEME_INPUT_DIFF_VIEW_OPTIONS,
-  buildSchemeInputDiff,
-  filterSchemeInputDiffRows,
-  formatSchemeInputDiffMarkdown,
-  type SchemeInputDiffReport,
-  type SchemeInputDiffViewId,
-} from "./ui/scheme-input-diff.ts";
-import { tableScroll } from "./ui/table-scroll.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
 import { COMPARE_BRIEF_KEY_NAMES, publishedScanDirection } from "./compare-published.ts";
 import { h } from "./dom.ts";
-import { eclipseEnergyTable, temperatureEnvelopeTable } from "./render-audit.ts";
 import {
   differenceColumnLabel,
   displayCliNumber,
   quantityLabel,
   schemeSideLabel,
-  verdictLabel,
 } from "./labels.ts";
-import { differenceText, findQuantity, temperatureLedgerRows, unchangedNames } from "./partition.ts";
+import { differenceText, findQuantity, unchangedNames } from "./partition.ts";
 import { bindTradeInspect, READING_KICKER, readingInspectFacts } from "./trade-inspect.ts";
-import {
-  COMPARE_FOCUS_ALL,
-  type CompareFocusId,
-} from "./ui/compare-focus.ts";
-import {
-  parseCompareViewState,
-} from "./ui/view-hash.ts";
 import {
   bindDownload,
   briefButton,
-  compareActionBar,
-  labeledGapCell,
   liveStatus,
 } from "./render-compare-shared.ts";
 import {
@@ -58,6 +33,16 @@ import {
   sweepGridLoaded,
   sweepGridPending,
 } from "./render-compare-sweep-grid.ts";
+import { schemeInputDiffCard } from "./render-compare-input-diff.ts";
+import {
+  keyDeltaValue,
+  leadEclipseCard,
+  leadQuantityCard,
+  leadTemperatureCard,
+  metricCopyControls,
+  metricCopyStatus,
+} from "./render-compare-lead.ts";
+import { compareQuantityMeta, currentCompareDeltaFocus } from "./render-compare-scan.ts";
 import type { BatchCompareReport, ParsedCompare, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
 
 export interface CompareLeadMount {
@@ -151,128 +136,6 @@ function leadTrades(
   ]);
 }
 
-function schemeInputDiffCard(compare: ParsedCompare, fixture: ScreenFixture): HTMLElement {
-  const report = buildSchemeInputDiff({
-    schemeA: fixture.scheme_a,
-    schemeB: fixture.scheme_b,
-    schemeAId: compare.schemeA.id,
-    schemeBId: compare.schemeB.id,
-    schemeASourceSha256: compare.schemeA.sourceSha256,
-    schemeBSourceSha256: compare.schemeB.sourceSha256,
-    schemeAFrozenIdentity: compare.schemeA.frozenIdentity,
-    schemeBFrozenIdentity: compare.schemeB.frozenIdentity,
-  });
-  let view: SchemeInputDiffViewId = SCHEME_INPUT_DIFF_VIEW_DIFF;
-  const filterStatus = liveStatus("compare-brief-status scheme-input-diff-filter-status");
-  const copyStatus = liveStatus("compare-brief-status scheme-input-diff-copy-status");
-  const tableHost = h("div", { className: "scheme-input-diff-table-host" });
-  const empty = h("p", {
-    className: "card-note scheme-input-diff-empty",
-    attrs: { id: "scheme-input-diff-empty" },
-  });
-  const buttons = SCHEME_INPUT_DIFF_VIEW_OPTIONS.map((option) =>
-    h("button", {
-      text: option.label,
-      attrs: {
-        type: "button",
-        id: `scheme-input-diff-${option.id}`,
-        "data-scheme-input-diff-view": option.id,
-        "aria-pressed": option.id === view ? "true" : "false",
-        "aria-label": option.label,
-      },
-    }),
-  );
-  const copy = h("button", {
-    text: "复制参数差异 Markdown",
-    attrs: { type: "button", id: "scheme-input-diff-copy-markdown", "aria-label": "复制参数差异 Markdown" },
-  });
-  bindCompareCopyFeedback(copy, copyStatus, () => formatSchemeInputDiffMarkdown(report, view), { okText: "已复制参数差异 Markdown" });
-  const applyView = (): void => {
-    for (const button of buttons) {
-      const pressed = button.getAttribute("data-scheme-input-diff-view") === view;
-      button.setAttribute("aria-pressed", pressed ? "true" : "false");
-    }
-    renderSchemeInputDiffTable(tableHost, empty, report, view);
-    filterStatus.textContent = view === SCHEME_INPUT_DIFF_VIEW_ALL ? "当前显示全部参数" : "当前显示仅差异";
-  };
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      const next = button.getAttribute("data-scheme-input-diff-view") ?? "";
-      if (next !== SCHEME_INPUT_DIFF_VIEW_DIFF && next !== SCHEME_INPUT_DIFF_VIEW_ALL) return;
-      view = next;
-      applyView();
-    });
-  }
-  applyView();
-  return h("article", { className: "card scheme-input-diff", attrs: { id: "scheme-input-diff" } }, [
-    h("h2", { text: "方案 A / B 输入参数差异" }),
-    h("p", {
-      className: "card-note",
-      text: "只读已加载方案夹具里真实存在的输入字段。缺值保持缺失。差值是中立的 B − A，不排名。浏览器不求解。",
-    }),
-    h("p", { className: "hash", text: `方案 A ${report.identityA.schemeId} · 源 ${report.identityA.sourceSha256}` }),
-    h("p", { className: "hash", text: `方案 B ${report.identityB.schemeId} · 源 ${report.identityB.sourceSha256}` }),
-    h("p", { className: "card-note", text: SCHEME_INPUT_DIFF_HONESTY }),
-    h("div", { className: "scheme-input-diff-toggle", attrs: { role: "group", "aria-label": "输入参数差异筛选" } }, buttons),
-    filterStatus,
-    empty,
-    tableHost,
-    compareActionBar([copy], copyStatus),
-  ]);
-}
-
-function renderSchemeInputDiffTable(
-  host: HTMLElement,
-  empty: HTMLElement,
-  report: SchemeInputDiffReport,
-  view: SchemeInputDiffViewId,
-): void {
-  const visible = filterSchemeInputDiffRows(report.rows, view);
-  host.replaceChildren();
-  if (report.identical) {
-    empty.hidden = false;
-    empty.textContent = SCHEME_INPUT_DIFF_IDENTICAL_NOTE;
-  } else if (visible.length === 0) {
-    empty.hidden = false;
-    empty.textContent = "当前筛选没有差异行。";
-  } else {
-    empty.hidden = true;
-    empty.textContent = "";
-  }
-  if (report.rows.length === 0) return;
-  const table = h("table", { className: "scheme-input-diff-table compact-table" });
-  table.append(
-    h("thead", {}, [
-      h("tr", {}, ["参数", "单位", "方案 A", "方案 B", "差值 B − A"].map((label) => h("th", { text: label }))),
-    ]),
-  );
-  const body = h("tbody");
-  for (const row of report.rows) {
-    const hidden = view === SCHEME_INPUT_DIFF_VIEW_DIFF && row.same;
-    body.append(
-      h("tr", {
-        className: row.same ? "scheme-input-diff-row scheme-input-diff-same" : "scheme-input-diff-row scheme-input-diff-changed",
-        attrs: {
-          "data-same": row.same ? "true" : "false",
-          ...(hidden ? { hidden: "hidden" } : {}),
-        },
-      }, [
-        h("th", { text: row.name, attrs: { "data-label": "参数" } }),
-        schemeInputDiffCell(row.unit, "单位"),
-        schemeInputDiffCell(row.schemeA, "方案 A"),
-        schemeInputDiffCell(row.schemeB, "方案 B"),
-        schemeInputDiffCell(row.delta, "差值 B − A"),
-      ]),
-    );
-  }
-  table.append(body);
-  host.append(tableScroll("方案 A / B 输入参数差异表，可横向滚动", [table]));
-}
-
-function schemeInputDiffCell(value: string, label: string): HTMLElement {
-  return labeledGapCell(value, label, SCHEME_INPUT_DIFF_MISSING);
-}
-
 /** 只格式化已经加载的主对照。完整简报在点击时读取当前夹具状态。复制和下载都不调用 sat，也不重算。 */
 function compareBriefBar(compare: ParsedCompare, readFullBrief: () => string): HTMLElement {
   const status = liveStatus();
@@ -335,11 +198,6 @@ function keyDeltaCard(compare: ParsedCompare): HTMLElement {
   ]);
 }
 
-function currentCompareDeltaFocus(): CompareFocusId {
-  if (typeof location === "undefined") return COMPARE_FOCUS_ALL;
-  return parseCompareViewState(location.hash).focus;
-}
-
 function keyDeltaRow(
   compare: ParsedCompare,
   name: string,
@@ -385,201 +243,8 @@ function keyDeltaRow(
     shownA,
     shownB,
     shownDifference,
-    ...quantityMeta(compare, name),
+    ...compareQuantityMeta(compare, name),
     ownerVisible: false,
   }));
   return line;
-}
-
-function scanLine(label: string, value: string): HTMLElement {
-  return h("p", { className: "scan-line" }, [
-    h("span", { className: "lead-side", text: label }),
-    h("strong", { className: value.includes("缺失") ? "mark-gap" : undefined, text: value }),
-  ]);
-}
-
-function keyDeltaValue(label: string, value: string, unit: string): HTMLElement {
-  return h("span", { className: "key-delta-value" }, [
-    h("span", { className: "lead-side", text: label }),
-    h("strong", { className: value.includes("缺失") ? "mark-gap" : undefined, text: scanValue(value, unit) }),
-  ]);
-}
-
-/** 扫描行里，缺失和不变不跟单位。无量纲单位 1 不重复写在数字后面。 */
-function scanValue(value: string, unit: string): string {
-  if (value === "缺失" || value === "不变" || unit.length === 0 || unit === "1") return value;
-  return `${value} ${unit}`;
-}
-
-function leadQuantityCard(title: string, compare: ParsedCompare, name: string): HTMLElement {
-  const row = findQuantity(compare, name);
-  const status = metricCopyStatus();
-  return h("article", { className: "card lead-card" }, [
-    leadCardHead(title, quantityLabel(name), compare, name, status),
-    h("div", { className: "scan-block" }, leadLines(compare, name, row)),
-  ]);
-}
-
-function leadEclipseCard(compare: ParsedCompare): HTMLElement {
-  const row = findQuantity(compare, "eclipse_energy_margin_j");
-  const status = metricCopyStatus();
-  return h("article", { className: "card lead-card", attrs: { id: "eclipse-energy" } }, [
-    h("div", { className: "lead-card-head" }, [
-      h("h2", { text: "地影能量" }),
-      metricCopyControls(quantityLabel("eclipse_energy_margin_j"), status, () => formatCompareMetricCopyFromParsed(compare, "eclipse_energy_margin_j")),
-    ]),
-    h("div", { className: "scan-block" }, leadLines(compare, "eclipse_energy_margin_j", row)),
-    h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "a")} ${verdictLabel(compare.eclipseVerdictA)}` }),
-    h("p", { className: "lead-side", text: `${schemeSideLabel(compare.differenceClass, "b")} ${verdictLabel(compare.eclipseVerdictB)}` }),
-    h("details", { className: "card-fold", attrs: { "data-fold": "eclipse-energy" } }, [
-      h("summary", { text: "对照表" }),
-      eclipseEnergyTable(compare),
-    ]),
-  ]);
-}
-
-function leadTemperatureCard(compare: ParsedCompare): HTMLElement {
-  const rows = temperatureLedgerRows(compare.ledger);
-  const body = rows.length === 0
-    ? [h("p", { text: "命令行没有温度包络。" })]
-    : rows.map((row) => temperatureLeadLine(compare, row));
-  const children: Node[] = [h("h2", { text: "温度包络" }), h("div", { className: "scan-block" }, body)];
-  if (rows.length > 0) {
-    children.push(
-      h("details", { className: "card-fold", attrs: { "data-fold": "temperature" } }, [
-        h("summary", { text: "对照表" }),
-        temperatureEnvelopeTable(compare),
-      ]),
-    );
-  }
-  return h("article", { className: "card lead-card", attrs: { id: "temperature" } }, children);
-}
-
-function leadCardHead(
-  title: string,
-  metricLabel: string,
-  compare: ParsedCompare,
-  name: string,
-  status: HTMLElement,
-): HTMLElement {
-  return h("div", { className: "lead-card-head" }, [
-    h("h2", { text: title }),
-    metricCopyControls(metricLabel, status, () => formatCompareMetricCopyFromParsed(compare, name)),
-  ]);
-}
-
-function leadLines(compare: ParsedCompare, name: string, row: ReturnType<typeof findQuantity>): HTMLElement[] {
-  if (row === undefined) return [h("p", { className: "mark-gap", text: "缺失" })];
-  const unit = row.unit;
-  const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
-  const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
-  const unchanged = unchangedNames(compare.unchangedQuantities);
-  const shownDifference = differenceText(unchanged, name, row.difference);
-  const cue = publishedScanDirection(compare.differenceClass, name, row.difference, unchanged);
-  const lines = [
-    leadLine(schemeSideLabel(compare.differenceClass, "a"), shownA, unit, false),
-    leadLine(schemeSideLabel(compare.differenceClass, "b"), shownB, unit, false),
-    leadLine(differenceColumnLabel(compare.differenceClass), shownDifference, unit, true),
-    leadLine("方向", cue, "", false),
-  ];
-  const facts = readingInspectFacts({
-    sideA: schemeSideLabel(compare.differenceClass, "a"),
-    sideB: schemeSideLabel(compare.differenceClass, "b"),
-    differenceLabel: differenceColumnLabel(compare.differenceClass),
-    schemeA: row.schemeA,
-    schemeB: row.schemeB,
-    difference: row.difference,
-    unit,
-    shownA,
-    shownB,
-    shownDifference,
-    ...quantityMeta(compare, name),
-    ownerVisible: false,
-  });
-  for (const line of lines) bindTradeInspect(line, READING_KICKER, facts);
-  return lines;
-}
-
-function temperatureLeadLine(
-  compare: ParsedCompare,
-  row: ReturnType<typeof temperatureLedgerRows>[number],
-): HTMLElement {
-  const unchanged = unchangedNames(compare.unchangedQuantities);
-  const shownDifference = differenceText(unchanged, row.name, row.difference);
-  const cue = publishedScanDirection(compare.differenceClass, row.name, row.difference, unchanged);
-  const shownA = displayCliNumber(row.schemeA.raw, row.schemeA.present);
-  const shownB = displayCliNumber(row.schemeB.raw, row.schemeB.present);
-  const label = quantityLabel(row.name);
-  const status = metricCopyStatus();
-  const line = scanLine(
-    label,
-    `${scanValue(shownA, row.unit)} / ${scanValue(shownB, row.unit)} · ${differenceColumnLabel(compare.differenceClass)} ${scanValue(shownDifference, row.unit)} · ${cue}`,
-  );
-  line.append(metricCopyControls(label, status, () => formatCompareMetricCopyFromParsed(compare, row.name)));
-  bindTradeInspect(line, READING_KICKER, readingInspectFacts({
-    sideA: schemeSideLabel(compare.differenceClass, "a"),
-    sideB: schemeSideLabel(compare.differenceClass, "b"),
-    differenceLabel: differenceColumnLabel(compare.differenceClass),
-    schemeA: row.schemeA,
-    schemeB: row.schemeB,
-    difference: row.difference,
-    unit: row.unit,
-    emitDifference: differenceText(unchangedNames(compare.unchangedQuantities), row.name, row.difference),
-    role: row.role,
-    sign: row.sign,
-    owner: row.owner,
-    ownerVisible: false,
-  }));
-  return line;
-}
-
-function metricCopyStatus(): HTMLElement {
-  return liveStatus("compare-brief-status metric-copy-status");
-}
-
-function metricCopyControls(label: string, status: HTMLElement, readText: () => string): HTMLElement {
-  return h("span", { className: "metric-copy-controls" }, [
-    metricCopyButton(label, status, readText),
-    status,
-  ]);
-}
-
-function metricCopyButton(label: string, status: HTMLElement, readText: () => string): HTMLElement {
-  const button = h("button", {
-    className: "ghost metric-copy",
-    text: "复制",
-    attrs: { type: "button", "aria-label": `复制${label}` },
-  });
-  bindCompareCopyFeedback(button, status, readText, {
-    okText: `已复制${label}`,
-    stopPropagation: true,
-    beforeStatus: () => {
-      if (typeof document === "undefined") return;
-      for (const node of document.querySelectorAll(".metric-copy-status")) {
-        if (node !== status) {
-          node.textContent = "";
-          node.classList.remove("mark-gap");
-        }
-      }
-    },
-  });
-  return button;
-}
-
-function quantityMeta(compare: ParsedCompare, name: string): { role?: string; sign?: string; owner?: string } {
-  const ledger = compare.ledger.find((item) => item.name === name);
-  if (ledger !== undefined) return { role: ledger.role, sign: ledger.sign, owner: ledger.owner };
-  const energy = compare.eclipseEnergy.find((item) => item.name === name);
-  if (energy !== undefined) return { role: energy.role, sign: energy.sign, owner: energy.owner };
-  return {};
-}
-
-function leadLine(label: string, value: string, unit: string, primary: boolean): HTMLElement {
-  const names: string[] = [];
-  if (primary) names.push("lead-figure");
-  if (value.includes("缺失")) names.push("mark-gap");
-  return h("p", { className: "scan-line" }, [
-    h("span", { className: "lead-side", text: label }),
-    h("strong", { className: names.length > 0 ? names.join(" ") : undefined, text: scanValue(value, unit) }),
-  ]);
 }
