@@ -224,6 +224,8 @@ for (const rel of FIRST_SCREEN_FIXTURES) {
 }
 
 const keyFixtures = [
+  "fixtures/catalog/gp-catnr-39084.csv",
+  "fixtures/catalog/gp-catnr-25544.csv",
   "fixtures/compare.txt",
   "fixtures/compare.json",
   "fixtures/scheme-a.json",

@@ -1,3 +1,4 @@
+import { catalogCard } from "./render-catalog.ts";
 import { screeningCard } from "./render-screening.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { bindCompareCopyFeedback } from "./ui/compare-copy-feedback.ts";
@@ -120,6 +121,7 @@ function compareLeadRoot(
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
     compareBriefBar(compare, readFullBrief),
     keyDeltaCard(compare),
+    catalogCard(),
     schemeInputDiffCard(compare, fixture),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),

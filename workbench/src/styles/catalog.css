@@ -1,0 +1,20 @@
+.gp-catalog { overflow-wrap: anywhere; }
+.gp-catalog input[type="text"] {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  min-height: 40px;
+  width: 10rem;
+  padding: 6px 12px;
+}
+.gp-catalog button[type="submit"] { background: var(--accent); color: var(--accent-ink); }
+.gp-catalog button:disabled { opacity: .6; }
+.gp-catalog :is(input, button, summary) { scroll-margin-block: 12rem 2rem; }
+.gp-catalog :is(input, button, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gp-catalog summary { cursor: pointer; }
+.gp-record { border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 8px; }
+.gp-elements { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 8px; margin: 4px 0; }
+.gp-elements div { padding: 10px; background: var(--soft); border-radius: 6px; }
+.gp-elements dt { font-size: 12px; color: var(--muted); }
+.gp-elements .num { margin: 4px 0 0; font-size: 14px; white-space: normal; }

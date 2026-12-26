@@ -8,3 +8,6 @@
 /docs/references/land/*.jpg -text
 # Display fixtures are hashed and compared as raw bytes. autocrlf must not rewrite them.
 /workbench/public/fixtures/** -text
+# CelesTrak GP snapshots keep the original CSV CRLF and SHA-256.
+/docs/references/orbit/gp-catnr-*.csv whitespace=cr-at-eol
+/workbench/public/fixtures/catalog/gp-catnr-*.csv whitespace=cr-at-eol

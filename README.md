@@ -12,6 +12,8 @@
 
 一维扫频和二维网格可按功率裕度与温度筛选。用[示例清单](configs/packs/screening-3u-6u.json)一次生成 3U 与 6U 报告，在工作台并排查看相同采样点的判定。[查看复现命令和缺失值规则](docs/SCREENING.md)。
 
+用 `sat catalog --norad 39084` 查询 Landsat 8。在工作台 `#compare` 的「公开卫星」也可按 NORAD 编号查询，或打开两份内置样本与本地 CSV。[公开数据和离线回放](docs/PUBLIC_SATELLITES.md)。
+
 ### 3U 预设对照
 
 `3u-sso` 在 520000 m 高度对照 LTAN 6 h 与 10.5 h，批量表含 A、B 与两份 3U 方案。参数为 assumed，质量缺失。见[输入证据卡](docs/evidence/3u-sso.md)。新增方案和模板排在原有条目之后，原模板仍各含四份方案。
@@ -103,10 +105,11 @@ go run ./cmd/sat verify-pack --dir build/trade-3u
 
 下面命令打印的光照、地影、功率裕度和温度是 simulated，科学状态是 unverified。默认温度是两个稳态节点：帆板节点与本体节点，二者不交换热量。可选本体到散热面导热大于 0 时，散热面成为第三个稳态节点。0 或 JSON 缺省时仍是两个节点。节点地方时标为升交点地方时 LTAN（词 `ltan`）。LTDN 不是方案输入。
 
-### 子命令索引（与 `cmd/sat` 注册一致，当前 28 个子命令）
+### 子命令索引（与 `cmd/sat` 注册一致，当前 29 个子命令）
 
 | 子命令 | 作用 |
 |---|---|
+| `catalog` | 查询 CelesTrak GP 或离线读取单星 CSV |
 | `compare` | 两份冻结方案的对照文本 |
 | `compare-report` | 可存档 Markdown 或 JSON 对照报告 |
 | `sweep` | 单参数一维扫频（Markdown / JSON / CSV） |
