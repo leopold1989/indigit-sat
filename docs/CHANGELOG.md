@@ -4,6 +4,25 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第五十九轮（PR #485 / PR #487 / #488）
+
+### 阶段三收官 — 护栏计数断言与文档同步（#488）
+
+- `cmd/sat/repo_test_guards_test.go`：`TestGoSourcesAreGofmtClean` 与 `TestWorkbenchStylesheetsUnderLineLimit` 为 `cmd/` / `internal/` / `configs/` 与各 CSS 扫描路径补上非空计数断言，避免空目录静默通过。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`；`docs/ARCHITECTURE.md` 明确更早轮次历史拆分护栏在 `cmd/sat/repo_guards_test.go` 登记。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 清零 Go 测试 `gofmt` 漂移并扩展 `repo_test` 护栏（PR #487 / `f9857fc`）
+
+- 对 **19** 个曾 `gofmt` 漂移的 Go 测试文件执行 `gofmt`（`gofmt -l cmd internal configs` 为空）。
+- `cmd/sat/repo_test_guards_test.go` 新增 `TestGoSourcesAreGofmtClean`（`go/format`）、`TestWorkbenchStylesheetsUnderLineLimit`（`workbench/src/` 全部 `.css` ≤ **400** 行）、`TestRound59Stage1StylesSplitPresent` 与 `TestWorkbenchCheckSourcesUnderLineLimit`（`check-*.ts` ≤ **600** 行）。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — `styles.css` 按级联顺序拆分（PR #485 / `3416979`）
+
+- 将原 **2,111** 行 `workbench/src/styles.css` 降为 **8** 行 `@import` 入口 + `workbench/src/styles/` 下 **8** 个有序分片（`tokens.css`、`layout.css`、`tables-cards.css`、`charts-grid.css`、`viewport-audit.css`、`compare.css`、`states-responsive.css`、`print-motion.css`，各 ≤ **400** 行）；拼接 CSS 与 Vite 演示包主 CSS（**42,086 B** ≤ **46,080 B**）逐字节一致。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第五十八轮（#478 / #480 / #482）
 
 ### 阶段三收官 — 全仓 Go 测试文件 ≤700 行门禁（#482）
