@@ -19,9 +19,9 @@
 
 ### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #535 / `6288803`）
 
-- `workbench/src/ui/launch-export.ts` **274 → 75** 行，新增 `launch-export-constants.ts`（**87** 行）、`launch-export-normalize.ts`（**30** 行）、`launch-export-markdown.ts`（**45** 行）、`launch-export-csv.ts`（**61** 行）。
-- `workbench/src/export-view.ts` **272 → 60** 行，新增 `export-view-types.ts`（**40** 行）、`export-view-files.ts`（**52** 行）、`export-view-resolve.ts`（**160** 行）。
-- `workbench/src/ui/coverage-export.ts` **271 → 18** 行，新增 `coverage-export-constants.ts`（**9** 行）、`coverage-export-markdown.ts`（**80** 行）、`coverage-export-csv.ts`（**185** 行）。
+- `workbench/src/ui/launch-export.ts` **274 → 76** 行，新增 `launch-export-constants.ts`（**88** 行）、`launch-export-normalize.ts`（**31** 行）、`launch-export-markdown.ts`（**44** 行）、`launch-export-csv.ts`（**62** 行）。
+- `workbench/src/export-view.ts` **272 → 61** 行，新增 `export-view-types.ts`（**41** 行）、`export-view-files.ts`（**53** 行）、`export-view-resolve.ts`（**160** 行）。
+- `workbench/src/ui/coverage-export.ts` **272 → 19** 行，新增 `coverage-export-constants.ts`（**10** 行）、`coverage-export-markdown.ts`（**81** 行）、`coverage-export-csv.ts`（**186** 行）。
 - 上述 **13** 个文件均 ≤ **186** 实际行，循环依赖 **0**。首屏预加载 JS **76,719 B**（`< 80,000 B`），主入口 JS **43,014 B**（`< 45,000 B`），主 CSS **42,086 B**（`<= 46,080 B`），懒加载 `three-vendor` **642,039 B**（`<= 716,800 B`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段一 — 拆分紧凑 Go 文件（PR #533 / `6162b22`）
