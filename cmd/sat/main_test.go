@@ -8071,6 +8071,39 @@ func TestRound52StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound53Stage1SplitSourceLines = 350
+
+func TestRound53Stage1GoSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"internal/application/cases.go",
+		"internal/application/cases_apply.go",
+		"internal/application/cases_publish.go",
+		"internal/application/run.go",
+		"internal/application/run_accepted.go",
+		"internal/application/run_refine.go",
+		"internal/application/run_sources.go",
+		"internal/application/doctor.go",
+		"internal/application/doctor_checks.go",
+		"internal/application/doctor_format.go",
+		"internal/application/doctor_dist.go",
+		"internal/application/doctor_dist_helpers.go",
+		"internal/application/doctor_pack.go",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound53Stage1SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十三轮阶段一拆分文件 %d 行上限", rel, lines, maxRound53Stage1SplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
