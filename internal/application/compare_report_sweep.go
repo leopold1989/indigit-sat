@@ -34,6 +34,7 @@ func summarizeSweepReport(sweep SweepReport) CompareSweepSummary {
 		metrics = append(metrics, summarizeSweepMetric(spec, points))
 	}
 	return CompareSweepSummary{
+		Screening:              sweep.Screening,
 		Param:                  sweep.Param,
 		From:                   sweep.From,
 		To:                     sweep.To,
@@ -151,5 +152,6 @@ func writeCompareSweepAppendix(b *strings.Builder, sweeps []CompareSweepSummary)
 			)
 		}
 		fmt.Fprintf(b, "\n")
+		sweep.Screening.writeMarkdown(b, len(sweep.Points), func(i int) (int, *SweepVerdict) { return sweep.Points[i].Index, sweep.Points[i].Screening })
 	}
 }

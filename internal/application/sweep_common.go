@@ -11,19 +11,20 @@ import (
 // sweepPublishedMetrics 是 1D 扫频点与 2D 网格点共用的已发表格子。
 // JSON 字段顺序与原先 SweepPoint / SweepGridPoint 中同名段一致。
 type sweepPublishedMetrics struct {
-	FrozenIdentity                string `json:"frozen_identity"`
-	IlluminationSunlitFraction    string `json:"illumination_sunlit_fraction"`
-	EclipseDurationS              string `json:"eclipse_duration_s"`
-	ArrayGenerationW              string `json:"array_generation_w"`
-	BusLoadW                      string `json:"bus_load_w"`
-	PowerMarginW                  string `json:"power_margin_w"`
-	TempMinC                      string `json:"temp_min_c"`
-	TempMaxC                      string `json:"temp_max_c"`
-	BodyTemperatureEnvelopeLowK   string `json:"body_temperature_envelope_low_k"`
-	BodyTemperatureEnvelopeHighK  string `json:"body_temperature_envelope_high_k"`
-	ArrayTemperatureEnvelopeLowK  string `json:"array_temperature_envelope_low_k"`
-	ArrayTemperatureEnvelopeHighK string `json:"array_temperature_envelope_high_k"`
-	EclipseEnergyVerdict          string `json:"eclipse_energy_verdict"`
+	Screening                     *SweepVerdict `json:"screening,omitempty"`
+	FrozenIdentity                string        `json:"frozen_identity"`
+	IlluminationSunlitFraction    string        `json:"illumination_sunlit_fraction"`
+	EclipseDurationS              string        `json:"eclipse_duration_s"`
+	ArrayGenerationW              string        `json:"array_generation_w"`
+	BusLoadW                      string        `json:"bus_load_w"`
+	PowerMarginW                  string        `json:"power_margin_w"`
+	TempMinC                      string        `json:"temp_min_c"`
+	TempMaxC                      string        `json:"temp_max_c"`
+	BodyTemperatureEnvelopeLowK   string        `json:"body_temperature_envelope_low_k"`
+	BodyTemperatureEnvelopeHighK  string        `json:"body_temperature_envelope_high_k"`
+	ArrayTemperatureEnvelopeLowK  string        `json:"array_temperature_envelope_low_k"`
+	ArrayTemperatureEnvelopeHighK string        `json:"array_temperature_envelope_high_k"`
+	EclipseEnergyVerdict          string        `json:"eclipse_energy_verdict"`
 }
 
 var sweepPublishedCSVColumns = []string{

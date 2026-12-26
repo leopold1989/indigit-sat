@@ -65,6 +65,7 @@ func FormatSweepGridReportMarkdown(report SweepGridReport) string {
 	}
 	b.WriteString("\n")
 
+	report.Screening.writeMarkdown(&b, len(report.Points), func(i int) (int, *SweepVerdict) { return report.Points[i].Index, report.Points[i].Screening })
 	writeHonestyMarkdown(&b, report.Honesty)
 	writeNotesMarkdown(&b, "网格说明", report.Notes)
 	return b.String()
@@ -107,13 +108,14 @@ func writeSweepGridMarkdownMatrix(b *strings.Builder, report SweepGridReport, ti
 // FormatSweepGridReportCSV 用标准库 encoding/csv 写出网格表。
 // 每一行是一个 (x, y) 网格点，并带诚实列，缺值保持 missing。
 func FormatSweepGridReportCSV(report SweepGridReport) (string, error) {
-	return writeReportCSVRows(appendCSVHeader([]string{"x_param", "x_value", "y_param", "y_value"}), len(report.Points), func(i int, row []string) {
+	return writeReportCSVRows(report.Screening.csvHeader(appendCSVHeader([]string{"x_param", "x_value", "y_param", "y_value"})), len(report.Points), func(i int, row []string) {
 		point := report.Points[i]
 		row[0] = report.XParam
 		row[1] = point.XValue
 		row[2] = report.YParam
 		row[3] = point.YValue
 		fillSweepPublishedCSV(row, 4, point.sweepPublishedMetrics, report.Honesty)
+		report.Screening.fillCSV(row, point.Index, point.sweepPublishedMetrics)
 	})
 }
 

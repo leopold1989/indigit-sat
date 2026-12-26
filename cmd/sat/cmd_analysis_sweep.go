@@ -12,6 +12,7 @@ import (
 
 func cmdSweep(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("sweep", stderr)
+	limits := sweepLimitFlags(fs)
 	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	param := fs.String("param", "", "altitude_m、ltan_hours、battery_capacity_j、array_cell_efficiency、sunlit_load_w 或 eclipse_load_w")
 	fromRaw := fs.String("from", "", "扫频起点")
@@ -49,6 +50,7 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 		To:    to,
 		Step:  step,
 	}
+	params.Limits = *limits
 	var report application.SweepReport
 	var err error
 	if resolvedPreset != "" {
@@ -72,6 +74,7 @@ func cmdSweep(args []string, stdout, stderr io.Writer) int {
 
 func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("sweep-grid", stderr)
+	limits := sweepLimitFlags(fs)
 	schemePath, preset := schemePresetFlags(fs, "方案 JSON")
 	xParam := fs.String("x-param", "", "X 轴参数")
 	xMinRaw := fs.String("x-min", "", "X 轴最小值")
@@ -99,6 +102,7 @@ func cmdSweepGrid(args []string, stdout, stderr io.Writer) int {
 	if code != 0 {
 		return code
 	}
+	params.Limits = *limits
 	var report application.SweepGridReport
 	var err error
 	if resolvedPreset != "" {
