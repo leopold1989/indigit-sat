@@ -225,7 +225,25 @@ import {
   geometryExportCsvFilename,
   geometryExportMarkdownFilename,
 } from "./ui/geometry-export.ts";
-import { buildProvenance } from "./provenance.ts";
+import { buildProvenance, geometryRelation } from "./provenance.ts";
+import {
+  frozenState,
+  numberText,
+  readQuantity,
+  vectorText,
+} from "./provenance-parse.ts";
+import { collectParts, partCaption } from "./gltf-view-scene.ts";
+import { gltfReadyStatusLines } from "./gltf-view-status.ts";
+import {
+  treeViewNeedsAccess as mainTreeViewNeedsAccess,
+  treeViewNeedsGltf as mainTreeViewNeedsGltf,
+} from "./main-view-state.ts";
+import {
+  accessViewportStatusState,
+  accessViewportStatusText,
+} from "./access-view-scene.ts";
+import { createAccessClock, createAccessPlayback } from "./access-view-playback.ts";
+import * as THREE from "three";
 import type { ScreenFixture } from "./types.ts";
 import {
   PROVENANCE_EXPORT_CSV_FILENAME,
@@ -2678,7 +2696,7 @@ for (const [file, copyId, copyAria, sectionClass] of lazyExportBars) {
   expect(source.includes("mountSummaryExportBar") && source.includes(copyId) && source.includes(copyAria) && source.includes(`sectionClass: "${sectionClass}"`), `${file} 没有复用共享导出条，或改了按钮 id、可访问名称或分区 class`);
 }
 
-const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}`;
+const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-three-viewports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-view-state.ts"), "utf8")}`;
 const lazyExportBindSource = readFileSync(join(workbench, "src/lazy-export-bind.ts"), "utf8");
 expect(mainSource.includes('from "./lazy-export-bind.ts"') && mainSource.includes("lazyImport") && mainSource.includes("mountTextExportIfCurrent") && mainSource.includes("createOnceLazyMount"), "主入口没有复用共享懒加载绑定");
 expect(lazyExportBindSource.includes("pending = undefined") && lazyExportBindSource.includes("不写出替代摘要") && !lazyExportBindSource.includes("export-bar") && !lazyExportBindSource.includes("import(") && !lazyExportBindSource.includes("summary-export-bar"), "共享懒加载绑定丢掉了失败重试或失败不写替代摘要，或把导出模块拉进了共享绑定");
@@ -2727,7 +2745,7 @@ const auditSharedSource = readFileSync(join(workbench, "src/render-audit.ts"), "
 expect(dispatchSource.includes('import("./render-audit-views.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && !branchSource.includes('from "./render-audit-views.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,") && !firstPaintSource.includes('from "./render-cases-view.ts"') && !firstPaintSource.includes('from "./render-factors-view.ts"') && !firstPaintSource.includes('from "./render-audit-shared.ts"'), "工况与只改一项没有用字符串字面量按需动态加载");
 expect(!mainSource.includes('from "./render-audit-views.ts"') && !mainSource.includes('from "./render-cases-view.ts"') && !mainSource.includes('from "./render-factors-view.ts"') && !mainSource.includes('from "./render-audit-shared.ts"') && mainSource.includes("ensureAuditViews") && mainSource.includes('tree === "compare"'), "主入口仍静态依赖工况或只改一项，或没有在对照层按需加载");
 const mainOnlySource = readFileSync(join(workbench, "src/main.ts"), "utf8");
-expect(mainOnlySource.includes('from "./main-exports.ts"') && mainOnlySource.includes('from "./main-secondary-loaders.ts"') && !mainOnlySource.includes("export async function loadLaunchInto"), "主入口没有拆出 main-exports 或 main-secondary-loaders，或仍内联次级夹具加载");
+expect(mainOnlySource.includes('from "./main-exports.ts"') && mainOnlySource.includes('from "./main-secondary-loaders.ts"') && mainOnlySource.includes('from "./main-three-viewports.ts"') && mainOnlySource.includes('from "./main-view-state.ts"') && !mainOnlySource.includes("export async function loadLaunchInto") && !mainOnlySource.includes("function bindThreeViewports"), "主入口没有拆出 main-exports、main-secondary-loaders、main-three-viewports 或 main-view-state，或仍内联次级夹具加载");
 expect(auditViewsSource.includes('export { caseSection } from "./render-cases-view.ts"') && auditViewsSource.includes('export { factorSection } from "./render-factors-view.ts"') && auditCasesSource.includes("export function caseSection") && auditFactorsSource.includes("export function factorSection") && auditViewsBundle.includes("factor-filter") && auditViewsBundle.includes("formatCasesExportMarkdown") && auditViewsBundle.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
 expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了对照与账本共用的表辅助");
 expect(dispatchSource.includes("AUDIT_VIEWS_LOADING_TEXT") && dispatchSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
@@ -3021,9 +3039,159 @@ expect(
   "首屏或主入口仍静态拉入 #compare 渲染子模块",
 );
 
+expect(mainTreeViewNeedsGltf("geometry") && !mainTreeViewNeedsGltf("root") && !mainTreeViewNeedsGltf("playback") && !mainTreeViewNeedsGltf("compare"), "方案几何树视图没有单独要求 glTF 视口");
+expect(mainTreeViewNeedsAccess("playback") && !mainTreeViewNeedsAccess("root") && !mainTreeViewNeedsAccess("geometry") && !mainTreeViewNeedsAccess("compare"), "成像过境树视图没有单独要求 #access 视口");
+expect(mainTreeViewNeedsGltf("geometry") === treeViewNeedsGltf("geometry") && mainTreeViewNeedsAccess("playback") === treeViewNeedsAccess("playback"), "主入口树视图判定与视口加载助手不一致");
+const mainViewStateSource = readFileSync(join(workbench, "src/main-view-state.ts"), "utf8");
+const mainThreeSource = readFileSync(join(workbench, "src/main-three-viewports.ts"), "utf8");
+expect(
+  mainViewStateSource.includes("export function treeViewNeedsGltf") &&
+    mainViewStateSource.includes("export function treeViewNeedsAccess") &&
+    mainViewStateSource.includes("export function mountFirstPaintProgress") &&
+    !mainViewStateSource.includes('from "./main.ts"') &&
+    !mainViewStateSource.includes("three"),
+  "main-view-state 没有导出树视图或首屏进度助手，或回指了主入口",
+);
+expect(
+  mainThreeSource.includes("export function bindThreeViewports") &&
+    mainThreeSource.includes('import("./gltf-view.ts")') &&
+    mainThreeSource.includes('import("./access-view.ts")') &&
+    mainThreeSource.includes('import("./viewport-load.ts")') &&
+    !mainThreeSource.includes('from "./gltf-view.ts"') &&
+    !mainThreeSource.includes('from "./access-view.ts"') &&
+    !mainThreeSource.includes('from "./main.ts"') &&
+    !mainThreeSource.includes('from "three"'),
+  "main-three-viewports 没有按需动态加载三维视口，或回指了主入口",
+);
+
+const schemeARecord = provenanceSchemeA as { orbit?: { altitude_m?: unknown }; body?: { size_m?: { x?: unknown } } };
+const altitudeQuantity = readQuantity(schemeARecord.orbit?.altitude_m);
+expect(altitudeQuantity !== null && altitudeQuantity.value === "500000" && altitudeQuantity.unit === "m" && altitudeQuantity.source === "assumed", "provenance-parse 没有从方案 A 已发表高度读出数值、单位或来源");
+expect(readQuantity(null) === null && readQuantity({ value: 1, unit: "m" }) === null && readQuantity({ value: "500000", unit: "m", source: "assumed" }) === null, "provenance-parse 没有把缺字段或非数字高度保持缺失");
+expect(numberText(6) === "6" && numberText("6") === "缺失" && numberText(undefined) === "缺失", "provenance-parse 没有把非数字保持缺失");
+expect(vectorText([0, 1, 0]) === "[0, 1, 0]" && vectorText([0, "1", 0]) === "缺失" && vectorText("0,1,0") === "缺失", "provenance-parse 没有按已发表向量格式化，或把非数字向量写成了数");
+expect(frozenState(compare.schemeA.frozenIdentity) === "已冻结" && frozenState("sha256:") === "未冻结" && frozenState("missing") === "未冻结", "provenance-parse 没有按 sha256 冻结身份判断已冻结");
+expect(geometryRelation(provenanceSchemeA, provenanceSchemeB).includes("本体、帆板和散热面参数相同") && geometryRelation(null, provenanceSchemeB) === "几何参数缺失。", "geometryRelation 没有保持方案 A/B 几何相同说明或缺失边界");
+const provenanceParseSource = readFileSync(join(workbench, "src/provenance-parse.ts"), "utf8");
+const provenanceFacadeSource = readFileSync(join(workbench, "src/provenance.ts"), "utf8");
+expect(
+  provenanceParseSource.includes("export function readQuantity") &&
+    provenanceParseSource.includes("export function frozenState") &&
+    provenanceParseSource.includes("export function vectorText") &&
+    !provenanceParseSource.includes("document") &&
+    !provenanceParseSource.includes("HTMLElement") &&
+    !provenanceParseSource.includes('from "./provenance.ts"') &&
+    provenanceFacadeSource.includes('from "./provenance-parse.ts"') &&
+    provenanceFacadeSource.includes("export function buildProvenance"),
+  "provenance-parse 没有导出纯解析助手，或 provenance 门面没有接到拆出的解析模块",
+);
+
+expect(partCaption("body") === "本体 · body" && partCaption("wing_pos_y") === "帆板 · wing_pos_y" && partCaption("wing_neg_y") === "帆板 · wing_neg_y" && partCaption("zenith_radiator") === "散热面 · zenith_radiator" && partCaption("custom_node") === "custom_node", "gltf-view-scene 没有给已发表节点名配中文角色，或改写了未知名字");
+const partRoot = new THREE.Group();
+const bodyMeshA = new THREE.Mesh();
+bodyMeshA.name = "body";
+const bodyMeshB = new THREE.Mesh();
+bodyMeshB.name = "body";
+const wingMesh = new THREE.Mesh();
+wingMesh.name = "wing_pos_y";
+const unnamedMesh = new THREE.Mesh();
+unnamedMesh.name = "";
+partRoot.add(bodyMeshA, wingMesh, unnamedMesh, bodyMeshB);
+const collectedParts = collectParts(partRoot);
+expect(collectedParts.length === 2 && collectedParts[0]?.name === "body" && collectedParts[0]?.meshes.length === 2 && collectedParts[1]?.name === "wing_pos_y" && collectedParts[1]?.meshes.length === 1, "collectParts 没有按已发表节点名归并网格，或把空名网格算进去了");
+const readyMeta = {
+  scientificStatus: "unverified",
+  outputMarking: "simulated",
+  geometryAuthority: "parametric_scheme",
+  schemeId: "scheme-a",
+  frozenIdentity: compare.schemeA.frozenIdentity,
+  units: "m",
+  bodyFrame: "nadir_body_axes",
+  axisMap: "gltf_xyz = (body_x, -body_z, body_y)",
+  colorNote: "颜色只用于区分零件",
+  modelId: "sso-trade-estimate/v0",
+  nodeNames: ["body"],
+  materialNames: ["body_material"],
+};
+const readyLines = gltfReadyStatusLines(readyMeta);
+expect(readyLines.includes("scientific_status unverified") && readyLines.includes("output_marking simulated") && readyLines.includes("geometry_authority parametric_scheme") && readyLines.includes(`frozen_identity ${compare.schemeA.frozenIdentity}`), "gltf-view-status 没有抄下已发表科学状态、仿真标记或冻结身份");
+const gltfSceneSource = readFileSync(join(workbench, "src/gltf-view-scene.ts"), "utf8");
+const gltfStatusSource = readFileSync(join(workbench, "src/gltf-view-status.ts"), "utf8");
+const gltfFacadeSource = readFileSync(join(workbench, "src/gltf-view.ts"), "utf8");
+expect(
+  gltfSceneSource.includes("export function collectParts") &&
+    gltfSceneSource.includes("export function partCaption") &&
+    gltfSceneSource.includes("export function frame") &&
+    !gltfSceneSource.includes('from "./gltf-view.ts"') &&
+    gltfStatusSource.includes("export function gltfReadyStatusLines") &&
+    gltfStatusSource.includes("export function showReady") &&
+    !gltfStatusSource.includes('from "./gltf-view.ts"') &&
+    gltfFacadeSource.includes('from "./gltf-view-scene.ts"') &&
+    gltfFacadeSource.includes('from "./gltf-view-status.ts"') &&
+    gltfFacadeSource.includes("export async function mountGltf"),
+  "gltf-view 门面没有接到场景或状态子模块，或子模块回指了门面",
+);
+
+expect(accessViewportStatusState("自然色影像是示意，simulated，未验证。") === "ready" && accessViewportStatusState("自然色影像没有载入。网络失败 地球仍是纯色") === "error", "access-view-scene 没有按影像是否载入区分视口状态");
+const accessStatus = accessViewportStatusText(accessDoc, "自然色影像是示意，simulated，未验证。");
+expect(accessStatus.includes(`scientific_status ${accessDoc.scientific_status}`) && accessStatus.includes(`output_marking ${accessDoc.output_marking}`) && accessStatus.includes("读数用不晚于该时刻的 Go 样本") && accessStatus.includes("simulated"), "access-view-scene 没有抄下已发表科学状态、仿真标记或插值说明");
+const playbackClock = createAccessClock();
+let playbackDraws = 0;
+const playback = createAccessPlayback({
+  doc: accessDoc,
+  clock: playbackClock,
+  draw: () => {
+    playbackDraws += 1;
+  },
+  reduceMotion: () => true,
+  halted: () => false,
+});
+playback.seekBySample(1);
+expect(playbackClock.beat >= 0 && playbackDraws >= 1 && playbackClock.playing === false, "access-view-playback 没有按已发表样本前进一步，或步进后仍保持播放");
+const startBeat = playbackClock.beat;
+const startElapsed = playbackClock.elapsed;
+playback.seekBySample(-1);
+expect(playbackClock.beat !== startBeat || playbackClock.elapsed !== startElapsed || accessDoc.samples.length < 2, "access-view-playback 没有按已发表样本后退一步");
+const accessSceneSource = readFileSync(join(workbench, "src/access-view-scene.ts"), "utf8");
+const accessPlaybackSource = readFileSync(join(workbench, "src/access-view-playback.ts"), "utf8");
+const accessFacadeSource = readFileSync(join(workbench, "src/access-view.ts"), "utf8");
+expect(
+  accessSceneSource.includes("export function addAccessLights") &&
+    accessSceneSource.includes("export async function loadAccessEarth") &&
+    accessSceneSource.includes("EARTH_TEXTURE_PATH") &&
+    accessSceneSource.includes("fill.position.copy(sunDirection)") &&
+    !accessSceneSource.includes('from "./access-view.ts"') &&
+    accessPlaybackSource.includes("export function createAccessPlayback") &&
+    accessPlaybackSource.includes("stepSample") &&
+    !accessPlaybackSource.includes("document") &&
+    !accessPlaybackSource.includes('from "./access-view.ts"') &&
+    accessFacadeSource.includes('from "./access-view-scene.ts"') &&
+    accessFacadeSource.includes('from "./access-view-playback.ts"') &&
+    accessFacadeSource.includes("export async function mountAccess"),
+  "access-view 门面没有接到场景或播放子模块，或子模块回指了门面",
+);
+const round53Stage2SplitFiles = [
+  "main.ts",
+  "main-view-state.ts",
+  "main-three-viewports.ts",
+  "gltf-view.ts",
+  "gltf-view-scene.ts",
+  "gltf-view-status.ts",
+  "provenance.ts",
+  "provenance-parse.ts",
+  "access-view.ts",
+  "access-view-scene.ts",
+  "access-view-playback.ts",
+  "access-view-math.ts",
+] as const;
+for (const file of round53Stage2SplitFiles) {
+  const lines = readFileSync(join(workbench, "src", file), "utf8").split("\n").length;
+  expect(lines <= 360, `${file} 有 ${String(lines)} 行，超过 360 行上限`);
+}
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, round51 render-compare split, round52 secondary and detail view split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, round51 render-compare split, round52 secondary and detail view split, round53 stage2 workbench split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

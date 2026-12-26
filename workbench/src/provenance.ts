@@ -1,8 +1,21 @@
 import { formatJsonNumber, isRecord } from "./json.ts";
-import type { ProvenanceItem, SchemeSide, ScreenFixture } from "./types.ts";
-
-const DOMAIN = "第一切片：太阳同步轨道能量–轨道–热权衡。适用域未经领域评审。";
-const NO_REGISTRY = "无公开登记编号。";
+import {
+  NO_REGISTRY,
+  assumptionRecord,
+  bundle,
+  finish,
+  missingDraft,
+  numberText,
+  orbit,
+  pushNamedList,
+  pushPaired,
+  readQuantity,
+  schemePath,
+  vectorText,
+  type Draft,
+  type SideBundle,
+} from "./provenance-parse.ts";
+import type { ProvenanceItem, ScreenFixture } from "./types.ts";
 
 const ASSUMPTIONS: { key: string; label: string; frame: string }[] = [
   { key: "earth_radius_m", label: "地球半径", frame: "方案中的球地球半径。无星历参考系。" },
@@ -14,21 +27,6 @@ const ASSUMPTIONS: { key: string; label: string; frame: string }[] = [
   { key: "albedo", label: "反照率", frame: "方案中的反照率。无星历参考系。" },
   { key: "earth_ir_w_m2", label: "地球红外", frame: "方案中的地球红外通量。" },
 ];
-
-interface SideBundle {
-  id: string;
-  scheme: Record<string, unknown>;
-  identity: SchemeSide;
-}
-
-interface Draft {
-  label: string;
-  valueText: string;
-  source: string;
-  unit: string;
-  frame: string;
-  origin: string;
-}
 
 export function buildProvenance(fixture: ScreenFixture): ProvenanceItem[] {
   const schemeA = bundle(fixture.scheme_a, fixture.compare.schemeA);
@@ -64,11 +62,6 @@ export function geometryRelation(schemeA: unknown, schemeB: unknown): string {
     return "这两份方案的本体、帆板和散热面参数相同。轨道高度和升交点地方时的差别在对照表里。";
   }
   return "两份方案的几何参数不完全相同。每个视口只加载该方案自己的 glTF。";
-}
-
-function bundle(value: unknown, identity: SchemeSide): SideBundle {
-  if (!isRecord(value)) throw new Error(`方案 ${identity.id} 不是对象`);
-  return { id: identity.id, scheme: value, identity };
 }
 
 function altitudeItem(side: SideBundle): ProvenanceItem {
@@ -329,131 +322,4 @@ function panelText(value: Record<string, unknown>, solar: boolean): string {
     parts.push(`substrate_solar_absorptance ${numberText(value.substrate_solar_absorptance)}`);
   }
   return parts.join("，");
-}
-
-function pushNamedList(
-  items: ProvenanceItem[],
-  schemeA: SideBundle,
-  schemeB: SideBundle,
-  key: "faces" | "solar_arrays" | "radiators",
-  label: string,
-  toDraft: (side: SideBundle, value: unknown) => Draft,
-): void {
-  const left = namedValues(schemeA, key);
-  const right = namedValues(schemeB, key);
-  const names = [...left.keys()];
-  for (const name of right.keys()) {
-    if (!left.has(name)) names.push(name);
-  }
-  if (names.length === 0) {
-    pushPaired(items, schemeA, missingDraft(schemeA, label, key), schemeB, missingDraft(schemeB, label, key));
-    return;
-  }
-  for (const name of names) {
-    const a = toDraft(schemeA, left.get(name));
-    const b = toDraft(schemeB, right.get(name));
-    pushPaired(items, schemeA, a, schemeB, b);
-  }
-}
-
-function namedValues(side: SideBundle, key: "faces" | "solar_arrays" | "radiators"): Map<string, unknown> {
-  const out = new Map<string, unknown>();
-  const raw = key === "faces" ? (isRecord(side.scheme.body) ? side.scheme.body.faces : undefined) : side.scheme[key];
-  if (!Array.isArray(raw)) return out;
-  for (const item of raw) {
-    if (isRecord(item) && typeof item.name === "string") out.set(item.name, item);
-  }
-  return out;
-}
-
-function missingDraft(side: SideBundle, label: string, path: string): Draft {
-  return {
-    label,
-    valueText: "缺失",
-    source: "缺失",
-    unit: "缺失",
-    frame: "缺失",
-    origin: `${schemePath(side)}#${path}。${NO_REGISTRY}`,
-  };
-}
-
-function pushPaired(items: ProvenanceItem[], leftSide: SideBundle, left: Draft, rightSide: SideBundle, right: Draft): void {
-  const same =
-    left.label === right.label &&
-    left.valueText === right.valueText &&
-    left.source === right.source &&
-    left.unit === right.unit &&
-    left.frame === right.frame;
-  if (!same) {
-    items.push(finish(leftSide, left));
-    items.push(finish(rightSide, right));
-    return;
-  }
-  const bothFrozen = frozenState(leftSide.identity.frozenIdentity) === "已冻结" && frozenState(rightSide.identity.frozenIdentity) === "已冻结";
-  items.push({
-    label: left.label,
-    scheme: `${leftSide.identity.id}、${rightSide.identity.id}`,
-    source: left.source,
-    unit: left.unit,
-    frame: left.frame,
-    domain: DOMAIN,
-    uncertainty: "缺失",
-    origin: `${left.origin} ${right.origin}`,
-    frozenIdentity: `${leftSide.identity.id} ${leftSide.identity.frozenIdentity}；${rightSide.identity.id} ${rightSide.identity.frozenIdentity}`,
-    frozenState: bothFrozen ? "已冻结" : "未冻结",
-    valueText: left.valueText,
-  });
-}
-
-function finish(side: SideBundle, draft: Draft): ProvenanceItem {
-  return {
-    label: draft.label,
-    scheme: side.identity.id,
-    source: draft.source,
-    unit: draft.unit,
-    frame: draft.frame,
-    domain: DOMAIN,
-    uncertainty: "缺失",
-    origin: draft.origin,
-    frozenIdentity: side.identity.frozenIdentity,
-    frozenState: frozenState(side.identity.frozenIdentity),
-    valueText: draft.valueText,
-  };
-}
-
-function frozenState(identity: string): "已冻结" | "未冻结" {
-  return identity.startsWith("sha256:") && identity.length > "sha256:".length ? "已冻结" : "未冻结";
-}
-
-function schemePath(side: SideBundle): string {
-  return `configs/schemes/${side.id}.json`;
-}
-
-function orbit(side: SideBundle): Record<string, unknown> {
-  return isRecord(side.scheme.orbit) ? side.scheme.orbit : {};
-}
-
-function assumptionRecord(side: SideBundle): Record<string, unknown> {
-  return isRecord(side.scheme.assumptions) ? side.scheme.assumptions : {};
-}
-
-function readQuantity(value: unknown): { value: string; unit: string; source: string } | null {
-  if (!isRecord(value) || typeof value.value !== "number" || typeof value.unit !== "string" || typeof value.source !== "string") {
-    return null;
-  }
-  return { value: formatJsonNumber(value.value), unit: value.unit, source: value.source };
-}
-
-function numberText(value: unknown): string {
-  return typeof value === "number" ? formatJsonNumber(value) : "缺失";
-}
-
-function vectorText(value: unknown): string {
-  if (!Array.isArray(value)) return "缺失";
-  const numbers: number[] = [];
-  for (const item of value) {
-    if (typeof item !== "number") return "缺失";
-    numbers.push(item);
-  }
-  return `[${numbers.map((item) => formatJsonNumber(item)).join(", ")}]`;
 }

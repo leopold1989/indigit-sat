@@ -3,25 +3,33 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { h } from "./dom.ts";
 import type { GltfMount } from "./gltf-mount.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
+import {
+  bindPick,
+  collectParts,
+  frame,
+  partCaption,
+  selectionHex,
+  type NamedPart,
+} from "./gltf-view-scene.ts";
+import {
+  applySchemePrefix,
+  failMount,
+  idleHandle,
+  showReady,
+  showWebGLUnavailable,
+} from "./gltf-view-status.ts";
 import { loadGltf } from "./load-gltf.ts";
-import { COLOR_NOTE, GEOMETRY_AUTHORITY_NOTE, GEOMETRY_VIEWPORT_HONESTY_NOTE, VIEWPORT_LIGHT_NOTE } from "./labels.ts";
 import {
   VIEWPORT_RESET_ANNOUNCEMENT,
-  defaultGeometryCameraPose,
-  geometryFitRadius,
-  resetCameraPose,
   shouldResetViewportOnKey,
-  type CameraPose,
 } from "./viewport-camera.ts";
 import { isEditableShortcutTarget, shortcutDialogOpen, shortcutTargetFromEvent } from "./ui/shortcut-help.ts";
-import { byteMeter, markReadout, stateLine } from "./state-line.ts";
+import { byteMeter } from "./state-line.ts";
 import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
 import {
   WEBGL_CONTEXT_LOST_TEXT,
-  WEBGL_UNAVAILABLE_TEXT,
   clearViewportFallback,
-  idleViewportHandle,
   messageOf,
   mountStillCurrent,
   replaceCanvas,
@@ -34,12 +42,6 @@ import {
 import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 
 export type { GltfMount } from "./gltf-mount.ts";
-
-interface NamedPart {
-  name: string;
-  meshes: THREE.Mesh[];
-  button: HTMLButtonElement;
-}
 
 export async function mountGltf(mount: GltfMount, options?: MountOptions): Promise<ViewportHandle | null> {
   if (!mountStillCurrent(options)) return null;
@@ -330,153 +332,3 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
 
   return { dispose };
 }
-
-function showWebGLUnavailable(mount: GltfMount, host: HTMLElement | null): void {
-  markReadout(mount.status, "error", WEBGL_UNAVAILABLE_TEXT);
-  mount.nodes.replaceChildren(stateLine("视口不可用", WEBGL_UNAVAILABLE_TEXT, "error"));
-  setViewportResetAvailable(mount.reset, false);
-  if (host) showViewportFallback(host, WEBGL_UNAVAILABLE_TEXT, "error");
-}
-
-function idleHandle(mount: GltfMount): ViewportHandle {
-  return idleViewportHandle(mount.canvas);
-}
-
-function bindPick(
-  canvas: HTMLCanvasElement,
-  camera: THREE.PerspectiveCamera,
-  parts: readonly NamedPart[],
-  selectPrefix: () => void,
-  selectPart: (part: NamedPart) => void,
-  signal: AbortSignal,
-): void {
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  let originX = 0;
-  let originY = 0;
-  let dragged = false;
-  canvas.addEventListener("pointerdown", (event) => {
-    originX = event.clientX;
-    originY = event.clientY;
-    dragged = false;
-  }, { signal });
-  canvas.addEventListener("pointermove", (event) => {
-    if (event.buttons === 0) return;
-    if (Math.hypot(event.clientX - originX, event.clientY - originY) > 5) dragged = true;
-  }, { signal });
-  canvas.addEventListener("pointerup", (event) => {
-    if (dragged) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointer, camera);
-    const meshes = parts.flatMap((part) => part.meshes);
-    const hit = raycaster.intersectObjects(meshes, false)[0]?.object;
-    if (!(hit instanceof THREE.Mesh)) {
-      selectPrefix();
-      return;
-    }
-    const part = parts.find((item) => item.meshes.includes(hit));
-    if (part === undefined) selectPrefix();
-    else selectPart(part);
-  }, { signal });
-}
-
-function collectParts(root: THREE.Object3D): { name: string; meshes: THREE.Mesh[] }[] {
-  const order: string[] = [];
-  const groups = new Map<string, THREE.Mesh[]>();
-  root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh) || obj.name.length === 0) return;
-    const existing = groups.get(obj.name);
-    if (existing === undefined) {
-      order.push(obj.name);
-      groups.set(obj.name, [obj]);
-    } else {
-      existing.push(obj);
-    }
-  });
-  return order.map((name) => ({ name, meshes: groups.get(name) ?? [] }));
-}
-
-/** 只给已发表节点名配中文角色。不认识的名字保持原样。 */
-function partCaption(name: string): string {
-  if (name === "body") return "本体 · body";
-  if (name === "wing_pos_y" || name === "wing_neg_y") return `帆板 · ${name}`;
-  if (name === "zenith_radiator") return `散热面 · ${name}`;
-  return name;
-}
-
-function selectionHex(): number {
-  const raw = getComputedStyle(document.body).getPropertyValue("--text").trim();
-  return new THREE.Color(raw.length > 0 ? raw : "#14161A").getHex();
-}
-
-function applySchemePrefix(mount: GltfMount, meta: GltfMeta): void {
-  if (meta.schemeId === "缺失") return;
-  mount.title.textContent = meta.schemeId;
-  if (meta.schemeId === mount.requestedSchemeId) {
-    mount.prefixNote.replaceChildren();
-    mount.prefixNote.hidden = true;
-    return;
-  }
-  mount.prefixNote.hidden = false;
-  mount.prefixNote.replaceChildren(stateLine(
-    "前缀不一致",
-    `文件里的方案前缀是 ${meta.schemeId}。打开这个视口时用的前缀是 ${mount.requestedSchemeId || "缺失"}。`,
-    "stale",
-  ));
-}
-
-function showReady(mount: GltfMount, meta: GltfMeta): void {
-  const lines = [
-    `scientific_status ${meta.scientificStatus}`,
-    `output_marking ${meta.outputMarking}`,
-    `geometry_authority ${meta.geometryAuthority}`,
-    `scheme_id ${meta.schemeId}`,
-    `frozen_identity ${meta.frozenIdentity}`,
-    `model_id ${meta.modelId}`,
-    `units ${meta.units}`,
-    meta.bodyFrame,
-    meta.axisMap,
-    GEOMETRY_AUTHORITY_NOTE,
-    VIEWPORT_LIGHT_NOTE,
-    GEOMETRY_VIEWPORT_HONESTY_NOTE,
-    COLOR_NOTE,
-    meta.colorNote,
-  ];
-  markReadout(mount.status, "ready", lines.join("\n"));
-  const materials = meta.materialNames.length > 0 ? meta.materialNames.join("、") : "缺失";
-  mount.legend.textContent = `材质：${materials}。`;
-}
-
-function failMount(mount: GltfMount, message: string): void {
-  markReadout(mount.status, "error", `读取失败。${message}`);
-  mount.nodes.replaceChildren(stateLine("读取失败", message, "error"));
-  setViewportResetAvailable(mount.reset, false);
-}
-
-function frame(root: THREE.Object3D, camera: THREE.PerspectiveCamera, controls: OrbitControls): () => void {
-  const box = new THREE.Box3().setFromObject(root);
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  const radius = geometryFitRadius({ x: size.x, y: size.y, z: size.z });
-  const defaults = defaultGeometryCameraPose({ x: center.x, y: center.y, z: center.z }, radius);
-  return () => {
-    const pose: CameraPose = resetCameraPose(
-      {
-        position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-        target: { x: controls.target.x, y: controls.target.y, z: controls.target.z },
-      },
-      defaults,
-    );
-    camera.near = Math.max(radius / 80, 0.001);
-    camera.far = Math.max(radius * 40, 10);
-    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
-    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
-    camera.updateProjectionMatrix();
-    controls.target.set(pose.target.x, pose.target.y, pose.target.z);
-    controls.update();
-  };
-}
-

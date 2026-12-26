@@ -8104,6 +8104,38 @@ func TestRound53Stage1GoSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound53Stage2SplitSourceLines = 360
+
+func TestRound53Stage2WorkbenchSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/main.ts",
+		"workbench/src/main-view-state.ts",
+		"workbench/src/main-three-viewports.ts",
+		"workbench/src/gltf-view.ts",
+		"workbench/src/gltf-view-scene.ts",
+		"workbench/src/gltf-view-status.ts",
+		"workbench/src/provenance.ts",
+		"workbench/src/provenance-parse.ts",
+		"workbench/src/access-view.ts",
+		"workbench/src/access-view-scene.ts",
+		"workbench/src/access-view-playback.ts",
+		"workbench/src/access-view-math.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound53Stage2SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十三轮阶段二拆分文件 %d 行上限", rel, lines, maxRound53Stage2SplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
