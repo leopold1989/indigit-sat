@@ -1429,6 +1429,22 @@ expect(
     secondaryLoadersSource.includes("fetchFixtureText"),
   "main-secondary-loaders 没有导出次级夹具懒加载或复用导出条重挂",
 );
+const conductanceNetworkParseSource = readFileSync(join(workbench, "src/ui/conductance-network-export-parse.ts"), "utf8");
+const conductanceNetworkExportSource = readFileSync(join(workbench, "src/ui/conductance-network-export.ts"), "utf8");
+expect(
+  conductanceNetworkParseSource.includes("export function publishedRecord") &&
+    conductanceNetworkParseSource.includes("parseCompare") &&
+    conductanceNetworkParseSource.includes("export interface ConductanceNetworkExportRecord") &&
+    !conductanceNetworkParseSource.includes("document") &&
+    !conductanceNetworkParseSource.includes("formatConductanceNetworkExportMarkdown"),
+  "conductance-network-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  conductanceNetworkExportSource.includes("formatConductanceNetworkExportMarkdown") &&
+    conductanceNetworkExportSource.includes('from "./conductance-network-export-parse.ts"') &&
+    !conductanceNetworkExportSource.includes("parseCompare"),
+  "conductance-network-export 没有拆出格式化门面，或仍内联 parseCompare",
+);
 
 const escapedAccessCsv = formatAccessExportCsv({
   lighting: { label: "几何,可达\"差\n第二行" },
@@ -2478,6 +2494,7 @@ expect(!summaryExportFormatSource.includes("document") && !summaryExportFormatSo
 const summaryExportModules = [
   "access-export.ts",
   "cases-export.ts",
+  "conductance-network-export-parse.ts",
   "conductance-network-export.ts",
   "coverage-export.ts",
   "factors-export.ts",
@@ -2658,4 +2675,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
