@@ -1,7 +1,7 @@
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 import { h } from "./dom.ts";
-import { createOnceLazyMount, lazyImport, mountTextExportIfCurrent } from "./lazy-export-bind.ts";
-import { fetchFixtureText, FIRST_PAINT_STEPS, loadFirstScreen, publicUrl } from "./load-fixture.ts";
+import { createOnceLazyMount, lazyImport } from "./lazy-export-bind.ts";
+import { fetchFixtureText, FIRST_PAINT_STEPS, loadFirstScreen } from "./load-fixture.ts";
 import { caseKeyFromHash, factorKeyFromHash } from "./audit-keys.ts";
 import { hashNeedsCompareLead, treeViewFromHash, type TreeView } from "./tree.ts";
 import { hashRouteId, hashRouteSelector } from "./ui/hash-route.ts";
@@ -11,6 +11,23 @@ import type { CompareLeadModule, DeferredRequest, WorkbenchView } from "./render
 import type { CaseFixture, FactorFixture } from "./types.ts";
 import { createLoadGate } from "./load-gate.ts";
 import type { ViewportHandle } from "./viewport-load.ts";
+import {
+  bindConductanceNetworkExport,
+  bindCoverageExport,
+  bindISLExport,
+  bindLaunchExport,
+  bindProvenanceExport,
+  bindReferenceEclipseExport,
+  bindValidationExport,
+} from "./main-exports.ts";
+import {
+  loadCoverageInto,
+  loadISLInto,
+  loadLaunchInto,
+  loadNetworkInto,
+  loadReferenceInto,
+  loadValidationInto,
+} from "./main-secondary-loaders.ts";
 import "./styles.css";
 
 const root = document.querySelector("#app");
@@ -22,10 +39,6 @@ const queuedFactors: FactorKey[] = [];
 const queuedCases: CaseKey[] = [];
 const factorJobs = new Map<FactorKey, Promise<string>>();
 const caseJobs = new Map<CaseKey, Promise<string>>();
-let referenceJob: Promise<void> | undefined;
-let launchJob: Promise<void> | undefined;
-let networkJob: Promise<void> | undefined;
-let validationJob: Promise<void> | undefined;
 let batchCompareJob: Promise<void> | undefined;
 let sweepJob: Promise<void> | undefined;
 let sweepGridJob: Promise<void> | undefined;
@@ -43,12 +56,6 @@ function treeViewNeedsGltf(view: TreeView): boolean {
 function treeViewNeedsAccess(view: TreeView): boolean {
   return view === "playback";
 }
-let remountLaunchExport = (): void => undefined;
-let remountCoverageExport = (): void => undefined;
-let remountISLExport = (): void => undefined;
-let remountReferenceEclipseExport = (): void => undefined;
-let remountValidationExport = (): void => undefined;
-let remountConductanceNetworkExport = (): void => undefined;
 const compareLeadGate = createLoadGate();
 const request: DeferredRequest = {
   factor(key) {
@@ -73,17 +80,11 @@ try {
   const syncThree = bindThreeViewports(view);
   const syncProvenanceExport = bindProvenanceExport(view);
   const syncLaunchExport = bindLaunchExport(view);
-  remountLaunchExport = () => syncLaunchExport("launch");
   const syncCoverageExport = bindCoverageExport(view);
-  remountCoverageExport = () => syncCoverageExport("coverage");
   const syncISLExport = bindISLExport(view);
-  remountISLExport = () => syncISLExport("isl");
   const syncReferenceEclipseExport = bindReferenceEclipseExport(view);
-  remountReferenceEclipseExport = () => syncReferenceEclipseExport("records");
   const syncValidationExport = bindValidationExport(view);
-  remountValidationExport = () => syncValidationExport("validation");
   const syncConductanceNetworkExport = bindConductanceNetworkExport(view);
-  remountConductanceNetworkExport = () => syncConductanceNetworkExport("conductance-network");
   view.subscribeTreeView((tree) => {
     syncThree(tree);
     syncProvenanceExport(tree);
@@ -311,102 +312,6 @@ function bindThreeViewports(view: WorkbenchView): (tree: TreeView) => void {
   };
 }
 
-function bindProvenanceExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadProvenanceExportModule = lazyImport(() => import("./ui/provenance-export-bar.ts"));
-  const ensureProvenanceExport = createOnceLazyMount(async () => {
-    await view.ensureDetailViews();
-    const mod = await loadProvenanceExportModule();
-    mod.mountProvenanceExportBar(view.provenanceExportHost, view.provenanceExport);
-  });
-  return (tree: TreeView): void => {
-    if (tree === "basis") void ensureProvenanceExport();
-  };
-}
-
-function bindLaunchExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadLaunchExportModule = lazyImport(() => import("./ui/launch-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "launch") {
-      void mountTextExportIfCurrent(
-        loadLaunchExportModule,
-        () => view.launchExportHost(),
-        () => view.loaded.launchText,
-        (mod, host, text) => mod.mountLaunchExportBar(host, { text }),
-      );
-    }
-  };
-}
-
-function bindCoverageExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadCoverageExportModule = lazyImport(() => import("./ui/coverage-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "coverage") {
-      void mountTextExportIfCurrent(
-        loadCoverageExportModule,
-        () => view.coverageExportHost(),
-        () => view.loaded.coverageText,
-        (mod, host, text) => mod.mountCoverageExportBar(host, { text }),
-      );
-    }
-  };
-}
-
-function bindISLExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadISLExportModule = lazyImport(() => import("./ui/isl-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "isl") {
-      void mountTextExportIfCurrent(
-        loadISLExportModule,
-        () => view.islExportHost(),
-        () => view.loaded.islText,
-        (mod, host, text) => mod.mountISLExportBar(host, { text }),
-      );
-    }
-  };
-}
-
-function bindReferenceEclipseExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadReferenceEclipseExportModule = lazyImport(() => import("./ui/reference-eclipse-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "records") {
-      void mountTextExportIfCurrent(
-        loadReferenceEclipseExportModule,
-        () => view.referenceEclipseExportHost(),
-        () => view.loaded.referenceText,
-        (mod, host, text) => mod.mountReferenceEclipseExportBar(host, { text }),
-      );
-    }
-  };
-}
-
-function bindValidationExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadValidationExportModule = lazyImport(() => import("./ui/validation-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "validation") {
-      void mountTextExportIfCurrent(
-        loadValidationExportModule,
-        () => view.validationExportHost(),
-        () => view.loaded.validationText,
-        (mod, host, text) => mod.mountValidationExportBar(host, { text }),
-      );
-    }
-  };
-}
-
-function bindConductanceNetworkExport(view: WorkbenchView): (tree: TreeView) => void {
-  const loadConductanceNetworkExportModule = lazyImport(() => import("./ui/conductance-network-export-bar.ts"));
-  return (tree: TreeView): void => {
-    if (tree === "conductance-network") {
-      void mountTextExportIfCurrent(
-        loadConductanceNetworkExportModule,
-        () => view.conductanceNetworkExportHost(),
-        () => view.loaded.networkText,
-        (mod, host, text) => mod.mountConductanceNetworkExportBar(host, { text }),
-      );
-    }
-  };
-}
-
 function openDeferred(view: WorkbenchView, hash: string): void {
   const id = hashRouteId(hash);
   if (id === "reference-eclipse") void loadReferenceInto(view);
@@ -552,169 +457,6 @@ function loadCaseText(key: CaseKey): Promise<string> {
   });
   caseJobs.set(key, pending);
   return pending;
-}
-
-async function loadReferenceInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.referenceText !== undefined) {
-    remountReferenceEclipseExport();
-    return;
-  }
-  if (referenceJob !== undefined) return referenceJob;
-  view.armReference();
-  referenceJob = loadReferenceEclipse()
-    .then(async (reference) => {
-      view.loaded.referenceText = reference.text;
-      await view.fillReference(reference.text);
-      view.syncExport();
-      remountReferenceEclipseExport();
-    })
-    .catch(async (error: unknown) => {
-      referenceJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取地影参考";
-      await view.failReference(message);
-      view.syncExport();
-    });
-  return referenceJob;
-}
-
-async function loadLaunchInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.launchText !== undefined) {
-    remountLaunchExport();
-    return;
-  }
-  if (launchJob !== undefined) return launchJob;
-  view.armLaunch();
-  launchJob = fetchFixtureText("fixtures/launch-constraint.txt")
-    .then(async (text) => {
-      await view.fillLaunch(text);
-      view.loaded.launchText = text;
-      view.syncExport();
-      remountLaunchExport();
-    })
-    .catch((error: unknown) => {
-      launchJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取发射约束";
-      view.failLaunch(message, () => {
-        launchJob = undefined;
-        void loadLaunchInto(view);
-      });
-      view.syncExport();
-    });
-  return launchJob;
-}
-
-let coverageJob: Promise<void> | undefined;
-let islJob: Promise<void> | undefined;
-
-async function loadCoverageInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.coverageText !== undefined) {
-    remountCoverageExport();
-    return;
-  }
-  if (coverageJob !== undefined) return coverageJob;
-  view.armCoverage();
-  coverageJob = fetchFixtureText("fixtures/coverage.txt")
-    .then(async (text) => {
-      await view.fillCoverage(text);
-      view.loaded.coverageText = text;
-      view.syncExport();
-      remountCoverageExport();
-    })
-    .catch((error: unknown) => {
-      coverageJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取覆盖与重访";
-      view.failCoverage(message, () => {
-        coverageJob = undefined;
-        void loadCoverageInto(view);
-      });
-      view.syncExport();
-    });
-  return coverageJob;
-}
-
-async function loadISLInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.islText !== undefined) {
-    remountISLExport();
-    return;
-  }
-  if (islJob !== undefined) return islJob;
-  view.armISL();
-  islJob = fetchFixtureText("fixtures/isl.txt")
-    .then(async (text) => {
-      await view.fillISL(text);
-      view.loaded.islText = text;
-      view.syncExport();
-      remountISLExport();
-    })
-    .catch((error: unknown) => {
-      islJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取星间视线";
-      view.failISL(message, () => {
-        islJob = undefined;
-        void loadISLInto(view);
-      });
-      view.syncExport();
-    });
-  return islJob;
-}
-
-async function loadValidationInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.validationText !== undefined) {
-    remountValidationExport();
-    return;
-  }
-  if (validationJob !== undefined) return validationJob;
-  view.armValidation();
-  validationJob = fetchFixtureText("fixtures/validation-record.txt")
-    .then(async (text) => {
-      await view.fillValidation(text);
-      view.loaded.validationText = text;
-      view.syncExport();
-      remountValidationExport();
-    })
-    .catch((error: unknown) => {
-      validationJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取验证清单";
-      view.failValidation(message, () => {
-        validationJob = undefined;
-        void loadValidationInto(view);
-      });
-      view.syncExport();
-    });
-  return validationJob;
-}
-
-async function loadNetworkInto(view: WorkbenchView): Promise<void> {
-  if (view.loaded.networkText !== undefined) {
-    remountConductanceNetworkExport();
-    return;
-  }
-  if (networkJob !== undefined) return networkJob;
-  view.armNetwork();
-  networkJob = fetchFixtureText("fixtures/compare-conductance-network.txt")
-    .then(async (text) => {
-      await view.fillNetwork(text);
-      view.loaded.networkText = text;
-      view.syncExport();
-      remountConductanceNetworkExport();
-    })
-    .catch((error: unknown) => {
-      networkJob = undefined;
-      const message = error instanceof Error ? error.message : "无法读取导热网络对照";
-      view.failNetwork(message, () => {
-        networkJob = undefined;
-        void loadNetworkInto(view);
-      });
-      view.syncExport();
-    });
-  return networkJob;
-}
-
-async function loadReferenceEclipse(): Promise<{ text: string }> {
-  const url = publicUrl("fixtures/reference-eclipse.txt");
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`无法读取 ${url}（${String(response.status)}）`);
-  return { text: await response.text() };
 }
 
 /** 首屏六份夹具的确定进度。份数来自已经完成的读取，不是计时。 */
