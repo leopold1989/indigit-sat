@@ -1,0 +1,293 @@
+{
+  "screening": {
+    "constraints": [
+      {
+        "metric": "power_margin_w",
+        "operator": ">=",
+        "threshold": 3,
+        "unit": "W"
+      },
+      {
+        "metric": "temp_min_c",
+        "operator": ">=",
+        "threshold": -60,
+        "unit": "°C"
+      },
+      {
+        "metric": "temp_max_c",
+        "operator": "<=",
+        "threshold": 70,
+        "unit": "°C"
+      }
+    ],
+    "pass": 2,
+    "fail": 4,
+    "unknown": 1
+  },
+  "headline": "indigit-sat sweep",
+  "model_id": "sso-trade-estimate/v0",
+  "scientific_status": "unverified",
+  "output_marking": "simulated",
+  "node_kind": "ltan",
+  "baseline_name": "6U 晨昏轨预设",
+  "baseline_id": "scheme-6u-dd",
+  "baseline_frozen_identity": "sha256:e817e3c0a8bc26b9110ac12ce80cc0ecbe594b19a20e4556ca4687106f186ca5",
+  "baseline_source_sha256": "sha256:51a0bbdbece8c034d0b78bbef300f38f75ee5f892babedb278f8c570e8928cb9",
+  "param": "ltan_hours",
+  "from": "6.000000",
+  "to": "12.000000",
+  "step": "1.000000",
+  "point_count": 7,
+  "points": [
+    {
+      "index": 0,
+      "param_value": "6.000000",
+      "screening": {
+        "status": "pass",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "pass"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "pass"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:e817e3c0a8bc26b9110ac12ce80cc0ecbe594b19a20e4556ca4687106f186ca5",
+      "illumination_sunlit_fraction": "1.000000",
+      "eclipse_duration_s": "0.000000",
+      "array_generation_w": "20.646204",
+      "bus_load_w": "10.000000",
+      "power_margin_w": "10.646204",
+      "temp_min_c": "11.429588",
+      "temp_max_c": "30.512198",
+      "body_temperature_envelope_low_k": "284.579588",
+      "body_temperature_envelope_high_k": "287.334362",
+      "array_temperature_envelope_low_k": "303.662198",
+      "array_temperature_envelope_high_k": "303.662198",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 1,
+      "param_value": "7.000000",
+      "screening": {
+        "status": "pass",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "pass"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "pass"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:8151ce6c1005877167f47a6115cbe5fc951048ddcf29579f5c7f5d2d31140435",
+      "illumination_sunlit_fraction": "1.000000",
+      "eclipse_duration_s": "0.000000",
+      "array_generation_w": "19.942702",
+      "bus_load_w": "10.000000",
+      "power_margin_w": "9.942702",
+      "temp_min_c": "10.858708",
+      "temp_max_c": "27.891712",
+      "body_temperature_envelope_low_k": "284.008708",
+      "body_temperature_envelope_high_k": "290.031300",
+      "array_temperature_envelope_low_k": "301.041712",
+      "array_temperature_envelope_high_k": "301.041712",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 2,
+      "param_value": "8.000000",
+      "screening": {
+        "status": "unknown",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "pass"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "unknown"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:133d4136d82810851b39155103d90c93986848ebe1fcdc6d03b04426666d0668",
+      "illumination_sunlit_fraction": "0.766668",
+      "eclipse_duration_s": "1330.399881",
+      "array_generation_w": "13.708105",
+      "bus_load_w": "9.533337",
+      "power_margin_w": "4.174769",
+      "temp_min_c": "missing",
+      "temp_max_c": "19.786433",
+      "body_temperature_envelope_low_k": "199.082729",
+      "body_temperature_envelope_high_k": "290.943108",
+      "array_temperature_envelope_low_k": "missing",
+      "array_temperature_envelope_high_k": "292.936433",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 3,
+      "param_value": "9.000000",
+      "screening": {
+        "status": "fail",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "fail"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "unknown"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:22c5d66cdb84e2007518aa09a23ec602ce699d8a85d040d8c19dff3e93de805f",
+      "illumination_sunlit_fraction": "0.679374",
+      "eclipse_duration_s": "1828.130808",
+      "array_generation_w": "9.894926",
+      "bus_load_w": "9.358748",
+      "power_margin_w": "0.536178",
+      "temp_min_c": "missing",
+      "temp_max_c": "14.392472",
+      "body_temperature_envelope_low_k": "198.502961",
+      "body_temperature_envelope_high_k": "287.542472",
+      "array_temperature_envelope_low_k": "missing",
+      "array_temperature_envelope_high_k": "278.459463",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 4,
+      "param_value": "10.000000",
+      "screening": {
+        "status": "fail",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "fail"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "unknown"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:b5096016c79f8af6573b9f1d1dbb42399d05f94a8c806073c4541fe6dfabbcb7",
+      "illumination_sunlit_fraction": "0.644521",
+      "eclipse_duration_s": "2026.857359",
+      "array_generation_w": "6.652666",
+      "bus_load_w": "9.289041",
+      "power_margin_w": "-2.636375",
+      "temp_min_c": "missing",
+      "temp_max_c": "7.529794",
+      "body_temperature_envelope_low_k": "198.270054",
+      "body_temperature_envelope_high_k": "280.679794",
+      "array_temperature_envelope_low_k": "missing",
+      "array_temperature_envelope_high_k": "255.348453",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 5,
+      "param_value": "11.000000",
+      "screening": {
+        "status": "fail",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "fail"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "unknown"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "pass"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:b1c6948e9e9d58f79ff96006308163cba6487bc02d5969969bfc1659dfb1ed43",
+      "illumination_sunlit_fraction": "0.628942",
+      "eclipse_duration_s": "2115.684213",
+      "array_generation_w": "3.354613",
+      "bus_load_w": "9.257883",
+      "power_margin_w": "-5.903271",
+      "temp_min_c": "missing",
+      "temp_max_c": "-2.943134",
+      "body_temperature_envelope_low_k": "198.165683",
+      "body_temperature_envelope_high_k": "270.206866",
+      "array_temperature_envelope_low_k": "missing",
+      "array_temperature_envelope_high_k": "216.590692",
+      "eclipse_energy_verdict": "carries"
+    },
+    {
+      "index": 6,
+      "param_value": "12.000000",
+      "screening": {
+        "status": "fail",
+        "checks": [
+          {
+            "metric": "power_margin_w",
+            "status": "fail"
+          },
+          {
+            "metric": "temp_min_c",
+            "status": "unknown"
+          },
+          {
+            "metric": "temp_max_c",
+            "status": "unknown"
+          }
+        ]
+      },
+      "frozen_identity": "sha256:f6787f2654724ec62b668aaf21aed7506c6665c4e53106c007620cded2674217",
+      "illumination_sunlit_fraction": "0.624385",
+      "eclipse_duration_s": "2141.666144",
+      "array_generation_w": "0.000000",
+      "bus_load_w": "9.248770",
+      "power_margin_w": "-9.248770",
+      "temp_min_c": "missing",
+      "temp_max_c": "missing",
+      "body_temperature_envelope_low_k": "198.135123",
+      "body_temperature_envelope_high_k": "255.813188",
+      "array_temperature_envelope_low_k": "missing",
+      "array_temperature_envelope_high_k": "missing",
+      "eclipse_energy_verdict": "carries"
+    }
+  ],
+  "honesty": {
+    "output_marking": "simulated",
+    "scientific_status": "unverified",
+    "sat_req_007": "not_satisfied",
+    "stage_f": "not_met",
+    "note": "计算量标记为 simulated。科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。这些数字不是测量，也不是独立验证参考。缺失保持缺失。每个采样点只改指定参数，并走现有 Run。温度由已发表的开尔文包络换算为摄氏度；任一端缺失则该端保持 missing。"
+  },
+  "notes": [
+    "这是一维参数扫频，不是单因素对照，也不是方案差值。",
+    "基线方案文件不被改写。每个采样点克隆输入方案，只改指定参数。",
+    "光照、地影、发电、功率裕度和地影结论只抄该点 Run 已经发表的量。"
+  ]
+}

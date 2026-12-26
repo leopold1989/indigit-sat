@@ -93,7 +93,7 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 
 ## 可行域筛选
 
-在 `#compare` 选择一份内置示例或打开 Go 输出的本地 JSON，按「通过」「未通过」「数据不足」查看采样点与判定依据，并下载当前分类。浏览器按 Go 结果显示，数值与条件由 CLI 生成。见[命令和示例](../docs/SCREENING.md)。
+在 `#compare` 选择一份内置示例或打开 Go 输出的本地 JSON，按「通过」「未通过」「数据不足」查看采样点与判定依据，并下载当前分类。选择 3U 与 6U 对照示例或同时打开两份本地报告，可按相同采样坐标查看「判定不同」「均通过」和「约束值缺失」，导出带两侧身份的 CSV 或 Markdown。判定由 Go 生成，本地文件留在浏览器中。见[命令和示例](../docs/SCREENING.md)。
 
 ## 阅读对照
 

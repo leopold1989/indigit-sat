@@ -31,3 +31,38 @@ JSON 的 `screening.constraints` 给出指标、比较符、阈值、单位。�
 4. 下载 CSV 或 Markdown 仅包含当前分类。无匹配点时禁用下载。导出保留原始序号、坐标、逐项结果、每点冻结身份、约束、完整计数和科学状态。温度缺失在表中显示「缺失」，导出仍为 `missing`。
 
 工作台内置示例位于 `workbench/public/fixtures/screening/`。前两条命令生成 3U 示例，一维命令替换为 `scheme-a` 和 `scheme-6u-dd` 可生成其余两份。执行 `go test ./cmd/sat -run TestScreeningWorkbenchFixtures -count=1` 可逐字节比对。
+
+## 用一份清单复现 3U 与 6U 对照
+
+在 `sweeps` 或 `sweep_grids` 的单个条目内增加 `"limits": {"min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70}`。条件只作用于该条目。三个数值可任选至少一个，零有效。省略整个 `limits` 可沿用无筛选报告。空对象、`null`、字符串、未知或重复的条件名及倒置温度区间均会在写出前被拒绝。
+
+[示例清单](../configs/packs/screening-3u-6u.json) 使用内置晨昏轨方案，清单可单独复制到其他目录。以下命令从仓库根执行。最后一步需要已构建的工作台 `workbench/dist`。
+
+```sh
+go run ./cmd/sat trade-pack --spec configs/packs/screening-3u-6u.json --out-dir screening-pack
+go run ./cmd/sat verify-pack --dir screening-pack
+go run ./cmd/sat doctor --dist workbench/dist --pack screening-pack
+```
+
+生成的 `sweep-3u-ltan.json` 和 `sweep-6u-ltan.json` 各含 7 个点，`sweep-grid-3u.json` 和 `sweep-grid-6u.json` 各含 12 个点。每份报告都附带 CSV 和 Markdown。执行 `go test ./cmd/sat -run TestScreeningPack -count=1` 可逐字节对照独立命令的 12 份输出和工作台的 4 份示例 JSON。这里演示的功率裕度下限是 3 W，与上方单份示例的 0 W 不同。
+
+## 并排核对两份报告
+
+在 `#compare` 的「可行域筛选」选择「3U 与 6U · 地方时对照」或「3U 与 6U · 高度与地方时对照」。也可以用「打开本地 JSON」一次选中上面生成的两份扫频或两份网格报告。每份最大 2 MiB，按浏览器返回的文件顺序标为 A 和 B。展开「源方案与报告身份」核对两侧的方案 ID、冻结身份和源文件哈希。
+
+两份报告的模型、节点类型、筛选条件、轴顺序与范围、步长或步数以及逐点发表坐标都要一致。工作台按原序号对齐，拒绝错位，不重排、不插值。若提示不一致，请重新选择两份报告。其他输入仍可能有差别，不能据此把差异归因于星型。
+
+| 分类 | 含义 | 一维示例 | 二维示例 |
+|---|---|---:|---:|
+| 全部 | 相同采样坐标的点对 | 7 | 12 |
+| 判定不同 | 两侧总状态不同 | 1 | 3 |
+| 均通过 | 两侧总状态均为 pass | 2 | 3 |
+| 约束值缺失 | 任一侧有筛选项为 unknown，含总状态为 fail 的点 | 5 | 9 |
+
+分类有重叠。以 LTAN 8 h 的一维点为例，两侧最低温度都缺失。3U 裕度为 2.087384 W，低于 3 W，判为未通过。6U 裕度为 4.174769 W，已知指标满足条件，因缺温度判为数据不足。两份报告的判定均来自 Go。
+
+下载当前分类时，CSV 和 Markdown 每行保留公共序号、坐标以及带 `a_` 和 `b_` 前缀的原始值、状态、逐项结果和采样点身份。导出同时记录两侧来源、共同筛选条件、分类计数与科学状态。零匹配时两种下载均禁用。
+
+## 检查离线演示包
+
+在 `workbench/` 下执行 `npm run build:demo` 会同步核对菜单所需的 8 份 JSON。仓库根执行 `go run ./cmd/sat doctor --dist workbench/dist` 也会逐字节检查这些文件。两者发现漏打包或内容变化都会列出路径并以非零状态退出。仅执行默认 `doctor` 不读取演示包。

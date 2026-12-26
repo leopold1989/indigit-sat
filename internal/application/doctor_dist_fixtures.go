@@ -21,6 +21,14 @@ var doctorDistKeyFixtures = []string{
 	"sweep-altitude.json",
 	"sweep-ltan.json",
 	"sweep-grid-altitude-ltan.json",
+	"screening/grid-3u.json",
+	"screening/pair/sweep-3u-ltan.json",
+	"screening/pair/sweep-6u-ltan.json",
+	"screening/pair/sweep-grid-3u.json",
+	"screening/pair/sweep-grid-6u.json",
+	"screening/scheme-3u-dd.json",
+	"screening/scheme-6u-dd.json",
+	"screening/scheme-a.json",
 	"compare-altitude.txt",
 	"compare-ltan.txt",
 	"compare-attitude.txt",
@@ -76,6 +84,10 @@ func checkDoctorDistFixtures(root, distDir string) DoctorCheck {
 		got, err := os.ReadFile(dst)
 		if err != nil {
 			problems = append(problems, "dist/fixtures/"+name+" 不存在或不可读")
+			continue
+		}
+		if len(want) == 0 {
+			problems = append(problems, "仓库夹具 workbench/public/fixtures/"+name+" 是空文件")
 			continue
 		}
 		if string(got) != string(want) {

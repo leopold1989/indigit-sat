@@ -189,9 +189,6 @@ func writeLegalDoctorDist(t *testing.T, root string) string {
 	if err := os.MkdirAll(filepath.Join(dist, "assets"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dist, "fixtures"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	html := "<!doctype html><html><head><script type=\"module\" src=\"./assets/index-test.js\"></script><link rel=\"stylesheet\" href=\"./assets/index-test.css\"></head><body></body></html>\n"
 	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte(html), 0o644); err != nil {
 		t.Fatal(err)
@@ -210,9 +207,41 @@ func writeLegalDoctorDist(t *testing.T, root string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dist, "fixtures", name), body, 0o644); err != nil {
+		target := filepath.Join(dist, "fixtures", name)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, body, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return dist
+}
+
+func TestDoctorDistChecksScreeningExamples(t *testing.T) {
+	root := doctorRepoRoot(t)
+	dist := writeLegalDoctorDist(t, root)
+	const missing = "screening/pair/sweep-grid-6u.json"
+	const changed = "screening/grid-3u.json"
+	if err := os.Remove(filepath.Join(dist, "fixtures", missing)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dist, "fixtures", changed), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	check := checkDoctorDistFixtures(root, dist)
+	if check.OK || !strings.Contains(check.Detail, missing) || !strings.Contains(check.Detail, changed) {
+		t.Fatalf("应同时点名缺失和改写的筛选示例: %+v", check)
+	}
+	empty := t.TempDir()
+	path := filepath.Join(empty, "workbench/public/fixtures", changed)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if check := checkDoctorDistFixtures(empty, dist); check.OK || !strings.Contains(check.Detail, changed+" 是空文件") {
+		t.Fatalf("应拒绝空白源夹具: %+v", check)
+	}
 }

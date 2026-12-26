@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { screeningExamples } from "./screening-examples.ts";
 import { CASE_EXPORT_FILES, FACTOR_EXPORT_FILES } from "./export-view.ts";
 
 /**
@@ -234,6 +235,7 @@ const keyFixtures = [
   "fixtures/sweep-altitude.json",
   "fixtures/sweep-ltan.json",
   "fixtures/sweep-grid-altitude-ltan.json",
+  ...screeningExamples.flatMap(([, , files]) => files.map((name) => "fixtures/screening/" + name + ".json")),
   ...Object.values(FACTOR_EXPORT_FILES).map((file) => `fixtures/${file}`),
 ];
 for (const rel of keyFixtures) {
