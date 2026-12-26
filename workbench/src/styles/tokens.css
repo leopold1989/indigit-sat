@@ -1,0 +1,79 @@
+* { box-sizing: border-box; }
+
+@font-face {
+  font-family: "Noto Sans SC";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/noto-sans-sc-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Noto Sans SC";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/noto-sans-sc-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-600.woff2") format("woff2");
+}
+
+html {
+  font-size: 14px;
+  overflow-x: clip;
+}
+
+body { overflow-x: clip; }
+
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  --bg: #F4F5F7;
+  --panel: #FFFFFF;
+  --text: #14161A;
+  --muted: #5B616B;
+  --border: #D8DCE3;
+  --accent: #1F3D5C;
+  --accent-ink: #F4F5F7;
+  --soft: #E8EEF4;
+  --warn: #8A4B12;
+  --warnbg: #F6E6D0;
+  --focus: #1F3D5C;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color-scheme: light;
+}
+
+body.sat.dark {
+  --bg: #12141A;
+  --panel: #1A1D24;
+  --text: #EEF0F3;
+  --muted: #9AA1AB;
+  --border: #2C323C;
+  --accent: #8FA8C4;
+  --accent-ink: #12141A;
+  --soft: #252A33;
+  --warn: #E0B07A;
+  --warnbg: #2E2418;
+  --focus: #8FA8C4;
+  color-scheme: dark;
+}
+

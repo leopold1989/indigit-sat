@@ -4,6 +4,16 @@ import type { DisplayFixture } from "./types.ts";
 import { treeCrumbs, treeHash, treeParent, treeViewFromHash } from "./tree.ts";
 import { expect, repo, workbench, detailSourceJoined, secondarySourceJoined, readWorkbenchSrc } from "./check-fixtures-shared.ts";
 
+function readWorkbenchCssSource(): string {
+  const entry = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const partials = [...entry.matchAll(/@import\s+"(\.\/styles\/[^"]+)";/g)].map((match) => {
+    const rel = match[1];
+    if (rel === undefined) return "";
+    return readFileSync(join(workbench, "src", rel.slice("./".length)), "utf8");
+  });
+  return `${entry}\n${partials.join("")}`;
+}
+
 export function runCheckFixturesExportUi(_fixture: DisplayFixture): void {
   const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${detailSourceJoined}\n${secondarySourceJoined}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
   const secondarySource = secondarySourceJoined;
@@ -11,7 +21,7 @@ export function runCheckFixturesExportUi(_fixture: DisplayFixture): void {
   const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-three-viewports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-view-state.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-audit-loaders.ts"), "utf8")}`;
   const downloadSource = readFileSync(join(workbench, "src/download.ts"), "utf8");
-  const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const cssSource = readWorkbenchCssSource();
   const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
   expect(renderSource.includes('id: "export-current"') && renderSource.includes("aria-current") && renderSource.includes("未验证"), "工作台没有导出按钮，或撤下了未验证标记");
   expect(!renderSource.includes("response.json") && !downloadSource.includes("JSON.parse") && downloadSource.includes("new Blob([body]"), "下载路径重写了夹具正文");
