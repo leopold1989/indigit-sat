@@ -1,6 +1,6 @@
 # 工作台实现说明（V4 懒加载拆分）
 
-本文描述 `workbench/` 第一切片的**源码模块布局**、Vite 懒加载 chunk 命名约定、演示包体积预算，以及与 `cmd/sat/main_test.go` 对齐的防漂移门禁。信息架构与诚实话语仍见 [WORKBENCH.md](WORKBENCH.md)；本文不重复界面分区，也不改写科学边界。
+本文描述 `workbench/` 第一切片的**源码模块布局**、Vite 懒加载 chunk 命名约定、演示包体积预算，以及与 `cmd/sat/repo_guards_test.go` 对齐的防漂移门禁。信息架构与诚实话语仍见 [WORKBENCH.md](WORKBENCH.md)；本文不重复界面分区，也不改写科学边界。
 
 科学状态保持 **unverified**；光照、地影、功率裕度、温度与 glTF 仍标记 **simulated**。浏览器不求解；导出只转写已加载夹具原文。
 
@@ -32,7 +32,7 @@
 | `render-detail-chrome.ts` | 工作区、模型层级、注释与地影参考 |
 | `render-detail-imaging.ts` | 区域、过境与这趟母线任务卡 |
 
-防漂移：`cmd/sat/main_test.go` 的 `TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
+防漂移：`cmd/sat/repo_guards_test.go` 的 `TestRound52StageSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
 
 ## `#compare` 对照懒块（第五十一轮阶段一）
 
@@ -50,7 +50,7 @@
 | `render-compare-batch-logic.ts` | 列聚焦与中立极值辅助 |
 | `render-compare-sweep.ts` / `render-compare-sweep-grid.ts` / `render-compare-shared.ts` | 一维扫频、二维网格与共享类型 |
 
-防漂移：`cmd/sat/main_test.go` 的 `TestRound51StageSplitSourcesPresent` 要求上表所列 `render-compare*.ts`（含门面文件）每个不超过 **400 行**。
+防漂移：`cmd/sat/repo_guards_test.go` 的 `TestRound51StageSplitSourcesPresent` 要求上表所列 `render-compare*.ts`（含门面文件）每个不超过 **400 行**。
 
 ## 导出解析（第五十一轮阶段二）
 
@@ -121,5 +121,26 @@
 ## 全仓库非测试源码门禁（第五十二轮阶段三 / 第五十三轮 / 第五十四轮阶段三）
 
 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **400 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。第五十三轮阶段一把 `cases.go`、`run.go`、`doctor.go` 等 Go 应用层拆成门面与子模块；阶段二把 `main.ts`、`gltf-view.ts`、`provenance.ts` 与 `access-view.ts` 拆成门面与同目录子模块；阶段三将全仓上限从 **500** 收紧至 **450**，并归并第五十三轮拆分门禁至 `TestRound53StageSplitSourcesPresent`（Go 拆分各 ≤ **350** 行，工作台拆分各 ≤ **360** 行）。第五十四轮阶段一把 `cmd_analysis.go`、`gltf.go`、`report.go` 与 `trade_pack_verify.go` 拆成同包辅助文件；阶段二把 `geometry-export.ts`、`coverage-export.ts` 与 `cases-export.ts` 拆成门面与 `*-export-parse.ts`；阶段三将全仓上限从 **450** 收紧至 **400**，并归并第五十四轮拆分门禁至 `TestRound54StageSplitSourcesPresent`（各拆分文件 ≤ **320** 行）。
+
+## 无 mock 单元检查（`check-unit*.ts`，第五十五轮 #464）
+
+入口 `check-unit.ts`（≤ **400** 行）顺序调用下列领域模块；共享 `expect` / 夹具路径 / `SCHEME_*` 常量在 `check-unit-shared.ts`。文件名保留 `check-` 前缀，`repo_guards_test.go` 的 `workbench/src` 非测试扫描会跳过它们，Vite 生产包不收录。
+
+| 模块 | 职责摘要 |
+|------|----------|
+| `check-unit-compare-batch.ts` | 方案对比简报、因素筛选、多方案权衡表排序/极值 |
+| `check-unit-sweep-grid.ts` | 一维扫频、二维网格导出与交叉光标 |
+| `check-unit-brief-summary.ts` | 完整工程简报、冻结来源摘要、扫频趋势图 |
+| `check-unit-factors-export.ts` | 只改一项工程表、导出解析器门禁（Round 54 以前段） |
+| `check-unit-access-export.ts` | 过境摘要导出与 `access-view-math` |
+| `check-unit-cases-geometry.ts` | 三工况导出、方案几何只读摘要 |
+| `check-unit-provenance-launch.ts` | 来源账本、发射/覆盖/ISL、地影参考导出 |
+| `check-unit-validation-export.ts` | 验证清单与资料包相关导出 |
+| `check-unit-conductance-network.ts` | 导热网络导出 |
+| `check-unit-ui-interaction.ts` | 对照聚焦、视口重置、方案输入差异与两两差值 |
+| `check-unit-render-source.ts` | 懒加载与 `render-*` 源码结构防漂移 |
+| `check-unit-view-splits.ts` | Round 49–53 视口/导出门面拆分与剩余源码断言 |
+
+每个 `check-unit-*.ts` ≤ **900** 行；拆分前后 **1218** 条顶层 `expect(` 不变。
 
 工程验证在本地执行 `go test ./...` 与工作台 `npm run tsc`、`npm run eslint`、`npm run check-unit`、`npm run check-fixtures`、`npm run build:demo`。GitHub Actions 不是合并门。
