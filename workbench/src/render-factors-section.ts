@@ -1,20 +1,19 @@
 import { h } from "./dom.ts";
-import { FACTOR_FILTER_ALL, factorFilterCatalog, factorFilterDomains, factorFilterIsActive, factorHitCounter, filterFactors } from "./factor-filter.ts";
+import { FACTOR_FILTER_ALL, factorFilterCatalog, filterFactors } from "./factor-filter.ts";
 import { stateLine } from "./state-line.ts";
-import { FACTOR_GROUPS, factorKeyFromHash, factorPanelId, factorTabId, factorView, isFactorKey } from "./partition.ts";
+import { factorKeyFromHash, factorPanelId, factorView, isFactorKey } from "./partition.ts";
 import type { FactorKey } from "./partition.ts";
 import { revealFactorControl } from "./render-audit-scroll.ts";
 import { bindTradeInspect, clearTradeInspect, SWEEP_KICKER, sweepInspectFacts } from "./trade-inspect.ts";
 import type { FactorFixture } from "./types.ts";
-import { bindCopyButton } from "./clipboard.ts";
-import { downloadFixtureFile } from "./download.ts";
-import { formatFactorFilterSummaryMarkdown } from "./ui/factor-filter-summary.ts";
-import { FACTORS_EXPORT_KIND_ALL, factorsExportCsvFilename, factorsExportMarkdownFilename, factorsExportRowFromFilterItem, formatFactorsExportCsv, formatFactorsExportMarkdown } from "./ui/factors-export.ts";
 import { hashRouteId } from "./ui/hash-route.ts";
 import { parseFactorsViewState, replaceViewHash, serializeFactorsViewHash } from "./ui/view-hash.ts";
-import { emptyPanel, failPanel, showPanel } from "./render-audit-shared.ts";
-import { factorsHashWritable, firstVisibleFactorTab, focusFactorTab, moveWithinGroup } from "./render-factors-keyboard.ts";
+import { failPanel, showPanel } from "./render-audit-shared.ts";
+import { factorsHashWritable } from "./render-factors-keyboard.ts";
 import { factorPanel } from "./render-factors-panel.ts";
+import { bindFactorFilterActions } from "./render-factors-actions.ts";
+import { applyFactorFilterVisibility, buildFactorFilterBar } from "./render-factors-filter.ts";
+import { buildFactorGroups } from "./render-factors-tabs.ts";
 
 /**
  * 只改一项 #factors。只在打开因素对照时随 render-audit-views 懒块载入。
@@ -27,8 +26,6 @@ export function factorSection(request: (key: FactorKey) => void): {
   fail: (key: FactorKey, message: string) => void;
 } {
   const catalog = factorFilterCatalog();
-  const groups: HTMLButtonElement[][] = [];
-  const groupNodes: HTMLElement[] = [];
   const restored = parseFactorsViewState(location.hash);
   let filterDomain = restored.group;
   let filterKeyword = restored.q;
@@ -38,65 +35,22 @@ export function factorSection(request: (key: FactorKey) => void): {
     return new Set(filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword }).map((item) => item.key));
   };
 
-  for (const group of FACTOR_GROUPS) {
-    const groupTabs = group.keys.map((key) => {
-      const view = factorView(key);
-      const tab = h("button", { className: "factor-tab", text: view.label, attrs: { type: "button", role: "tab", id: factorTabId(view.key), "aria-controls": factorPanelId(view.key), "aria-selected": "false", tabindex: "-1" } });
-      tab.dataset.factor = view.key;
-      return tab;
-    });
-    groups.push(groupTabs);
-    const tablist = h("div", { className: "factor-tabs", attrs: { role: "tablist", "aria-label": group.label } }, groupTabs);
-    tablist.addEventListener("keydown", (event) => {
-      const shown = visibleKeys();
-      const visibleTabs = groupTabs.filter((tab) => {
-        const key = tab.dataset.factor;
-        return key !== undefined && shown.has(key) && !tab.hidden;
-      });
-      moveWithinGroup(event, visibleTabs, (key, tab) => {
-        select(key);
-        const next = serializeFactorsViewHash({ q: filterKeyword, group: filterDomain }, factorPanelId(key));
-        if (location.hash !== next) location.hash = next;
-        tab.focus();
-      });
-    });
-    groupNodes.push(h("div", { className: "factor-group" }, [
-      h("p", { className: "factor-group-label", text: group.label }),
-      tablist,
-    ]));
-  }
-  const tabs = groups.flat();
-  const panels = FACTOR_GROUPS.flatMap((group) => group.keys.map((key) => emptyPanel(factorPanelId(key), factorTabId(key), "factor", key)));
+  const { groups, groupNodes, tabs, panels } = buildFactorGroups(visibleKeys, (key, tab) => {
+    select(key);
+    const next = serializeFactorsViewHash({ q: filterKeyword, group: filterDomain }, factorPanelId(key));
+    if (location.hash !== next) location.hash = next;
+    tab.focus();
+  });
   const waiting = stateLine("待读取", "还没有打开具体一项。点一个按钮后才读取已发表原文。", "pending");
 
-  const counter = h("p", { className: "factor-filter-count", text: factorHitCounter(catalog.length), attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" } });
-  const search = h("input", { className: "factor-filter-search", attrs: { type: "search", id: "factor-filter-search", placeholder: "检索因素名、编号或说明", "aria-label": "检索单因素", autocomplete: "off" } });
-  search.value = filterKeyword;
-  const reset = h("button", { className: "ghost", text: "清空筛选", attrs: { type: "button", id: "factor-filter-reset", "aria-label": "清空筛选" } });
-  reset.hidden = true;
-  const copySummary = h("button", { className: "ghost", text: "复制当前筛选摘要", attrs: { type: "button", id: "factor-filter-copy-summary", "aria-label": "复制当前筛选摘要" } });
-  const downloadMarkdown = h("button", { className: "ghost", text: "下载 Markdown", attrs: { type: "button", id: "factor-filter-download-markdown", "aria-label": "下载当前筛选 Markdown 工程表" } });
-  const downloadCsv = h("button", { className: "ghost", text: "下载 CSV", attrs: { type: "button", id: "factor-filter-download-csv", "aria-label": "下载当前筛选 CSV 工程表" } });
-  const copyStatus = h("p", { className: "factor-filter-status", attrs: { role: "status", "aria-live": "polite", "aria-atomic": "true" } });
-  const pills = factorFilterDomains().map((domain) => {
-    const pill = h("button", { className: "factor-filter-pill", text: domain, attrs: { type: "button", "aria-pressed": domain === FACTOR_FILTER_ALL ? "true" : "false", "aria-label": `按领域筛选：${domain}` } });
-    pill.dataset.domain = domain;
-    pill.addEventListener("click", () => {
+  const { filterBar, search, reset, copySummary, downloadMarkdown, downloadCsv, copyStatus, counter, pills } = buildFactorFilterBar(
+    catalog.length,
+    filterKeyword,
+    (domain) => {
       filterDomain = domain;
       applyFilter();
-    });
-    return pill;
-  });
-  const filterBar = h("div", { className: "factor-filter" }, [
-    h("div", { className: "factor-filter-pills", attrs: { role: "group", "aria-label": "按领域筛选" } }, pills),
-    search,
-    counter,
-    reset,
-    copySummary,
-    downloadMarkdown,
-    downloadCsv,
-    copyStatus,
-  ]);
+    },
+  );
 
   const persistFilterHash = (): void => {
     const id = hashRouteId(location.hash);
@@ -108,30 +62,18 @@ export function factorSection(request: (key: FactorKey) => void): {
   const applyFilter = (persist = true): void => {
     const shown = visibleKeys();
     const query = { domain: filterDomain, keyword: filterKeyword };
-    for (const pill of pills) {
-      pill.setAttribute("aria-pressed", pill.dataset.domain === filterDomain ? "true" : "false");
-    }
-    for (const [index] of FACTOR_GROUPS.entries()) {
-      const groupTabs = groups[index] ?? [];
-      let visibleInGroup = 0;
-      for (const tab of groupTabs) {
-        const key = tab.dataset.factor;
-        const on = key !== undefined && shown.has(key);
-        tab.hidden = !on;
-        if (on) visibleInGroup += 1;
-      }
-      const node = groupNodes[index];
-      if (node !== undefined) node.hidden = visibleInGroup === 0;
-    }
-    counter.textContent = factorHitCounter(shown.size);
-    reset.hidden = !factorFilterIsActive(query);
-    if (selectedKey !== undefined) select(selectedKey);
-    else {
-      for (const groupTabs of groups) {
-        const firstVisible = groupTabs.find((tab) => !tab.hidden);
-        for (const tab of groupTabs) tab.tabIndex = tab === firstVisible ? 0 : -1;
-      }
-    }
+    applyFactorFilterVisibility({
+      groups,
+      groupNodes,
+      pills,
+      counter,
+      reset,
+      shown,
+      filterDomain,
+      query,
+      selectedKey,
+      select,
+    });
     if (persist) persistFilterHash();
   };
 
@@ -157,60 +99,24 @@ export function factorSection(request: (key: FactorKey) => void): {
     request(key);
   };
 
-  search.addEventListener("input", () => {
-    filterKeyword = search.value;
-    applyFilter();
-  });
-  search.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      const first = firstVisibleFactorTab(groups, visibleKeys());
-      if (first === undefined) return;
-      focusFactorTab(first);
-      return;
-    }
-    if (event.key !== "Escape") return;
-    if (search.value.length === 0 && filterKeyword.length === 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    filterKeyword = "";
-    search.value = "";
-    applyFilter();
-  });
-  reset.addEventListener("click", () => {
-    filterDomain = FACTOR_FILTER_ALL;
-    filterKeyword = "";
-    search.value = "";
-    applyFilter();
-    search.focus();
-  });
-  bindCopyButton(copySummary, copyStatus, () => {
-    const hits = filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword });
-    return formatFactorFilterSummaryMarkdown({
-      query: { domain: filterDomain, keyword: filterKeyword },
-      hits,
-    });
-  }, "已复制当前筛选摘要");
-  const currentExportInput = () => {
-    const hits = filterFactors(catalog, { domain: filterDomain, keyword: filterKeyword }).map((item) =>
-      factorsExportRowFromFilterItem(item),
-    );
-    return {
-      query: { group: filterDomain, kind: FACTORS_EXPORT_KIND_ALL, keyword: filterKeyword },
-      hits,
-    };
-  };
-  downloadMarkdown.addEventListener("click", () => {
-    const name = factorsExportMarkdownFilename();
-    downloadFixtureFile(name, formatFactorsExportMarkdown(currentExportInput()), "text/markdown");
-    copyStatus.textContent = `已下载 ${name}`;
-    copyStatus.classList.remove("mark-gap");
-  });
-  downloadCsv.addEventListener("click", () => {
-    const name = factorsExportCsvFilename();
-    downloadFixtureFile(name, formatFactorsExportCsv(currentExportInput()), "text/csv");
-    copyStatus.textContent = `已下载 ${name}`;
-    copyStatus.classList.remove("mark-gap");
+  bindFactorFilterActions({
+    catalog,
+    groups,
+    search,
+    reset,
+    copySummary,
+    downloadMarkdown,
+    downloadCsv,
+    copyStatus,
+    visibleKeys,
+    readFilter: () => ({ domain: filterDomain, keyword: filterKeyword }),
+    writeFilter: (domain, keyword) => {
+      filterDomain = domain;
+      filterKeyword = keyword;
+    },
+    applyFilter: () => {
+      applyFilter();
+    },
   });
 
   const fill = (key: FactorKey, fixture: FactorFixture): void => {

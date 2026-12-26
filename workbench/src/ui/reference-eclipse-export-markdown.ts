@@ -1,0 +1,45 @@
+import {
+  markdownMissingCell as markdownCell,
+  publishedMissingText as publishedText,
+} from "./summary-export-format.ts";
+
+export function reportMarkdown(report: Record<string, string> | undefined): string[] {
+  const schemeId = markdownCell(publishedText(report?.scheme_id));
+  return [
+    `## ${schemeId}`,
+    "",
+    `- scheme_id: ${schemeId}`,
+    `- 冻结身份: ${markdownCell(publishedText(report?.frozen_identity))}`,
+    `- 源 SHA-256: ${markdownCell(publishedText(report?.source_sha256))}`,
+    `- 参考夹具 SHA-256: ${markdownCell(publishedText(report?.reference_fixture_sha256))}`,
+    `- case_id: ${markdownCell(publishedText(report?.case_id))}`,
+    `- 角色: ${markdownCell(publishedText(report?.role))}`,
+    `- 权威: ${markdownCell(publishedText(report?.authority))}`,
+    `- 输出标记: \`${markdownCell(publishedText(report?.output_marking))}\``,
+    `- 科学状态: \`${markdownCell(publishedText(report?.scientific_status))}\``,
+    "",
+    "| 字段 | 已发表值 |",
+    "|---|---|",
+    `| \`replaces_published_output\` | ${markdownCell(publishedText(report?.replaces_published_output))} |`,
+    `| \`tool\` | ${markdownCell(publishedText(report?.tool))} |`,
+    `| \`tool_version\` | ${markdownCell(publishedText(report?.tool_version))} |`,
+    `| \`detector\` | ${markdownCell(publishedText(report?.detector))} |`,
+    `| \`detector_mode\` | ${markdownCell(publishedText(report?.detector_mode))} |`,
+    `| \`reference_shadow\` | ${markdownCell(publishedText(report?.reference_shadow))} |`,
+    `| \`published_model\` | ${markdownCell(publishedText(report?.published_model))} |`,
+    `| \`published_eclipse_duration_s\` | ${markdownCell(publishedText(report?.published_eclipse_duration_s))} |`,
+    `| \`reference_eclipse_duration_s\` | ${markdownCell(publishedText(report?.reference_eclipse_duration_s))} |`,
+    `| \`difference_reference_minus_published_s\` | ${markdownCell(publishedText(report?.difference_reference_minus_published_s))} |`,
+    `| \`reference_events\` | ${markdownCell(publishedText(report?.reference_events))} |`,
+    `| \`setup_check_cylindrical_detector_s\` | ${markdownCell(publishedText(report?.setup_check_cylindrical_detector_s))} |`,
+    `| \`setup_check_role\` | ${markdownCell(publishedText(report?.setup_check_role))} |`,
+    `| \`unchanged_quantities\` | ${markdownCell(publishedText(report?.unchanged_quantities))} |`,
+    `| \`illumination_sunlit_fraction\` | ${markdownCell(publishedText(report?.illumination_sunlit_fraction))} |`,
+    `| \`orbit_altitude_m\` | ${markdownCell(publishedText(report?.orbit_altitude_m))} |`,
+    `| \`bus_load_w\` | ${markdownCell(publishedText(report?.bus_load_w))} |`,
+    `| \`energy_ledger\` | ${markdownCell(publishedText(report?.energy_ledger))} |`,
+    `| \`temperature\` | ${markdownCell(publishedText(report?.temperature))} |`,
+    `| \`note\` | ${markdownCell(publishedText(report?.note))} |`,
+    "",
+  ];
+}
