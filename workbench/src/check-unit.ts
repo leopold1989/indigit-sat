@@ -1,4 +1,3 @@
-/* eslint-disable */
 /**
  * 工作台无 mock 单元检查入口：按领域顺序执行各 check-unit-*.ts 模块。
  */
