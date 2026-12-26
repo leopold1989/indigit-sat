@@ -8067,6 +8067,30 @@ func TestRound52Stage1ViewSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound52UiSplitSourceLines = 360
+
+func TestRound52Stage2UiSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/ui/sweep-trend-chart-model.ts",
+		"workbench/src/ui/sweep-trend-chart.ts",
+		"workbench/src/ui/access-export-parse.ts",
+		"workbench/src/ui/access-export.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound52UiSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十二轮 UI 拆分文件 %d 行上限", rel, lines, maxRound52UiSplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
