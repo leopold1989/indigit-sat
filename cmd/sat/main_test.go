@@ -7933,6 +7933,28 @@ func TestRound49StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
+const maxRound50SplitSourceLines = 450
+
+func TestRound50StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/ui/conductance-network-export-parse.ts",
+		"workbench/src/ui/conductance-network-export.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound50SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十轮拆分文件 %d 行上限", rel, lines, maxRound50SplitSourceLines)
+		}
+	}
+}
+
 func countSourceLines(path string) (int, error) {
 	f, err := os.Open(path)
 	if err != nil {
