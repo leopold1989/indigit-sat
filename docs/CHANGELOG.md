@@ -4,7 +4,14 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
-## 第五十四轮（#454 / #456）
+## 第五十四轮（#454 / #456 / #458）
+
+### 阶段三 — 全仓门禁收紧与文档同步（#458）
+
+- 全仓库非测试源码行数上限 **450 → 400**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`）。
+- 归并第五十四轮拆分防漂移测试至单一 `TestRound54StageSplitSourcesPresent`（Go `cmd_analysis*.go` / `gltf*.go` / `report*.go` / `trade_pack_verify*.go` 与工作台 `geometry-export*.ts` / `coverage-export*.ts` / `cases-export*.ts` 各 ≤ **320** 行）。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`docs/CHANGELOG.md` 与 `workbench/README.md`。
+- 零行为变化；输出仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段二 — 拆解工作台 geometry / coverage / cases 导出（#456）
 
