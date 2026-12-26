@@ -11,6 +11,8 @@ export {
   ACCESS_EXPORT_FIELD_BEAT,
 } from "./access-export-parse-fields.ts";
 
+export { accessExportIdentityCsvTail } from "./access-export-parse-csv.ts";
+
 export type { AccessExportIdentity } from "./access-export-parse-value.ts";
 import type { AccessExportIdentity } from "./access-export-parse-value.ts";
 import {
