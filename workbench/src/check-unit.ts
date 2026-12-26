@@ -2472,7 +2472,7 @@ expect(mainSource.includes('import("./ui/reference-eclipse-export-bar.ts")') && 
 expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && mainSource.includes('tree === "validation"') && mainSource.includes("bindValidationExport"), "验证清单摘要没有在验证清单视图按需加载");
 expect(mainSource.includes('import("./ui/conductance-network-export-bar.ts")') && mainSource.includes('tree === "conductance-network"') && mainSource.includes("bindConductanceNetworkExport"), "导热网络摘要没有在导热网络视图按需加载");
 const renderSource = readFileSync(join(workbench, "src/render.ts"), "utf8");
-const branchSource = readFileSync(join(workbench, "src/render-branch.ts"), "utf8");
+const branchSource = `${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}`;
 const headerSource = readFileSync(join(workbench, "src/render-header.ts"), "utf8");
 const nodesSource = readFileSync(join(workbench, "src/render-nodes.ts"), "utf8");
 const provenancePaintSource = readFileSync(join(workbench, "src/render-provenance.ts"), "utf8");
