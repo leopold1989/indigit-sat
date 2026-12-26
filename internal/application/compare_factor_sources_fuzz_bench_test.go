@@ -77,9 +77,9 @@ func assertCompareFactorFromSourcesPresetFuzz(t *testing.T, basePreset, otherPre
 
 func BenchmarkCompareFactorFromSourcesPreset(b *testing.B) {
 	combos := []struct {
-		name           string
-		base, other    string
-		factor         string
+		name        string
+		base, other string
+		factor      string
 	}{
 		{schemes.PresetSchemeA + "_" + schemes.PresetSchemeB + "_" + FactorAltitude, schemes.PresetSchemeA, schemes.PresetSchemeB, FactorAltitude},
 		{schemes.PresetScheme6UDD + "_" + schemes.PresetScheme6UAM + "_" + FactorLTAN, schemes.PresetScheme6UDD, schemes.PresetScheme6UAM, FactorLTAN},

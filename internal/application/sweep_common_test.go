@@ -120,15 +120,15 @@ func TestBeginSweepBaselineRejectsAndRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	badValidate := func() error { return &core.InputError{Path: "param", Reason: "bad" } }
+	badValidate := func() error { return &core.InputError{Path: "param", Reason: "bad"} }
 
 	cases := []struct {
-		name    string
-		scheme  core.Scheme
-		hash    string
-		ports   Ports
+		name     string
+		scheme   core.Scheme
+		hash     string
+		ports    Ports
 		validate func() error
-		wantSub string
+		wantSub  string
 	}{
 		{name: "short hash", scheme: scheme, hash: "abc", ports: ports, validate: badValidate, wantSub: "缺少源文件 SHA-256"},
 		{name: "missing illumination", scheme: scheme, hash: hash, ports: Ports{Thermal: ports.Thermal, Ledger: ports.Ledger}, validate: badValidate, wantSub: kernelIlluminationMissing},

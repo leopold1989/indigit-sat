@@ -122,7 +122,7 @@ func TestAccountEndsBoundaries(t *testing.T) {
 		{
 			name: "missing quantity",
 			cmp: Comparison{
-				Rows: []Row{{Name: ledger.NameBodyTemperatureLow, Diff: 0, DiffPresent: true, APresent: true, BPresent: true}},
+				Rows:                []Row{{Name: ledger.NameBodyTemperatureLow, Diff: 0, DiffPresent: true, APresent: true, BPresent: true}},
 				UnchangedQuantities: []string{ledger.NameBodyTemperatureLow},
 			},
 			wantSub: "缺少",
@@ -336,8 +336,8 @@ func TestRequireNodeStaysBoundaries(t *testing.T) {
 			wantSub: "两侧都缺失，却被写成不变",
 		},
 		{
-			name: "missing row",
-			cmp:  Comparison{},
+			name:    "missing row",
+			cmp:     Comparison{},
 			wantSub: "缺少",
 		},
 	}

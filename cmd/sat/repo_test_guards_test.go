@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"go/format"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +10,10 @@ import (
 )
 
 const maxGoTestSourceLines = 700
+
+const maxWorkbenchStylesheetLines = 400
+
+const maxWorkbenchCheckSourceLines = 600
 
 func TestGoTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -94,5 +100,126 @@ func TestRound58StageSplitTestsPresent(t *testing.T) {
 		if lines > maxGoTestSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十八轮拆分测试文件 %d 行上限", rel, lines, maxGoTestSourceLines)
 		}
+	}
+}
+
+func TestGoSourcesAreGofmtClean(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, dir := range []string{"cmd", "internal", "configs"} {
+		dir := dir
+		t.Run(dir, func(t *testing.T) {
+			err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if d.IsDir() {
+					return nil
+				}
+				if !strings.HasSuffix(path, ".go") {
+					return nil
+				}
+				src, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				formatted, err := format.Source(src)
+				if err != nil {
+					t.Fatalf("%s: format.Source: %v", path, err)
+					return nil
+				}
+				if !bytes.Equal(src, formatted) {
+					t.Fatalf("%s 未通过 gofmt 检查", path)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestWorkbenchStylesheetsUnderLineLimit(t *testing.T) {
+	root := filepath.Join("..", "..", "workbench", "src")
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if !strings.HasSuffix(path, ".css") {
+			return nil
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			return err
+		}
+		if lines > maxWorkbenchStylesheetLines {
+			t.Fatalf("%s 有 %d 行，超过工作台样式表 %d 行上限", path, lines, maxWorkbenchStylesheetLines)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRound59Stage1StylesSplitPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/styles.css",
+		"workbench/src/styles/tokens.css",
+		"workbench/src/styles/layout.css",
+		"workbench/src/styles/tables-cards.css",
+		"workbench/src/styles/charts-grid.css",
+		"workbench/src/styles/viewport-audit.css",
+		"workbench/src/styles/compare.css",
+		"workbench/src/styles/states-responsive.css",
+		"workbench/src/styles/print-motion.css",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxWorkbenchStylesheetLines {
+			t.Fatalf("%s 有 %d 行，超过第五十九轮样式拆分文件 %d 行上限", rel, lines, maxWorkbenchStylesheetLines)
+		}
+	}
+}
+
+func TestWorkbenchCheckSourcesUnderLineLimit(t *testing.T) {
+	root := filepath.Join("..", "..", "workbench", "src")
+	matched := 0
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		base := filepath.Base(path)
+		if !strings.HasPrefix(base, "check-") || !strings.HasSuffix(path, ".ts") {
+			return nil
+		}
+		matched++
+		lines, err := countSourceLines(path)
+		if err != nil {
+			return err
+		}
+		if lines > maxWorkbenchCheckSourceLines {
+			t.Fatalf("%s 有 %d 行，超过工作台 check 源文件 %d 行上限", path, lines, maxWorkbenchCheckSourceLines)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched < 1 {
+		t.Fatal("workbench/src 下未匹配到任何 check-*.ts 文件")
 	}
 }

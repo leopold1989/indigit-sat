@@ -24,11 +24,11 @@ func TestClassifyBoundaryPaths(t *testing.T) {
 		wantEmpty  bool
 	}{
 		{
-			name:       "identical inputs",
-			a:          baseA,
-			b:          baseA,
-			wantClass:  ClassNone,
-			wantEmpty:  true,
+			name:      "identical inputs",
+			a:         baseA,
+			b:         baseA,
+			wantClass: ClassNone,
+			wantEmpty: true,
 		},
 		{
 			name: "metadata only",
