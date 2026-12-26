@@ -5,6 +5,7 @@ import (
 	"go/format"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -15,36 +16,57 @@ const maxWorkbenchStylesheetLines = 400
 
 const maxWorkbenchCheckSourceLines = 600
 
+func goFileNameIgnoredByGo(name string) bool {
+	if !strings.HasSuffix(name, ".go") {
+		return true
+	}
+	stem := strings.TrimSuffix(name, ".go")
+	if stem == "" {
+		return true
+	}
+	switch stem[0] {
+	case '_', '.':
+		return true
+	default:
+		return false
+	}
+}
+
 func TestEveryGoPackageHasTestFiles(t *testing.T) {
 	root := filepath.Join("..", "..")
 	packagesWithProd := make(map[string]bool)
-	for _, dir := range []string{"cmd", "internal"} {
-		dir := dir
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+	for _, top := range []string{"cmd", "internal", "configs"} {
+		perRoot := make(map[string]bool)
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if d.IsDir() {
-				return nil
-			}
-			if !strings.HasSuffix(path, ".go") {
+				if d.Name() == "testdata" {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 			base := filepath.Base(path)
+			if goFileNameIgnoredByGo(base) {
+				return nil
+			}
 			if strings.HasSuffix(base, "_test.go") {
 				return nil
 			}
-			packagesWithProd[filepath.Dir(path)] = true
+			pkgDir := filepath.Dir(path)
+			perRoot[pkgDir] = true
+			packagesWithProd[pkgDir] = true
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
+		if len(perRoot) == 0 {
+			t.Fatalf("%s/ 下未扫描到任何含非测试 .go 文件的包目录", top)
+		}
 	}
-	count := len(packagesWithProd)
-	if count == 0 {
-		t.Fatal("cmd/ 与 internal/ 下未扫描到任何含非测试 .go 文件的包目录")
-	}
+	var missing []string
 	for pkgDir := range packagesWithProd {
 		entries, err := os.ReadDir(pkgDir)
 		if err != nil {
@@ -55,7 +77,11 @@ func TestEveryGoPackageHasTestFiles(t *testing.T) {
 			if e.IsDir() {
 				continue
 			}
-			if strings.HasSuffix(e.Name(), "_test.go") {
+			name := e.Name()
+			if goFileNameIgnoredByGo(name) {
+				continue
+			}
+			if strings.HasSuffix(name, "_test.go") {
 				hasTest = true
 				break
 			}
@@ -65,8 +91,12 @@ func TestEveryGoPackageHasTestFiles(t *testing.T) {
 			if err != nil {
 				rel = pkgDir
 			}
-			t.Fatalf("%s 含非测试 .go 文件但缺少 *_test.go", rel)
+			missing = append(missing, rel)
 		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		t.Fatalf("下列包目录含非测试 .go 文件但缺少 *_test.go:\n%s", strings.Join(missing, "\n"))
 	}
 }
 

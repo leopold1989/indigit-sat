@@ -4,6 +4,26 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十一轮（PR #497 / PR #499 / #500）
+
+### 阶段三收官 — 扩展 Go 包测试存在门禁与文档同步（#500）
+
+- `cmd/sat/repo_test_guards_test.go`：`TestEveryGoPackageHasTestFiles` 扫描范围扩至 `cmd/`、`internal/` 与 `configs/`（含 `configs/packs`、`configs/schemes`）；跳过 `testdata` 目录；分类 `.go` / `*_test.go` 时忽略以 `_` 或 `.` 开头的文件名；对 `cmd`、`internal`、`configs` 各自断言包数 `> 0`；一次性按字典序列出全部缺测包目录。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — `internal/core`、`environment`、`power` 单测补强（PR #499 / `aafee2b`）
+
+- `internal/core` 语句覆盖 **73.8% → 95.8%**；`internal/models/environment` **73.8% → 89.2%**；`internal/models/power` **74.1% → 92.5%**。
+- **20** 个 Go 包语句覆盖均 **> 75%**。
+- 仅测试改动；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — `internal/models/battery` 与 `ledger` 单测补强（PR #497 / `38c1ad4`）
+
+- `internal/models/battery` 语句覆盖 **71.7% → 98.3%**；`internal/models/ledger` **73.4% → 100.0%**。
+- 仅测试改动；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十轮（PR #491 / PR #493 / #494）
 
 ### 阶段三收官 — Go 包测试存在门禁与文档同步（#494）
