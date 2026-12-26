@@ -65,7 +65,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 300
+const maxNonTestSourceLines = 270
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -569,6 +569,58 @@ func TestRound54StageSplitSourcesPresent(t *testing.T) {
 		}
 		if lines > maxRound54SplitSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十四轮拆分文件 %d 行上限", rel, lines, maxRound54SplitSourceLines)
+		}
+	}
+}
+
+const maxRound69GoSplitSourceLines = 208
+
+const maxRound69WorkbenchSplitSourceLines = 201
+
+func TestRound69StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"internal/application/sweep_grid.go",
+		"internal/application/sweep_grid_axis.go",
+		"internal/application/sweep_grid_validate.go",
+		"internal/application/trade_pack_spec.go",
+		"internal/application/trade_pack_spec_artifacts.go",
+		"internal/models/ledger/ledger.go",
+		"internal/models/ledger/ledger_audit.go",
+		"internal/models/ledger/ledger_compose.go",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound69GoSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第六十九轮 Go 拆分文件 %d 行上限", rel, lines, maxRound69GoSplitSourceLines)
+		}
+	}
+	for _, rel := range []string{
+		"workbench/src/render-compare-sweep.ts",
+		"workbench/src/render-compare-sweep-table.ts",
+		"workbench/src/ui/geometry-export.ts",
+		"workbench/src/ui/geometry-export-markdown.ts",
+		"workbench/src/ui/access-export-parse.ts",
+		"workbench/src/ui/access-export-parse-value.ts",
+		"workbench/src/ui/access-export-parse-csv.ts",
+		"workbench/src/ui/access-export-parse-constants.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound69WorkbenchSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第六十九轮工作台拆分文件 %d 行上限", rel, lines, maxRound69WorkbenchSplitSourceLines)
 		}
 	}
 }
