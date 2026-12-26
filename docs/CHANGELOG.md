@@ -4,7 +4,14 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
-## 第五十三轮（#448 / #450）
+## 第五十三轮（#448 / #450 / #452）
+
+### 阶段三 — 全仓门禁收紧与文档同步（#452）
+
+- 全仓库非测试源码行数上限 **500 → 450**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`）。
+- 归并第五十三轮拆分防漂移测试至单一 `TestRound53StageSplitSourcesPresent`（Go `cases*.go` / `run*.go` / `doctor*.go` 各 ≤ **350** 行；工作台 `main.ts` / `gltf-view.ts` / `provenance.ts` / `access-view.ts` 及其子模块各 ≤ **360** 行）。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`docs/CHANGELOG.md` 与 `workbench/README.md`。
+- 零行为变化；输出仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段二 — 工作台最后超长文件拆分（#450）
 
@@ -12,7 +19,7 @@
 - `workbench/src/gltf-view.ts` 拆出 `gltf-view-scene.ts` 与 `gltf-view-status.ts`。Three.js 仍仅在方案几何与 `#access` 按需懒加载。
 - `workbench/src/provenance.ts` 拆出纯解析 `provenance-parse.ts`。
 - `workbench/src/access-view.ts` 拆出 `access-view-scene.ts` 与 `access-view-playback.ts`。
-- 上述门面与新子模块每个 ≤ **360** 行（`TestRound53Stage2WorkbenchSplitSourcesPresent`）。全仓库非测试源码上限仍为 **500** 行。全仓库不再存在 > **450** 行非测试源码文件。
+- 上述门面与新子模块每个 ≤ **360** 行（现由 `TestRound53StageSplitSourcesPresent` 登记）。阶段二完成时全仓库非测试源码上限仍为 **500** 行；阶段三（#452）收紧至 **450** 行。
 - 导出符号、三维渲染、无障碍焦点、首屏体积预算与诚实边界保持不变。输出仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ### 阶段一 — Go 应用层超长文件拆分（#448）
@@ -20,7 +27,7 @@
 - `internal/application/cases.go` 拆为编排 `cases.go`、套用辅助 `cases_apply.go`、发表门槛 `cases_publish.go`。
 - `internal/application/run.go` 拆为公开入口 `run.go`、已校验求解 `run_accepted.go`、细化与适用域 `run_refine.go`。
 - `internal/application/doctor.go` 拆为编排 `doctor.go`、检查项 `doctor_checks.go`、报告格式 `doctor_format.go`；`doctor_dist.go` 的资源辅助拆入 `doctor_dist_helpers.go`。
-- 上述 `cases*.go`、`run*.go`、`doctor*.go` 非测试文件每个 ≤ **350** 行（`TestRound53Stage1GoSplitSourcesPresent`）。全仓库非测试源码上限仍为 **500** 行。Go 端不再存在 > **450** 行非测试文件。
+- 上述 `cases*.go`、`run*.go`、`doctor*.go` 非测试文件每个 ≤ **350** 行（现由 `TestRound53StageSplitSourcesPresent` 登记）。阶段一完成时全仓库非测试源码上限仍为 **500** 行；阶段三（#452）收紧至 **450** 行。
 - 导出符号、端口契约、方案 A/B 冻结身份与 CLI 输出保持不变。输出仍标记 simulated，科学状态 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ## 第五十二轮（#442 / #444 / #446）
