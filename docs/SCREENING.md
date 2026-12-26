@@ -31,3 +31,17 @@ JSON 的 `screening.constraints` 给出指标、比较符、阈值、单位。�
 4. 下载 CSV 或 Markdown 仅包含当前分类。无匹配点时禁用下载。导出保留原始序号、坐标、逐项结果、每点冻结身份、约束、完整计数和科学状态。温度缺失在表中显示「缺失」，导出仍为 `missing`。
 
 工作台内置示例位于 `workbench/public/fixtures/screening/`。前两条命令生成 3U 示例，一维命令替换为 `scheme-a` 和 `scheme-6u-dd` 可生成其余两份。执行 `go test ./cmd/sat -run TestScreeningWorkbenchFixtures -count=1` 可逐字节比对。
+
+## 用一份清单复现 3U 与 6U 对照
+
+在 `sweeps` 或 `sweep_grids` 的单个条目内增加 `"limits": {"min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70}`。条件只作用于该条目。三个数值可任选至少一个，零有效。省略整个 `limits` 可沿用无筛选报告。空对象、`null`、字符串、未知或重复的条件名及倒置温度区间均会在写出前被拒绝。
+
+[示例清单](../configs/packs/screening-3u-6u.json) 使用内置晨昏轨方案，清单可单独复制到其他目录。以下命令从仓库根执行。最后一步需要已构建的工作台 `workbench/dist`。
+
+```sh
+go run ./cmd/sat trade-pack --spec configs/packs/screening-3u-6u.json --out-dir screening-pack
+go run ./cmd/sat verify-pack --dir screening-pack
+go run ./cmd/sat doctor --dist workbench/dist --pack screening-pack
+```
+
+生成的 `sweep-3u-ltan.json` 和 `sweep-6u-ltan.json` 各含 7 个点，`sweep-grid-3u.json` 和 `sweep-grid-6u.json` 各含 12 个点。每份报告都附带 CSV 和 Markdown。执行 `go test ./cmd/sat -run TestScreeningPack -count=1` 可逐字节对照独立命令的 12 份输出和工作台的 4 份示例 JSON。这里演示的功率裕度下限是 3 W，与上方单份示例的 0 W 不同。

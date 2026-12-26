@@ -50,27 +50,29 @@ type TradePackCompare struct {
 // TradePackSweep 是资料包里的一组一维扫频。
 // from、to、step 用指针，缺字段时拒绝，而不是当成 0。
 type TradePackSweep struct {
-	ID     string   `json:"id"`
-	Scheme string   `json:"scheme"`
-	Param  string   `json:"param"`
-	From   *float64 `json:"from"`
-	To     *float64 `json:"to"`
-	Step   *float64 `json:"step"`
+	ID     string      `json:"id"`
+	Scheme string      `json:"scheme"`
+	Param  string      `json:"param"`
+	From   *float64    `json:"from"`
+	To     *float64    `json:"to"`
+	Step   *float64    `json:"step"`
+	Limits SweepLimits `json:"limits,omitzero"`
 }
 
 // TradePackSweepGrid 是资料包里的一组二维权衡网格。
 // 轴范围与步数用指针，缺字段时拒绝，而不是当成 0。
 type TradePackSweepGrid struct {
-	ID     string   `json:"id"`
-	Scheme string   `json:"scheme"`
-	XParam string   `json:"x_param"`
-	XMin   *float64 `json:"x_min"`
-	XMax   *float64 `json:"x_max"`
-	XSteps *int     `json:"x_steps"`
-	YParam string   `json:"y_param"`
-	YMin   *float64 `json:"y_min"`
-	YMax   *float64 `json:"y_max"`
-	YSteps *int     `json:"y_steps"`
+	ID     string      `json:"id"`
+	Scheme string      `json:"scheme"`
+	XParam string      `json:"x_param"`
+	XMin   *float64    `json:"x_min"`
+	XMax   *float64    `json:"x_max"`
+	XSteps *int        `json:"x_steps"`
+	YParam string      `json:"y_param"`
+	YMin   *float64    `json:"y_min"`
+	YMax   *float64    `json:"y_max"`
+	YSteps *int        `json:"y_steps"`
+	Limits SweepLimits `json:"limits,omitzero"`
 }
 
 // TradePackSchemeSummary 是资料包里的一份静态方案卡。

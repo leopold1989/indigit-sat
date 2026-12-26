@@ -11,9 +11,9 @@ import (
 
 // SweepLimits 仅筛选已发表的采样点。nil 表示不检查该项，零是有效阈值。
 type SweepLimits struct {
-	MinPowerMarginW *float64
-	MinTempC        *float64
-	MaxTempC        *float64
+	MinPowerMarginW *float64 `json:"min_power_margin_w,omitempty"`
+	MinTempC        *float64 `json:"min_temp_c,omitempty"`
+	MaxTempC        *float64 `json:"max_temp_c,omitempty"`
 }
 
 type SweepConstraint struct {

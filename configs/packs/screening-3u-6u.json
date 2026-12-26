@@ -1,0 +1,29 @@
+{
+  "title": "3U 与 6U 同坐标筛选示例",
+  "sweeps": [
+    {
+      "id": "3u-ltan", "scheme": "preset:scheme-3u-dd",
+      "param": "ltan_hours", "from": 6, "to": 12, "step": 1,
+      "limits": { "min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70 }
+    },
+    {
+      "id": "6u-ltan", "scheme": "preset:scheme-6u-dd",
+      "param": "ltan_hours", "from": 6, "to": 12, "step": 1,
+      "limits": { "min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70 }
+    }
+  ],
+  "sweep_grids": [
+    {
+      "id": "3u", "scheme": "preset:scheme-3u-dd",
+      "x_param": "altitude_m", "x_min": 500000, "x_max": 540000, "x_steps": 3,
+      "y_param": "ltan_hours", "y_min": 6, "y_max": 12, "y_steps": 4,
+      "limits": { "min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70 }
+    },
+    {
+      "id": "6u", "scheme": "preset:scheme-6u-dd",
+      "x_param": "altitude_m", "x_min": 500000, "x_max": 540000, "x_steps": 3,
+      "y_param": "ltan_hours", "y_min": 6, "y_max": 12, "y_steps": 4,
+      "limits": { "min_power_margin_w": 3, "min_temp_c": -60, "max_temp_c": 70 }
+    }
+  ]
+}

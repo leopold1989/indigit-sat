@@ -96,7 +96,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSche
 		}
 		report, err := RunSweepWithPorts(SweepParams{
 			Scheme: loaded.scheme, SourceSHA256: loaded.hash, Param: sweep.Param,
-			From: *sweep.From, To: *sweep.To, Step: *sweep.Step,
+			From: *sweep.From, To: *sweep.To, Step: *sweep.Step, Limits: sweep.Limits,
 		}, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweeps[%d] 估算未完成: %w", i, err)
@@ -118,6 +118,7 @@ func buildTradePackFromSpec(spec TradePackSpec, raw []byte, access tradePackSche
 			Scheme: loaded.scheme, SourceSHA256: loaded.hash,
 			XParam: grid.XParam, XMin: *grid.XMin, XMax: *grid.XMax, XSteps: *grid.XSteps,
 			YParam: grid.YParam, YMin: *grid.YMin, YMax: *grid.YMax, YSteps: *grid.YSteps,
+			Limits: grid.Limits,
 		}, ports)
 		if err != nil {
 			return TradePack{}, fmt.Errorf("sweep_grids[%d] 估算未完成: %w", i, err)
