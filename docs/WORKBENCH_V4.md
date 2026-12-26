@@ -126,6 +126,10 @@
 
 `TestGoTestSourcesUnderLineLimit`（`cmd/sat/repo_test_guards_test.go`）覆盖 `cmd/` + `internal/` + `configs/` 的全部 `*_test.go`，当前上限 **700** 行。第五十八轮阶段一把五个最大的 `cmd/sat` 测试文件、阶段二把其余七个超过 **700** 行的 Go 测试文件拆成同包 `*_test.go`；阶段三（#482）登记 **39** 个拆分测试于 `TestRound58StageSplitTestsPresent`（各 ≤ **700** 行）。
 
+## 工作台样式表与 `repo_test` 护栏（第五十九轮）
+
+第五十九轮阶段一（PR #485 / `3416979`）将原 **2,111** 行 `workbench/src/styles.css` 降为 **8** 行 `@import` 入口，并按原级联顺序拆入 `workbench/src/styles/`：`tokens.css`、`layout.css`、`tables-cards.css`、`charts-grid.css`、`viewport-audit.css`、`compare.css`、`states-responsive.css`、`print-motion.css`（各 ≤ **400** 行，登记 `TestRound59Stage1StylesSplitPresent`）。拼接 CSS 与 Vite 演示包主 CSS（**42,086 B** ≤ **46,080 B**）逐字节一致。阶段二（PR #487 / `f9857fc`）清零 **19** 个 Go 测试文件的 `gofmt` 漂移，并新增 `TestGoSourcesAreGofmtClean`（`cmd/` / `internal/` / `configs/` 全部 `.go`）、`TestWorkbenchStylesheetsUnderLineLimit`（`workbench/src/` 递归全部 `.css` ≤ **400** 行）与 `TestWorkbenchCheckSourcesUnderLineLimit`（`check-*.ts` ≤ **600** 行）。阶段三（#488）为 gofmt/CSS 扫描补全非空计数断言。
+
 ## 夹具检查模块（第五十六轮阶段一）
 
 入口 `check-fixtures.ts`（**32** 行）顺序调用 `check-fixtures-shared.ts` 与 13 个 `check-fixtures-*.ts` 领域模块；`check-` 前缀不计入 Vite 生产包与 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`。

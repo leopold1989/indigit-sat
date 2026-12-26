@@ -108,6 +108,7 @@ func TestGoSourcesAreGofmtClean(t *testing.T) {
 	for _, dir := range []string{"cmd", "internal", "configs"} {
 		dir := dir
 		t.Run(dir, func(t *testing.T) {
+			matched := 0
 			err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
 				if err != nil {
 					return err
@@ -118,6 +119,7 @@ func TestGoSourcesAreGofmtClean(t *testing.T) {
 				if !strings.HasSuffix(path, ".go") {
 					return nil
 				}
+				matched++
 				src, err := os.ReadFile(path)
 				if err != nil {
 					return err
@@ -135,12 +137,16 @@ func TestGoSourcesAreGofmtClean(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if matched == 0 {
+				t.Fatalf("%s 下未扫描到任何 .go 文件", dir)
+			}
 		})
 	}
 }
 
 func TestWorkbenchStylesheetsUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..", "workbench", "src")
+	matched := 0
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -151,6 +157,7 @@ func TestWorkbenchStylesheetsUnderLineLimit(t *testing.T) {
 		if !strings.HasSuffix(path, ".css") {
 			return nil
 		}
+		matched++
 		lines, err := countSourceLines(path)
 		if err != nil {
 			return err
@@ -162,6 +169,9 @@ func TestWorkbenchStylesheetsUnderLineLimit(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if matched == 0 {
+		t.Fatal("workbench/src 下未扫描到任何 .css 文件")
 	}
 }
 
