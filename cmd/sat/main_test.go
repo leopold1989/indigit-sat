@@ -7797,7 +7797,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 1000
+const maxNonTestSourceLines = 800
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -7875,6 +7875,34 @@ func TestRound47StageSplitSourcesPresent(t *testing.T) {
 	} {
 		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
 			t.Fatalf("%s: %v", rel, err)
+		}
+	}
+}
+
+const maxRound48SplitSourceLines = 350
+
+func TestRound48StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"internal/application/trade_pack.go",
+		"internal/application/trade_pack_spec.go",
+		"internal/application/trade_pack_build.go",
+		"internal/application/trade_pack_assemble.go",
+		"internal/models/imaging/build.go",
+		"internal/models/imaging/types.go",
+		"internal/models/imaging/sample.go",
+		"internal/models/imaging/visuals.go",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound48SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第四十八轮拆分文件 %d 行上限", rel, lines, maxRound48SplitSourceLines)
 		}
 	}
 }
