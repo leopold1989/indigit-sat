@@ -33,6 +33,7 @@ var SweepParamNames = []string{
 // SweepParams 是一次一维扫频的输入。
 // 每个采样点克隆 Scheme，只改 Param 指定的那一项，不改源文件。
 type SweepParams struct {
+	Limits       SweepLimits
 	Scheme       core.Scheme
 	SourceSHA256 string
 	Param        string
@@ -53,23 +54,24 @@ type SweepPoint struct {
 // SweepReport 是一维参数扫频的可存档报告。
 // 数值只抄各点 Run 已经发表的结果，不另写求解器。
 type SweepReport struct {
-	Headline               string        `json:"headline"`
-	ModelID                string        `json:"model_id"`
-	ScientificStatus       string        `json:"scientific_status"`
-	OutputMarking          string        `json:"output_marking"`
-	NodeKind               string        `json:"node_kind"`
-	BaselineName           string        `json:"baseline_name"`
-	BaselineID             string        `json:"baseline_id"`
-	BaselineFrozenIdentity string        `json:"baseline_frozen_identity"`
-	BaselineSourceSHA256   string        `json:"baseline_source_sha256"`
-	Param                  string        `json:"param"`
-	From                   string        `json:"from"`
-	To                     string        `json:"to"`
-	Step                   string        `json:"step"`
-	PointCount             int           `json:"point_count"`
-	Points                 []SweepPoint  `json:"points"`
-	Honesty                ReportHonesty `json:"honesty"`
-	Notes                  []string      `json:"notes"`
+	Screening              *SweepScreening `json:"screening,omitempty"`
+	Headline               string          `json:"headline"`
+	ModelID                string          `json:"model_id"`
+	ScientificStatus       string          `json:"scientific_status"`
+	OutputMarking          string          `json:"output_marking"`
+	NodeKind               string          `json:"node_kind"`
+	BaselineName           string          `json:"baseline_name"`
+	BaselineID             string          `json:"baseline_id"`
+	BaselineFrozenIdentity string          `json:"baseline_frozen_identity"`
+	BaselineSourceSHA256   string          `json:"baseline_source_sha256"`
+	Param                  string          `json:"param"`
+	From                   string          `json:"from"`
+	To                     string          `json:"to"`
+	Step                   string          `json:"step"`
+	PointCount             int             `json:"point_count"`
+	Points                 []SweepPoint    `json:"points"`
+	Honesty                ReportHonesty   `json:"honesty"`
+	Notes                  []string        `json:"notes"`
 }
 
 // RunSweep 沿单个参数扫过一份冻结方案。
@@ -85,6 +87,10 @@ func RunSweep(params SweepParams) (SweepReport, error) {
 // RunSweepWithPorts 用调用方给出的内核端口做一维扫频。
 // 每个采样点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
+	screening, err := params.Limits.start()
+	if err != nil {
+		return SweepReport{}, err
+	}
 	baseline, err := beginSweepBaseline(params.Scheme, params.SourceSHA256, ports, func() error {
 		return validateSweepParams(params)
 	})
@@ -108,9 +114,13 @@ func RunSweepWithPorts(params SweepParams, ports Ports) (SweepReport, error) {
 		if err != nil {
 			return SweepReport{}, err
 		}
+		if err := screening.assess(&point.sweepPublishedMetrics); err != nil {
+			return SweepReport{}, err
+		}
 		points = append(points, point)
 	}
 	return SweepReport{
+		Screening:              screening,
 		Headline:               sweepHeadline,
 		ModelID:                baseline.ModelID,
 		ScientificStatus:       core.ScientificStatusUnverified,

@@ -55,7 +55,7 @@ func parseTradePackPresetSchemeRef(path, value string) (string, bool, error) {
 	if value != strings.TrimSpace(value) || !strings.HasPrefix(value, tradePackSchemePresetPrefix) {
 		return "", true, newTradePackPresetRefError(
 			path,
-			"preset: 引用必须写成 preset:scheme-a、preset:scheme-b、preset:scheme-6u-dd 或 preset:scheme-6u-am，不能含空白或大小写变体",
+			"preset: 引用必须写成 preset:scheme-a、preset:scheme-b、preset:scheme-6u-dd、preset:scheme-6u-am、preset:scheme-3u-dd 或 preset:scheme-3u-am，不能含空白或大小写变体",
 		)
 	}
 	id := strings.TrimPrefix(value, tradePackSchemePresetPrefix)
@@ -68,7 +68,7 @@ func parseTradePackPresetSchemeRef(path, value string) (string, bool, error) {
 	if _, err := schemes.PresetFileName(id); err != nil {
 		return "", true, newTradePackPresetRefError(
 			path,
-			"只能是 preset:scheme-a、preset:scheme-b、preset:scheme-6u-dd 或 preset:scheme-6u-am",
+			"只能是 preset:scheme-a、preset:scheme-b、preset:scheme-6u-dd、preset:scheme-6u-am、preset:scheme-3u-dd 或 preset:scheme-3u-am",
 		)
 	}
 	return id, true, nil

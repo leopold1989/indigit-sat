@@ -20,16 +20,16 @@ func TestListPackPresetsDeterministicOrderAndHashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Count != 2 || len(report.Packs) != 2 {
+	if report.Count != 3 || len(report.Packs) != 3 {
 		t.Fatalf("模板数量 = %d / %d", report.Count, len(report.Packs))
 	}
-	wantIDs := []string{"default-sso", "6u-sso"}
+	wantIDs := []string{"default-sso", "6u-sso", "3u-sso"}
 	if got := packs.PresetIDs(); strings.Join(got, ",") != strings.Join(wantIDs, ",") {
 		t.Fatalf("PresetIDs = %v", got)
 	}
-	wantTitles := []string{"默认太阳同步轨道权衡资料包", "6U 太阳同步轨道权衡资料包"}
-	wantCompareA := []string{"preset:scheme-a", "preset:scheme-6u-dd"}
-	wantCompareB := []string{"preset:scheme-b", "preset:scheme-6u-am"}
+	wantTitles := []string{"默认太阳同步轨道权衡资料包", "6U 太阳同步轨道权衡资料包", "3U 太阳同步轨道权衡资料包"}
+	wantCompareA := []string{"preset:scheme-a", "preset:scheme-6u-dd", "preset:scheme-3u-dd"}
+	wantCompareB := []string{"preset:scheme-b", "preset:scheme-6u-am", "preset:scheme-3u-am"}
 	for i, id := range wantIDs {
 		entry := report.Packs[i]
 		if entry.ID != id {
@@ -162,7 +162,7 @@ func TestFormatPackPresetsTextMarkdownJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(js), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.Count != 2 || len(decoded.Packs) != 2 {
+	if decoded.Count != 3 || len(decoded.Packs) != 3 {
 		t.Fatalf("JSON 报告 = %#v", decoded)
 	}
 	if decoded.Packs[0].ID != "default-sso" || decoded.Packs[1].ID != "6u-sso" {
@@ -192,7 +192,7 @@ func TestListPackPresetsCrossDirIndependent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Count != 2 {
+	if report.Count != 3 {
 		t.Fatalf("跨目录模板数量 = %d", report.Count)
 	}
 }

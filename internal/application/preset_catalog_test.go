@@ -20,16 +20,16 @@ func TestBuildPresetCatalogDeterministicOrderAndIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Count != 4 || len(report.Presets) != 4 {
+	if report.Count != 6 || len(report.Presets) != 6 {
 		t.Fatalf("预设数量 = %d / %d", report.Count, len(report.Presets))
 	}
-	wantIDs := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am"}
+	wantIDs := []string{"scheme-a", "scheme-b", "scheme-6u-dd", "scheme-6u-am", "scheme-3u-dd", "scheme-3u-am"}
 	if got := schemes.PresetIDs(); strings.Join(got, ",") != strings.Join(wantIDs, ",") {
 		t.Fatalf("PresetIDs = %v", got)
 	}
-	wantAltitude := []float64{500000, 600000, 520000, 520000}
-	wantLTAN := []float64{6, 10.5, 6, 10.5}
-	wantNames := []string{"方案 A", "方案 B", "6U 晨昏轨预设", "6U 上午轨预设"}
+	wantAltitude := []float64{500000, 600000, 520000, 520000, 520000, 520000}
+	wantLTAN := []float64{6, 10.5, 6, 10.5, 6, 10.5}
+	wantNames := []string{"方案 A", "方案 B", "6U 晨昏轨预设", "6U 上午轨预设", "3U 晨昏轨预设", "3U 上午轨预设"}
 	for i, id := range wantIDs {
 		entry := report.Presets[i]
 		if entry.PresetID != id || entry.SchemeID != id {
@@ -138,7 +138,7 @@ func TestFormatPresetCatalogReportTextMarkdownJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(js), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.Count != 4 || len(decoded.Presets) != 4 {
+	if decoded.Count != 6 || len(decoded.Presets) != 6 {
 		t.Fatalf("JSON 报告 = %#v", decoded)
 	}
 	if decoded.Presets[0].FrozenIdentity != validateSchemeAIdentity {

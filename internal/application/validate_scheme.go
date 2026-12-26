@@ -75,7 +75,7 @@ func ValidateSchemeFile(path string) (*SchemeValidationReport, error) {
 }
 
 // ValidateSchemePreset 只读校验一套内置嵌入预设。
-// 预设名必须是 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am。
+// 预设名必须是 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am。
 // 未知预设返回可读 *core.InputError。从嵌入字节校验，不依赖当前工作目录。
 // 复用 ValidateSchemeBytes：解码、core.Validate、源 SHA-256、冻结身份与诚实边界。
 func ValidateSchemePreset(preset string) (*SchemeValidationReport, error) {

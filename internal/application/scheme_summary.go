@@ -66,7 +66,7 @@ func ResolveShowSchemePreset(preset string) (string, error) {
 	}
 	return "", &core.InputError{
 		Path:   "preset",
-		Reason: "只能是 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am",
+		Reason: "只能是 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am",
 	}
 }
 
@@ -82,7 +82,7 @@ func BuildSchemeSummaryFromFile(path string) (SchemeSummaryReport, error) {
 }
 
 // BuildSchemeSummaryFromPreset 只读读取内置嵌入预设，构造摘要与冻结身份卡。
-// 预设名必须是 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am。
+// 预设名必须是 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am。
 func BuildSchemeSummaryFromPreset(preset string) (SchemeSummaryReport, error) {
 	id, err := ResolveShowSchemePreset(preset)
 	if err != nil {

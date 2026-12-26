@@ -47,7 +47,7 @@ func TestPresetLookupRejectsUnknownPackIDs(t *testing.T) {
 
 func TestPresetLookupReturnsCanonicalPackNamesAndIndependentCopies(t *testing.T) {
 	ids := PresetIDs()
-	want := []string{PresetDefaultSSO, Preset6USSO}
+	want := []string{PresetDefaultSSO, Preset6USSO, Preset3USSO}
 	if len(ids) != len(want) {
 		t.Fatalf("PresetIDs 长度 = %d", len(ids))
 	}

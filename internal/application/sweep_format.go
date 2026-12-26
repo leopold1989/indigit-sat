@@ -43,6 +43,7 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 	}
 	b.WriteString("\n")
 
+	report.Screening.writeMarkdown(&b, len(report.Points), func(i int) (int, *SweepVerdict) { return report.Points[i].Index, report.Points[i].Screening })
 	writeHonestyMarkdown(&b, report.Honesty)
 	writeNotesMarkdown(&b, "扫频说明", report.Notes)
 	return b.String()
@@ -51,11 +52,12 @@ func FormatSweepReportMarkdown(report SweepReport) string {
 // FormatSweepReportCSV 用标准库 encoding/csv 写出扫频表。
 // 每一行都带诚实列，缺值保持 missing。
 func FormatSweepReportCSV(report SweepReport) (string, error) {
-	return writeReportCSVRows(appendCSVHeader([]string{"param_name", "param_value"}), len(report.Points), func(i int, row []string) {
+	return writeReportCSVRows(report.Screening.csvHeader(appendCSVHeader([]string{"param_name", "param_value"})), len(report.Points), func(i int, row []string) {
 		point := report.Points[i]
 		row[0] = report.Param
 		row[1] = point.ParamValue
 		fillSweepPublishedCSV(row, 2, point.sweepPublishedMetrics, report.Honesty)
+		report.Screening.fillCSV(row, point.Index, point.sweepPublishedMetrics)
 	})
 }
 

@@ -35,7 +35,7 @@ type PresetCatalogReport struct {
 	Honesty ReportHonesty        `json:"honesty"`
 }
 
-// BuildPresetCatalog 按固定顺序遍历嵌入的四套预设，构造只读索引。
+// BuildPresetCatalog 按固定顺序遍历嵌入的六套预设，构造只读索引。
 // 复用 schemejson.Decode、core.Validate、core.Identity 与源字节 SHA-256。
 // 不跑物理求解，不改写任何文件。失败时不返回半份报告。
 func BuildPresetCatalog() (PresetCatalogReport, error) {

@@ -25,6 +25,8 @@ func FuzzFormatCoverageFromSourcesPresets(f *testing.F) {
 	f.Add(schemes.PresetSchemeA, schemes.PresetScheme6UDD)
 	f.Add(schemes.PresetSchemeB, schemes.PresetScheme6UAM)
 	f.Add(schemes.PresetScheme6UDD, schemes.PresetScheme6UAM)
+	f.Add(schemes.PresetScheme3UDD, schemes.PresetScheme3UAM)
+	f.Add(schemes.PresetSchemeA, schemes.PresetScheme3UAM)
 	f.Add(schemes.PresetSchemeA, schemes.PresetSchemeA)
 	f.Add("", schemes.PresetSchemeB)
 	f.Add(schemes.PresetSchemeA, "")
@@ -111,7 +113,7 @@ func assertFormatCoverageFromSourcesOnePairingFuzz(t *testing.T, first, second s
 		t.Fatalf("访问夹具 %s / %s 绑定 scheme_id=%s / %s，预设 %q / %q 不应成功", firstLabel, secondLabel, firstAccess.SchemeID, secondAccess.SchemeID, first, second)
 	}
 	if (firstID != schemes.PresetSchemeA && firstID != schemes.PresetSchemeB) || (secondID != schemes.PresetSchemeA && secondID != schemes.PresetSchemeB) {
-		t.Fatalf("6U 预设 %q / %q 配现有访问夹具不应成功", first, second)
+		t.Fatalf("非 A/B 预设 %q / %q 配现有访问夹具不应成功", first, second)
 	}
 	assertCoverageHonesty(t, text)
 	if strings.TrimSpace(text) == "" {
@@ -145,9 +147,8 @@ func assertCoverageFromSourcesFailureReason(t *testing.T, first, second string, 
 		}
 		return
 	}
-	sixU := firstID == schemes.PresetScheme6UDD || firstID == schemes.PresetScheme6UAM || secondID == schemes.PresetScheme6UDD || secondID == schemes.PresetScheme6UAM
 	mismatch := firstID != firstAccess.SchemeID || secondID != secondAccess.SchemeID
-	if sixU || mismatch {
+	if mismatch {
 		if !strings.Contains(err.Error(), "scheme_id: 与方案 id 不一致") {
 			t.Fatalf("预设 %q / %q 配不匹配访问夹具应因 scheme_id 不一致拒绝: %v", first, second, err)
 		}

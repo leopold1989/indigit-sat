@@ -28,6 +28,10 @@ const SWEEP_PARAMS = new Set(["altitude_m", "ltan_hours"]);
  */
 export function parseSweep(text: string): SweepReport {
   const parsed = parseJsonObject(text, `${FIXTURE}不是 JSON`, `${FIXTURE}不是对象`);
+  return parseSweepObject(parsed, SWEEP_PARAMS);
+}
+
+export function parseSweepObject(parsed: Record<string, unknown>, params: ReadonlySet<string>): SweepReport {
   const pointsRaw = parsed.points;
   if (!Array.isArray(pointsRaw) || pointsRaw.length === 0) {
     throw new Error(`${FIXTURE}没有采样点`);
@@ -40,8 +44,8 @@ export function parseSweep(text: string): SweepReport {
     throw new Error(`${FIXTURE}的点数与采样点不一致`);
   }
   const param = requiredString(parsed, "param", FIXTURE);
-  if (!SWEEP_PARAMS.has(param)) {
-    throw new Error(`${FIXTURE}的参数不是 altitude_m 或 ltan_hours`);
+  if (!params.has(param)) {
+    throw new Error(`${FIXTURE}的参数无效`);
   }
   return {
     headline: requiredString(parsed, "headline", FIXTURE),

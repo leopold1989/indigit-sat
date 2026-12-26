@@ -1,0 +1,33 @@
+# 用自定约束查看采样点
+
+`sat sweep` 与 `sat sweep-grid` 支持相同的三个可选条件。下面的数值仅用于演示。省略所有条件时沿用原来的报告格式。
+
+| 选项 | 比较的已发表值 | 单位 |
+|---|---|---|
+| `--min-power-margin-w` | `power_margin_w` ≥ 下限 | W |
+| `--min-temp-c` | `temp_min_c` ≥ 下限 | °C |
+| `--max-temp-c` | `temp_max_c` ≤ 上限 | °C |
+
+在仓库根执行以下命令，或在命令末尾增加 `--out 文件名.json` 保存报告。
+
+```sh
+go run ./cmd/sat sweep --preset scheme-3u-dd --param ltan_hours --from 6 --to 12 --step 1 --min-power-margin-w 0 --min-temp-c -60 --max-temp-c 70 --format json
+go run ./cmd/sat sweep-grid --preset scheme-3u-dd --x-param altitude_m --x-min 500000 --x-max 540000 --x-steps 3 --y-param ltan_hours --y-min 6 --y-max 12 --y-steps 4 --min-power-margin-w 0 --min-temp-c -60 --max-temp-c 70 --format json
+```
+
+Go 用已发表的六位小数文本转回有限浮点数与给定阈值比较，等号通过。温度来自原有节点温度包络。零是有效条件，未提供的约束不参与判定。拒绝非有限输入与倒置的温度区间。
+
+JSON 的 `screening.constraints` 给出指标、比较符、阈值、单位。每点的 `screening.checks` 按条件顺序列出对应指标与判定。任何一项违反约束时总状态为 `fail`。其余点中，必需量为 `missing` 的点是 `unknown`，余下是 `pass`。三个计数之和等于 `point_count`。所有原始点、序号、参数、身份与指标都保留。Markdown 附逐点判定表，CSV 在原有列后附筛选字段。
+
+第一条示例返回 2 个通过、3 个未通过、2 个数据不足。LTAN 8 h 的功率裕度达标，但温度下界缺失。LTAN 10 h 的裕度低于 0 W，即使温度缺失仍列为未通过。结论仅覆盖实际采样点，不能推断两点之间的可行性或用于飞行放行。
+
+输出为 simulated，科学状态为 unverified。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+## 在工作台中查看与导出
+
+1. 打开工作台的 `#compare`，进入「可行域筛选」。选择方案 A、6U、3U 的地方时扫频示例，或 3U 的二维网格示例。示例只在选择时读取。
+2. 也可以点「打开本地 JSON」，选择上面命令生成的文件（最大 2 MiB）。工作台在本机读取，核对判定结构、计数、顺序及状态，不重跑物理估算。要更改阈值，请在 CLI 重新生成报告。原来的无条件扫频和矩阵预览仍独立保留。
+3. 用 Tab 移动到分类按钮，按 Enter 或空格选择。查看未通过和数据不足的具体指标。网格按原来的点序号和双轴坐标列出。点开「源方案与报告身份」可复查源文件和冻结身份。
+4. 下载 CSV 或 Markdown 仅包含当前分类。无匹配点时禁用下载。导出保留原始序号、坐标、逐项结果、每点冻结身份、约束、完整计数和科学状态。温度缺失在表中显示「缺失」，导出仍为 `missing`。
+
+工作台内置示例位于 `workbench/public/fixtures/screening/`。前两条命令生成 3U 示例，一维命令替换为 `scheme-a` 和 `scheme-6u-dd` 可生成其余两份。执行 `go test ./cmd/sat -run TestScreeningWorkbenchFixtures -count=1` 可逐字节比对。

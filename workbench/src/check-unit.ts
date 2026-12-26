@@ -1,3 +1,4 @@
+import { checkScreening } from "./check-unit-screening.ts";
 /**
  * 工作台无 mock 单元检查入口：按领域顺序执行各 check-unit-*.ts 模块。
  */
@@ -20,6 +21,7 @@ import { runCheckUnitPureDisplay } from "./check-unit-pure-display.ts";
 const ctx = createCheckUnitContext();
 runCheckUnitCompareBatch(ctx);
 runCheckUnitSweepGrid(ctx);
+checkScreening();
 runCheckUnitBriefSummary(ctx);
 runCheckUnitFactorsExport(ctx);
 runCheckUnitAccessExport(ctx);

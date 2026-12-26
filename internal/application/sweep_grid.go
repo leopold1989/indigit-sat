@@ -14,6 +14,7 @@ const (
 // SweepGridParams 是一次二维参数网格的输入。
 // 每个网格点克隆 Scheme，只改 XParam 与 YParam 两项，不改源文件。
 type SweepGridParams struct {
+	Limits       SweepLimits
 	Scheme       core.Scheme
 	SourceSHA256 string
 	XParam       string
@@ -41,6 +42,7 @@ type SweepGridPoint struct {
 // SweepGridReport 是二维参数权衡网格的可存档报告。
 // 数值只抄各点 Run 已经发表的结果，不另写求解器。
 type SweepGridReport struct {
+	Screening              *SweepScreening  `json:"screening,omitempty"`
 	Headline               string           `json:"headline"`
 	ModelID                string           `json:"model_id"`
 	ScientificStatus       string           `json:"scientific_status"`
@@ -79,6 +81,10 @@ func RunSweepGrid(params SweepGridParams) (SweepGridReport, error) {
 // RunSweepGridWithPorts 用调用方给出的内核端口做二维参数网格。
 // 每个网格点先校验，再走与 RunWithPorts 相同的估算路径。任一点失败都不返回半份报告。
 func RunSweepGridWithPorts(params SweepGridParams, ports Ports) (SweepGridReport, error) {
+	screening, err := params.Limits.start()
+	if err != nil {
+		return SweepGridReport{}, err
+	}
 	baseline, err := beginSweepBaseline(params.Scheme, params.SourceSHA256, ports, func() error {
 		return validateSweepGridParams(params)
 	})
@@ -111,11 +117,15 @@ func RunSweepGridWithPorts(params SweepGridParams, ports Ports) (SweepGridReport
 			if err != nil {
 				return SweepGridReport{}, err
 			}
+			if err := screening.assess(&point.sweepPublishedMetrics); err != nil {
+				return SweepGridReport{}, err
+			}
 			points = append(points, point)
 			index++
 		}
 	}
 	return SweepGridReport{
+		Screening:              screening,
 		Headline:               sweepGridHeadline,
 		ModelID:                baseline.ModelID,
 		ScientificStatus:       core.ScientificStatusUnverified,

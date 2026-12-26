@@ -14,7 +14,7 @@ import (
 func TestSupportedTradePackPresetsListsDefaultAnd6U(t *testing.T) {
 	got := SupportedTradePackPresets()
 	want := packs.PresetIDs()
-	if len(got) != 2 || got[0] != packs.PresetDefaultSSO || got[1] != packs.Preset6USSO {
+	if len(got) != 3 || got[0] != packs.PresetDefaultSSO || got[1] != packs.Preset6USSO || got[2] != packs.Preset3USSO {
 		t.Fatalf("资料包预设 = %v, want %v", got, want)
 	}
 	for _, id := range got {

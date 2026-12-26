@@ -235,7 +235,7 @@ func rewriteTradePackSchemeRefToPreset(path, ref string) (string, error) {
 	if _, err := schemes.PresetFileName(id); err != nil {
 		return "", &core.InputError{
 			Path:   path,
-			Reason: "资料包模板只能引用嵌入方案 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am",
+			Reason: "资料包模板只能引用嵌入方案 scheme-a、scheme-b、scheme-6u-dd、scheme-6u-am、scheme-3u-dd 或 scheme-3u-am",
 		}
 	}
 	return tradePackPresetSchemeRef(id), nil

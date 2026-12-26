@@ -18,6 +18,8 @@ func FuzzReferenceEclipseFromSourcePresets(f *testing.F) {
 	f.Add(schemes.PresetSchemeB)
 	f.Add(schemes.PresetScheme6UDD)
 	f.Add(schemes.PresetScheme6UAM)
+	f.Add(schemes.PresetScheme3UDD)
+	f.Add(schemes.PresetScheme3UAM)
 	f.Add("")
 	f.Add("  scheme-a  ")
 	f.Add("SCHEME-A")
@@ -49,11 +51,11 @@ func assertReferenceEclipseFromSourcePresetFuzz(t *testing.T, preset string, fix
 			t.Fatalf("非法或未记录轨道的预设 %q 失败后仍返回文本: %q", preset, text)
 		}
 		if id, resolveErr := ResolveShowSchemePreset(preset); resolveErr == nil {
-			if id != schemes.PresetScheme6UDD && id != schemes.PresetScheme6UAM {
+			if id == schemes.PresetSchemeA || id == schemes.PresetSchemeB {
 				t.Fatalf("合法方案 A/B 预设 %q 不应失败: %v", preset, err)
 			}
 			if !strings.Contains(err.Error(), "这份参考夹具没有这一条轨道的记录") {
-				t.Fatalf("6U 预设 %q 应因参考夹具没有该轨道而拒绝: %v", preset, err)
+				t.Fatalf("非 A/B 预设 %q 应因参考夹具没有该轨道而拒绝: %v", preset, err)
 			}
 		}
 		return
@@ -64,7 +66,7 @@ func assertReferenceEclipseFromSourcePresetFuzz(t *testing.T, preset string, fix
 		t.Fatalf("成功路径上的预设应可解析: %q: %v", preset, resolveErr)
 	}
 	if id != schemes.PresetSchemeA && id != schemes.PresetSchemeB {
-		t.Fatalf("参考夹具没有 6U 轨道，%q 不应成功", preset)
+		t.Fatalf("参考夹具仅有 A/B 轨道，%q 不应成功", preset)
 	}
 	assertReferenceEclipseHonesty(t, text)
 	if strings.TrimSpace(text) == "" {

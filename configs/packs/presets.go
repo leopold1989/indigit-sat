@@ -9,18 +9,19 @@ import (
 
 // 只嵌入内置资料包预设，不把其余清单文件编进二进制。
 //
-//go:embed default-sso-trade-pack.json 6u-sso-trade-pack.json
+//go:embed default-sso-trade-pack.json 6u-sso-trade-pack.json 3u-sso-trade-pack.json
 var presetFS embed.FS
 
 const (
 	PresetDefaultSSO = "default-sso"
 	Preset6USSO      = "6u-sso"
+	Preset3USSO      = "3u-sso"
 )
 
 // PresetFileName 返回规范资料包预设名对应的 JSON 文件名。
 func PresetFileName(id string) (string, error) {
 	switch id {
-	case PresetDefaultSSO, Preset6USSO:
+	case PresetDefaultSSO, Preset6USSO, Preset3USSO:
 		return id + "-trade-pack.json", nil
 	default:
 		return "", fmt.Errorf("未知资料包预设: %s", id)
@@ -44,5 +45,5 @@ func PresetBytes(id string) ([]byte, error) {
 
 // PresetIDs 按固定顺序列出内置资料包预设的规范名。
 func PresetIDs() []string {
-	return []string{PresetDefaultSSO, Preset6USSO}
+	return []string{PresetDefaultSSO, Preset6USSO, Preset3USSO}
 }

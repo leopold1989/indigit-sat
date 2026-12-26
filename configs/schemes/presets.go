@@ -1,4 +1,4 @@
-// Package schemes 嵌入仓库四套预设方案 JSON。
+// Package schemes 嵌入仓库预设方案 JSON。
 // 这些字节与同目录 configs/schemes/*.json 同源，不是第二份手写参数。
 package schemes
 
@@ -7,9 +7,9 @@ import (
 	"fmt"
 )
 
-// 只嵌入 init-scheme 使用的四套预设，不把其余方案文件编进二进制。
+// 只嵌入 init-scheme 使用的预设，不把其余方案文件编进二进制。
 //
-//go:embed scheme-a.json scheme-b.json scheme-6u-dd.json scheme-6u-am.json
+//go:embed scheme-a.json scheme-b.json scheme-6u-dd.json scheme-6u-am.json scheme-3u-dd.json scheme-3u-am.json
 var presetFS embed.FS
 
 const (
@@ -17,12 +17,14 @@ const (
 	PresetSchemeB    = "scheme-b"
 	PresetScheme6UDD = "scheme-6u-dd"
 	PresetScheme6UAM = "scheme-6u-am"
+	PresetScheme3UDD = "scheme-3u-dd"
+	PresetScheme3UAM = "scheme-3u-am"
 )
 
 // PresetFileName 返回规范预设名对应的 JSON 文件名。
 func PresetFileName(id string) (string, error) {
 	switch id {
-	case PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM:
+	case PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM, PresetScheme3UDD, PresetScheme3UAM:
 		return id + ".json", nil
 	default:
 		return "", fmt.Errorf("未知预设: %s", id)
@@ -44,7 +46,7 @@ func PresetBytes(id string) ([]byte, error) {
 	return out, nil
 }
 
-// PresetIDs 按固定顺序列出四套预设的规范名。
+// PresetIDs 按固定顺序列出预设的规范名。
 func PresetIDs() []string {
-	return []string{PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM}
+	return []string{PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM, PresetScheme3UDD, PresetScheme3UAM}
 }

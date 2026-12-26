@@ -17,6 +17,7 @@ const compareSweepHeadline = "indigit-sat sweep"
 // CompareSweepSummary 是对照简报里一份已发表扫频的只读摘要。
 // 数值只抄扫频 JSON 已经写下的格子，不重算、不排名、不另作判定。
 type CompareSweepSummary struct {
+	Screening              *SweepScreening           `json:"screening,omitempty"`
 	Param                  string                    `json:"param"`
 	From                   string                    `json:"from"`
 	To                     string                    `json:"to"`
@@ -143,7 +144,7 @@ func validateSweepReportJSON(report SweepReport) error {
 	if report.Notes == nil {
 		return sweepFieldError("notes", "不能缺失")
 	}
-	return nil
+	return validateSweepScreening(report)
 }
 
 func validateSweepPointJSON(index int, point SweepPoint) error {

@@ -49,7 +49,7 @@ func TestPresetLookupRejectsUnknownAndMalformedIDs(t *testing.T) {
 
 func TestPresetLookupReturnsCanonicalNamesAndIndependentCopies(t *testing.T) {
 	ids := PresetIDs()
-	want := []string{PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM}
+	want := []string{PresetSchemeA, PresetSchemeB, PresetScheme6UDD, PresetScheme6UAM, PresetScheme3UDD, PresetScheme3UAM}
 	if len(ids) != len(want) {
 		t.Fatalf("PresetIDs 长度 = %d", len(ids))
 	}

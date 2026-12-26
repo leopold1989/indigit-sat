@@ -37,12 +37,11 @@ type InitSchemeResult struct {
 
 // SupportedInitSchemeFromValues 列出 --from 接受的规范名与不带 scheme- 前缀的别名。
 func SupportedInitSchemeFromValues() []string {
-	return []string{
-		schemes.PresetSchemeA, "a",
-		schemes.PresetSchemeB, "b",
-		schemes.PresetScheme6UDD, "6u-dd",
-		schemes.PresetScheme6UAM, "6u-am",
+	var values []string
+	for _, id := range schemes.PresetIDs() {
+		values = append(values, id, strings.TrimPrefix(id, "scheme-"))
 	}
+	return values
 }
 
 // ResolveInitSchemeFrom 把 --from 收成规范预设名。空值视为 scheme-a。
@@ -51,21 +50,12 @@ func ResolveInitSchemeFrom(from string) (string, error) {
 	if value == "" {
 		return initSchemeDefaultFrom, nil
 	}
-	switch value {
-	case schemes.PresetSchemeA, "a":
-		return schemes.PresetSchemeA, nil
-	case schemes.PresetSchemeB, "b":
-		return schemes.PresetSchemeB, nil
-	case schemes.PresetScheme6UDD, "6u-dd":
-		return schemes.PresetScheme6UDD, nil
-	case schemes.PresetScheme6UAM, "6u-am":
-		return schemes.PresetScheme6UAM, nil
-	default:
-		return "", &core.InputError{
-			Path:   "from",
-			Reason: "只能是 scheme-a、scheme-b、scheme-6u-dd 或 scheme-6u-am（也接受 a、b、6u-dd、6u-am）",
+	for _, id := range schemes.PresetIDs() {
+		if value == id || value == strings.TrimPrefix(id, "scheme-") {
+			return id, nil
 		}
 	}
+	return "", &core.InputError{Path: "from", Reason: "只能是 " + strings.Join(SupportedInitSchemeFromValues(), "、")}
 }
 
 // GenerateInitScheme 从嵌入预设生成方案 JSON，并经 schemejson.Decode 与 core.Validate 校验。
