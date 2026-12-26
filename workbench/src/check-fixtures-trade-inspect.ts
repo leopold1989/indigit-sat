@@ -6,6 +6,16 @@ import type { ParsedCompare } from "./types.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+function readWorkbenchCssSource(): string {
+  const entry = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const partials = [...entry.matchAll(/@import\s+"(\.\/styles\/[^"]+)";/g)].map((match) => {
+    const rel = match[1];
+    if (rel === undefined) return "";
+    return readFileSync(join(workbench, "src", rel.slice("./".length)), "utf8");
+  });
+  return `${entry}\n${partials.join("")}`;
+}
+
 export function runCheckFixturesTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bodyRadiator: ParsedCompare): void {
   const margin = compare.ledger.find((row) => row.name === "power_margin_w");
   expect(margin !== undefined, "主对照账本没有功率裕度");
@@ -89,7 +99,7 @@ export function runCheckFixturesTradeInspect(compare: ParsedCompare, arrayBody: 
   const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-cells.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-tables.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-partitions.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-scroll.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-cases-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-factors-section.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
   const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${detailSourceJoined}\n${secondarySourceJoined}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
   const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-three-viewports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-view-state.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-audit-loaders.ts"), "utf8")}`;
-  const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
+  const cssSource = readWorkbenchCssSource();
   const workbenchDoc = readFileSync(join(repo, "docs/WORKBENCH.md"), "utf8");
   const readme = readFileSync(join(workbench, "README.md"), "utf8");
   expect(!inspectSource.includes("通过") && !inspectSource.includes("失败") && !/passed|failed/i.test(inspectSource), "悬停实现写成了通过或失败");

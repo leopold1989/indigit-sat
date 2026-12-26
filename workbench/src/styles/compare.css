@@ -1,0 +1,212 @@
+.compare-lead {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  scroll-margin-top: 76px;
+}
+.key-deltas { min-width: 0; }
+.key-delta-list { display: flex; flex-direction: column; gap: 8px; }
+.key-delta-row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1.3fr) repeat(3, minmax(0, 1fr)) minmax(6.5rem, 0.9fr) minmax(12.5rem, auto);
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.metric-copy-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.metric-copy-controls .metric-copy-status {
+  margin: 0;
+  min-width: 8.5rem;
+}
+.key-delta-row .metric-copy-controls {
+  min-width: 12.5rem;
+}
+.metric-copy {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 12px;
+  justify-self: start;
+  width: auto;
+  flex: 0 0 auto;
+}
+.lead-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.lead-card-head h2 { margin: 0; }
+.metric-copy-status { margin: 4px 0 8px; }
+.key-delta-name { font-weight: 700; }
+.key-delta-value { min-width: 0; }
+.key-delta-value strong,
+.key-delta-cue {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.key-delta-cue {
+  font-family: "Noto Sans SC", sans-serif;
+  font-size: 12px;
+  color: var(--accent);
+}
+.key-delta-cue.mark-gap { color: var(--warn); }
+.lead-trades {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+.lead-card { min-width: 0; }
+.lead-card a { color: var(--accent); font-weight: 600; }
+.lead-card table,
+.lead-card .compact-table {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+.lead-card .num { white-space: normal; overflow-wrap: anywhere; }
+#evidence table {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+}
+.lead-side {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lead-figure {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 600;
+}
+.scan-block { display: flex; flex-direction: column; gap: 4px; }
+.scan-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+.scan-line .lead-side { display: inline; flex: 0 0 auto; }
+.scan-line strong {
+  font-size: 14px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  min-width: 0;
+}
+.scan-line .lead-figure { font-size: 18px; white-space: nowrap; }
+.lead-card .scan-line strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#conductance-network .scan-line strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.trade-inspect-panel {
+  position: fixed;
+  z-index: 4;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  padding: 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 150ms linear, transform 150ms ease-out;
+}
+.trade-inspect-panel[data-open="true"] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.trade-inspect-kicker {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.trade-inspect-panel .scan-line strong { white-space: normal; }
+.scan-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.scan-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+.scan-fact-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.scan-fact strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.scan-headline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.mission-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.status-note { max-width: 28rem; font-size: 12px; }
+.status-note summary { min-height: 36px; display: inline-flex; align-items: center; }
+.status-note p { margin-top: 8px; color: var(--muted); }
+.status-note[open] {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.provenance-summary { max-width: 28rem; }
+.provenance-summary .provenance-identity { margin-top: 8px; }
+.provenance-summary .provenance-identity summary {
+  min-height: 28px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.provenance-summary .provenance-fixtures {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+}
+.provenance-summary .provenance-fixtures li { margin-top: 4px; overflow-wrap: anywhere; }

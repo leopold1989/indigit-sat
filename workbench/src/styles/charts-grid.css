@@ -1,0 +1,244 @@
+.sweep-preview .card-note,
+.sweep-preview .hash,
+.sweep-grid .card-note,
+.sweep-grid .hash {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sweep-preview .hash,
+.sweep-grid .hash { word-break: break-all; }
+.sweep-toggle,
+.sweep-grid-toggle,
+.compare-focus,
+.scheme-input-diff-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.sweep-toggle button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sweep-preview-table .num,
+.sweep-grid-table .num { font-size: 13px; white-space: nowrap; }
+.sweep-preview-table th.sweep-preview-param,
+.sweep-preview-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 12rem;
+  max-width: 16rem;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--border);
+}
+.sweep-preview-table thead th:first-child {
+  top: 0;
+  z-index: 2;
+}
+.sweep-preview-table tbody tr {
+  cursor: pointer;
+}
+.sweep-preview-table tbody tr:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sweep-preview-table tbody tr.sweep-preview-row-selected th,
+.sweep-preview-table tbody tr.sweep-preview-row-selected td {
+  background: var(--soft);
+}
+.sweep-preview-table tbody tr.sweep-preview-row-selected th.sweep-preview-param {
+  background: var(--soft);
+  box-shadow: inset 3px 0 0 var(--accent), 1px 0 0 var(--border);
+}
+.sweep-preview-detail,
+.sweep-grid-detail {
+  margin: 8px 0 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.sweep-grid-caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sweep-grid-table th.sweep-grid-axis,
+.sweep-grid-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 8rem;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--border);
+}
+.sweep-grid-table thead th:first-child {
+  top: 0;
+  z-index: 2;
+}
+.sweep-grid-table td.sweep-grid-cell {
+  position: relative;
+  cursor: pointer;
+  color: var(--text);
+  transition: background-color 150ms linear, outline-color 150ms linear, box-shadow 150ms linear;
+}
+.sweep-grid-table td.sweep-grid-cell .num,
+.sweep-grid-table td.sweep-grid-cell .sweep-grid-extrema {
+  position: relative;
+  z-index: 1;
+}
+.sweep-grid-table td.sweep-grid-cross-row:not([aria-selected="true"]),
+.sweep-grid-table td.sweep-grid-cross-col:not([aria-selected="true"]) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.sweep-grid-table td.sweep-grid-cross-row:not([aria-selected="true"])::after,
+.sweep-grid-table td.sweep-grid-cross-col:not([aria-selected="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.sweep-grid-table th.sweep-grid-cross-header {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: background-color 150ms linear, box-shadow 150ms linear;
+}
+.sweep-grid-table th.sweep-grid-axis.sweep-grid-cross-header {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 1px 0 0 var(--border);
+}
+.sweep-grid-table td.sweep-grid-heat {
+  background: color-mix(in srgb, var(--accent) calc(8% + (var(--sweep-grid-t, 0) * 14%)), var(--panel));
+}
+.sweep-grid-table td.sweep-grid-heat-equal {
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.sweep-grid-table td.sweep-grid-cell[aria-selected="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.sweep-grid-extrema {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.sweep-trend-host {
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 0 12px;
+}
+.sweep-trend-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.sweep-trend-card {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 8px;
+}
+.sweep-trend-card h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sweep-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sweep-trend-legend-item.is-dash {
+  border-bottom: 1px dashed var(--text);
+}
+.sweep-trend-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  background: var(--bg);
+}
+.sweep-trend-plot {
+  fill: var(--panel);
+  stroke: var(--border);
+}
+.sweep-trend-axis {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+.sweep-trend-zero {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.sweep-trend-series {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  fill: none;
+}
+.sweep-trend-series-dash {
+  stroke: var(--text);
+  stroke-dasharray: 4 3;
+}
+.sweep-trend-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 1;
+  cursor: pointer;
+}
+.sweep-trend-dot-dash {
+  fill: var(--text);
+}
+.sweep-trend-guide {
+  stroke: var(--accent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.sweep-trend-dot.is-selected {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.sweep-trend-dot-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.sweep-trend-tick,
+.sweep-trend-axis-label,
+.sweep-trend-point-label,
+.sweep-trend-zero-label {
+  fill: var(--text);
+  font-size: 9px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+.sweep-trend-point-label { font-size: 8px; }
+.sweep-trend-empty { margin: 8px 0; }
+.sweep-trend-honesty { margin-top: 8px; }
+.sweep-trend-values {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.sweep-trend-values span {
+  color: var(--text);
+  font-family: "Noto Sans SC", sans-serif;
+  font-weight: 700;
+}
+
