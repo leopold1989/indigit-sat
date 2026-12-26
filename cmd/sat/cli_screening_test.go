@@ -38,3 +38,27 @@ func TestScreeningFlagsAndFailures(t *testing.T) {
 		}
 	}
 }
+
+// 工作台筛选示例按需加载，原有首屏及无约束的对照夹具保持不动。
+func TestScreeningWorkbenchFixtures(t *testing.T) {
+	for _, name := range []string{"scheme-a", "scheme-6u-dd", "scheme-3u-dd", "grid-3u"} {
+		t.Run(name, func(t *testing.T) {
+			args := []string{"sweep", "--preset", name, "--param", "ltan_hours", "--from", "6", "--to", "12", "--step", "1"}
+			if name == "grid-3u" {
+				args = []string{"sweep-grid", "--preset", "scheme-3u-dd", "--x-param", "altitude_m", "--x-min", "500000", "--x-max", "540000", "--x-steps", "3", "--y-param", "ltan_hours", "--y-min", "6", "--y-max", "12", "--y-steps", "4"}
+			}
+			args = append(args, "--min-power-margin-w", "0", "--min-temp-c", "-60", "--max-temp-c", "70", "--format", "json")
+			var stdout, stderr bytes.Buffer
+			if code := Execute(args, &stdout, &stderr); code != 0 {
+				t.Fatal(stderr.String())
+			}
+			raw, err := os.ReadFile(filepath.Join("..", "..", "workbench", "public", "fixtures", "screening", name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(raw, stdout.Bytes()) {
+				t.Fatalf("示例与 sat %s 不一致", strings.Join(args, " "))
+			}
+		})
+	}
+}

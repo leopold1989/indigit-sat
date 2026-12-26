@@ -29,6 +29,10 @@ const GRID_PARAMS = new Set(["altitude_m", "ltan_hours"]);
  */
 export function parseSweepGrid(text: string): SweepGridReport {
   const parsed = parseJsonObject(text, `${FIXTURE}不是 JSON`, `${FIXTURE}不是对象`);
+  return parseSweepGridObject(parsed, GRID_PARAMS);
+}
+
+export function parseSweepGridObject(parsed: Record<string, unknown>, params: ReadonlySet<string>): SweepGridReport {
   const pointsRaw = parsed.points;
   if (!Array.isArray(pointsRaw) || pointsRaw.length === 0) {
     throw new Error(`${FIXTURE}没有网格点`);
@@ -47,8 +51,8 @@ export function parseSweepGrid(text: string): SweepGridReport {
   }
   const xParam = requiredString(parsed, "x_param", FIXTURE);
   const yParam = requiredString(parsed, "y_param", FIXTURE);
-  if (!GRID_PARAMS.has(xParam) || !GRID_PARAMS.has(yParam) || xParam === yParam) {
-    throw new Error(`${FIXTURE}的两轴参数不是 altitude_m 与 ltan_hours`);
+  if (!params.has(xParam) || !params.has(yParam) || xParam === yParam) {
+    throw new Error(`${FIXTURE}的两轴参数无效或重复`);
   }
   const xValues = parseAxisValues(parsed.x_values, xSteps, "x");
   const yValues = parseAxisValues(parsed.y_values, ySteps, "y");

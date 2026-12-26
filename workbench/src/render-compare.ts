@@ -1,3 +1,4 @@
+import { screeningCard } from "./render-screening.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { bindCompareCopyFeedback } from "./ui/compare-copy-feedback.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
@@ -126,6 +127,7 @@ function compareLeadRoot(
       leadTemperatureCard(compare),
     ]),
     batchCompare,
+    screeningCard(),
     sweepPreview,
     sweepGrid,
   ]);
