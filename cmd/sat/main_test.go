@@ -7797,7 +7797,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 700
+const maxNonTestSourceLines = 600
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -7933,7 +7933,9 @@ func TestRound49StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxRound50SplitSourceLines = 450
+const maxRound50WorkbenchSplitSourceLines = 450
+
+const maxRound50CoreValidateSplitSourceLines = 260
 
 func TestRound50StageSplitSourcesPresent(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -7949,8 +7951,25 @@ func TestRound50StageSplitSourcesPresent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", rel, err)
 		}
-		if lines > maxRound50SplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十轮拆分文件 %d 行上限", rel, lines, maxRound50SplitSourceLines)
+		if lines > maxRound50WorkbenchSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十轮工作台拆分文件 %d 行上限", rel, lines, maxRound50WorkbenchSplitSourceLines)
+		}
+	}
+	for _, rel := range []string{
+		"internal/core/validate.go",
+		"internal/core/validate_assumptions.go",
+		"internal/core/validate_primitives.go",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound50CoreValidateSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十轮方案校验拆分文件 %d 行上限", rel, lines, maxRound50CoreValidateSplitSourceLines)
 		}
 	}
 }

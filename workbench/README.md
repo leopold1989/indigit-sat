@@ -20,7 +20,7 @@ npm run check-unit
 npm run dev
 ```
 
-`npm run check-unit` 对第四十九轮拆出的 `access-view-math.ts`、`main-exports.ts`、`main-secondary-loaders.ts` 与 `render-audit-views.ts` 门面等做无 mock 边界单测；仓库根 `cmd/sat/main_test.go` 对 `workbench/src/` 非测试源码执行 ≤ 700 行门禁。
+`npm run check-unit` 对第四十九轮拆出的 `access-view-math.ts`、`main-exports.ts`、`main-secondary-loaders.ts` 与 `render-audit-views.ts` 门面，以及第五十轮拆出的 `ui/conductance-network-export-parse.ts` 等做无 mock 边界单测；仓库根 `cmd/sat/main_test.go` 对 `workbench/src/` 非测试源码执行 ≤ 600 行门禁。
 
 `npm run versions` 应打印 TypeScript 7.0.2 与 ESLint 10.15.0。`typescript` 依赖保持这一版，`npm run tsc` 调用这一版的 `tsc`。ESLint 的解析器仍需要 TypeScript 6 的编译器接口，因此 lint 进程把 `typescript` 这个导入指到 `@typescript/typescript6`。那个包会带进另一份带 `tsc` 命令的 TypeScript 6；安装后的 `tools/link-tsc.mjs` 把 `node_modules/.bin/tsc` 指回 7.0.2。
 
