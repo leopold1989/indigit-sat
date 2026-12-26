@@ -4,6 +4,31 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十五轮（PR #521 / PR #523 / #524）
+
+### 阶段三收官 — `for await` 正则边界、glTF 覆盖与文档同步（#524）
+
+- `cmd/sat/repo_workbench_guards_test.go`：跟踪 `for await` 两词序列。`for await (const x of xs) /["']/.test(x)` 的 `)` 关闭控制语句，其后允许正则字面量；普通 `await (a + b) / c` 仍按除法。`TestWorkbenchSuppressionDetection` 覆盖上述回归，以及嵌套括号 `for await (const x of (xs)) /["']/`。文件 **435** 行，≤ **700**，`gofmt` 干净。
+- `internal/adapters/gltf` 新增 `gltf_error_test.go`，覆盖 `Bytes` 拒绝无效方案、`WriteFile` 父目录缺失、`buildDoc` 空法向与非法索引。语句覆盖 **90.6%→93.2%**。生产 `.go` 未改。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
+- **20** 个 Go 包语句覆盖均 **≥ 90%**（最低 `internal/application` **91.4%**；`internal/adapters/gltf` **93.2%**）。
+- 演示包首屏 JS **76,719 B**、主入口 JS **43,014 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
+- 零生产 Go / TypeScript 行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #523 / `8541b1d`）
+
+- `workbench/src/render-cases-view.ts` **292 → 140** 行，新增 `render-cases-export.ts`（**62** 行）、`render-cases-panel.ts`（**82** 行）、`render-cases-keys.ts`（**24** 行）。
+- `workbench/src/render-view.ts` **290 → 150** 行，新增 `render-view-export.ts`（**48** 行）、`render-view-secondary.ts`（**129** 行）。
+- `workbench/src/access-view-math.ts` **290 → 171** 行，新增 `access-view-math-geom.ts`（**72** 行）、`access-view-math-place.ts`（**75** 行）。
+- 首屏预加载 JS **76,719 B**（`< 80,000 B`），主入口 JS **43,014 B**（`< 45,000 B`），主 CSS **42,086 B**（`<= 46,080 B`），懒加载 `three-vendor` **642,039 B**（`<= 716,800 B`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分紧凑 application Go 文件（PR #521 / `d112523`）
+
+- `internal/application/trade_pack_build.go` **297 → 173** 行，新增 `trade_pack_build_load.go`（**129** 行）。
+- `internal/application/batch_compare.go` **297 → 115** 行，新增 `batch_compare_row.go`（**71** 行）、`batch_compare_format.go`（**123** 行）。
+- `internal/application/trade_pack_summary.go` **293 → 173** 行，新增 `trade_pack_summary_format.go`（**128** 行）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十四轮（PR #515 / PR #517 / #518）
 
 ### 阶段三收官 — 工作台扫描器正则边界与文档同步（#518）
