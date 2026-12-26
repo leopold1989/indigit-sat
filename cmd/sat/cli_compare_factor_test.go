@@ -1,0 +1,1437 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestCompareFactorCommands(t *testing.T) {
+	for _, factor := range []string{"altitude", "ltan"} {
+		var stdout, stderr bytes.Buffer
+		code := Execute([]string{
+			"compare-factor",
+			"--base", "../../configs/schemes/scheme-a.json",
+			"--other", "../../configs/schemes/scheme-b.json",
+			"--factor", factor,
+		}, &stdout, &stderr)
+		if code != 0 {
+			t.Fatalf("%s exit %d\n%s", factor, code, stderr.String())
+		}
+		text := stdout.String()
+		single := "orbit.altitude_m.value"
+		if factor == "ltan" {
+			single = "orbit.nodal_local_time_h.value"
+		}
+		for _, want := range []string{
+			"difference_class: single_factor",
+			"single_factor: " + single,
+			"changed_inputs: " + single,
+			"derived_factor: " + factor,
+			"derived_base: scheme-a",
+			"derived_other: scheme-b",
+			"derived_source: canonical_bytes",
+			"scientific_status: unverified",
+			"output_marking: simulated",
+			"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+			"ledger\tbus_load_w\tW\tpower_port\tnegative_draw\t",
+			"shared_sample_times: psi",
+			"samples_per_orbit: 360",
+			"refinement_samples: 720",
+		} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("%s 缺少 %q\n%s", factor, want, text)
+			}
+		}
+		if strings.Contains(text, "pending") || strings.Contains(text, "ltdn") {
+			t.Fatalf("%s 把未接受的词印进了对照", factor)
+		}
+	}
+}
+
+func TestCompareFactorCLIPresetPairsAndFileMix(t *testing.T) {
+	var fileOut, fileErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-b.json",
+		"--factor", "altitude",
+	}, &fileOut, &fileErr); code != 0 {
+		t.Fatalf("文件对照 exit %d\n%s", code, fileErr.String())
+	}
+	published, err := os.ReadFile("../../workbench/public/fixtures/compare-altitude.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fileOut.String() != string(published) {
+		t.Fatal("既有 --base/--other 输出应与已发表夹具逐字节一致")
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设对预设 exit %d\n%s", code, stderr.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("预设 scheme-a 对 scheme-b 应与既有 --base/--other 文件对照逐字节一致")
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"difference_class: single_factor",
+		"derived_factor: altitude",
+		"simulated",
+		"unverified",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("预设对照缺少 %q\n%s", want, text)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other", "../../configs/schemes/scheme-b.json",
+		"--factor", "altitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设对文件 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("预设对文件应与同一对方案的文件对照逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("文件对预设 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != fileOut.String() {
+		t.Fatal("文件对预设应与同一对方案的文件对照逐字节一致")
+	}
+
+	var sixUFile, sixUFileErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-6u-dd.json",
+		"--other", "../../configs/schemes/scheme-6u-am.json",
+		"--factor", "ltan",
+	}, &sixUFile, &sixUFileErr); code != 0 {
+		t.Fatalf("6U 文件对照 exit %d\n%s", code, sixUFileErr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-6u-dd",
+		"--other-preset", "scheme-6u-am",
+		"--factor", "ltan",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("6U 预设对照 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != sixUFile.String() {
+		t.Fatal("6U 预设对照应与对应文件路径输出逐字节一致")
+	}
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "preset-compare-factor.txt")
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("预设 --out exit %d\n%s", code, stderr.String())
+	}
+	body, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != stdout.String() || stdout.String() != fileOut.String() {
+		t.Fatal("预设 --out 文件应与 stdout 及文件对照一致")
+	}
+}
+
+func TestCompareFactorCLIPresetIndependentOfWorkingDirectory(t *testing.T) {
+	var baseline, baselineErr bytes.Buffer
+	if code := Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	}, &baseline, &baselineErr); code != 0 {
+		t.Fatalf("基线预设对照 exit %d\n%s", code, baselineErr.String())
+	}
+
+	t.Chdir("/tmp")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨工作目录预设对照 exit %d\n%s", code, stderr.String())
+	}
+	if stdout.String() != baseline.String() {
+		t.Fatal("跨工作目录预设对照应与原工作目录逐字节一致")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-6u-dd",
+		"--other-preset", "scheme-6u-am",
+		"--factor", "ltan",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("跨工作目录 6U 预设对照 exit %d\n%s", code, stderr.String())
+	}
+}
+
+func TestCompareFactorCLIRejectsPresetFlagConflicts(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+	cases := [][]string{
+		{"compare-factor", "--base", "../../configs/schemes/scheme-a.json", "--base-preset", "scheme-a", "--other", "../../configs/schemes/scheme-b.json", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base", "../../configs/schemes/scheme-a.json", "--other", "../../configs/schemes/scheme-b.json", "--other-preset", "scheme-b", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base-preset", "scheme-a", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--other-preset", "scheme-b", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base-preset", "scheme-unknown", "--other-preset", "scheme-a", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base-preset", "a", "--other-preset", "scheme-b", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base-preset", "", "--other-preset", "scheme-b", "--factor", "altitude", "--out", out},
+		{"compare-factor", "--base-preset", "scheme-a", "--other-preset", "scheme-b", "--out", out},
+		{"compare-factor", "--base-preset", "scheme-a", "--other-preset", "scheme-b", "--factor", "altitude", "extra", "--out", out},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Execute(args, &stdout, &stderr)
+		if code != 2 || stdout.Len() != 0 {
+			t.Fatalf("%v 应退出 2，code=%d stdout=%q stderr=%q", args, code, stdout.String(), stderr.String())
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("%v 失败时不应写出 --out", args)
+		}
+	}
+
+	var helpOut, helpErr bytes.Buffer
+	code := Execute([]string{"compare-factor", "--help"}, &helpOut, &helpErr)
+	if code != 0 {
+		t.Fatalf("--help exit %d\n%s", code, helpErr.String())
+	}
+	if !strings.Contains(helpOut.String(), "--base-preset") || !strings.Contains(helpOut.String(), "--other-preset") {
+		t.Fatalf("--help 未同步预设标志:\n%s", helpOut.String())
+	}
+}
+
+func TestCompareFactorCLIPresetConstraintAndFileErrors(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "should-not-exist.txt")
+
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base-preset", "scheme-a",
+		"--other-preset", "scheme-b",
+		"--factor", "attitude",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("不满足单一因素约束应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("约束失败时不应写出 --out")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Execute([]string{
+		"compare-factor",
+		"--base", filepath.Join(dir, "missing-base.json"),
+		"--other-preset", "scheme-b",
+		"--factor", "altitude",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code != 1 || stdout.Len() != 0 {
+		t.Fatalf("文件错误应退出 1，code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("文件错误时不应写出 --out")
+	}
+}
+
+func TestCompareAttitudeFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-attitude.json",
+		"--factor", "attitude",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.attitude_mode.mode",
+		"changed_inputs: assumptions.attitude_mode.mode",
+		"derived_factor: attitude",
+		"derived_base: scheme-a",
+		"derived_other: scheme-attitude",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tattitude\t",
+		"velocity_roll_to_zenith",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestCompareArrayPointingFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-pointing.json",
+		"--factor", "array_pointing",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.array_pointing.mode",
+		"changed_inputs: assumptions.array_pointing.mode",
+		"derived_factor: array_pointing",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-pointing",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tarray_pointing\t",
+		"sun_facing",
+		"body_fixed",
+		"shared_sample_times: psi",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatalf("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareBatteryUsableFractionFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-battery-usable-fraction.json",
+		"--factor", "battery_usable_fraction",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.usable_fraction.value",
+		"changed_inputs: assumptions.battery.usable_fraction.value",
+		"derived_factor: battery_usable_fraction",
+		"derived_base: scheme-b",
+		"derived_other: scheme-battery-usable-fraction",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t10.774676\t10.774676\t0.000000",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t-19.225324\t-19.225324\t0.000000",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t205.973620\t205.973620\t0.000000",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t275.017099\t275.017099\t0.000000",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t61877.410238\t61877.410238\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t27000.000000\t-16200.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t-18677.410238\t-34877.410238\t-16200.000000",
+		"eclipse_verdict\tscheme_a\tdeficit\tsimulated",
+		"eclipse_verdict\tscheme_b\tdeficit\tsimulated",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"不是充放电效率",
+		"battery_usable_fraction changes only assumptions.battery.usable_fraction.value",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.HasPrefix(line, "unchanged_quantities:") {
+			continue
+		}
+		for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+			if strings.Contains(line, banned) {
+				t.Fatalf("%s 被写进了不变的量: %s", banned, line)
+			}
+		}
+	}
+}
+
+func TestCompareBatteryChargeDischargeEfficiencyFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-battery-charge-discharge-efficiency.json",
+		"--factor", "battery_charge_discharge_efficiency",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.charge_discharge_efficiency.value",
+		"changed_inputs: assumptions.battery.charge_discharge_efficiency.value",
+		"derived_factor: battery_charge_discharge_efficiency",
+		"derived_base: scheme-a",
+		"derived_other: scheme-battery-charge-discharge-efficiency",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t34560.000000\t-8640.000000",
+		"eclipse_verdict\tscheme_a\tcarries\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"合成一个因素",
+		"至少 1 J",
+		"battery_charge_discharge_efficiency changes only assumptions.battery.charge_discharge_efficiency.value",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.HasPrefix(line, "unchanged_quantities:") {
+			continue
+		}
+		for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+			if strings.Contains(line, banned) {
+				t.Fatalf("%s 被写进了不变的量: %s", banned, line)
+			}
+		}
+	}
+}
+
+func TestCompareBatteryFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-battery.json",
+		"--factor", "battery_capacity",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.battery.energy_capacity_j.value",
+		"changed_inputs: assumptions.battery.energy_capacity_j.value",
+		"derived_factor: battery_capacity",
+		"derived_base: scheme-b",
+		"derived_other: scheme-battery",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"eclipse_verdict\tscheme_a\tdeficit\tsimulated",
+		"eclipse_verdict\tscheme_b\tcarries\tsimulated",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tbattery\t",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_generation_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") || strings.Contains(text, "ledger\tbattery_usable_energy_j") || strings.Contains(text, "pending") {
+		t.Fatal("对照把焦耳项或 pending 印进了账本")
+	}
+}
+
+func TestCompareRadiatorFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-radiator.json",
+		"--factor", "radiator_area",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: radiators[0].width_m",
+		"changed_inputs: radiators[0].width_m",
+		"derived_factor: radiator_area",
+		"derived_base: scheme-a",
+		"derived_other: scheme-radiator",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"差值为 0，不是变化",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tbody_temperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tthermal\t",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"width_m times height_m",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareRadiatorEmissivityFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-radiator-emissivity.json",
+		"--factor", "radiator_emissivity",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: radiators[0].ir_emissivity",
+		"changed_inputs: radiators[0].ir_emissivity",
+		"derived_factor: radiator_emissivity",
+		"derived_base: scheme-a",
+		"derived_other: scheme-radiator-emissivity",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"同时用于该散热面的热辐射和地球红外吸收",
+		"净结果",
+		"若差值为 0，列在 unchanged_quantities，不是变化",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tbody_temperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"used both for that radiator's heat rejection and for its Earth-infrared absorption",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareRadiatorSolarAbsorptanceFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-radiator-solar-absorptance.json",
+		"--factor", "radiator_solar_absorptance",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: radiators[0].solar_absorptance",
+		"changed_inputs: radiators[0].solar_absorptance",
+		"derived_factor: radiator_solar_absorptance",
+		"derived_base: scheme-a",
+		"derived_other: scheme-radiator-solar-absorptance",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j body_temperature_envelope_low_k array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"只缩放该散热面的太阳直射吸收和反照吸收",
+		"不进入帆板发电",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tbody_temperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"scales that face's direct solar absorption and its albedo absorption",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareAlbedoFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-albedo.json",
+		"--factor", "albedo",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.albedo.value",
+		"changed_inputs: assumptions.albedo.value",
+		"derived_factor: albedo",
+		"derived_base: scheme-a",
+		"derived_other: scheme-albedo",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"已经缩放进该面所在节点的稳态包络",
+		"不进入帆板发电",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tbody_temperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"SAT-REQ-005 albedo changes only assumptions.albedo.value",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareEarthIRFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-earth-ir.json",
+		"--factor", "earth_ir",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.earth_ir_w_m2.value",
+		"changed_inputs: assumptions.earth_ir_w_m2.value",
+		"derived_factor: earth_ir",
+		"derived_base: scheme-a",
+		"derived_other: scheme-earth-ir",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"已经缩放进该面所在节点的稳态包络",
+		"不进入帆板发电",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tbody_temperature_envelope_low_k\tK\tthermal\tnot_in_power_total\t",
+		"ledger\tbody_temperature_envelope_high_k\tK\tthermal\tnot_in_power_total\t",
+		"domain\tthermal\t",
+		"SAT-REQ-005 earth_ir changes only assumptions.earth_ir_w_m2.value",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareArrayAreaFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-area.json",
+		"--factor", "array_area",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.width_m",
+		"changed_inputs: solar_arrays[0].width_m solar_arrays[1].width_m",
+		"derived_factor: array_area",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-area",
+		"derived_source: canonical_bytes",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tpower\t",
+		"width_m times height_m",
+		"authorized geometric size for generation",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareArrayCellEfficiencyFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-cell-efficiency.json",
+		"--factor", "array_cell_efficiency",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.cell_efficiency",
+		"changed_inputs: solar_arrays[0].cell_efficiency solar_arrays[1].cell_efficiency",
+		"derived_factor: array_cell_efficiency",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-cell-efficiency",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t58.305268\t14.576317",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t28.305268\t14.576317",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t294.438079\t-10.750798",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t294.438079\t-10.750798",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"不把发电余量当作热输入",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"domain\tpower\t",
+		"shared solar-array cell_efficiency",
+		"generation leftover is not a heat input",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareArrayEfficiencyTemperatureCoeffFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-efficiency-temperature-coeff.json",
+		"--factor", "array_efficiency_temperature_coeff",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.efficiency_temperature_coeff_per_k",
+		"changed_inputs: solar_arrays[0].efficiency_temperature_coeff_per_k solar_arrays[1].efficiency_temperature_coeff_per_k",
+		"derived_factor: array_efficiency_temperature_coeff",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-efficiency-temperature-coeff",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.594431\t-1.134521",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.594431\t-1.134521",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"一次电修正",
+		"不是 DET",
+		"不把修正写成 0 K",
+		"偏陡的假定灵敏度",
+		"不是可靠的冷况增益",
+		"first-order form intended near 300 K",
+		"steep silicon-like what-if",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"domain\tpower\t",
+		"efficiency_temperature_coeff_per_k",
+		"not a DET voltage model",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.HasPrefix(line, "unchanged_quantities:") && strings.Contains(line, banned) {
+				t.Fatalf("%s 被写成不变: %s", banned, line)
+			}
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareLineLossFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-line-loss.json",
+		"--factor", "line_loss",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.line_loss_fraction",
+		"changed_inputs: assumptions.line_loss_fraction",
+		"derived_factor: line_loss",
+		"derived_base: scheme-a",
+		"derived_other: scheme-line-loss",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t41.542504\t-2.186448",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t11.542504\t-2.186448",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"不是入射角",
+		"不是寿命末期",
+		"不是设计裕度",
+		"不抄讲义里的百分数",
+		"line_loss_fraction",
+		"not an incidence modifier",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestCompareIAMFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-iam.json",
+		"--factor", "iam",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.iam_b0",
+		"changed_inputs: assumptions.iam_b0",
+		"derived_factor: iam",
+		"derived_base: scheme-a",
+		"derived_other: scheme-iam",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.626605\t-1.102346",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.626605\t-1.102346",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t303.247076\t-1.941801",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t303.247076\t-1.941801",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"不是寿命末期",
+		"不是设计裕度",
+		"不抄讲义里的百分数",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "array_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+	}
+}
+
+func TestCompareEOLFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-eol.json",
+		"--factor", "eol",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.eol_degradation",
+		"changed_inputs: assumptions.eol_degradation",
+		"derived_factor: eol",
+		"derived_base: scheme-a",
+		"derived_other: scheme-eol",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.417083\t-1.311869",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.417083\t-1.311869",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t306.102402\t0.913525",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t306.102402\t0.913525",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"不是入射角",
+		"不是设计裕度",
+		"不是讲义里的剩余 93%",
+		"eol_degradation",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "array_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+	}
+}
+
+func TestCompareDesignMarginFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-design-margin.json",
+		"--factor", "design_margin",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.design_margin_fraction",
+		"changed_inputs: assumptions.design_margin_fraction",
+		"derived_factor: design_margin",
+		"derived_base: scheme-a",
+		"derived_other: scheme-design-margin",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k array_temperature_envelope_low_k array_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.417083\t-1.311869",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.417083\t-1.311869",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t255.729250\t0.000000",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"规划降额",
+		"不抄讲义里的百分数",
+		"design_margin_fraction",
+		"planning contingency",
+		"not written into this residual",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w"} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.HasPrefix(line, "unchanged_quantities:") && strings.Contains(line, banned) {
+				t.Fatalf("%s 被写成不变: %s", banned, line)
+			}
+		}
+	}
+}
+
+func TestCompareBodyRadiatorConductanceFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-body-radiator-conductance.json",
+		"--factor", "body_radiator_conductance",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.body_radiator_conductance_w_per_k",
+		"changed_inputs: assumptions.body_radiator_conductance_w_per_k",
+		"derived_factor: body_radiator_conductance",
+		"derived_base: scheme-a",
+		"derived_other: scheme-body-radiator-conductance",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_low_k array_temperature_envelope_high_k",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t270.487378\t14.758128",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t273.683286\t13.506685",
+		"value\tradiator_temperature_envelope_low_k\tK\tsimulated\tmissing\t239.022987\tmissing",
+		"value\tradiator_temperature_envelope_high_k\tK\tsimulated\tmissing\t245.363470\tmissing",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t305.188877\t0.000000",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
+		"radiator_node",
+		"assumed",
+		"不是 Thermal Desktop",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "radiator_temperature_envelope", "body_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+	}
+}
+
+func TestCompareArrayBodyConductanceFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-body-conductance.json",
+		"--factor", "array_body_conductance",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.array_body_conductance_w_per_k",
+		"changed_inputs: assumptions.array_body_conductance_w_per_k",
+		"derived_factor: array_body_conductance",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-body-conductance",
+		"derived_source: canonical_bytes",
+		"scheme_a.frozen_identity: sha256:ddc56dd71879f9e3e7366edd89551046b5faa0aabda2c12b67f8a0a829383b92",
+		"unchanged_quantities: array_generation_w generated_power_w power_margin_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t257.204205\t1.474955",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t261.454796\t1.278196",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t303.762947\t-1.425930",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t303.890047\t-1.298830",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t43.728951\t0.000000",
+		"Q = G (T_array - T_body)",
+		"0.0063",
+		"偏陡的假定 what-if",
+		"不是 DET",
+		"不是可靠的冷况预测",
+		"不是 Thermal Desktop",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "unchanged_quantities:") {
+			for _, banned := range []string{"illumination_sunlit_fraction", "eclipse_duration_s", "orbit_altitude_m", "bus_load_w", "radiator_temperature_envelope", "body_temperature_envelope", "array_temperature_envelope"} {
+				if strings.Contains(line, banned) {
+					t.Fatalf("%s 被写成不变: %s", banned, line)
+				}
+			}
+		}
+		if strings.Contains(line, "radiator_temperature_envelope") {
+			t.Fatalf("这一因素不应拆出散热节点: %s", line)
+		}
+	}
+}
+
+func TestCompareArrayPackingFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-array-packing-factor.json",
+		"--factor", "array_packing_factor",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: solar_arrays.packing_factor",
+		"changed_inputs: solar_arrays[0].packing_factor solar_arrays[1].packing_factor",
+		"derived_factor: array_packing_factor",
+		"derived_base: scheme-a",
+		"derived_other: scheme-array-packing-factor",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: body_temperature_envelope_low_k body_temperature_envelope_high_k eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t34.011407\t-9.717545",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t4.011407\t-9.717545",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tarray_temperature_envelope_low_k\tK\tsimulated\t305.188877\t298.993564\t-6.195313",
+		"value\tarray_temperature_envelope_high_k\tK\tsimulated\t305.188877\t298.993564\t-6.195313",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"不把发电余量当作热输入",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"domain\tpower\t",
+		"shared solar-array packing_factor",
+		"not a shadowing model",
+		"generation leftover is not a heat input",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "pending") {
+		t.Fatal("对照把 pending 印进了输出")
+	}
+}
+
+func TestCompareSolarDeclinationFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-solar-declination.json",
+		"--factor", "solar_declination",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.solar_declination_rad.value",
+		"changed_inputs: assumptions.solar_declination_rad.value",
+		"derived_factor: solar_declination",
+		"derived_base: scheme-a",
+		"derived_other: scheme-solar-declination",
+		"derived_source: canonical_bytes",
+		"unchanged_quantities: eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j",
+		"ledger\tarray_generation_w\tW\tpower_port\tpositive_supply\tsolar_arrays\tsimulated\t43.728951\t42.489233\t-1.239718",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\tledger\tsimulated\t13.728951\t12.489233\t-1.239718",
+		"value\tillumination_sunlit_fraction\t1\tsimulated\t1.000000\t1.000000\t0.000000",
+		"value\teclipse_duration_s\ts\tsimulated\t0.000000\t0.000000\t0.000000",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t30.000000\t0.000000",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t255.729250\t256.337661\t0.608411",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t260.176601\t265.271286\t5.094685",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\teclipse_generation_energy_j\tJ\teclipse_joule\tnot_in_power_total\tsolar_arrays\tsimulated\t0.000000\t0.000000\t0.000000",
+		"eclipse_energy\tbattery_usable_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.battery\tsimulated\t43200.000000\t43200.000000\t0.000000",
+		"不是精密星历，不是带日期的季节模型，也不引入历元",
+		"bus_load_w = sunlit_load_w × illumination_sunlit_fraction + eclipse_load_w × (1 - illumination_sunlit_fraction)",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"no epoch",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "unchanged_quantities: illumination_sunlit_fraction") || strings.Contains(text, " eclipse_duration_s ") || strings.Contains(text, " orbit_altitude_m ") {
+		t.Fatal("差值为 0 的日照分数、地影时长或高度被改写成不变")
+	}
+}
+
+func TestCompareEclipseLoadFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-eclipse-load.json",
+		"--factor", "eclipse_load",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.eclipse_load_w.value",
+		"changed_inputs: assumptions.eclipse_load_w.value",
+		"derived_base: scheme-b",
+		"derived_other: scheme-eclipse-load",
+		"derived_source: canonical_bytes",
+		"derived_factor: eclipse_load",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t",
+		"eclipse_energy\teclipse_energy_margin_j\tJ\teclipse_joule\tnot_in_power_total\t",
+		"ledger\tpower_margin_w\tW\tsystem_total\tsum_of_power_ports\t",
+		"domain\tbattery\t",
+		"assumptions.eclipse_load_w",
+		"circular SSO approximation",
+		"no epoch",
+		"assumed nadir_body_axes",
+		"shared_sample_times: psi",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "ledger\teclipse_load_energy_j") || strings.Contains(text, "ledger\teclipse_energy_margin_j") || strings.Contains(text, "pending") {
+		t.Fatal("对照把焦耳项或 pending 印进了账本")
+	}
+	for _, want := range []string{
+		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-29.891577\t-10.666254",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t40.666254\t10.666254",
+		"value\tbody_temperature_envelope_low_k\tK\tsimulated\t205.973620\t220.639272\t14.665652",
+		"value\tbody_temperature_envelope_high_k\tK\tsimulated\t275.017099\t281.625931\t6.608832",
+		"unchanged_quantities: array_generation_w generated_power_w array_temperature_envelope_high_k eclipse_generation_energy_j battery_usable_energy_j",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestCompareSunlitLoadFactor(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-b.json",
+		"--other", "../../configs/schemes/scheme-sunlit-load.json",
+		"--factor", "sunlit_load",
+	}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, stderr.String())
+	}
+	text := stdout.String()
+	for _, want := range []string{
+		"difference_class: single_factor",
+		"single_factor: assumptions.sunlit_load_w.value",
+		"changed_inputs: assumptions.sunlit_load_w.value",
+		"derived_factor: sunlit_load",
+		"derived_base: scheme-b",
+		"derived_other: scheme-sunlit-load",
+		"value\tpower_margin_w\tW\tsimulated\t-19.225324\t-38.559070\t-19.333746",
+		"auxiliary\tbus_load_w\tW\tsimulated\t30.000000\t49.333746\t19.333746",
+		"eclipse_energy\teclipse_load_energy_j\tJ\teclipse_joule\tnot_in_power_total\tassumptions.eclipse_load_w\tsimulated\t61877.410238\t61877.410238\t0.000000",
+		"unchanged_quantities: array_generation_w generated_power_w eclipse_load_energy_j eclipse_generation_energy_j battery_usable_energy_j eclipse_energy_margin_j array_temperature_envelope_high_k",
+		"scientific_status: unverified",
+		"output_marking: simulated",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("缺少 %q\n%s", want, text)
+		}
+	}
+}
+
+func TestMismatchedBusLoadRecordIsRejected(t *testing.T) {
+	raw, err := os.ReadFile("../../configs/schemes/scheme-b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := bytes.Replace(raw, []byte(`"sunlit_load_w"`), []byte(`"bus_load_w": {"value": 31, "unit": "W", "source": "simulated"}, "sunlit_load_w"`), 1)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "bad.json")
+	out := filepath.Join(dir, "out.txt")
+	if err := os.WriteFile(path, bad, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"run", "--scheme", path, "--out", out}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("不一致的 bus_load_w 不应发表\n%s", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "合成不一致") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("拒绝后仍写出了运行文本")
+	}
+}
+
+func TestEclipseLoadFactorRejectsZeroEclipse(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-eclipse-load.json",
+		"--factor", "eclipse_load",
+	}, &stdout, &stderr)
+	if code == 0 || stdout.Len() != 0 {
+		t.Fatalf("地影时长为 0 时不应发表对照\n%s", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "地影时长必须大于 0") {
+		t.Fatalf("stderr = %s", stderr.String())
+	}
+}
+
+func TestFailedCompareDoesNotReplaceOutput(t *testing.T) {
+	raw, err := os.ReadFile("../../configs/schemes/scheme-a.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.json")
+	out := filepath.Join(dir, "compare.txt")
+	if err := os.WriteFile(bad, bytes.Replace(raw, []byte(`"unit": "m"`), []byte(`"unit": "km"`), 1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{"compare", "--a", bad, "--b", "../../configs/schemes/scheme-b.json", "--out", out}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("错误单位的对照应失败")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("失败时不应有 stdout: %s", stdout.String())
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "kept" {
+		t.Fatalf("失败对照改写了已有输出: %s", got)
+	}
+	if temps := leftoverTemps(t, dir); len(temps) != 0 {
+		t.Fatalf("留下临时文件 %v", temps)
+	}
+}
+
+func TestUnknownFactorWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "factor.txt")
+	var stdout, stderr bytes.Buffer
+	code := Execute([]string{
+		"compare-factor",
+		"--base", "../../configs/schemes/scheme-a.json",
+		"--other", "../../configs/schemes/scheme-b.json",
+		"--factor", "both",
+		"--out", out,
+	}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("未授权参数应失败")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("失败时不应有 stdout: %s", stdout.String())
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatal("失败的单因素对照不应写出文件")
+	}
+	if temps := leftoverTemps(t, dir); len(temps) != 0 {
+		t.Fatalf("留下临时文件 %v", temps)
+	}
+}
