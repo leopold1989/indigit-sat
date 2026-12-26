@@ -65,7 +65,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 400
+const maxNonTestSourceLines = 350
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -389,6 +389,87 @@ func TestRound53StageSplitSourcesPresent(t *testing.T) {
 }
 
 const maxRound54SplitSourceLines = 320
+
+const maxRound56FixtureModuleLines = 600
+
+const maxRound56SplitSourceLines = 300
+
+func TestRound56StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/check-fixtures.ts",
+		"workbench/src/check-fixtures-shared.ts",
+		"workbench/src/check-fixtures-batch-sweep.ts",
+		"workbench/src/check-fixtures-compare-main.ts",
+		"workbench/src/check-fixtures-earth-schematic.ts",
+		"workbench/src/check-fixtures-export-files.ts",
+		"workbench/src/check-fixtures-export-ui.ts",
+		"workbench/src/check-fixtures-factors-orbit.ts",
+		"workbench/src/check-fixtures-factors-power.ts",
+		"workbench/src/check-fixtures-factors-thermal.ts",
+		"workbench/src/check-fixtures-named-cases.ts",
+		"workbench/src/check-fixtures-partition.ts",
+		"workbench/src/check-fixtures-provenance.ts",
+		"workbench/src/check-fixtures-reports.ts",
+		"workbench/src/check-fixtures-trade-inspect.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound56FixtureModuleLines {
+			t.Fatalf("%s 有 %d 行，超过第五十六轮夹具模块 %d 行上限", rel, lines, maxRound56FixtureModuleLines)
+		}
+	}
+	for _, rel := range []string{
+		"cmd/sat/flags_resolve.go",
+		"internal/application/factor_derive.go",
+		"internal/application/factor_moves.go",
+		"internal/application/scheme_summary_fields.go",
+		"internal/application/sweep_grid_format.go",
+		"internal/application/trade_pack_diff_format.go",
+		"internal/application/trade_pack_diff_load.go",
+		"internal/models/power/power_shared.go",
+		"workbench/src/parse-access-types.ts",
+		"workbench/src/parse-access-nodes.ts",
+		"workbench/src/parse-access.ts",
+		"workbench/src/types-compare.ts",
+		"workbench/src/types-fixture.ts",
+		"workbench/src/types-reports.ts",
+		"workbench/src/types.ts",
+		"workbench/src/render-audit-cells.ts",
+		"workbench/src/render-audit-tables.ts",
+		"workbench/src/render-audit-partitions.ts",
+		"workbench/src/render-audit-scroll.ts",
+		"workbench/src/render-audit.ts",
+		"workbench/src/render-factors-keyboard.ts",
+		"workbench/src/render-factors-panel.ts",
+		"workbench/src/render-factors-section.ts",
+		"workbench/src/render-factors-view.ts",
+		"workbench/src/ui/conductance-network-export-types.ts",
+		"workbench/src/ui/conductance-network-export-record.ts",
+		"workbench/src/ui/conductance-network-export-normalize.ts",
+		"workbench/src/ui/conductance-network-export-parse.ts",
+		"workbench/src/render-view-types.ts",
+		"workbench/src/render-view.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound56SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十六轮 Stage 2/3 拆分文件 %d 行上限", rel, lines, maxRound56SplitSourceLines)
+		}
+	}
+}
 
 func TestRound54StageSplitSourcesPresent(t *testing.T) {
 	root := filepath.Join("..", "..")

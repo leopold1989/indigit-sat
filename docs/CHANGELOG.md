@@ -4,6 +4,27 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第五十六轮（#466 / #468 / #470）
+
+### 阶段三收官 — 工作台最后 6 个 >350 行非测试 TS 拆分与全仓门禁 400→350（#470）
+
+- 将 `parse-access.ts`、`types.ts`、`render-audit.ts`、`render-factors-view.ts`、`ui/conductance-network-export-parse.ts`、`render-view.ts` 按职责拆成门面与同目录子模块（各 ≤ **300** 行，见 `TestRound56StageSplitSourcesPresent`）。
+- 全仓库非测试源码行数上限 **400 → 350**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`）。
+- 归并第五十六轮防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三工作台拆分各 ≤ **300** 行）。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`。
+- 演示包首屏 JS **76,846 B**、主入口 **43,141 B**、主 CSS **42,086 B** 无实质回退。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — Go 非测试源码最后 7 个 >350 行文件拆分（#468）
+
+- `factor*.go`、`sweep_grid.go`、`trade_pack_diff.go`、`scheme_summary.go`、`cmd/sat/flags.go`、`internal/models/power/power.go` 等拆成同包辅助文件（各 ≤ **300** 行，登记于 `TestRound56StageSplitSourcesPresent`）。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — `check-fixtures.ts` 按领域拆解（#466）
+
+- `workbench/src/check-fixtures.ts` 降为 **32** 行入口 + `check-fixtures-shared.ts` 与 **13** 个 `check-fixtures-*.ts` 领域模块（各 ≤ **600** 行；`check-` 前缀不计入生产包与非测试扫描）。
+- 零断言丢失；零工作台生产源码改动。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第五十五轮（#460 / #462 / #464）
 
 ### 阶段一 — Go CLI 与 `application_test` 测试拆解（#460）

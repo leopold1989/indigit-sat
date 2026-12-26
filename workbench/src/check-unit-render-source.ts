@@ -16,7 +16,8 @@ const summaryExportModules = [
   "access-export.ts",
   "cases-export-parse.ts",
   "cases-export.ts",
-  "conductance-network-export-parse.ts",
+  "conductance-network-export-record.ts",
+  "conductance-network-export-normalize.ts",
   "conductance-network-export.ts",
   "coverage-export-parse.ts",
   "coverage-export.ts",
@@ -97,14 +98,14 @@ expect(secondarySource.includes('from "./parse-launch.ts"') && secondarySource.i
 expect(dispatchSource.includes("SECONDARY_AUDIT_LOADING_TEXT") && dispatchSource.includes("SECONDARY_AUDIT_FAILED_TEXT") && ctx.mainSource.includes("failLaunch") && ctx.mainSource.includes("void loadLaunchInto(view)"), "次级审计加载失败没有诚实降级或重试入口");
 const auditViewsSource = readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8");
 const auditCasesSource = readFileSync(join(workbench, "src/render-cases-view.ts"), "utf8");
-const auditFactorsSource = readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8");
+const auditFactorsSource = `${readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-factors-section.ts"), "utf8")}`;
 const auditViewsBundle = `${auditViewsSource}\n${auditCasesSource}\n${auditFactorsSource}\n${readFileSync(join(workbench, "src/render-audit-shared.ts"), "utf8")}`;
-const auditSharedSource = readFileSync(join(workbench, "src/render-audit.ts"), "utf8");
+const auditSharedSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-cells.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-tables.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-partitions.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-scroll.ts"), "utf8")}`;
 expect(dispatchSource.includes('import("./render-audit-views.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-audit-views.ts"') && !branchSource.includes('from "./render-audit-views.ts"') && !renderSource.includes("caseSection,") && !renderSource.includes("factorSection,") && !ctx.firstPaintSource.includes('from "./render-cases-view.ts"') && !ctx.firstPaintSource.includes('from "./render-factors-view.ts"') && !ctx.firstPaintSource.includes('from "./render-audit-shared.ts"'), "工况与只改一项没有用字符串字面量按需动态加载");
 expect(!ctx.mainSource.includes('from "./render-audit-views.ts"') && !ctx.mainSource.includes('from "./render-cases-view.ts"') && !ctx.mainSource.includes('from "./render-factors-view.ts"') && !ctx.mainSource.includes('from "./render-audit-shared.ts"') && ctx.mainSource.includes("ensureAuditViews") && ctx.mainSource.includes('tree === "compare"'), "主入口仍静态依赖工况或只改一项，或没有在对照层按需加载");
 const mainOnlySource = readFileSync(join(workbench, "src/main.ts"), "utf8");
 expect(mainOnlySource.includes('from "./main-exports.ts"') && mainOnlySource.includes('from "./main-secondary-loaders.ts"') && mainOnlySource.includes('from "./main-three-viewports.ts"') && mainOnlySource.includes('from "./main-view-state.ts"') && !mainOnlySource.includes("export async function loadLaunchInto") && !mainOnlySource.includes("function bindThreeViewports"), "主入口没有拆出 main-exports、main-secondary-loaders、main-three-viewports 或 main-view-state，或仍内联次级夹具加载");
-expect(auditViewsSource.includes('export { caseSection } from "./render-cases-view.ts"') && auditViewsSource.includes('export { factorSection } from "./render-factors-view.ts"') && auditCasesSource.includes("export function caseSection") && auditFactorsSource.includes("export function factorSection") && auditViewsBundle.includes("factor-filter") && auditViewsBundle.includes("formatCasesExportMarkdown") && auditViewsBundle.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
+expect(auditViewsSource.includes('export { caseSection } from "./render-cases-view.ts"') && auditViewsSource.includes('export { factorSection } from "./render-factors-view.ts"') && auditCasesSource.includes("export function caseSection") && auditFactorsSource.includes("export function factorSection") && readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8").includes('export { factorSection } from "./render-factors-section.ts"') && auditViewsBundle.includes("factor-filter") && auditViewsBundle.includes("formatCasesExportMarkdown") && auditViewsBundle.includes("formatFactorsExportMarkdown"), "审计视图懒块没有接上工况、只改一项、筛选或导出");
 expect(!auditSharedSource.includes("export function caseSection") && !auditSharedSource.includes("export function factorSection") && auditSharedSource.includes("export function quantitySheet") && auditSharedSource.includes("export function ledgerCard") && auditSharedSource.includes("export function supportingCards"), "共享审计辅助仍夹带工况或只改一项，或丢掉了对照与账本共用的表辅助");
 expect(dispatchSource.includes("AUDIT_VIEWS_LOADING_TEXT") && dispatchSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
 expect(dispatchSource.includes('import("./render-audit.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-audit.ts"') && !branchSource.includes('from "./render-audit.ts"') && renderSource.includes("ensureAuditRecords") && dispatchSource.includes("AUDIT_RECORDS_LOADING_TEXT") && dispatchSource.includes("AUDIT_RECORDS_FAILED_TEXT"), "账本审计没有用字符串字面量按需动态加载，或加载失败没有诚实降级");
