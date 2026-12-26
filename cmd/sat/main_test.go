@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
@@ -7542,6 +7543,19 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_common.go",
 			"trade_pack_common.go",
 			"trade_pack_common_test.go",
+			"factor_paths.go",
+			"factor_checks.go",
+			"factor_optics.go",
+			"factor_geometry.go",
+			"factor_orbit.go",
+			"factor_power.go",
+			"factor_paths_checks_test.go",
+			"render-branch-audit.ts",
+			"render-branch-detail.ts",
+			"render-branch-secondary.ts",
+			"render-branch-compare.ts",
+			"render-branch-shared.ts",
+			"render-branch-types.ts",
 			"render-view.ts",
 			"render-tree.ts",
 			"render-header.ts",
@@ -7693,6 +7707,11 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"sweep_common_test.go",
 			"trade_pack_common.go",
 			"trade_pack_common_test.go",
+			"factor_paths.go",
+			"factor_checks.go",
+			"factor_paths_checks_test.go",
+			"render-branch-audit.ts",
+			"render-branch-types.ts",
 		}},
 	}
 	for _, doc := range docs {
@@ -7716,6 +7735,13 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 		"internal/application/sweep_common_test.go",
 		"internal/application/trade_pack_common.go",
 		"internal/application/trade_pack_common_test.go",
+		"internal/application/factor_paths.go",
+		"internal/application/factor_checks.go",
+		"internal/application/factor_optics.go",
+		"internal/application/factor_geometry.go",
+		"internal/application/factor_orbit.go",
+		"internal/application/factor_power.go",
+		"internal/application/factor_paths_checks_test.go",
 		"workbench/src/render.ts",
 		"workbench/src/render-view.ts",
 		"workbench/src/render-tree.ts",
@@ -7727,11 +7753,87 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 		"workbench/src/render-compare-sweep.ts",
 		"workbench/src/render-compare-sweep-grid.ts",
 		"workbench/src/render-compare-shared.ts",
+		"workbench/src/render-branch.ts",
+		"workbench/src/render-branch-audit.ts",
+		"workbench/src/render-branch-detail.ts",
+		"workbench/src/render-branch-secondary.ts",
+		"workbench/src/render-branch-compare.ts",
+		"workbench/src/render-branch-shared.ts",
+		"workbench/src/render-branch-types.ts",
 	} {
 		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
 			t.Fatalf("%s: %v", rel, err)
 		}
 	}
+}
+
+const maxNonTestSourceLines = 1000
+
+func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
+	root := filepath.Join("..", "..")
+	dirs := []struct {
+		dir    string
+		suffix string
+		skip   func(string) bool
+	}{
+		{
+			dir:    "internal/application",
+			suffix: ".go",
+			skip: func(name string) bool { return strings.HasSuffix(name, "_test.go") },
+		},
+		{
+			dir:    "workbench/src",
+			suffix: ".ts",
+			skip: func(name string) bool {
+				return strings.HasSuffix(name, "_test.ts") || strings.HasPrefix(name, "check-")
+			},
+		},
+	}
+	for _, spec := range dirs {
+		spec := spec
+		t.Run(spec.dir, func(t *testing.T) {
+			err := filepath.WalkDir(filepath.Join(root, spec.dir), func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return err
+				}
+				if d.IsDir() {
+					return nil
+				}
+				base := filepath.Base(path)
+				if !strings.HasSuffix(base, spec.suffix) || spec.skip(base) {
+					return nil
+				}
+				lines, err := countSourceLines(path)
+				if err != nil {
+					return err
+				}
+				if lines > maxNonTestSourceLines {
+					t.Fatalf("%s 有 %d 行，超过 %d 行上限", path, lines, maxNonTestSourceLines)
+				}
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func countSourceLines(path string) (int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	n := 0
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		n++
+	}
+	if err := sc.Err(); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 func TestDiffSchemeCLIIdenticalAndPresetPairs(t *testing.T) {
