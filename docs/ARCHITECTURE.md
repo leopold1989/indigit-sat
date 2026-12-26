@@ -38,7 +38,7 @@ flowchart TD
 | 应用 | internal/application/ | 校验、冻结、创建/推进会话、取消、记录、复算及比较。`Run`、`compare`、`compare-factor` 和 `apply-case` 发表光照、热包络和功率账本时只调用三份第一方端口 |
 | 适配 | internal/adapters/schemejson/、internal/adapters/gltf/ | 读取方案 JSON，并把已校验的参数网格写成 glTF。glTF 不是几何权威。外部库依赖留在接口层；本切片不引入第三方几何库 |
 | CLI | cmd/sat/ | 可重放实验、报告和诊断；只调用 Go 核心。`compare-report` 读取两份方案，走与 `compare` 相同的权威对照路径，写出中文 Markdown 或 JSON 报告。数值只抄已经发表的对照，不另算。缺值保持 missing。方向只由已发表差值的符号决定。报告写明 simulated、unverified、SAT-REQ-007: not_satisfied 和 Stage F: not_met。`access` 发表一次成像访问的采样序列，不改轨道平均账本。`reference-eclipse` 只读取已记录的一份 Orekit 圆锥本影夹具，并排打印已发表圆柱本影时长。它不改环境模型，也不是插件宿主，也不实现光照端口。`launch-constraint` 只打印方案里已经写下的质量、包络和入轨假定，以及相对方案轨道的一致性结论。它不改高度或 LTAN，不进入能量账，也不是授权因素。`coverage` 只抄同一假定区域上已经发表的成像访问，写出几何覆盖。重访间隔没有发表时保持缺失。它不改高度或 LTAN，不进入能量账，也不是授权因素。`isl` 对两份或三份已经写下的设计轨道，写出假定轨道正午的距离和球地球遮挡。它不改高度或 LTAN，不进入能量账，也不是授权因素，也不读取星历目录 |
-| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片呈现 Go 命令行的方案对照、glTF，以及一次成像访问的采样播放。播放中的插值只用于显示。地影参考区只显示该命令的原文，不重算地影。不放置主数值求解。信息架构见 docs/WORKBENCH.md |
+| 浏览器工作台 | workbench/（由 prototype/ 演进） | TypeScript，ESLint。第一切片呈现 Go 命令行的方案对照、glTF，以及一次成像访问的采样播放。播放中的插值只用于显示。地影参考区只显示该命令的原文，不重算地影。不放置主数值求解。信息架构见 docs/WORKBENCH.md；懒加载拆分、包体积预算与防漂移门禁见 docs/WORKBENCH_V4.md |
 | 测试 | 各 Go 包内 `*_test.go`；跨包复算夹具可放 tests/ | 解析基准、模型契约、步长细化、失败原子性、数据来源、独立对照 |
 | 资料 | data/, docs/references/, docs/evidence/ | 按许可、来源和 SHA 归档；大型文件外置 |
 
@@ -74,6 +74,10 @@ flowchart TD
 开发工具链已锁定：Go 1.27.4（`go.mod` 的 `go 1.27.4`），TypeScript 7.0.2 与 ESLint 10.15.0（`workbench/package.json`）。与 `go` 行相同的 `toolchain` 指令不重复写入，否则这一版 Go 的默认 `go test` 会在进入测试前退出。2026-11-26 分别取自 go.dev 当前稳定版与 npm dist-tag `latest`。第三方模型、几何工具和 GPU 计算接口仍须先核实许可证和复现实验。当前交互原型使用原生 HTML/CSS/JavaScript 与原创示意图，无运行时依赖；它是工作台的界面来源，不是数值核心。
 
 几何路线见议题 #11。权威几何是带单位的冻结参数。Go 导出 glTF，`workbench/` 用 Three.js 显示。不引入 FreeCAD、Blender 或 Python 运行时。`.blend` 与 Three.js 场景图都不是权威。第一切片的估算、账本和网格保持未验证；计算值标记为 simulated。拒绝输入时不写出网格、账本或差值。
+
+## 工程防漂移门禁（非科学验收）
+
+`cmd/sat/main_test.go` 中的 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 遍历 `cmd/`、`internal/` 与 `workbench/src/` 的非测试源码（排除 `*_test.go` 与 `check-*.ts`），当前上限为 **550 行**，防止单文件继续膨胀。第五十一轮起另有两组拆分文件门禁：`render-compare*.ts` 每个不超过 **400 行**；`validation-export*.ts` 与 `isl-export*.ts` 每个不超过 **360 行**（见 `TestRound51StageSplitSourcesPresent`）。更早轮次保留的拆分上限（例如 `trade_pack`/`imaging` ≤ 350 行、第四十九轮六个模块 ≤ 700 行、第五十轮 `validate_*` ≤ 260 行等）仍在同一测试文件中登记。通过门禁只表示工程结构未回退，**不表示** SAT-REQ-007 满足或阶段 F 退出。变更摘要见 docs/CHANGELOG.md。
 
 ## 首批验证原则
 
