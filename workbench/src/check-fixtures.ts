@@ -1695,11 +1695,14 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(!mainSource.includes("summary-export-format"), "主入口静态拉入了共享摘要格式模块");
   const summaryExportFormatConsumers = [
     "access-export.ts",
+    "cases-export-parse.ts",
     "cases-export.ts",
     "conductance-network-export-parse.ts",
     "conductance-network-export.ts",
+    "coverage-export-parse.ts",
     "coverage-export.ts",
     "factors-export.ts",
+    "geometry-export-parse.ts",
     "geometry-export.ts",
     "isl-export-parse.ts",
     "isl-export.ts",
@@ -1720,13 +1723,17 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const casesExportSource = readFileSync(join(workbench, "src/ui/cases-export.ts"), "utf8");
   expect(auditSource.includes("复制摘要 Markdown") && auditSource.includes("下载 Markdown") && auditSource.includes("下载 CSV") && auditSource.includes("formatCasesExportMarkdown") && auditSource.includes("formatCasesExportCsv") && auditSource.includes("downloadFixtureFile"), "命名工况没有只读摘要复制或 Markdown / CSV 下载");
   expect(auditSource.includes('"aria-label": "复制命名工况摘要 Markdown"') && auditSource.includes('"aria-label": "下载命名工况 Markdown 摘要"') && auditSource.includes('"aria-label": "下载命名工况 CSV 摘要"') && auditSource.includes('role: "status"'), "命名工况导出按钮没有可访问名称或状态反馈");
-  expect(casesExportSource.includes("formatCasesExportMarkdown") && casesExportSource.includes("formatCasesExportCsv") && casesExportSource.includes("csvField") && casesExportSource.includes("named_case") && casesExportSource.includes("SAT-REQ-007: not_satisfied") && casesExportSource.includes("这不是单因素结论") && !casesExportSource.includes("document."), "工况摘要纯逻辑没有独立模块，或丢掉了 named_case 与诚实边界");
+  const casesExportParseSource = readFileSync(join(workbench, "src/ui/cases-export-parse.ts"), "utf8");
+  expect(casesExportParseSource.includes("export function caseSlots") && casesExportParseSource.includes("CaseExportSlot") && !casesExportParseSource.includes("document.") && !casesExportParseSource.includes("formatCasesExportMarkdown"), "工况解析模块没有独立承载 caseSlots，或碰到了 DOM 或 Markdown 格式化");
+  expect(casesExportSource.includes("formatCasesExportMarkdown") && casesExportSource.includes("formatCasesExportCsv") && casesExportSource.includes("csvField") && casesExportSource.includes('from "./cases-export-parse.ts"') && !casesExportSource.includes("function caseSlots") && casesExportSource.includes("named_case") && casesExportSource.includes("SAT-REQ-007: not_satisfied") && casesExportSource.includes("这不是单因素结论") && !casesExportSource.includes("document."), "工况摘要纯逻辑没有独立模块，或仍内联了解析逻辑，或丢掉了 named_case 与诚实边界");
   expect(summaryExportCssReady && auditSource.includes("summary-export") && auditSource.includes("summary-export-actions") && auditSource.includes("summary-export-status") && auditSource.includes("cases-export"), "工况摘要导出没有换行样式或打印隐藏");
   const geometryExportSource = readFileSync(join(workbench, "src/ui/geometry-export.ts"), "utf8");
   const geometryExportBarSource = readFileSync(join(workbench, "src/ui/geometry-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && geometryExportBarSource.includes("mountSummaryExportBar") && geometryExportBarSource.includes("formatGeometryExportMarkdown") && geometryExportBarSource.includes("formatGeometryExportCsv") && geometryExportBarSource.includes("geometry-copy-markdown") && geometryExportBarSource.includes("beforeDownload"), "方案几何没有只读摘要复制或 Markdown / CSV 下载");
   expect(geometryExportBarSource.includes('copyAriaLabel: "复制方案几何摘要 Markdown"') && geometryExportBarSource.includes('downloadMarkdownAriaLabel: "下载方案几何 Markdown 摘要"') && geometryExportBarSource.includes('downloadCsvAriaLabel: "下载方案几何 CSV 摘要"') && geometryExportBarSource.includes('sectionClass: "geometry-export"'), "方案几何导出按钮没有可访问名称或状态反馈");
-  expect(geometryExportSource.includes("formatGeometryExportMarkdown") && geometryExportSource.includes("formatGeometryExportCsv") && geometryExportSource.includes("csvField") && geometryExportSource.includes("parametric_scheme") && geometryExportSource.includes("SAT-REQ-007: not_satisfied") && geometryExportSource.includes("非 CAD/FreeCAD 详细结构件") && !geometryExportSource.includes("document."), "几何摘要纯逻辑没有独立模块，或丢掉了诚实边界与预览说明");
+  const geometryExportParseSource = readFileSync(join(workbench, "src/ui/geometry-export-parse.ts"), "utf8");
+  expect(geometryExportParseSource.includes("export function geometryExportSideIdentity") && geometryExportParseSource.includes("export function geometryExportPublishedValue") && !geometryExportParseSource.includes("document.") && !geometryExportParseSource.includes("formatGeometryExportMarkdown"), "几何解析模块没有独立承载侧身份或已发表值助手，或碰到了 DOM 或 Markdown 格式化");
+  expect(geometryExportSource.includes("formatGeometryExportMarkdown") && geometryExportSource.includes("formatGeometryExportCsv") && geometryExportSource.includes("csvField") && geometryExportSource.includes('from "./geometry-export-parse.ts"') && !geometryExportSource.includes("function sideIdentity") && geometryExportSource.includes("parametric_scheme") && geometryExportSource.includes("SAT-REQ-007: not_satisfied") && geometryExportSource.includes("非 CAD/FreeCAD 详细结构件") && !geometryExportSource.includes("document."), "几何摘要纯逻辑没有独立模块，或仍内联了解析逻辑，或丢掉了诚实边界与预览说明");
   expect(summaryExportCssReady && geometryExportBarSource.includes('sectionClass: "geometry-export"'), "几何摘要导出没有换行样式或打印隐藏");
   expect(renderSource.includes('id: "geometry-export"') && renderSource.includes("geometryExportHost"), "方案几何没有导出操作栏挂载点");
   expect(mainSource.includes('import("./ui/geometry-export-bar.ts")') && !mainSource.includes('from "./ui/geometry-export-bar.ts"') && !mainSource.includes('from "./ui/geometry-export.ts"'), "方案几何摘要没有按需动态加载，或主入口仍静态依赖导出模块");
@@ -1755,7 +1762,9 @@ function checkExportPayload(fixture: DisplayFixture): void {
   const coverageExportBarSource = readFileSync(join(workbench, "src/ui/coverage-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && coverageExportBarSource.includes("mountSummaryExportBar") && coverageExportBarSource.includes("formatCoverageExportMarkdown") && coverageExportBarSource.includes("formatCoverageExportCsv") && coverageExportBarSource.includes("coverage-copy-markdown"), "覆盖与重访没有只读摘要复制或 Markdown / CSV 下载");
   expect(coverageExportBarSource.includes('copyAriaLabel: "复制覆盖与重访摘要 Markdown"') && coverageExportBarSource.includes('downloadMarkdownAriaLabel: "下载覆盖与重访 Markdown 摘要"') && coverageExportBarSource.includes('downloadCsvAriaLabel: "下载覆盖与重访 CSV 摘要"') && coverageExportBarSource.includes('sectionClass: "coverage-export"'), "覆盖与重访导出按钮没有可访问名称或状态反馈");
-  expect(coverageExportSource.includes("formatCoverageExportMarkdown") && coverageExportSource.includes("formatCoverageExportCsv") && coverageExportSource.includes("csvField") && coverageExportSource.includes("SAT-REQ-007: not_satisfied") && coverageExportSource.includes("不进入能量账") && coverageExportSource.includes("不是授权因素") && coverageExportSource.includes("不是星座运行台") && coverageExportSource.includes("不是星历预报") && coverageExportSource.includes("不是星间链路") && !coverageExportSource.includes("document."), "覆盖与重访摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  const coverageExportParseSource = readFileSync(join(workbench, "src/ui/coverage-export-parse.ts"), "utf8");
+  expect(coverageExportParseSource.includes("export function publishedReport") && coverageExportParseSource.includes("parseCoverageReport") && coverageExportParseSource.includes("CoverageExportReport") && !coverageExportParseSource.includes("document.") && !coverageExportParseSource.includes("formatCoverageExportMarkdown"), "覆盖与重访解析模块没有独立承载 parseCoverageReport，或碰到了 DOM 或 Markdown 格式化");
+  expect(coverageExportSource.includes("formatCoverageExportMarkdown") && coverageExportSource.includes("formatCoverageExportCsv") && coverageExportSource.includes("csvField") && coverageExportSource.includes('from "./coverage-export-parse.ts"') && !coverageExportSource.includes("parseCoverageReport") && coverageExportSource.includes("SAT-REQ-007: not_satisfied") && coverageExportSource.includes("不进入能量账") && coverageExportSource.includes("不是授权因素") && coverageExportSource.includes("不是星座运行台") && coverageExportSource.includes("不是星历预报") && coverageExportSource.includes("不是星间链路") && !coverageExportSource.includes("document."), "覆盖与重访摘要纯逻辑没有独立模块，或仍内联了解析逻辑，或丢掉了诚实边界与范围说明");
   expect(summaryExportCssReady && coverageExportBarSource.includes('sectionClass: "coverage-export"'), "覆盖与重访摘要导出没有换行样式或打印隐藏");
   expect(renderSource.includes('id: "coverage-export"') && renderSource.includes("coverageExportHost") && renderSource.includes('id: "coverage"'), "覆盖与重访没有导出操作栏挂载点");
   expect(mainSource.includes('import("./ui/coverage-export-bar.ts")') && !mainSource.includes('from "./ui/coverage-export-bar.ts"') && !mainSource.includes('from "./ui/coverage-export.ts"'), "覆盖与重访摘要没有按需动态加载，或主入口仍静态依赖导出模块");
