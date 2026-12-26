@@ -15,6 +15,61 @@ const maxWorkbenchStylesheetLines = 400
 
 const maxWorkbenchCheckSourceLines = 600
 
+func TestEveryGoPackageHasTestFiles(t *testing.T) {
+	root := filepath.Join("..", "..")
+	packagesWithProd := make(map[string]bool)
+	for _, dir := range []string{"cmd", "internal"} {
+		dir := dir
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			if !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			base := filepath.Base(path)
+			if strings.HasSuffix(base, "_test.go") {
+				return nil
+			}
+			packagesWithProd[filepath.Dir(path)] = true
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := len(packagesWithProd)
+	if count == 0 {
+		t.Fatal("cmd/ 与 internal/ 下未扫描到任何含非测试 .go 文件的包目录")
+	}
+	for pkgDir := range packagesWithProd {
+		entries, err := os.ReadDir(pkgDir)
+		if err != nil {
+			t.Fatalf("%s: %v", pkgDir, err)
+		}
+		hasTest := false
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			if strings.HasSuffix(e.Name(), "_test.go") {
+				hasTest = true
+				break
+			}
+		}
+		if !hasTest {
+			rel, err := filepath.Rel(root, pkgDir)
+			if err != nil {
+				rel = pkgDir
+			}
+			t.Fatalf("%s 含非测试 .go 文件但缺少 *_test.go", rel)
+		}
+	}
+}
+
 func TestGoTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, dir := range []string{"cmd", "internal", "configs"} {

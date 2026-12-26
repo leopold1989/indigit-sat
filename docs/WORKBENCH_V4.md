@@ -130,6 +130,10 @@
 
 第五十九轮阶段一（PR #485 / `3416979`）将原 **2,111** 行 `workbench/src/styles.css` 降为 **8** 行 `@import` 入口，并按原级联顺序拆入 `workbench/src/styles/`：`tokens.css`、`layout.css`、`tables-cards.css`、`charts-grid.css`、`viewport-audit.css`、`compare.css`、`states-responsive.css`、`print-motion.css`（各 ≤ **400** 行，登记 `TestRound59Stage1StylesSplitPresent`）。拼接 CSS 与 Vite 演示包主 CSS（**42,086 B** ≤ **46,080 B**）逐字节一致。阶段二（PR #487 / `f9857fc`）清零 **19** 个 Go 测试文件的 `gofmt` 漂移，并新增 `TestGoSourcesAreGofmtClean`（`cmd/` / `internal/` / `configs/` 全部 `.go`）、`TestWorkbenchStylesheetsUnderLineLimit`（`workbench/src/` 递归全部 `.css` ≤ **400** 行）与 `TestWorkbenchCheckSourcesUnderLineLimit`（`check-*.ts` ≤ **600** 行）。阶段三（#488）为 gofmt/CSS 扫描补全非空计数断言。
 
+## Go 包测试文件存在门禁（第六十轮阶段三收官）
+
+第六十轮阶段一（PR #491 / `ceff0fa`）为 `internal/adapters/accessjson`（**0.0% → 100.0%**）与 `internal/math`（**58.3% → 100.0%**）补齐单测，使 `go test ./...` 下 **20** 个 Go 包均含 `*_test.go`（`[no test files]` = **0**）。阶段二（PR #493 / `04de8f6`）为 `internal/models/imaging` 新增 **7** 份单测，语句覆盖 **37.2% → 95.1%**。阶段三（#494）在 `cmd/sat/repo_test_guards_test.go` 新增 `TestEveryGoPackageHasTestFiles`：遍历 `cmd/` 与 `internal/` 中含非测试 `.go` 的包目录，断言各目录至少有一个 `*_test.go`，并对包数 `count > 0` 断言，避免空扫描静默通过。输出仍标记 **simulated**，科学状态 **unverified**；不表示 SAT-REQ-007 满足或阶段 F 退出。
+
 ## 夹具检查模块（第五十六轮阶段一）
 
 入口 `check-fixtures.ts`（**32** 行）顺序调用 `check-fixtures-shared.ts` 与 13 个 `check-fixtures-*.ts` 领域模块；`check-` 前缀不计入 Vite 生产包与 `TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`。
