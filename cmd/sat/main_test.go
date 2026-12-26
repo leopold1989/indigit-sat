@@ -7809,7 +7809,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 550
+const maxNonTestSourceLines = 500
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -8034,9 +8034,9 @@ func TestRound51StageSplitSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxRound52ViewSplitSourceLines = 360
+const maxRound52SplitSourceLines = 360
 
-func TestRound52Stage1ViewSplitSourcesPresent(t *testing.T) {
+func TestRound52StageSplitSourcesPresent(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, rel := range []string{
 		"workbench/src/render-secondary.ts",
@@ -8052,26 +8052,6 @@ func TestRound52Stage1ViewSplitSourcesPresent(t *testing.T) {
 		"workbench/src/render-detail-imaging.ts",
 		"workbench/src/render-detail-schemes.ts",
 		"workbench/src/render-detail-chrome.ts",
-	} {
-		path := filepath.Join(root, rel)
-		if _, err := os.Stat(path); err != nil {
-			t.Fatalf("%s: %v", rel, err)
-		}
-		lines, err := countSourceLines(path)
-		if err != nil {
-			t.Fatalf("%s: %v", rel, err)
-		}
-		if lines > maxRound52ViewSplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十二轮视图拆分文件 %d 行上限", rel, lines, maxRound52ViewSplitSourceLines)
-		}
-	}
-}
-
-const maxRound52UiSplitSourceLines = 360
-
-func TestRound52Stage2UiSplitSourcesPresent(t *testing.T) {
-	root := filepath.Join("..", "..")
-	for _, rel := range []string{
 		"workbench/src/ui/sweep-trend-chart-model.ts",
 		"workbench/src/ui/sweep-trend-chart.ts",
 		"workbench/src/ui/access-export-parse.ts",
@@ -8085,8 +8065,8 @@ func TestRound52Stage2UiSplitSourcesPresent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", rel, err)
 		}
-		if lines > maxRound52UiSplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十二轮 UI 拆分文件 %d 行上限", rel, lines, maxRound52UiSplitSourceLines)
+		if lines > maxRound52SplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十二轮拆分文件 %d 行上限", rel, lines, maxRound52SplitSourceLines)
 		}
 	}
 }
