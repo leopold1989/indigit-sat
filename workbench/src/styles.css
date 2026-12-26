@@ -5,4 +5,5 @@
 @import "./styles/viewport-audit.css";
 @import "./styles/compare.css";
 @import "./styles/states-responsive.css";
+@import "./styles/responsive.css";
 @import "./styles/print-motion.css";

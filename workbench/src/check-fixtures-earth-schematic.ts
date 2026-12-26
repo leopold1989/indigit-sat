@@ -62,7 +62,7 @@ export function runCheckFixturesEarthSchematic(): void {
 
   const accessView = `${readFileSync(join(workbench, "src/access-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-math.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-scene.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-playback.ts"), "utf8")}\n${readFileSync(join(workbench, "src/access-view-keys.ts"), "utf8")}`;
   const textureSource = readFileSync(join(workbench, "src/earth-texture.ts"), "utf8");
-  const renderAccess = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
+  const renderAccess = `${readFileSync(join(workbench, "src/render-access.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-access-helpers.ts"), "utf8")}`;
   const loadSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
   expect(accessView.includes("doc.orbit.earth_radius_m") && accessView.includes("doc.orbit.sun_direction_f") && accessView.includes("EARTH_TEXTURE_PATH") && accessView.includes("wide_camera_f_m") && accessView.includes("WIDE_VIEW_FOV_DEG = 36"), "地球没有沿用已发表半径、太阳方向、自然色贴图和远景相机点");
   expect(accessView.includes("slew_camera_offset_f_m") && accessView.includes('cameraPreset: CameraPreset = "beat"') && accessView.includes("stepSample") && accessView.includes("ArrowLeft") && accessView.includes("ArrowRight") && accessView.includes("prefers-reduced-motion"), "过境视口没有已发表相机点、样本步进或减弱动态效果");

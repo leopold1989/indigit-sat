@@ -110,9 +110,10 @@ expect(!auditSharedSource.includes("export function caseSection") && !auditShare
 expect(dispatchSource.includes("AUDIT_VIEWS_LOADING_TEXT") && dispatchSource.includes("AUDIT_VIEWS_FAILED_TEXT") && renderSource.includes("ensureAuditViews"), "工况与只改一项加载失败没有诚实降级或重试入口");
 expect(dispatchSource.includes('import("./render-audit.ts")') && dispatchSource.includes("lazyImport") && !renderSource.includes('from "./render-audit.ts"') && !branchSource.includes('from "./render-audit.ts"') && renderSource.includes("ensureAuditRecords") && dispatchSource.includes("AUDIT_RECORDS_LOADING_TEXT") && dispatchSource.includes("AUDIT_RECORDS_FAILED_TEXT"), "账本审计没有用字符串字面量按需动态加载，或加载失败没有诚实降级");
 expect(!ctx.mainSource.includes('from "./render-audit.ts"') && ctx.mainSource.includes('import("./render-audit.ts")') && ctx.mainSource.includes("ensureAuditRecords") && ctx.mainSource.includes('tree === "records"') && ctx.mainSource.includes("lazyImport"), "主入口仍静态依赖账本审计，或没有在账本与记录层按需加载");
-const accessRenderSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
+const accessRenderSource = `${readFileSync(join(workbench, "src/render-access.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-access-helpers.ts"), "utf8")}`;
 expect(accessRenderSource.includes('import("./ui/access-export.ts")') && accessRenderSource.includes("lazyImport") && !accessRenderSource.includes('from "./ui/access-export.ts"') && !accessRenderSource.includes('from "../csv.ts"') && !accessRenderSource.includes("summary-export-format"), "过境摘要没有按需动态加载，或首屏渲染仍静态依赖 CSV / 共享摘要格式");
 expect(accessRenderSource.includes("过境摘要没有载入") && accessRenderSource.includes("不写出替代内容"), "过境摘要加载失败没有可读中文提示");
+expect(readFileSync(join(workbench, "src/render-access.ts"), "utf8").includes('from "./render-access-helpers.ts"') && readFileSync(join(workbench, "src/render-access-helpers.ts"), "utf8").includes("export function accessExportBar"), "成像过境没有拆出拍标签、摘要指标或只读导出条");
 const detailViewsFacadeSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
 const detailGeometrySource = readFileSync(join(workbench, "src/render-detail-geometry.ts"), "utf8");
 const detailBasisSource = readFileSync(join(workbench, "src/render-detail-basis.ts"), "utf8");
