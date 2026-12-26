@@ -1,0 +1,72 @@
+# 工作台实现说明（V4 懒加载拆分）
+
+本文描述 `workbench/` 第一切片的**源码模块布局**、Vite 懒加载 chunk 命名约定、演示包体积预算，以及与 `cmd/sat/main_test.go` 对齐的防漂移门禁。信息架构与诚实话语仍见 [WORKBENCH.md](WORKBENCH.md)；本文不重复界面分区，也不改写科学边界。
+
+科学状态保持 **unverified**；光照、地影、功率裕度、温度与 glTF 仍标记 **simulated**。浏览器不求解；导出只转写已加载夹具原文。
+
+## 首屏与主入口
+
+- 首屏树、顶栏与主对照壳：`render.ts`、`render-view.ts`、`render-tree.ts`、`render-header.ts`、`render-types.ts`、`render-nodes.ts`。
+- 主入口装配：`main.ts`、`main-exports.ts`、`main-secondary-loaders.ts`。
+- 非首屏挂载与分发：`render-branch.ts` 与 `render-branch-audit.ts`、`render-branch-detail.ts`、`render-branch-secondary.ts`、`render-branch-compare.ts`、`render-branch-shared.ts`、`render-branch-types.ts`。
+
+首屏与 `dist/index.html` **不得**静态 `import` Three.js vendor、`render-compare-*`、次级审计懒块、`render-detail-views-*`、`render-access-*` 或导出解析模块。`npm run check-demo-bundle` 在 `npm run build:demo` 之后断言上述约束与体积预算。
+
+## `#compare` 对照懒块（第五十一轮阶段一）
+
+运行时 chunk 前缀 `render-compare-*`。源码装配：
+
+| 模块 | 职责 |
+|---|---|
+| `render-compare.ts` | 懒块门面与扫频子模块再导出 |
+| `render-compare-lead.ts` | 主卡与简报相关挂载 |
+| `render-compare-input-diff.ts` | 方案 A/B 输入参数差异表 |
+| `render-compare-scan.ts` | 扫频入口扫描与状态 |
+| `render-compare-batch.ts` | 四方案表与成对差值编排 |
+| `render-compare-batch-table.ts` | 四方案权衡表 DOM |
+| `render-compare-batch-pair.ts` | 预设成对差值表 |
+| `render-compare-batch-logic.ts` | 列聚焦与中立极值辅助 |
+| `render-compare-sweep.ts` / `render-compare-sweep-grid.ts` / `render-compare-shared.ts` | 一维扫频、二维网格与共享类型 |
+
+防漂移：`cmd/sat/main_test.go` 的 `TestRound51StageSplitSourcesPresent` 要求上表所列 `render-compare*.ts`（含门面文件）每个不超过 **400 行**。
+
+## 导出解析（第五十一轮阶段二）
+
+`#validation` 与 `#isl` 视图的 Markdown/CSV 摘要：
+
+| 模块 | 职责 |
+|---|---|
+| `ui/validation-export-parse.ts` | 从已加载验证清单夹具解析摘要字段 |
+| `ui/validation-export.ts` | 复制/下载装配与诚实边界脚注 |
+| `ui/isl-export-parse.ts` | 从已加载星间视线夹具解析摘要字段 |
+| `ui/isl-export.ts` | 复制/下载装配 |
+
+按钮条由 `validation-export-bar.ts` / `isl-export-bar.ts` 在对应树节点按需动态加载；主入口不静态引用解析模块。
+
+防漂移：同一测试要求 `validation-export*.ts` 与 `isl-export*.ts` 每个不超过 **360 行**。
+
+第五十轮已拆分的 `#conductance-network` 解析仍在 `ui/conductance-network-export-parse.ts`（≤ 450 行，见 `TestRound50StageSplitSourcesPresent`）。
+
+## 其它主要懒块（摘要）
+
+- `#factors` / `#cases`：`render-audit-views.ts` 门面 + `render-factors-view.ts`、`render-cases-view.ts`、`render-audit-shared.ts` → `render-audit-views-*`。
+- 账本与记录：`render-audit-*`。
+- `#geometry` 等详情：`render-detail-views-*`；`#access` 播放：`render-access-*`（视口数学：`access-view.ts` + `access-view-math.ts`）。
+- 导出条与 CSV 辅助：`access-export-*`、`trade-inspect-*`、`provenance-summary-*`、`partition-*`、`parse-compare-*`、`load-compare-fixture-*`、`viewport-load-*`、`shortcut-help-*` 等；均不进首屏预加载。
+
+## 演示包体积预算
+
+`check-demo-bundle` 核对（构建产物，不提交仓库）：
+
+| 指标 | 预算 |
+|---|---|
+| 首屏预加载 JS 合计 | < 80,000 B |
+| 主入口 `index-*.js` | < 45,000 B |
+| 主 CSS `index-*.css` | ≤ 46,080 B（45 KiB） |
+| `three-vendor-*.js` | 仅 `#geometry` / `#access` 懒加载；chunk 单独上限见 `check-demo-bundle` 源码 |
+
+## 全仓库非测试源码门禁（第五十一轮阶段三）
+
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **550 行**。2026-12 第五十一轮收官后，最大非测试工作台文件为 `render-secondary.ts`（约 517 行），相对上限留有安全裕量。
+
+工程验证在本地执行 `go test ./...` 与工作台 `npm run tsc`、`npm run eslint`、`npm run check-unit`、`npm run check-fixtures`、`npm run build:demo`。GitHub Actions 不是合并门。

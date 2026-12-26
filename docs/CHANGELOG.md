@@ -1,0 +1,41 @@
+# 工程变更日志（非科学验收）
+
+本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/main_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
+
+格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
+
+## 第五十一轮（#437 / #439 / #440）
+
+### 阶段一 — `#compare` 渲染拆分（#437）
+
+- 将原 `#compare` 对照渲染拆为 `render-compare-lead.ts`、`render-compare-input-diff.ts`、`render-compare-scan.ts`、`render-compare-batch-table.ts`、`render-compare-batch-pair.ts`、`render-compare-batch-logic.ts` 等子模块；门面保留在 `render-compare.ts`。
+- 新增拆分门禁：`render-compare*.ts` 每个 ≤ **400 行**（`TestRound51StageSplitSourcesPresent`）。
+
+### 阶段二 — 验证清单与星间视线导出解析拆分（#439）
+
+- `#validation`：`validation-export-parse.ts`（解析）+ `validation-export.ts`（装配）。
+- `#isl`：`isl-export-parse.ts`（解析）+ `isl-export.ts`（装配）。
+- 新增拆分门禁：`validation-export*.ts` 与 `isl-export*.ts` 每个 ≤ **360 行**（同上测试）。
+
+### 阶段三 — 全仓门禁收紧与文档同步（#440）
+
+- 全仓库非测试源码行数上限 **600 → 550**（`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit`）。
+- 归并第五十一轮拆分防漂移测试至单一 `TestRound51StageSplitSourcesPresent`（对照 ≤ 400、导出 ≤ 360）。
+- 同步 `docs/ARCHITECTURE.md`、`docs/CAPABILITIES.md`、`docs/WORKBENCH_V4.md`（本文件与 WORKBENCH 交叉引用）、`docs/WORKBENCH.md`。
+
+## 第五十轮（#431 / #433 / #435）
+
+- `#conductance-network` 导出解析拆至 `conductance-network-export-parse.ts`（工作台拆分文件 ≤ **450** 行）。
+- `internal/core/validate.go` 拆为 `validate_assumptions.go`、`validate_primitives.go`（各 ≤ **260** 行）；`validate_split_test.go` 表驱动边界单测。
+- 全仓库非测试源码上限 **700 → 600**。
+
+## 第四十九轮（#425 / #427 / #429）
+
+- `render-audit-views.ts` 拆为 `render-cases-view.ts`、`render-factors-view.ts`、`render-audit-shared.ts`。
+- `main.ts`、`access-view.ts` 拆出 `main-exports.ts`、`main-secondary-loaders.ts`、`access-view-math.ts`。
+- 全仓库非测试源码上限 **800 → 700**；上述六个模块各自 ≤ **700** 行。
+
+## 第四十八轮及更早
+
+- `trade_pack`、`imaging/build`、`compare`、`cmd/sat/main` 等大文件拆分；拆分文件 ≤ **350** 行等历史门禁仍保留在 `main_test.go`。
+- 全仓库非测试源码上限自 **1,000** 行级逐步收紧（见各轮 PR 与 `docs/ARCHITECTURE.md`「工程防漂移门禁」）。

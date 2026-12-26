@@ -7809,7 +7809,7 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 	}
 }
 
-const maxNonTestSourceLines = 600
+const maxNonTestSourceLines = 550
 
 func TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -7990,28 +7990,6 @@ const maxRound51CompareSplitSourceLines = 400
 
 const maxRound51ExportSplitSourceLines = 360
 
-func TestRound51Stage2ExportSplitSourcesPresent(t *testing.T) {
-	root := filepath.Join("..", "..")
-	for _, rel := range []string{
-		"workbench/src/ui/validation-export-parse.ts",
-		"workbench/src/ui/validation-export.ts",
-		"workbench/src/ui/isl-export-parse.ts",
-		"workbench/src/ui/isl-export.ts",
-	} {
-		path := filepath.Join(root, rel)
-		if _, err := os.Stat(path); err != nil {
-			t.Fatalf("%s: %v", rel, err)
-		}
-		lines, err := countSourceLines(path)
-		if err != nil {
-			t.Fatalf("%s: %v", rel, err)
-		}
-		if lines > maxRound51ExportSplitSourceLines {
-			t.Fatalf("%s 有 %d 行，超过第五十一轮导出拆分文件 %d 行上限", rel, lines, maxRound51ExportSplitSourceLines)
-		}
-	}
-}
-
 func TestRound51StageSplitSourcesPresent(t *testing.T) {
 	root := filepath.Join("..", "..")
 	for _, rel := range []string{
@@ -8034,6 +8012,24 @@ func TestRound51StageSplitSourcesPresent(t *testing.T) {
 		}
 		if lines > maxRound51CompareSplitSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十一轮对照拆分文件 %d 行上限", rel, lines, maxRound51CompareSplitSourceLines)
+		}
+	}
+	for _, rel := range []string{
+		"workbench/src/ui/validation-export-parse.ts",
+		"workbench/src/ui/validation-export.ts",
+		"workbench/src/ui/isl-export-parse.ts",
+		"workbench/src/ui/isl-export.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound51ExportSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十一轮导出拆分文件 %d 行上限", rel, lines, maxRound51ExportSplitSourceLines)
 		}
 	}
 }
