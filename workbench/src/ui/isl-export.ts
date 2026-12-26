@@ -1,13 +1,17 @@
 import { csvField } from "../csv.ts";
-import { parseISLReport } from "../parse-isl.ts";
 import {
-  asArray,
-  asRecord,
+  ISL_EXPORT_MISSING,
+  publishedReport,
+  type ISLExportReport,
+} from "./isl-export-parse.ts";
+import {
   markdownMissingCell as markdownCell,
   publishedMarking,
   publishedMissingText as publishedText,
   publishedStatus,
 } from "./summary-export-format.ts";
+
+export { ISL_EXPORT_MISSING } from "./isl-export-parse.ts";
 
 /** 星间视线摘要必须带上的诚实边界。仿真不得写成测量。 */
 export const ISL_EXPORT_HONESTY =
@@ -19,7 +23,6 @@ export const ISL_EXPORT_SCOPE_NOTE =
 
 export const ISL_EXPORT_MARKDOWN_FILENAME = "indigit-sat-isl.md";
 export const ISL_EXPORT_CSV_FILENAME = "indigit-sat-isl.csv";
-export const ISL_EXPORT_MISSING = "missing";
 
 export const ISL_EXPORT_CSV_HEADER = [
   "record_type",
@@ -74,61 +77,31 @@ export const ISL_EXPORT_CSV_HEADER = [
   "stage_f",
 ] as const;
 
-const REPORT_FIELDS = [
-  ["role", "role"],
-  ["place_name", "placeName"],
-  ["epoch", "epoch"],
-  ["sample", "sample"],
-  ["psi_rad", "psiRad"],
-  ["psi_unit", "psiUnit"],
-  ["psi_source", "psiSource"],
-  ["spacecraft_count", "spacecraftCount"],
-  ["link_count", "linkCount"],
-  ["earth_radius_m", "earthRadiusM"],
-  ["earth_radius_unit", "earthRadiusUnit"],
-  ["earth_radius_source", "earthRadiusSource"],
-  ["solar_declination_rad", "solarDeclinationRad"],
-  ["solar_declination_unit", "solarDeclinationUnit"],
-  ["solar_declination_source", "solarDeclinationSource"],
-  ["frame", "frame"],
-  ["catalog", "catalog"],
-  ["next_pass", "nextPass"],
-  ["energy_ledger", "energyLedger"],
-  ["authorized_factors", "authorizedFactors"],
-  ["orbit_inputs", "orbitInputs"],
-  ["output_marking", "outputMarking"],
-  ["scientific_status", "scientificStatus"],
+const ISL_CRAFT_ORBIT_GAP = [
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
 ] as const;
 
-const CRAFT_FIELDS = [
-  ["scheme_id", "schemeId"],
-  ["frozen_identity", "frozenIdentity"],
-  ["source_sha256", "sourceSha256"],
-  ["altitude_m", "altitudeM"],
-  ["altitude_unit", "altitudeUnit"],
-  ["altitude_source", "altitudeSource"],
-  ["ltan_h", "ltanH"],
-  ["ltan_unit", "ltanUnit"],
-  ["node_kind", "nodeKind"],
-  ["ltan_source", "ltanSource"],
-  ["semi_major_axis_m", "semiMajorAxisM"],
-  ["semi_major_axis_unit", "semiMajorAxisUnit"],
-  ["semi_major_axis_marking", "semiMajorAxisMarking"],
-  ["inclination_rad", "inclinationRad"],
-  ["inclination_unit", "inclinationUnit"],
-  ["inclination_marking", "inclinationMarking"],
+const ISL_LINK_GAP = [
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
+  ISL_EXPORT_MISSING,
 ] as const;
 
-const LINK_FIELDS = [
-  ["from_scheme_id", "fromSchemeId"],
-  ["to_scheme_id", "toSchemeId"],
-  ["range_m", "rangeM"],
-  ["range_unit", "rangeUnit"],
-  ["range_marking", "rangeMarking"],
-  ["earth_occulted", "earthOcculted"],
-  ["geometric_los", "geometricLos"],
-  ["geometric_los_marking", "geometricLosMarking"],
-] as const;
+const ISL_REPORT_ORBIT_GAP = [...ISL_CRAFT_ORBIT_GAP, ...ISL_LINK_GAP, ISL_EXPORT_MISSING] as const;
 
 export function islExportMarkdownFilename(): string {
   return ISL_EXPORT_MARKDOWN_FILENAME;
@@ -212,32 +185,39 @@ export function formatISLExportCsv(published: unknown): string {
   return `${records.map((record) => record.map(csvField).join(",")).join("\n")}\n`;
 }
 
-interface ISLExportReport {
-  role: string;
-  place_name: string;
-  epoch: string;
-  sample: string;
-  psi_rad: string;
-  psi_unit: string;
-  psi_source: string;
-  spacecraft_count: string;
-  link_count: string;
-  earth_radius_m: string;
-  earth_radius_unit: string;
-  earth_radius_source: string;
-  solar_declination_rad: string;
-  solar_declination_unit: string;
-  solar_declination_source: string;
-  frame: string;
-  catalog: string;
-  next_pass: string;
-  energy_ledger: string;
-  authorized_factors: string;
-  orbit_inputs: string;
-  output_marking: string;
-  scientific_status: string;
-  craft: Record<string, string>[];
-  links: Record<string, string>[];
+function islSampleContextCsv(report: ISLExportReport): string[] {
+  return [
+    report.place_name,
+    report.epoch,
+    report.sample,
+    report.psi_rad,
+    report.psi_unit,
+    report.psi_source,
+    report.spacecraft_count,
+    report.link_count,
+    report.earth_radius_m,
+    report.earth_radius_unit,
+    report.earth_radius_source,
+    report.solar_declination_rad,
+    report.solar_declination_unit,
+    report.solar_declination_source,
+    report.frame,
+    report.catalog,
+    report.next_pass,
+  ];
+}
+
+function islHonestyTailCsv(report: ISLExportReport): string[] {
+  return [
+    report.energy_ledger,
+    report.authorized_factors,
+    report.orbit_inputs,
+    report.role,
+    publishedMarking(report.output_marking),
+    publishedStatus(report.scientific_status),
+    "not_satisfied",
+    "not_met",
+  ];
 }
 
 function craftMarkdown(craft: Record<string, string> | undefined): string[] {
@@ -286,50 +266,9 @@ function reportCsvRecord(report: ISLExportReport): string[] {
     ISL_EXPORT_MISSING,
     ISL_EXPORT_MISSING,
     ISL_EXPORT_MISSING,
-    report.place_name,
-    report.epoch,
-    report.sample,
-    report.psi_rad,
-    report.psi_unit,
-    report.psi_source,
-    report.spacecraft_count,
-    report.link_count,
-    report.earth_radius_m,
-    report.earth_radius_unit,
-    report.earth_radius_source,
-    report.solar_declination_rad,
-    report.solar_declination_unit,
-    report.solar_declination_source,
-    report.frame,
-    report.catalog,
-    report.next_pass,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    report.energy_ledger,
-    report.authorized_factors,
-    report.orbit_inputs,
-    report.role,
-    publishedMarking(report.output_marking),
-    publishedStatus(report.scientific_status),
-    "not_satisfied",
-    "not_met",
+    ...islSampleContextCsv(report),
+    ...ISL_REPORT_ORBIT_GAP,
+    ...islHonestyTailCsv(report),
   ];
 }
 
@@ -341,23 +280,7 @@ function craftCsvRecord(report: ISLExportReport, craft: Record<string, string> |
     publishedText(craft?.source_sha256),
     ISL_EXPORT_MISSING,
     ISL_EXPORT_MISSING,
-    report.place_name,
-    report.epoch,
-    report.sample,
-    report.psi_rad,
-    report.psi_unit,
-    report.psi_source,
-    report.spacecraft_count,
-    report.link_count,
-    report.earth_radius_m,
-    report.earth_radius_unit,
-    report.earth_radius_source,
-    report.solar_declination_rad,
-    report.solar_declination_unit,
-    report.solar_declination_source,
-    report.frame,
-    report.catalog,
-    report.next_pass,
+    ...islSampleContextCsv(report),
     publishedText(craft?.altitude_m),
     publishedText(craft?.altitude_unit),
     publishedText(craft?.altitude_source),
@@ -371,20 +294,8 @@ function craftCsvRecord(report: ISLExportReport, craft: Record<string, string> |
     publishedText(craft?.inclination_rad),
     publishedText(craft?.inclination_unit),
     publishedText(craft?.inclination_marking),
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    report.energy_ledger,
-    report.authorized_factors,
-    report.orbit_inputs,
-    report.role,
-    publishedMarking(report.output_marking),
-    publishedStatus(report.scientific_status),
-    "not_satisfied",
-    "not_met",
+    ...ISL_LINK_GAP,
+    ...islHonestyTailCsv(report),
   ];
 }
 
@@ -396,35 +307,8 @@ function linkCsvRecord(report: ISLExportReport, link: Record<string, string> | u
     ISL_EXPORT_MISSING,
     publishedText(link?.from_scheme_id),
     publishedText(link?.to_scheme_id),
-    report.place_name,
-    report.epoch,
-    report.sample,
-    report.psi_rad,
-    report.psi_unit,
-    report.psi_source,
-    report.spacecraft_count,
-    report.link_count,
-    report.earth_radius_m,
-    report.earth_radius_unit,
-    report.earth_radius_source,
-    report.solar_declination_rad,
-    report.solar_declination_unit,
-    report.solar_declination_source,
-    report.frame,
-    report.catalog,
-    report.next_pass,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
-    ISL_EXPORT_MISSING,
+    ...islSampleContextCsv(report),
+    ...ISL_CRAFT_ORBIT_GAP,
     ISL_EXPORT_MISSING,
     publishedText(link?.range_m),
     publishedText(link?.range_unit),
@@ -432,14 +316,7 @@ function linkCsvRecord(report: ISLExportReport, link: Record<string, string> | u
     publishedText(link?.earth_occulted),
     publishedText(link?.geometric_los),
     publishedText(link?.geometric_los_marking),
-    report.energy_ledger,
-    report.authorized_factors,
-    report.orbit_inputs,
-    report.role,
-    publishedMarking(report.output_marking),
-    publishedStatus(report.scientific_status),
-    "not_satisfied",
-    "not_met",
+    ...islHonestyTailCsv(report),
   ];
 }
 
@@ -455,72 +332,3 @@ function honestyCsvRecord(): string[] {
   row[ISL_EXPORT_CSV_HEADER.length - 1] = "not_met";
   return row;
 }
-
-function publishedReport(published: unknown): ISLExportReport {
-  if (typeof published === "string") return reportFromText(published);
-  const doc = asRecord(published);
-  if (typeof doc?.text === "string") return reportFromText(doc.text);
-  return normalizeReport(doc);
-}
-
-function reportFromText(text: string): ISLExportReport {
-  try {
-    return normalizeReport(parseISLReport(text));
-  } catch {
-    return emptyReport();
-  }
-}
-
-function normalizeReport(value: unknown): ISLExportReport {
-  const row = asRecord(value);
-  const out = emptyReport();
-  for (const [snake, camel] of REPORT_FIELDS) {
-    out[snake] = publishedText(row?.[snake] ?? row?.[camel]);
-  }
-  out.craft = asArray(row?.craft).map((item) => normalizeFields(item, CRAFT_FIELDS));
-  out.links = asArray(row?.links).map((item) => normalizeFields(item, LINK_FIELDS));
-  return out;
-}
-
-function normalizeFields(
-  value: unknown,
-  fields: readonly (readonly [string, string])[],
-): Record<string, string> {
-  const row = asRecord(value);
-  const out: Record<string, string> = {};
-  for (const [snake, camel] of fields) {
-    out[snake] = publishedText(row?.[snake] ?? row?.[camel]);
-  }
-  return out;
-}
-
-function emptyReport(): ISLExportReport {
-  return {
-    role: ISL_EXPORT_MISSING,
-    place_name: ISL_EXPORT_MISSING,
-    epoch: ISL_EXPORT_MISSING,
-    sample: ISL_EXPORT_MISSING,
-    psi_rad: ISL_EXPORT_MISSING,
-    psi_unit: ISL_EXPORT_MISSING,
-    psi_source: ISL_EXPORT_MISSING,
-    spacecraft_count: ISL_EXPORT_MISSING,
-    link_count: ISL_EXPORT_MISSING,
-    earth_radius_m: ISL_EXPORT_MISSING,
-    earth_radius_unit: ISL_EXPORT_MISSING,
-    earth_radius_source: ISL_EXPORT_MISSING,
-    solar_declination_rad: ISL_EXPORT_MISSING,
-    solar_declination_unit: ISL_EXPORT_MISSING,
-    solar_declination_source: ISL_EXPORT_MISSING,
-    frame: ISL_EXPORT_MISSING,
-    catalog: ISL_EXPORT_MISSING,
-    next_pass: ISL_EXPORT_MISSING,
-    energy_ledger: ISL_EXPORT_MISSING,
-    authorized_factors: ISL_EXPORT_MISSING,
-    orbit_inputs: ISL_EXPORT_MISSING,
-    output_marking: ISL_EXPORT_MISSING,
-    scientific_status: ISL_EXPORT_MISSING,
-    craft: [],
-    links: [],
-  };
-}
-

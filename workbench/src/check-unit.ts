@@ -301,6 +301,14 @@ import {
   validationExportMarkdownFilename,
 } from "./ui/validation-export.ts";
 import {
+  publishedReport as islPublishedReport,
+  ISL_EXPORT_MISSING as ISL_PARSE_MISSING,
+} from "./ui/isl-export-parse.ts";
+import {
+  publishedRecord as validationPublishedRecord,
+  VALIDATION_EXPORT_MISSING as VALIDATION_PARSE_MISSING,
+} from "./ui/validation-export-parse.ts";
+import {
   CONDUCTANCE_NETWORK_EXPORT_CSV_FILENAME,
   CONDUCTANCE_NETWORK_EXPORT_CSV_HEADER,
   CONDUCTANCE_NETWORK_EXPORT_HONESTY,
@@ -1458,6 +1466,38 @@ expect(
     !conductanceNetworkExportSource.includes("parseCompare"),
   "conductance-network-export 没有拆出格式化门面，或仍内联 parseCompare",
 );
+const validationParseSource = readFileSync(join(workbench, "src/ui/validation-export-parse.ts"), "utf8");
+const validationExportSource = readFileSync(join(workbench, "src/ui/validation-export.ts"), "utf8");
+expect(
+  validationParseSource.includes("export function publishedRecord") &&
+    validationParseSource.includes("parseValidationRecord") &&
+    validationParseSource.includes("export interface ValidationExportRecord") &&
+    !validationParseSource.includes("document") &&
+    !validationParseSource.includes("formatValidationExportMarkdown"),
+  "validation-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  validationExportSource.includes("formatValidationExportMarkdown") &&
+    validationExportSource.includes('from "./validation-export-parse.ts"') &&
+    !validationExportSource.includes("parseValidationRecord"),
+  "validation-export 没有拆出格式化门面，或仍内联 parseValidationRecord",
+);
+const islParseSource = readFileSync(join(workbench, "src/ui/isl-export-parse.ts"), "utf8");
+const islExportSource = readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8");
+expect(
+  islParseSource.includes("export function publishedReport") &&
+    islParseSource.includes("parseISLReport") &&
+    islParseSource.includes("export interface ISLExportReport") &&
+    !islParseSource.includes("document") &&
+    !islParseSource.includes("formatISLExportMarkdown"),
+  "isl-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  islExportSource.includes("formatISLExportMarkdown") &&
+    islExportSource.includes('from "./isl-export-parse.ts"') &&
+    !islExportSource.includes("parseISLReport"),
+  "isl-export 没有拆出格式化门面，或仍内联 parseISLReport",
+);
 
 const escapedAccessCsv = formatAccessExportCsv({
   lighting: { label: "几何,可达\"差\n第二行" },
@@ -1863,6 +1903,31 @@ expect(escapedCoverageCsv.includes("honesty,只读摘要,"), "覆盖与重访 CS
 expect(splitCsvLine(escapedCoverageCsv.split("\n")[0] ?? "").length === COVERAGE_EXPORT_CSV_HEADER.length, "覆盖与重访 CSV 转义表头列数不对");
 
 const islPublished = readFileSync(join(fixtures, "isl.txt"), "utf8");
+const islParsed = islPublishedReport(islPublished);
+expect(islParsed.craft.length === 2 && islParsed.links.length === 1, "星间视线解析器没有抄下已发表两颗星或一条链路");
+expect(islParsed.craft[0]?.scheme_id === "scheme-a" && islParsed.links[0]?.range_m === "8903637.954640", "星间视线解析器没有按原文抄下 scheme-a 或链路距离");
+const emptyIslParsed = islPublishedReport(null);
+const brokenIslParsed = islPublishedReport("not an isl-report");
+expect(
+  emptyIslParsed.craft.length === 0 &&
+    emptyIslParsed.links.length === 0 &&
+    emptyIslParsed.place_name === ISL_PARSE_MISSING &&
+    brokenIslParsed.craft.length === 0 &&
+    brokenIslParsed.psi_rad === ISL_PARSE_MISSING,
+  "星间视线解析器没有把空输入或非法原文收成 missing",
+);
+const missingIslParsed = islPublishedReport({
+  place_name: "缺失",
+  craft: [{ scheme_id: "scheme-gap", altitude_m: "缺失" }],
+  links: [{ from_scheme_id: "scheme-gap", range_m: "缺失" }],
+});
+expect(
+  missingIslParsed.place_name === ISL_PARSE_MISSING &&
+    missingIslParsed.craft[0]?.scheme_id === "scheme-gap" &&
+    missingIslParsed.craft[0]?.altitude_m === ISL_PARSE_MISSING &&
+    missingIslParsed.links[0]?.range_m === ISL_PARSE_MISSING,
+  "星间视线解析器没有把「缺失」收成 missing 或保留已发表标识",
+);
 expect(islExportMarkdownFilename() === ISL_EXPORT_MARKDOWN_FILENAME && ISL_EXPORT_MARKDOWN_FILENAME === "indigit-sat-isl.md", "星间视线 Markdown 下载文件名不是 indigit-sat-isl.md");
 expect(islExportCsvFilename() === ISL_EXPORT_CSV_FILENAME && ISL_EXPORT_CSV_FILENAME === "indigit-sat-isl.csv", "星间视线 CSV 下载文件名不是 indigit-sat-isl.csv");
 const islMarkdown = formatISLExportMarkdown(islPublished);
@@ -2003,6 +2068,39 @@ expect(escapedReferenceEclipseCsv.includes("honesty,只读摘要,"), "地影参�
 expect(splitCsvLine(escapedReferenceEclipseCsv.split("\n")[0] ?? "").length === REFERENCE_ECLIPSE_EXPORT_CSV_HEADER.length, "地影参考 CSV 转义表头列数不对");
 
 const validationPublished = readFileSync(join(fixtures, "validation-record.txt"), "utf8");
+const validationParsed = validationPublishedRecord(validationPublished);
+expect(
+  validationParsed.role === "validation_inventory" &&
+    validationParsed.scheme_count === "2" &&
+    validationParsed.quantity_count === "68" &&
+    validationParsed.schemes.length === 2,
+  "验证清单解析器没有抄下台账头或两份已发表方案",
+);
+expect(
+  validationParsed.schemes[0]?.scheme_id === "scheme-a" &&
+    validationParsed.schemes.some((scheme) => scheme.rows.some((row) => row.quantity === "power_margin_w" && row.model_output === "13.728951")),
+  "验证清单解析器没有按原文抄下 scheme-a 或功率裕度",
+);
+const emptyValidationParsed = validationPublishedRecord(null);
+const brokenValidationParsed = validationPublishedRecord("not a validation-record");
+expect(
+  emptyValidationParsed.schemes.length === 0 &&
+    emptyValidationParsed.role === VALIDATION_PARSE_MISSING &&
+    brokenValidationParsed.schemes.length === 0 &&
+    brokenValidationParsed.quantity_count === VALIDATION_PARSE_MISSING,
+  "验证清单解析器没有把空输入或非法原文收成 missing",
+);
+const missingValidationParsed = validationPublishedRecord({
+  role: "validation_inventory",
+  scheme_count: "缺失",
+  schemes: [{ scheme_id: "scheme-gap", rows: [{ quantity: "array_temperature_envelope_low_k", model_output: "缺失" }] }],
+});
+expect(
+  missingValidationParsed.scheme_count === VALIDATION_PARSE_MISSING &&
+    missingValidationParsed.schemes[0]?.scheme_id === "scheme-gap" &&
+    missingValidationParsed.schemes[0]?.rows[0]?.model_output === VALIDATION_PARSE_MISSING,
+  "验证清单解析器没有把「缺失」收成 missing 或保留已发表标识",
+);
 expect(validationExportMarkdownFilename() === VALIDATION_EXPORT_MARKDOWN_FILENAME && VALIDATION_EXPORT_MARKDOWN_FILENAME === "indigit-sat-validation.md", "验证清单 Markdown 下载文件名不是 indigit-sat-validation.md");
 expect(validationExportCsvFilename() === VALIDATION_EXPORT_CSV_FILENAME && VALIDATION_EXPORT_CSV_FILENAME === "indigit-sat-validation.csv", "验证清单 CSV 下载文件名不是 indigit-sat-validation.csv");
 const validationMarkdown = formatValidationExportMarkdown(validationPublished);
@@ -2512,10 +2610,12 @@ const summaryExportModules = [
   "coverage-export.ts",
   "factors-export.ts",
   "geometry-export.ts",
+  "isl-export-parse.ts",
   "isl-export.ts",
   "launch-export.ts",
   "provenance-export.ts",
   "reference-eclipse-export.ts",
+  "validation-export-parse.ts",
   "validation-export.ts",
 ] as const;
 for (const file of summaryExportModules) {

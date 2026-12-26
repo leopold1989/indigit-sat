@@ -1670,10 +1670,12 @@ function checkExportPayload(fixture: DisplayFixture): void {
     "coverage-export.ts",
     "factors-export.ts",
     "geometry-export.ts",
+    "isl-export-parse.ts",
     "isl-export.ts",
     "launch-export.ts",
     "provenance-export.ts",
     "reference-eclipse-export.ts",
+    "validation-export-parse.ts",
     "validation-export.ts",
   ] as const;
   for (const file of summaryExportFormatConsumers) {
@@ -1729,17 +1731,19 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('tree === "coverage"') && mainSource.includes("bindCoverageExport"), "覆盖与重访摘要没有在覆盖视图按需加载");
   expect(!coverageExportBarSource.includes("three") && !coverageExportBarSource.includes("gltf-view") && !coverageExportSource.includes("three"), "覆盖与重访摘要导出把三维库拉进了业务模块");
   expect(!coverageExportSource.includes("period_s") && !coverageExportSource.includes("parseFloat") && !coverageExportSource.includes("Number("), "覆盖与重访摘要从轨道周期推算了重访，或把原文再解析成了浮点数");
+  const islExportParseSource = readFileSync(join(workbench, "src/ui/isl-export-parse.ts"), "utf8");
   const islExportSource = readFileSync(join(workbench, "src/ui/isl-export.ts"), "utf8");
   const islExportBarSource = readFileSync(join(workbench, "src/ui/isl-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && islExportBarSource.includes("mountSummaryExportBar") && islExportBarSource.includes("formatISLExportMarkdown") && islExportBarSource.includes("formatISLExportCsv") && islExportBarSource.includes("isl-copy-markdown"), "星间视线没有只读摘要复制或 Markdown / CSV 下载");
   expect(islExportBarSource.includes('copyAriaLabel: "复制星间视线摘要 Markdown"') && islExportBarSource.includes('downloadMarkdownAriaLabel: "下载星间视线 Markdown 摘要"') && islExportBarSource.includes('downloadCsvAriaLabel: "下载星间视线 CSV 摘要"') && islExportBarSource.includes('sectionClass: "isl-export"'), "星间视线导出按钮没有可访问名称或状态反馈");
-  expect(islExportSource.includes("formatISLExportMarkdown") && islExportSource.includes("formatISLExportCsv") && islExportSource.includes("csvField") && islExportSource.includes("parseISLReport") && islExportSource.includes("SAT-REQ-007: not_satisfied") && islExportSource.includes("视线不进入能量账") && islExportSource.includes("不是授权因素") && islExportSource.includes("不是星座运行台") && islExportSource.includes("不是路由或调度") && islExportSource.includes("浏览器不求解距离或地球遮挡") && !islExportSource.includes("document."), "星间视线摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  expect(islExportParseSource.includes("export function publishedReport") && islExportParseSource.includes("parseISLReport") && islExportParseSource.includes("ISLExportReport") && !islExportParseSource.includes("document.") && !islExportParseSource.includes("parseFloat") && !islExportParseSource.includes("Number(") && !islExportParseSource.includes("Math."), "星间视线解析模块没有独立承载 parseISLReport，或碰到了 DOM 或浮点再解析");
+  expect(islExportSource.includes("formatISLExportMarkdown") && islExportSource.includes("formatISLExportCsv") && islExportSource.includes("csvField") && islExportSource.includes('from "./isl-export-parse.ts"') && !islExportSource.includes("parseISLReport") && islExportSource.includes("SAT-REQ-007: not_satisfied") && islExportSource.includes("视线不进入能量账") && islExportSource.includes("不是授权因素") && islExportSource.includes("不是星座运行台") && islExportSource.includes("不是路由或调度") && islExportSource.includes("浏览器不求解距离或地球遮挡") && !islExportSource.includes("document."), "星间视线格式化模块丢掉了诚实边界与范围说明，或仍内联了解析逻辑");
   expect(summaryExportCssReady && islExportBarSource.includes('sectionClass: "isl-export"'), "星间视线摘要导出没有换行样式或打印隐藏");
   expect(renderSource.includes('id: "isl-export"') && renderSource.includes("islExportHost") && renderSource.includes('id: "isl"'), "星间视线没有导出操作栏挂载点");
-  expect(mainSource.includes('import("./ui/isl-export-bar.ts")') && !mainSource.includes('from "./ui/isl-export-bar.ts"') && !mainSource.includes('from "./ui/isl-export.ts"'), "星间视线摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('import("./ui/isl-export-bar.ts")') && !mainSource.includes('from "./ui/isl-export-bar.ts"') && !mainSource.includes('from "./ui/isl-export.ts"') && !mainSource.includes('from "./ui/isl-export-parse.ts"'), "星间视线摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(mainSource.includes('tree === "isl"') && mainSource.includes("bindISLExport"), "星间视线摘要没有在星间视线视图按需加载");
   expect(!islExportBarSource.includes("three") && !islExportBarSource.includes("gltf-view") && !islExportSource.includes("three"), "星间视线摘要导出把三维库拉进了业务模块");
-  expect(!islExportSource.includes("parseFloat") && !islExportSource.includes("Number(") && !islExportSource.includes("Math."), "星间视线摘要把原文再解析成了浮点数");
+  expect(!islExportSource.includes("parseFloat") && !islExportSource.includes("Number(") && !islExportSource.includes("Math.") && !islExportParseSource.includes("parseFloat") && !islExportParseSource.includes("Number(") && !islExportParseSource.includes("Math."), "星间视线摘要把原文再解析成了浮点数");
   const referenceEclipseExportSource = readFileSync(join(workbench, "src/ui/reference-eclipse-export.ts"), "utf8");
   const referenceEclipseExportBarSource = readFileSync(join(workbench, "src/ui/reference-eclipse-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && referenceEclipseExportBarSource.includes("mountSummaryExportBar") && referenceEclipseExportBarSource.includes("formatReferenceEclipseExportMarkdown") && referenceEclipseExportBarSource.includes("formatReferenceEclipseExportCsv") && referenceEclipseExportBarSource.includes("reference-eclipse-copy-markdown"), "地影参考没有只读摘要复制或 Markdown / CSV 下载");
@@ -1751,17 +1755,19 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('tree === "records"') && mainSource.includes("bindReferenceEclipseExport"), "地影参考摘要没有在账本与记录视图按需加载");
   expect(!referenceEclipseExportBarSource.includes("three") && !referenceEclipseExportBarSource.includes("gltf-view") && !referenceEclipseExportSource.includes("three"), "地影参考摘要导出把三维库拉进了业务模块");
   expect(!referenceEclipseExportSource.includes("parseFloat") && !referenceEclipseExportSource.includes("Number(") && !referenceEclipseExportSource.includes("Math."), "地影参考摘要把原文再解析成了浮点数");
+  const validationExportParseSource = readFileSync(join(workbench, "src/ui/validation-export-parse.ts"), "utf8");
   const validationExportSource = readFileSync(join(workbench, "src/ui/validation-export.ts"), "utf8");
   const validationExportBarSource = readFileSync(join(workbench, "src/ui/validation-export-bar.ts"), "utf8");
   expect(summaryExportBarReady && validationExportBarSource.includes("mountSummaryExportBar") && validationExportBarSource.includes("formatValidationExportMarkdown") && validationExportBarSource.includes("formatValidationExportCsv") && validationExportBarSource.includes("validation-copy-markdown"), "验证清单没有只读摘要复制或 Markdown / CSV 下载");
   expect(validationExportBarSource.includes('copyAriaLabel: "复制验证清单摘要 Markdown"') && validationExportBarSource.includes('downloadMarkdownAriaLabel: "下载验证清单 Markdown 摘要"') && validationExportBarSource.includes('downloadCsvAriaLabel: "下载验证清单 CSV 摘要"') && validationExportBarSource.includes('sectionClass: "validation-export"'), "验证清单导出按钮没有可访问名称或状态反馈");
-  expect(validationExportSource.includes("formatValidationExportMarkdown") && validationExportSource.includes("formatValidationExportCsv") && validationExportSource.includes("csvField") && validationExportSource.includes("parseValidationRecord") && validationExportSource.includes("SAT-REQ-007: not_satisfied") && validationExportSource.includes("这份台账不是科学验收") && validationExportSource.includes("浏览器不计算误差、残差或验证") && validationExportSource.includes("不声称 SAT-REQ-007 或 Stage F 通过") && !validationExportSource.includes("document."), "验证清单摘要纯逻辑没有独立模块，或丢掉了诚实边界与范围说明");
+  expect(validationExportParseSource.includes("export function publishedRecord") && validationExportParseSource.includes("parseValidationRecord") && validationExportParseSource.includes("ValidationExportRecord") && !validationExportParseSource.includes("document.") && !validationExportParseSource.includes("parseFloat") && !validationExportParseSource.includes("Number(") && !validationExportParseSource.includes("Math."), "验证清单解析模块没有独立承载 parseValidationRecord，或碰到了 DOM 或浮点再解析");
+  expect(validationExportSource.includes("formatValidationExportMarkdown") && validationExportSource.includes("formatValidationExportCsv") && validationExportSource.includes("csvField") && validationExportSource.includes('from "./validation-export-parse.ts"') && !validationExportSource.includes("parseValidationRecord") && validationExportSource.includes("SAT-REQ-007: not_satisfied") && validationExportSource.includes("这份台账不是科学验收") && validationExportSource.includes("浏览器不计算误差、残差或验证") && validationExportSource.includes("不声称 SAT-REQ-007 或 Stage F 通过") && !validationExportSource.includes("document."), "验证清单格式化模块丢掉了诚实边界与范围说明，或仍内联了解析逻辑");
   expect(summaryExportCssReady && validationExportBarSource.includes('sectionClass: "validation-export"'), "验证清单摘要导出没有换行样式或打印隐藏");
   expect(renderSource.includes('id: "validation-export"') && renderSource.includes("validationExportHost") && renderSource.includes('id: "validation"'), "验证清单没有导出操作栏挂载点");
-  expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && !mainSource.includes('from "./ui/validation-export-bar.ts"') && !mainSource.includes('from "./ui/validation-export.ts"'), "验证清单摘要没有按需动态加载，或主入口仍静态依赖导出模块");
+  expect(mainSource.includes('import("./ui/validation-export-bar.ts")') && !mainSource.includes('from "./ui/validation-export-bar.ts"') && !mainSource.includes('from "./ui/validation-export.ts"') && !mainSource.includes('from "./ui/validation-export-parse.ts"'), "验证清单摘要没有按需动态加载，或主入口仍静态依赖导出模块");
   expect(mainSource.includes('tree === "validation"') && mainSource.includes("bindValidationExport"), "验证清单摘要没有在验证清单视图按需加载");
   expect(!validationExportBarSource.includes("three") && !validationExportBarSource.includes("gltf-view") && !validationExportSource.includes("three"), "验证清单摘要导出把三维库拉进了业务模块");
-  expect(!validationExportSource.includes("parseFloat") && !validationExportSource.includes("Number(") && !validationExportSource.includes("Math."), "验证清单摘要把原文再解析成了浮点数");
+  expect(!validationExportSource.includes("parseFloat") && !validationExportSource.includes("Number(") && !validationExportSource.includes("Math.") && !validationExportParseSource.includes("parseFloat") && !validationExportParseSource.includes("Number(") && !validationExportParseSource.includes("Math."), "验证清单摘要把原文再解析成了浮点数");
   const conductanceNetworkExportParseSource = readFileSync(join(workbench, "src/ui/conductance-network-export-parse.ts"), "utf8");
   const conductanceNetworkExportSource = readFileSync(join(workbench, "src/ui/conductance-network-export.ts"), "utf8");
   const conductanceNetworkExportBarSource = readFileSync(join(workbench, "src/ui/conductance-network-export-bar.ts"), "utf8");
