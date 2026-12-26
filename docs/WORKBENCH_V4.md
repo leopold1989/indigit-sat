@@ -120,7 +120,7 @@
 
 ## 全仓库非测试源码门禁（第五十七轮阶段三收官）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **300 行**（最长非测试文件 `render-access.ts` 恰好 **300** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **300 行**。第六十四轮阶段一把原先恰好 **300** 行的 `render-access.ts` 拆到 **184** 行，并新增 `render-access-helpers.ts`（**120** 行）。第五十七轮阶段三将全仓上限从 **350** 收紧至 **300**，并登记 Stage 1/2 拆分防漂移测试至 `TestRound57StageSplitSourcesPresent`（各 ≤ **260** 行）。第五十六轮阶段三曾将全仓上限从 **400** 收紧至 **350**，并归并拆分防漂移测试至 `TestRound56StageSplitSourcesPresent`（阶段一 `check-fixtures-*.ts` 各 ≤ **600** 行；阶段二 8 份 Go 拆分与阶段三 `parse-access-*`、`types-*`、`render-audit-*`、`render-factors-*`、`conductance-network-export-*`、`render-view-*` 等各 ≤ **300** 行）。
 
 ## 全仓库 Go 测试文件门禁（第五十八轮阶段三收官）
 
@@ -129,6 +129,10 @@
 ## 工作台样式表与 `repo_test` 护栏（第五十九轮）
 
 第五十九轮阶段一（PR #485 / `3416979`）将原 **2,111** 行 `workbench/src/styles.css` 降为 **8** 行 `@import` 入口，并按原级联顺序拆入 `workbench/src/styles/`：`tokens.css`、`layout.css`、`tables-cards.css`、`charts-grid.css`、`viewport-audit.css`、`compare.css`、`states-responsive.css`、`print-motion.css`（各 ≤ **400** 行，登记 `TestRound59Stage1StylesSplitPresent`）。拼接 CSS 与 Vite 演示包主 CSS（**42,086 B** ≤ **46,080 B**）逐字节一致。阶段二（PR #487 / `f9857fc`）清零 **19** 个 Go 测试文件的 `gofmt` 漂移，并新增 `TestGoSourcesAreGofmtClean`（`cmd/` / `internal/` / `configs/` 全部 `.go`）、`TestWorkbenchStylesheetsUnderLineLimit`（`workbench/src/` 递归全部 `.css` ≤ **400** 行）与 `TestWorkbenchCheckSourcesUnderLineLimit`（`check-*.ts` ≤ **600** 行）。阶段三（#488）为 gofmt/CSS 扫描补全非空计数断言。
+
+## 工作台扫描器正则边界（第六十四轮阶段三收官）
+
+第六十四轮阶段一（PR #515 / `06c3795`）把 `workbench/src/render-access.ts` 从 **300** 行拆到 **184** 行并新增 `render-access-helpers.ts`（**120** 行），把 `workbench/src/styles/states-responsive.css` 从 **393** 行拆到 **259** 行并新增 `styles/responsive.css`（**134** 行）；`styles.css` 现为 **9** 行 `@import` 入口。主 CSS **42,086 B** 逐字节一致，首屏 JS **76,850 B**、主入口 JS **43,145 B** 不变。阶段二（PR #517 / `9b8ad60`）用 `check-unit-pure-parse.ts`（**212** 行）与 `check-unit-pure-display.ts`（**240** 行）直接覆盖 **9** 个原先没有直接单测的纯逻辑工作台模块，并接入 `npm run check-unit`（**209** 条断言）。阶段三（#518）加固 `cmd/sat/repo_workbench_guards_test.go`（**426** 行）：括号栈识别 `if` / `while` / `for` / `with (...)` 之后的正则字面量，普通表达式 `)` 如 `(a + b) / c` 与 `fn(x) / 2` 仍按除法；`satisfies` 列入正则前置关键字。`TestWorkbenchSuppressionDetection` 覆盖上述回归。输出仍标记 **simulated**，科学状态 **unverified**；不表示 SAT-REQ-007 满足或阶段 F 退出。
 
 ## 工作台零抑制护栏（第六十三轮阶段三收官）
 

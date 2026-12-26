@@ -4,6 +4,28 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十四轮（PR #515 / PR #517 / #518）
+
+### 阶段三收官 — 工作台扫描器正则边界与文档同步（#518）
+
+- `cmd/sat/repo_workbench_guards_test.go`：跟踪括号栈。匹配的 `(` 若紧跟 `if` / `while` / `for` / `with`，其 `)` 之后允许正则字面量；普通表达式 `)` 如 `(a + b) / c` 与 `fn(x) / 2` 仍按除法。`satisfies` 加入正则前置关键字。`TestWorkbenchSuppressionDetection` 覆盖 `if (ok) /["']/g.test(s)`、`while` / `for` / `with`、嵌套括号 `if ((a + b) > 0) /["']/`、`x satisfies /["']/`，以及上述除法负例。文件 **426** 行，≤ **700**，`gofmt` 干净。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））通过。
+- **20** 个 Go 包语句覆盖均 **≥ 90%**（最低 `internal/adapters/gltf` **90.6%**）。
+- 演示包首屏 JS **76,850 B**、主入口 JS **43,145 B**、主 CSS **42,086 B**。
+- 零生产 Go / TypeScript 行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 纯逻辑工作台模块直接单测（PR #517 / `9b8ad60`）
+
+- 新增 `workbench/src/check-unit-pure-parse.ts`（**212** 行）与 `check-unit-pure-display.ts`（**240** 行），直接覆盖 **9** 个原先没有直接单测的纯逻辑模块：`sweep-grid-matrix.ts`、`sweep-grid-metrics.ts`、`parse-compare-rows.ts`、`parse-access-nodes.ts`、`ui/access-export-parse-fields.ts`、`ui/scheme-input-diff-fields.ts`、`ui/sweep-detail-honesty.ts`、`audit-keys.ts`、`labels-first.ts`。
+- 接入 `npm run check-unit`（**209** 条断言）。生产 TypeScript 未改。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分 `render-access.ts` 与 `states-responsive.css`（PR #515 / `06c3795`）
+
+- `workbench/src/render-access.ts` **300 → 184** 行，新增 `render-access-helpers.ts`（**120** 行）。
+- `workbench/src/styles/states-responsive.css` **393 → 259** 行，新增 `styles/responsive.css`（**134** 行）。
+- 主 CSS **42,086 B** 逐字节一致；首屏 JS **76,850 B**、主入口 JS **43,145 B** 不变。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十三轮（PR #509 / PR #511 / #512）
 
 ### 阶段三收官 — 工作台零抑制护栏与文档同步（#512）

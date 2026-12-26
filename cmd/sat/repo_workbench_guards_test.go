@@ -33,7 +33,16 @@ func workbenchIdentPart(c byte) bool {
 func workbenchRegexKeyword(word string) bool {
 	switch word {
 	case "return", "throw", "case", "else", "do", "in", "of", "typeof", "void",
-		"delete", "new", "yield", "await", "instanceof", "default":
+		"delete", "new", "yield", "await", "instanceof", "default", "satisfies":
+		return true
+	default:
+		return false
+	}
+}
+
+func workbenchControlParen(word string) bool {
+	switch word {
+	case "if", "while", "for", "with":
 		return true
 	default:
 		return false
@@ -97,6 +106,7 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 	i, line, n := 0, 1, len(src)
 	quote := byte(0)
 	var braces []int
+	var parens []bool
 	comment := ""
 	commentLine := 0
 	block := false
@@ -207,7 +217,27 @@ func workbenchScanSuppressions(relPath, src string) ([]string, bool) {
 			prevValue, prevWord = true, ""
 			continue
 		}
-		if c == ')' || c == ']' {
+		if c == '(' {
+			parens = append(parens, workbenchControlParen(prevWord))
+			prevValue, prevWord = false, ""
+			i++
+			continue
+		}
+		if c == ')' {
+			control := false
+			if len(parens) > 0 {
+				control = parens[len(parens)-1]
+				parens = parens[:len(parens)-1]
+			}
+			if control {
+				prevValue, prevWord = false, ""
+			} else {
+				prevValue, prevWord = true, ""
+			}
+			i++
+			continue
+		}
+		if c == ']' {
 			prevValue, prevWord = true, ""
 			i++
 			continue
@@ -302,7 +332,17 @@ func TestWorkbenchSuppressionDetection(t *testing.T) {
 		"/* eslint-disable */\n" +
 		"/[\"'/]/\n" +
 		"// @ts-ignore\n" +
-		"a / b // @ts-ignore\n"
+		"a / b // @ts-ignore\n" +
+		"if (ok) /[\"']/g.test(s); // @ts-ignore\n" +
+		"while (ok) /[\"']/.test(s);\n" +
+		"// @ts-ignore\n" +
+		"for (const x of xs) /[\"']/.test(x); // @ts-ignore\n" +
+		"with (obj) /[\"']/.test(s); // @ts-ignore\n" +
+		"x satisfies /[\"']/;\n" +
+		"// @ts-ignore\n" +
+		"(a + b) / c // @ts-ignore\n" +
+		"fn(x) / 2 // @ts-ignore\n" +
+		"if ((a + b) > 0) /[\"']/.test(s); // @ts-ignore\n"
 	if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -321,6 +361,14 @@ func TestWorkbenchSuppressionDetection(t *testing.T) {
 		"sample.ts:19: /* eslint-disable */",
 		"sample.ts:21: // @ts-ignore",
 		"sample.ts:22: // @ts-ignore",
+		"sample.ts:23: // @ts-ignore",
+		"sample.ts:25: // @ts-ignore",
+		"sample.ts:26: // @ts-ignore",
+		"sample.ts:27: // @ts-ignore",
+		"sample.ts:29: // @ts-ignore",
+		"sample.ts:30: // @ts-ignore",
+		"sample.ts:31: // @ts-ignore",
+		"sample.ts:32: // @ts-ignore",
 	}
 	sort.Strings(violations)
 	sort.Strings(want)
