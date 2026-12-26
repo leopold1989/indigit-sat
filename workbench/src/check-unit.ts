@@ -1498,6 +1498,42 @@ expect(
     !islExportSource.includes("parseISLReport"),
   "isl-export 没有拆出格式化门面，或仍内联 parseISLReport",
 );
+const sweepTrendModelSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart-model.ts"), "utf8");
+const sweepTrendRenderSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart.ts"), "utf8");
+expect(
+  sweepTrendModelSource.includes("export function buildSweepTrendChartModel") &&
+    sweepTrendModelSource.includes("export function formatSvgNumber") &&
+    sweepTrendModelSource.includes("export interface SweepTrendChartModel") &&
+    !sweepTrendModelSource.includes("renderSweepTrendSvg") &&
+    !sweepTrendModelSource.includes("escapeXml") &&
+    !sweepTrendModelSource.includes("document"),
+  "sweep-trend-chart-model 没有导出纯数据/坐标模型，或仍耦合 SVG 渲染",
+);
+expect(
+  sweepTrendRenderSource.includes("renderSweepTrendSvg") &&
+    sweepTrendRenderSource.includes('from "./sweep-trend-chart-model.ts"') &&
+    !sweepTrendRenderSource.includes("function mapX") &&
+    !sweepTrendRenderSource.includes("function axisTicks"),
+  "sweep-trend-chart 没有拆出 SVG 渲染门面，或仍内联坐标映射",
+);
+const accessParseSource = readFileSync(join(workbench, "src/ui/access-export-parse.ts"), "utf8");
+const accessExportGateSource = readFileSync(join(workbench, "src/ui/access-export.ts"), "utf8");
+expect(
+  accessParseSource.includes("export function accessExportIdentityFields") &&
+    accessParseSource.includes("export function accessExportPublishedValue") &&
+    accessParseSource.includes("export function accessExportSummaryCsvRecord") &&
+    !accessParseSource.includes("document") &&
+    !accessParseSource.includes("formatAccessExportMarkdown") &&
+    !accessParseSource.includes("csvField"),
+  "access-export-parse 没有导出纯解析助手或仍耦合 Markdown / CSV 格式化",
+);
+expect(
+  accessExportGateSource.includes("formatAccessExportMarkdown") &&
+    accessExportGateSource.includes('from "./access-export-parse.ts"') &&
+    !accessExportGateSource.includes("function identityFields") &&
+    !accessExportGateSource.includes("function publishedValue"),
+  "access-export 没有拆出格式化门面，或仍内联 identity / publishedValue",
+);
 
 const escapedAccessCsv = formatAccessExportCsv({
   lighting: { label: "几何,可达\"差\n第二行" },
@@ -2603,6 +2639,7 @@ const summaryExportFormatSource = readFileSync(join(workbench, "src/ui/summary-e
 expect(summaryExportFormatSource.includes("export function publishedText") && summaryExportFormatSource.includes("export function publishedMissingText") && summaryExportFormatSource.includes("export function markdownCell") && summaryExportFormatSource.includes("export function asRecord") && summaryExportFormatSource.includes("export function asArray"), "共享摘要格式模块没有导出纯逻辑助手");
 expect(!summaryExportFormatSource.includes("document") && !summaryExportFormatSource.includes("window") && !summaryExportFormatSource.includes("HTMLElement") && !summaryExportFormatSource.includes("three") && !summaryExportFormatSource.includes("gltf-view") && !summaryExportFormatSource.includes("parseFloat") && !summaryExportFormatSource.includes("Number(") && !summaryExportFormatSource.includes("Math."), "共享摘要格式模块碰到了 DOM、三维库或浮点再解析");
 const summaryExportModules = [
+  "access-export-parse.ts",
   "access-export.ts",
   "cases-export.ts",
   "conductance-network-export-parse.ts",
