@@ -227,6 +227,8 @@
 
 ### REF-020
 
+- #556 已核对第 2 页表 1 的发射包络与轨道，并复算原件哈希。用途与适用范围见 [3U 输入证据卡](evidence/3u-sso.md)。
+
 - 作者：Yuji Sakamoto、Masaki Aoi、Sho Suzuki、Takumi Haga、Shumpei Hosokawa、Yuma Abe、Yuya Tasaki、Tsuyoshi Totani、Sou Nakamura、Masaharu Uchiumi、Shinya Fujita。题名 *System Analysis and Pre-Flight Evaluation of Deployable Solar Panels for 3U CubeSat HOKUSHIN-1*。arXiv:2601.12851v1，2026-01-19 提交。摘要页注明会议为 ISTS 34th，2023-06-03 至 2023-06-09。8 页。摘要页：https://arxiv.org/abs/2601.12851 。下载：https://arxiv.org/pdf/2601.12851 。
 - 2026-11-27 摘要页的许可图标指向 https://creativecommons.org/licenses/by/4.0/ 。当时记录只有 v1。入库文件是该 PDF URL 的未修改字节。
 - SHA-256：`b125af9432c74e2fc96487626d31d9b05c54268cd67bd592f2851c0d27e2c406`。路径 `references/trade/arxiv-2601.12851.pdf`。格式 PDF。724 800 字节。检索时间 2026-11-27T03:33:16Z。
@@ -235,6 +237,8 @@
 - 不写入求解器、夹具或方案。不改验收门槛，也不开始阶段 F / SAT-REQ-007。
 
 ### REF-021
+
+- #556 已核对第 1–2 页的模块尺度与帆板构型，并复算原件哈希。用途与适用范围见 [3U 输入证据卡](evidence/3u-sso.md)。
 
 - 作者：Nicholas J. Sorensen、Erik F. Halliwell。题名 *Open-Source CubeSat Solar Panels: Design, Assembly, Testing, and On-Orbit Demonstration*。arXiv:2407.19356v1，2024-07-28 提交。PDF 首页有 SmallSat 编号 SSC24-WP2-33。摘要页注明 2024 SmallSat Conference，Logan, Utah。9 页。摘要页：https://arxiv.org/abs/2407.19356 。下载：https://arxiv.org/pdf/2407.19356 。
 - 2026-11-27 摘要页的许可图标指向 https://creativecommons.org/licenses/by/4.0/ 。arXiv HTML 页同时写明 “License: CC BY 4.0”。当时记录只有 v1。入库文件是该 PDF URL 的未修改字节。文中提到设计文件以 Apache 2.0 另存；那些设计文件没有在本批下载，也不代替本文的许可。
