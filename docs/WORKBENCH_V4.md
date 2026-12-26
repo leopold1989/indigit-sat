@@ -7,7 +7,7 @@
 ## 首屏与主入口
 
 - 首屏树、顶栏与主对照壳：`render.ts`、`render-view.ts`、`render-tree.ts`、`render-header.ts`、`render-types.ts`、`render-nodes.ts`。
-- 主入口装配：`main.ts`、`main-exports.ts`、`main-secondary-loaders.ts`。
+- 主入口装配：`main.ts`、`main-exports.ts`、`main-secondary-loaders.ts`、`main-three-viewports.ts`、`main-view-state.ts`。
 - 非首屏挂载与分发：`render-branch.ts` 与 `render-branch-audit.ts`、`render-branch-detail.ts`、`render-branch-secondary.ts`、`render-branch-compare.ts`、`render-branch-shared.ts`、`render-branch-types.ts`。
 
 首屏与 `dist/index.html` **不得**静态 `import` Three.js vendor、`render-compare-*`、次级审计懒块、`render-detail-views-*`、`render-access-*` 或导出解析模块。`npm run check-demo-bundle` 在 `npm run build:demo` 之后断言上述约束与体积预算。
@@ -87,7 +87,7 @@
 - `#factors` / `#cases`：`render-audit-views.ts` 门面 + `render-factors-view.ts`、`render-cases-view.ts`、`render-audit-shared.ts` → `render-audit-views-*`。
 - 账本与记录：`render-audit-*`。
 - `#launch` / `#coverage` / `#isl` / `#validation` / `#conductance-network`：`render-secondary.ts` 门面 + `render-secondary-launch.ts`、`render-secondary-coverage.ts`、`render-secondary-isl.ts`、`render-secondary-validation.ts`、`render-secondary-network.ts`、`render-secondary-shared.ts` → `render-secondary-*`。
-- `#geometry` 等详情：`render-detail-views.ts` 门面 + `render-detail-geometry.ts`、`render-detail-basis.ts`、`render-detail-schemes.ts`、`render-detail-chrome.ts`、`render-detail-imaging.ts` → `render-detail-views-*`；`#access` 播放：`render-access-*`（视口数学：`access-view.ts` + `access-view-math.ts`）。
+- `#geometry` 等详情：`render-detail-views.ts` 门面 + `render-detail-geometry.ts`、`render-detail-basis.ts`、`render-detail-schemes.ts`、`render-detail-chrome.ts`、`render-detail-imaging.ts` → `render-detail-views-*`；方案几何视口：`gltf-view.ts` + `gltf-view-scene.ts` + `gltf-view-status.ts`；`#access` 播放：`render-access-*`（视口：`access-view.ts` + `access-view-math.ts` + `access-view-scene.ts` + `access-view-playback.ts`）；来源账本解析：`provenance.ts` + `provenance-parse.ts`。
 - 导出条与 CSV 辅助：`access-export-*`、`trade-inspect-*`、`provenance-summary-*`、`partition-*`、`parse-compare-*`、`load-compare-fixture-*`、`viewport-load-*`、`shortcut-help-*` 等；均不进首屏预加载。
 
 ## 演示包体积预算
@@ -101,8 +101,8 @@
 | 主 CSS `index-*.css` | ≤ 46,080 B（45 KiB） |
 | `three-vendor-*.js` | 仅 `#geometry` / `#access` 懒加载；chunk 单独上限见 `check-demo-bundle` 源码 |
 
-## 全仓库非测试源码门禁（第五十二轮阶段三）
+## 全仓库非测试源码门禁（第五十二轮阶段三 / 第五十三轮阶段二）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **500 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **500 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块；阶段二把扫频趋势与过境导出解析拆成上表模块；阶段三将全仓上限从 **550** 收紧至 **500**，并归并第五十二轮拆分门禁至 `TestRound52StageSplitSourcesPresent`（各拆分文件 ≤ **360** 行）。第五十三轮阶段二把 `main.ts`、`gltf-view.ts`、`provenance.ts` 与 `access-view.ts` 拆成门面与同目录子模块，并由 `TestRound53Stage2WorkbenchSplitSourcesPresent` 要求这些文件各 ≤ **360** 行；全仓库不再存在 > **450** 行非测试源码文件。
 
 工程验证在本地执行 `go test ./...` 与工作台 `npm run tsc`、`npm run eslint`、`npm run check-unit`、`npm run check-fixtures`、`npm run build:demo`。GitHub Actions 不是合并门。
