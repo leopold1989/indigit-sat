@@ -367,6 +367,19 @@ import {
   stepSample,
 } from "./access-view-math.ts";
 import { caseSection, factorSection } from "./render-audit-views.ts";
+import {
+  compareQuantityMeta,
+  compareScanValue,
+  currentCompareDeltaFocus,
+  isSchemeInputDiffViewId,
+  schemeInputDiffEmptyState,
+  schemeInputDiffFilterStatus,
+} from "./render-compare-scan.ts";
+import {
+  batchCompareMetricLabel,
+  batchPairDiffStatusText,
+  defaultBatchPairDiffIds,
+} from "./render-compare-batch-logic.ts";
 
 /**
  * 核对 Markdown 简报格式化和单因素筛选的纯逻辑。
@@ -2670,9 +2683,122 @@ await (async () => {
   expect(onceAttempts === 2, "一次挂载失败后没有允许重试");
 })();
 
+expect(compareScanValue("缺失", "W") === "缺失" && compareScanValue("不变", "K") === "不变", "扫描行把缺失或不变跟上了单位");
+expect(compareScanValue("1.000000", "1") === "1.000000" && compareScanValue("13.728951", "") === "13.728951", "无量纲或空单位仍被重复写在数字后面");
+expect(compareScanValue("13.728951", "W") === "13.728951 W" && compareScanValue("-19.225324", "W") === "-19.225324 W", "扫描行没有把已发表数字与单位拼在一起");
+const marginMeta = compareQuantityMeta(compare, "power_margin_w");
+const eclipseMeta = compareQuantityMeta(compare, "eclipse_energy_margin_j");
+expect(marginMeta.role === "system_total" && typeof marginMeta.sign === "string" && typeof marginMeta.owner === "string", "功率裕度没有从已发表账本取出角色、符号或所有者");
+expect(typeof eclipseMeta.role === "string" && eclipseMeta.role.length > 0 && typeof eclipseMeta.owner === "string", "地影能量余量没有从已发表焦耳账取出角色或所有者");
+expect(Object.keys(compareQuantityMeta(compare, "not_a_published_quantity")).length === 0, "未知对照量被编造了角色或所有者");
+expect(currentCompareDeltaFocus() === COMPARE_FOCUS_ALL, "无 location 时关键差值聚焦没有回到全部");
+expect(schemeInputDiffFilterStatus(SCHEME_INPUT_DIFF_VIEW_ALL) === "当前显示全部参数" && schemeInputDiffFilterStatus(SCHEME_INPUT_DIFF_VIEW_DIFF) === "当前显示仅差异", "输入差异筛选状态文案不对");
+expect(isSchemeInputDiffViewId("diff") && isSchemeInputDiffViewId("all") && !isSchemeInputDiffViewId("rank") && !isSchemeInputDiffViewId(""), "输入差异视图标识没有拒绝未知值");
+const identicalEmpty = schemeInputDiffEmptyState(identicalDiff, SCHEME_INPUT_DIFF_VIEW_DIFF);
+expect(identicalEmpty.hidden === false && identicalEmpty.text === SCHEME_INPUT_DIFF_IDENTICAL_NOTE, "完全一致时空状态没有给出中立说明");
+const changedEmpty = schemeInputDiffEmptyState(schemeInputDiff, SCHEME_INPUT_DIFF_VIEW_DIFF);
+expect(changedEmpty.hidden === true && changedEmpty.text === "", "有差异时输入差异空状态没有收起");
+expect(COMPARE_TABLE_METRICS.every((metric) => batchCompareMetricLabel(metric).length > 0), "四方案表列名有空标签");
+expect(batchCompareMetricLabel("scheme") === "方案" && batchCompareMetricLabel("altitude_m") === "高度 m" && batchCompareMetricLabel("ltan_hours") === "LTAN h" && batchCompareMetricLabel("power_margin_w") === "功率裕度 W", "四方案表列名没有保持已发表中文标签");
+const defaultPairIds = defaultBatchPairDiffIds(pairOptions);
+expect(defaultPairIds.baseId === "scheme-a" && defaultPairIds.compareId === "scheme-6u-dd", "两两差值默认配对不是 scheme-a 对 scheme-6u-dd");
+expect(defaultBatchPairDiffIds([]).baseId === BATCH_PAIR_DIFF_DEFAULT_BASE && defaultBatchPairDiffIds([]).compareId === BATCH_PAIR_DIFF_DEFAULT_COMPARE, "空方案列表没有回退默认配对标识");
+expect(defaultBatchPairDiffIds([{ schemeId: "scheme-b" }]).baseId === "scheme-b" && defaultBatchPairDiffIds([{ schemeId: "scheme-b" }]).compareId === "scheme-b", "只有一套方案时没有用该方案作为两侧回退");
+expect(batchPairDiffStatusText(pairAto6u).includes("方案") && batchPairDiffStatusText(pairAto6u).includes("对比 − 基准") && !batchPairDiffStatusText(pairAto6u).includes("排名"), "两两差值状态没有写明中立对照");
+expect(batchPairDiffStatusText(samePair) === BATCH_PAIR_DIFF_SAME_NOTE, "同一方案对照没有给出中立相同说明");
+
+const compareScanSource = readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8");
+const compareLeadSource = readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8");
+const compareInputDiffSource = readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8");
+const compareFacadeSource = readFileSync(join(workbench, "src/render-compare.ts"), "utf8");
+const batchLogicSource = readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8");
+const batchPairSource = readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8");
+const batchTableSource = readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8");
+const batchFacadeSource = readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8");
+expect(
+  compareScanSource.includes("export function compareScanValue") &&
+    compareScanSource.includes("export function compareQuantityMeta") &&
+    compareScanSource.includes("export function schemeInputDiffEmptyState") &&
+    !compareScanSource.includes("document") &&
+    !compareScanSource.includes("HTMLElement") &&
+    !compareScanSource.includes('from "./render-compare.ts"') &&
+    !compareScanSource.includes('from "./render-compare-lead.ts"'),
+  "render-compare-scan 没有导出纯扫描助手，或形成了回指门面的循环依赖",
+);
+expect(
+  batchLogicSource.includes("export function batchCompareMetricLabel") &&
+    batchLogicSource.includes("export function defaultBatchPairDiffIds") &&
+    batchLogicSource.includes("export function batchPairDiffStatusText") &&
+    !batchLogicSource.includes("document") &&
+    !batchLogicSource.includes("HTMLElement") &&
+    !batchLogicSource.includes('from "./render-compare-batch.ts"') &&
+    !batchLogicSource.includes('from "./render-compare.ts"'),
+  "render-compare-batch-logic 没有导出纯列名或配对助手，或形成了回指门面的循环依赖",
+);
+expect(
+  compareFacadeSource.includes('from "./render-compare-lead.ts"') &&
+    compareFacadeSource.includes('from "./render-compare-input-diff.ts"') &&
+    compareFacadeSource.includes('from "./render-compare-scan.ts"') &&
+    compareFacadeSource.includes("export function mountCompareLead") &&
+    !compareFacadeSource.includes("function schemeInputDiffCard") &&
+    !compareFacadeSource.includes("function leadQuantityCard"),
+  "render-compare 门面没有接到拆出的主卡或参数差异子模块",
+);
+expect(
+  batchFacadeSource.includes('from "./render-compare-batch-pair.ts"') &&
+    batchFacadeSource.includes('from "./render-compare-batch-table.ts"') &&
+    batchFacadeSource.includes("export function batchCompareLoaded") &&
+    !batchFacadeSource.includes("function batchPairDiffHost") &&
+    !batchFacadeSource.includes("function batchCompareTable"),
+  "render-compare-batch 门面没有接到拆出的配对差值或表渲染子模块",
+);
+expect(
+  compareLeadSource.includes("export function leadQuantityCard") &&
+    compareLeadSource.includes("metricCopyButton") &&
+    compareInputDiffSource.includes("export function schemeInputDiffCard") &&
+    batchPairSource.includes("export function batchPairDiffHost") &&
+    batchTableSource.includes("export function batchCompareTable") &&
+    batchTableSource.includes("batchCompareColumnViewBar"),
+  "拆出的 #compare 子模块丢掉了主卡、参数差异、配对差值或表渲染入口",
+);
+expect(
+  !compareLeadSource.includes('from "./render-compare.ts"') &&
+    !compareInputDiffSource.includes('from "./render-compare.ts"') &&
+    !batchPairSource.includes('from "./render-compare-batch.ts"') &&
+    !batchTableSource.includes('from "./render-compare-batch.ts"') &&
+    !batchPairSource.includes('from "./render-compare.ts"') &&
+    !batchTableSource.includes('from "./render-compare.ts"'),
+  "拆出的 #compare 子模块回指了门面，形成循环依赖",
+);
+const compareSplitFiles = [
+  "render-compare.ts",
+  "render-compare-batch.ts",
+  "render-compare-scan.ts",
+  "render-compare-input-diff.ts",
+  "render-compare-lead.ts",
+  "render-compare-batch-logic.ts",
+  "render-compare-batch-pair.ts",
+  "render-compare-batch-table.ts",
+] as const;
+for (const file of compareSplitFiles) {
+  const lines = readFileSync(join(workbench, "src", file), "utf8").split("\n").length;
+  expect(lines <= 400, `${file} 有 ${String(lines)} 行，超过 400 行上限`);
+}
+expect(
+  !firstPaintSource.includes('from "./render-compare.ts"') &&
+    !firstPaintSource.includes('from "./render-compare-lead.ts"') &&
+    !firstPaintSource.includes('from "./render-compare-batch.ts"') &&
+    !firstPaintSource.includes('from "./render-compare-scan.ts"') &&
+    !mainSource.includes('from "./render-compare.ts"') &&
+    !mainSource.includes('from "./render-compare-lead.ts"') &&
+    !mainSource.includes('from "./render-compare-batch-table.ts"') &&
+    mainSource.includes('import("./render-compare.ts")'),
+  "首屏或主入口仍静态拉入 #compare 渲染子模块",
+);
+
 if (errors.length > 0) {
   for (const error of errors) console.error(error);
   process.exit(1);
 }
 
-console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");
+console.log("unit checks ok: compare brief, factor filter, batch-compare export, batch-compare sort/row focus/column view/extrema, sweep export, sweep point focus/detail/markdown, sweep-grid parse/matrix/csv/normalize/detail/crosshair/markdown/copy, full engineering brief, sweep trend charts, provenance summary, three lazy load, compare lazy load, WebGL fallback, shortcut help, compare focus, metric copy, table scroll, factor filter summary, factors export, access export, access-view-math, round49 main split, render-audit-views facade, round50 conductance-network-export split, round51 render-compare split, cases export, geometry export, provenance export, launch export, coverage export, isl export, reference-eclipse export, validation export, conductance-network export, shared summary export format, shared summary export bar, lazy export bind, view hash, viewport reset, scheme input diff, batch pair diff, compare delta markdown and honesty notes");

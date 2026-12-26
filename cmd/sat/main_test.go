@@ -7540,6 +7540,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"45,000",
 			"46,080",
 			"render-compare-batch.ts",
+			"render-compare-lead.ts",
+			"render-compare-scan.ts",
 			"sweep_common.go",
 			"trade_pack_common.go",
 			"trade_pack_common_test.go",
@@ -7637,6 +7639,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"45,000",
 			"46,080",
 			"render-compare-batch.ts",
+			"render-compare-lead.ts",
+			"render-compare-scan.ts",
 			"render-compare-shared.ts",
 			"render-view.ts",
 			"render-tree.ts",
@@ -7663,6 +7667,8 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 			"45,000",
 			"46,080",
 			"render-compare-batch.ts",
+			"render-compare-lead.ts",
+			"render-compare-batch-table.ts",
 			"render-compare-sweep-grid.ts",
 			"render-types.ts",
 			"render-nodes.ts",
@@ -7779,7 +7785,13 @@ func TestSweepCommonAndRenderCompareSourcesPresent(t *testing.T) {
 		"workbench/src/render-types.ts",
 		"workbench/src/render-nodes.ts",
 		"workbench/src/render-compare.ts",
+		"workbench/src/render-compare-lead.ts",
+		"workbench/src/render-compare-input-diff.ts",
+		"workbench/src/render-compare-scan.ts",
 		"workbench/src/render-compare-batch.ts",
+		"workbench/src/render-compare-batch-table.ts",
+		"workbench/src/render-compare-batch-pair.ts",
+		"workbench/src/render-compare-batch-logic.ts",
 		"workbench/src/render-compare-sweep.ts",
 		"workbench/src/render-compare-sweep-grid.ts",
 		"workbench/src/render-compare-shared.ts",
@@ -7970,6 +7982,34 @@ func TestRound50StageSplitSourcesPresent(t *testing.T) {
 		}
 		if lines > maxRound50CoreValidateSplitSourceLines {
 			t.Fatalf("%s 有 %d 行，超过第五十轮方案校验拆分文件 %d 行上限", rel, lines, maxRound50CoreValidateSplitSourceLines)
+		}
+	}
+}
+
+const maxRound51CompareSplitSourceLines = 400
+
+func TestRound51StageSplitSourcesPresent(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, rel := range []string{
+		"workbench/src/render-compare.ts",
+		"workbench/src/render-compare-lead.ts",
+		"workbench/src/render-compare-input-diff.ts",
+		"workbench/src/render-compare-scan.ts",
+		"workbench/src/render-compare-batch.ts",
+		"workbench/src/render-compare-batch-table.ts",
+		"workbench/src/render-compare-batch-pair.ts",
+		"workbench/src/render-compare-batch-logic.ts",
+	} {
+		path := filepath.Join(root, rel)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		lines, err := countSourceLines(path)
+		if err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		if lines > maxRound51CompareSplitSourceLines {
+			t.Fatalf("%s 有 %d 行，超过第五十一轮对照拆分文件 %d 行上限", rel, lines, maxRound51CompareSplitSourceLines)
 		}
 	}
 }
