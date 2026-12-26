@@ -12,6 +12,28 @@
 
 首屏与 `dist/index.html` **不得**静态 `import` Three.js vendor、`render-compare-*`、次级审计懒块、`render-detail-views-*`、`render-access-*` 或导出解析模块。`npm run check-demo-bundle` 在 `npm run build:demo` 之后断言上述约束与体积预算。
 
+## 次级审计与详情视图（第五十二轮阶段一）
+
+运行时 chunk 前缀仍是 `render-secondary-*` 与 `render-detail-views-*`。源码装配：
+
+| 模块 | 职责 |
+|---|---|
+| `render-secondary.ts` | 次级审计懒块门面，再导出五张视图 |
+| `render-secondary-launch.ts` | `#launch` |
+| `render-secondary-coverage.ts` | `#coverage` |
+| `render-secondary-isl.ts` | `#isl` |
+| `render-secondary-validation.ts` | `#validation` |
+| `render-secondary-network.ts` | `#conductance-network` |
+| `render-secondary-shared.ts` | 已发表量排版助手 |
+| `render-detail-views.ts` | 详情懒块门面与 `buildDetailViews` |
+| `render-detail-geometry.ts` | `#geometry` 视口 |
+| `render-detail-basis.ts` | `#evidence` 与 `#provenance` |
+| `render-detail-schemes.ts` | `#schemes` 冻结方案卡 |
+| `render-detail-chrome.ts` | 工作区、模型层级、注释与地影参考 |
+| `render-detail-imaging.ts` | 区域、过境与这趟母线任务卡 |
+
+防漂移：`cmd/sat/main_test.go` 的 `TestRound52Stage1ViewSplitSourcesPresent` 要求上表每个文件不超过 **360 行**。调用方仍动态导入门面文件。
+
 ## `#compare` 对照懒块（第五十一轮阶段一）
 
 运行时 chunk 前缀 `render-compare-*`。源码装配：
@@ -51,7 +73,8 @@
 
 - `#factors` / `#cases`：`render-audit-views.ts` 门面 + `render-factors-view.ts`、`render-cases-view.ts`、`render-audit-shared.ts` → `render-audit-views-*`。
 - 账本与记录：`render-audit-*`。
-- `#geometry` 等详情：`render-detail-views-*`；`#access` 播放：`render-access-*`（视口数学：`access-view.ts` + `access-view-math.ts`）。
+- `#launch` / `#coverage` / `#isl` / `#validation` / `#conductance-network`：`render-secondary.ts` 门面 + `render-secondary-launch.ts`、`render-secondary-coverage.ts`、`render-secondary-isl.ts`、`render-secondary-validation.ts`、`render-secondary-network.ts`、`render-secondary-shared.ts` → `render-secondary-*`。
+- `#geometry` 等详情：`render-detail-views.ts` 门面 + `render-detail-geometry.ts`、`render-detail-basis.ts`、`render-detail-schemes.ts`、`render-detail-chrome.ts`、`render-detail-imaging.ts` → `render-detail-views-*`；`#access` 播放：`render-access-*`（视口数学：`access-view.ts` + `access-view-math.ts`）。
 - 导出条与 CSV 辅助：`access-export-*`、`trade-inspect-*`、`provenance-summary-*`、`partition-*`、`parse-compare-*`、`load-compare-fixture-*`、`viewport-load-*`、`shortcut-help-*` 等；均不进首屏预加载。
 
 ## 演示包体积预算
@@ -67,6 +90,6 @@
 
 ## 全仓库非测试源码门禁（第五十一轮阶段三）
 
-`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **550 行**。2026-12 第五十一轮收官后，最大非测试工作台文件为 `render-secondary.ts`（约 517 行），相对上限留有安全裕量。
+`TestApplicationAndWorkbenchNonTestSourcesUnderLineLimit` 覆盖 `cmd/` + `internal/` + `workbench/src/`，排除 `*_test.go` 与 `check-*.ts`，当前上限 **550 行**。第五十二轮阶段一把原先约 517 行的 `render-secondary.ts` 与约 515 行的 `render-detail-views.ts` 拆成门面与同目录子模块，每个不超过 **360 行**。
 
 工程验证在本地执行 `go test ./...` 与工作台 `npm run tsc`、`npm run eslint`、`npm run check-unit`、`npm run check-fixtures`、`npm run build:demo`。GitHub Actions 不是合并门。

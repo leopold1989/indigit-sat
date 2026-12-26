@@ -85,10 +85,41 @@ import {
 } from "./trade-inspect.ts";
 import type { DisplayFixture, ParsedCompare } from "./types.ts";
 
+
 const workbench = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixtures = join(workbench, "public", "fixtures");
 const repo = dirname(workbench);
 const errors: string[] = [];
+
+function readWorkbenchSrc(name: string): string {
+  return readFileSync(join(workbench, "src", name), "utf8");
+}
+
+function concatWorkbenchSrc(names: readonly string[]): string {
+  return names.map((name) => readWorkbenchSrc(name)).join("\n");
+}
+
+const secondarySplitFiles = [
+  "render-secondary.ts",
+  "render-secondary-network.ts",
+  "render-secondary-isl.ts",
+  "render-secondary-validation.ts",
+  "render-secondary-launch.ts",
+  "render-secondary-coverage.ts",
+  "render-secondary-shared.ts",
+] as const;
+
+const detailSplitFiles = [
+  "render-detail-views.ts",
+  "render-detail-geometry.ts",
+  "render-detail-basis.ts",
+  "render-detail-imaging.ts",
+  "render-detail-chrome.ts",
+  "render-detail-schemes.ts",
+] as const;
+
+const secondarySourceJoined = concatWorkbenchSrc(secondarySplitFiles);
+const detailSourceJoined = concatWorkbenchSrc(detailSplitFiles);
 
 function expect(condition: boolean, message: string): void {
   if (!condition) errors.push(message);
@@ -1178,8 +1209,8 @@ for (const phrase of [
 }
 expect(!referenceText.includes("unchanged_quantities: eclipse_duration_s"), "地影参考把地影时长写成了不变");
 expect(!referenceText.includes("unchanged_quantities: illumination_sunlit_fraction"), "地影参考把日照分数写成了不变");
-const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
-const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
+const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${detailSourceJoined}\n${secondarySourceJoined}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
+const secondarySource = secondarySourceJoined;
 const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}`;
 expect(renderSource.includes('id: "reference-eclipse"') && renderSource.includes("浏览器不重算"), "工作台没有只读地影参考区");
 expect(mainSource.includes("fixtures/reference-eclipse.txt"), "工作台没有读取地影参考原文");
@@ -1220,9 +1251,10 @@ expect(parseLaunchReports(swapped)[0]?.consistency === "inconsistent", "解析�
 expect(consistencyLabel("inconsistent") === "不一致 · inconsistent" && consistencyLabel("") === "缺失", "一致性标题没有跟着已发表的词");
 const parserSource = readFileSync(join(workbench, "src/parse-launch.ts"), "utf8");
 expect(!parserSource.includes("Number(") && !parserSource.includes("parseFloat"), "浏览器把发射约束再解析成了浮点数");
-const launchCardStart = secondarySource.indexOf("function launchCard");
-const launchCardEnd = secondarySource.indexOf("function blankAsMissing");
-const launchCardBody = launchCardStart === -1 || launchCardEnd === -1 ? "" : secondarySource.slice(launchCardStart, launchCardEnd);
+const launchCardSource = readWorkbenchSrc("render-secondary-launch.ts");
+const launchCardStart = launchCardSource.indexOf("function launchCard");
+const launchCardEnd = launchCardSource.indexOf("function publishedEnvelope");
+const launchCardBody = launchCardStart === -1 || launchCardEnd === -1 ? "" : launchCardSource.slice(launchCardStart, launchCardEnd);
 expect(launchCardBody.includes("consistencyLabel(report.consistency)") && !launchCardBody.includes("if (report.altitudeAgreement"), "发射卡片用高度对照重算了一致性");
 expect(renderSource.includes("浏览器不求解运载"), "工作台没有写明浏览器不求解运载");
 const loadFixtureSource = readFileSync(join(workbench, "src/load-fixture.ts"), "utf8");
@@ -1399,9 +1431,9 @@ const validationSummaryStart = secondarySource.indexOf("function validationSumma
 const validationSummaryEnd = secondarySource.indexOf("function validationSchemeCard");
 const validationSummaryBody = validationSummaryStart === -1 || validationSummaryEnd === -1 ? "" : secondarySource.slice(validationSummaryStart, validationSummaryEnd);
 expect(validationSummaryBody.includes("record.quantityCount") && validationSummaryBody.includes("record.schemeCount") && !validationSummaryBody.includes(".length") && !validationSummaryBody.includes("parseFloat"), "验证清单卡片用行数重算了台账");
-const validationOutputStart = secondarySource.indexOf("function inventoryModelOutput");
-const validationOutputEnd = secondarySource.indexOf("function islSummary");
-const validationOutputBody = validationOutputStart === -1 || validationOutputEnd === -1 ? "" : secondarySource.slice(validationOutputStart, validationOutputEnd);
+const validationOutputSource = readWorkbenchSrc("render-secondary-validation.ts");
+const validationOutputStart = validationOutputSource.indexOf("function inventoryModelOutput");
+const validationOutputBody = validationOutputStart === -1 ? "" : validationOutputSource.slice(validationOutputStart);
 expect(validationOutputBody.includes("row.modelOutput") && !validationOutputBody.includes("parseFloat") && !validationOutputBody.includes(" - "), "验证清单用模型输出重算了误差");
 expect(renderSource.includes("浏览器不计算误差、残差或验证"), "工作台没有写明浏览器不计算误差");
 expect(!loadFixtureSource.includes(VALIDATION_EXPORT_FILE), "首屏读取了验证清单");
@@ -1632,9 +1664,8 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(currentNavHref({ kind: "compare" }) === "#compare" && currentNavHref({ kind: "access" }) === "#access" && currentNavHref({ kind: "reference-eclipse" }) === "#reference-eclipse", "主对照、成像过境或地影参考的当前项链接不对");
   expect(exportControlName({ kind: "compare" }).includes("命令行原文") && exportControlName({ kind: "access" }).includes("JSON") && exportControlName({ kind: "reference-eclipse" }).includes("地影参考"), "导出控件的可访问名称没有写明夹具种类");
 
-  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
-  const secondarySource = readFileSync(join(workbench, "src/render-secondary.ts"), "utf8");
-  const detailSource = readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8");
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${detailSourceJoined}\n${secondarySourceJoined}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
+  const secondarySource = secondarySourceJoined;
   const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-cases-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
   const accessSource = readFileSync(join(workbench, "src/render-access.ts"), "utf8");
   const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}`;
@@ -1785,15 +1816,26 @@ function checkExportPayload(fixture: DisplayFixture): void {
   expect(mainSource.includes('from "./lazy-export-bind.ts"') && mainSource.includes("lazyImport") && mainSource.includes("mountTextExportIfCurrent") && mainSource.includes("createOnceLazyMount"), "主入口没有复用共享懒加载绑定");
   expect(lazyExportBindSource.includes("pending = undefined") && lazyExportBindSource.includes("不写出替代摘要") && !lazyExportBindSource.includes("export-bar") && !lazyExportBindSource.includes("import(") && !lazyExportBindSource.includes("summary-export-bar"), "共享懒加载绑定丢掉了失败重试或失败不写替代摘要，或把导出模块拉进了共享绑定");
   expect(mainSource.includes("treeViewNeedsGltf") && mainSource.includes("createOnceLazyMount"), "方案几何摘要没有在需要 glTF 的视图按需加载");
-  const networkFailedStart = secondarySource.indexOf("function networkFailed");
-  const networkFailedEnd = secondarySource.indexOf("function islLoaded");
-  const networkFailedBody = networkFailedStart === -1 || networkFailedEnd === -1 ? "" : secondarySource.slice(networkFailedStart, networkFailedEnd);
+  const networkFailedSource = readWorkbenchSrc("render-secondary-network.ts");
+  const networkFailedStart = networkFailedSource.indexOf("function networkFailed");
+  const networkFailedBody = networkFailedStart === -1 ? "" : networkFailedSource.slice(networkFailedStart);
   expect(networkCardBody.includes('id: "conductance-network-export"') && !networkFailedBody.includes("conductance-network-export"), "导热网络解析失败仍挂了导出条，或成功卡片没有挂载点");
-  const launchFailedBody = secondarySource.slice(secondarySource.indexOf("function launchFailed"), secondarySource.indexOf("function coverageLoaded"));
-  const coverageFailedBody = secondarySource.slice(secondarySource.indexOf("function coverageFailed"), secondarySource.indexOf("function coverageSummary"));
-  const islFailedBody = secondarySource.slice(secondarySource.indexOf("function islFailed"), secondarySource.indexOf("function validationLoaded"));
-  const validationFailedBody = secondarySource.slice(secondarySource.indexOf("function validationFailed"), secondarySource.indexOf("function validationSummary"));
-  const referenceFailedBody = detailSource.slice(detailSource.indexOf("export function referenceFailed"), detailSource.indexOf("function schemeCard"));
+  const launchFailedSource = readWorkbenchSrc("render-secondary-launch.ts");
+  const launchFailedStart = launchFailedSource.indexOf("function launchFailed");
+  const launchFailedEnd = launchFailedSource.indexOf("function launchCard");
+  const launchFailedBody = launchFailedStart === -1 || launchFailedEnd === -1 ? "" : launchFailedSource.slice(launchFailedStart, launchFailedEnd);
+  const coverageFailedSource = readWorkbenchSrc("render-secondary-coverage.ts");
+  const coverageFailedBody = coverageFailedSource.slice(coverageFailedSource.indexOf("function coverageFailed"), coverageFailedSource.indexOf("function coverageSummary"));
+  const islFailedSource = readWorkbenchSrc("render-secondary-isl.ts");
+  const islFailedStart = islFailedSource.indexOf("function islFailed");
+  const islFailedEnd = islFailedSource.indexOf("function islSummary");
+  const islFailedBody = islFailedStart === -1 || islFailedEnd === -1 ? "" : islFailedSource.slice(islFailedStart, islFailedEnd);
+  const validationFailedSource = readWorkbenchSrc("render-secondary-validation.ts");
+  const validationFailedBody = validationFailedSource.slice(validationFailedSource.indexOf("function validationFailed"), validationFailedSource.indexOf("function validationSummary"));
+  const referenceFailedSource = readWorkbenchSrc("render-detail-chrome.ts");
+  const referenceFailedStart = referenceFailedSource.indexOf("export function referenceFailed");
+  const referenceFailedEnd = referenceFailedSource.indexOf("function modelRow");
+  const referenceFailedBody = referenceFailedStart === -1 || referenceFailedEnd === -1 ? "" : referenceFailedSource.slice(referenceFailedStart, referenceFailedEnd);
   expect(renderSource.includes('id: "launch-export"') && !launchFailedBody.includes("launch-export"), "发射约束解析失败仍挂了导出条");
   expect(renderSource.includes('id: "coverage-export"') && !coverageFailedBody.includes("coverage-export"), "覆盖与重访解析失败仍挂了导出条");
   expect(renderSource.includes('id: "isl-export"') && !islFailedBody.includes("isl-export"), "星间视线解析失败仍挂了导出条");
@@ -2109,7 +2151,7 @@ function checkTradeInspect(compare: ParsedCompare, arrayBody: ParsedCompare, bod
   expect(!fineFacts.some((fact) => fact.label === "粗"), "细化悬停重复了已经等于原文的粗样本");
   const inspectSource = readFileSync(join(workbench, "src/trade-inspect.ts"), "utf8");
   const auditSource = `${readFileSync(join(workbench, "src/render-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-cases-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-factors-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-audit-views.ts"), "utf8")}`;
-  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-detail-views.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
+  const renderSource = `${readFileSync(join(workbench, "src/render.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-audit.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-detail.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-secondary.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-branch-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-placeholders.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-disclosure.ts"), "utf8")}\n${detailSourceJoined}\n${secondarySourceJoined}\n${readFileSync(join(workbench, "src/render-compare.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-shared.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-scan.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-input-diff.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-lead.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-logic.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-pair.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-batch-table.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-compare-sweep-grid.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-header.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-nodes.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-export.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-tree.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-view.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-provenance.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-types.ts"), "utf8")}\n${readFileSync(join(workbench, "src/render-texts.ts"), "utf8")}`;
   const mainSource = `${readFileSync(join(workbench, "src/main.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-exports.ts"), "utf8")}\n${readFileSync(join(workbench, "src/main-secondary-loaders.ts"), "utf8")}`;
   const cssSource = readFileSync(join(workbench, "src/styles.css"), "utf8");
   const workbenchDoc = readFileSync(join(repo, "docs/WORKBENCH.md"), "utf8");
