@@ -1,8 +1,24 @@
 # 工程变更日志（非科学验收）
 
-本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/main_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
+本文件记录**工程结构、门禁与文档**方面的收紧与拆分，便于对照 `cmd/sat/repo_guards_test.go` 与 `docs/ARCHITECTURE.md`。条目不表示物理模型已验证，也不表示 SAT-REQ-007 满足或阶段 F 退出。数值输出仍标记 **simulated**，科学状态 **unverified**。
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
+
+## 第五十五轮（#460 / #462 / #464）
+
+### 阶段一 — Go CLI 与 `application_test` 测试拆解（#460）
+
+- `cmd/sat/main_test.go` 拆为领域 `cli_*_test.go` 套件与 `repo_guards_test.go` 门禁（全仓 ≤ **400** 行非测试源码等仍在 `repo_guards_test.go`）。
+- `internal/application/application_test.go` 拆为按因素/主题的 `factor_*_test.go` 与瘦身后的 `application_test.go` 编排。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段三收官 — `check-unit.ts` 拆解与文档同步（#464）
+
+- `workbench/src/check-unit.ts` 降为 ≤ **400** 行入口，按领域执行 `workbench/src/check-unit-*.ts`（`check-` 前缀，不计入 Vite 生产包；`repo_guards_test.go` 自动排除）。
+- 十二个领域模块 + `check-unit-shared.ts`，各模块 ≤ **900** 行；**1218** 条 `expect` 与拆分前一致，无 mock 语义不变。
+- 演示包首屏 JS **76,837 B**、主入口 **43,141 B**、主 CSS **42,086 B**、`three-vendor` **642,039 B** 无回退。
+- 同步 `README.md`、`docs/ARCHITECTURE.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`、`workbench/README.md`：`main_test.go` 门禁表述改为 `repo_guards_test.go`。
+- 零行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
 
 ## 第五十四轮（#454 / #456 / #458）
 
@@ -108,5 +124,5 @@
 
 ## 第四十八轮及更早
 
-- `trade_pack`、`imaging/build`、`compare`、`cmd/sat/main` 等大文件拆分；拆分文件 ≤ **350** 行等历史门禁仍保留在 `main_test.go`。
+- `trade_pack`、`imaging/build`、`compare`、`cmd/sat/main` 等大文件拆分；拆分文件 ≤ **350** 行等历史门禁仍保留在 `repo_guards_test.go`（第五十五轮前在 `main_test.go`）。
 - 全仓库非测试源码上限自 **1,000** 行级逐步收紧（见各轮 PR 与 `docs/ARCHITECTURE.md`「工程防漂移门禁」）。
