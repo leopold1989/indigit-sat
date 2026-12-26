@@ -18,7 +18,7 @@ import type {
   SweepTrendChartSpec,
   SweepTrendMappedPoint,
   SweepTrendSegment,
-} from "./sweep-trend-chart-model.ts";
+} from "./sweep-trend-chart-model-types.ts";
 
 const SWEEP_TREND_VIEWBOX = "0 0 400 210";
 
@@ -61,7 +61,7 @@ export function buildSweepTrendChartModelBody(spec: SweepTrendChartSpec): SweepT
   let xMax = Math.max(...finiteX);
   let yMin = Math.min(...finiteY);
   let yMax = Math.max(...finiteY);
-  const includeZero = spec.includeZeroBaseline === true && (yMin <= 0 || yMax >= 0 || finiteY.some((value) => value === 0));
+  const includeZero = spec.includeZeroBaseline === true && (yMin <= 0 || yMax <= 0 || finiteY.some((value) => value === 0));
   if (includeZero) {
     yMin = Math.min(yMin, 0);
     yMax = Math.max(yMax, 0);

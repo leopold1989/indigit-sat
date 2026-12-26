@@ -2,21 +2,17 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GltfMount } from "./gltf-mount.ts";
 import { readGltfMeta } from "./gltf-meta.ts";
-import { frame } from "./gltf-view-scene.ts";
+import type { NamedPart } from "./gltf-view-scene.ts";
 import { createGltfHighlight } from "./gltf-view-highlight.ts";
 import {
   applySchemePrefix,
   failMount,
   idleHandle,
-  showReady,
   showWebGLUnavailable,
 } from "./gltf-view-status.ts";
 import { bindGltfViewportKeys } from "./gltf-view-keys.ts";
-import { loadGltf } from "./load-gltf.ts";
-import { byteMeter } from "./state-line.ts";
 import { mountGltfViewportMesh } from "./gltf-view-mount-load.ts";
 import { bindGltfViewportLifecycle } from "./gltf-view-mount-lifecycle.ts";
-import { disposeObject3D } from "./three-dispose.ts";
 import type { GltfMeta } from "./types.ts";
 import {
   messageOf,
@@ -31,10 +27,6 @@ import { bindWebGLContext, probeWebGL } from "./webgl-guard.ts";
 export type { GltfMount } from "./gltf-mount.ts";
 
 export async function mountGltf(mount: GltfMount, options?: MountOptions): Promise<ViewportHandle | null> {
-  void frame;
-  void showReady;
-  void byteMeter;
-  void loadGltf;
   if (!mountStillCurrent(options)) return null;
 
   let meta: GltfMeta;
@@ -137,16 +129,11 @@ export async function mountGltf(mount: GltfMount, options?: MountOptions): Promi
     setFramed: (next) => {
       framed = next;
     },
-    setParts: () => undefined,
+    setParts: (_parts: NamedPart[]) => undefined,
     observer,
     renderer,
   });
   if (!loadContinues) {
-    abort.abort();
-    observer?.disconnect();
-    controls.dispose();
-    disposeObject3D(scene);
-    renderer.dispose();
     return null;
   }
 

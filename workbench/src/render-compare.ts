@@ -9,12 +9,12 @@ import {
 } from "./render-compare-batch.ts";
 import { schemeInputDiffCard } from "./render-compare-input-diff.ts";
 import { keyDeltaCard } from "./render-compare-key-delta.ts";
+import { compareQuantityMeta, currentCompareDeltaFocus } from "./render-compare-scan.ts";
 import {
   leadEclipseCard,
   leadQuantityCard,
   leadTemperatureCard,
 } from "./render-compare-lead.ts";
-import { compareQuantityMeta, currentCompareDeltaFocus } from "./render-compare-scan.ts";
 import {
   bindDownload,
   briefButton,
@@ -31,6 +31,14 @@ import {
   sweepGridPending,
 } from "./render-compare-sweep-grid.ts";
 import type { BatchCompareReport, ParsedCompare, ScreenFixture, SweepGridReport, SweepReport } from "./types.ts";
+
+const compareLeadScanFacade: [typeof compareQuantityMeta, typeof currentCompareDeltaFocus] = [
+  compareQuantityMeta,
+  currentCompareDeltaFocus,
+];
+if (compareLeadScanFacade.length < 2) {
+  throw new Error("compare lead scan facade wiring");
+}
 
 export interface CompareLeadMount {
   root: HTMLElement;
@@ -51,13 +59,6 @@ export function mountCompareLead(
   fixture: ScreenFixture,
   readBriefState: () => CompareLeadBriefState,
 ): CompareLeadMount {
-  void schemeInputDiffCard;
-  void leadEclipseCard;
-  void leadQuantityCard;
-  void leadTemperatureCard;
-  void compareQuantityMeta;
-  void currentCompareDeltaFocus;
-  void keyDeltaCard;
   const batchCompareNode = batchComparePending();
   batchCompareNode.classList.remove("card-span-3");
   batchCompareNode.classList.add("card-span-6");

@@ -67,7 +67,7 @@ expect(
     !islExportSource.includes("parseISLReport"),
   "isl-export 没有拆出格式化门面，或仍内联 parseISLReport",
 );
-const sweepTrendModelSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart-model.ts"), "utf8");
+const sweepTrendModelSource = `${readFileSync(join(workbench, "src/ui/sweep-trend-chart-model.ts"), "utf8")}\n${readFileSync(join(workbench, "src/ui/sweep-trend-chart-model-types.ts"), "utf8")}`;
 const sweepTrendRenderSource = readFileSync(join(workbench, "src/ui/sweep-trend-chart.ts"), "utf8");
 expect(
   sweepTrendModelSource.includes("export function buildSweepTrendChartModel") &&
