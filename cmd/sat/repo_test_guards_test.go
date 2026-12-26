@@ -167,6 +167,197 @@ const msg = "//nolint"
 	}
 }
 
+func isWorkbenchScriptSource(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return ext == ".ts" || ext == ".tsx" || ext == ".js" || ext == ".mjs" || ext == ".cjs"
+}
+
+func workbenchCommentHasSuppression(comment string) bool {
+	return strings.Contains(comment, "eslint-disable") ||
+		strings.Contains(comment, "@ts-ignore") ||
+		strings.Contains(comment, "@ts-expect-error") ||
+		strings.Contains(comment, "@ts-nocheck")
+}
+
+func workbenchSuppressionViolations(relPath, src string) []string {
+	var out []string
+	i, line, n := 0, 1, len(src)
+	quote := byte(0)
+	var braces []int
+	comment := ""
+	commentLine := 0
+	block := false
+	emit := func() {
+		if workbenchCommentHasSuppression(comment) {
+			out = append(out, fmt.Sprintf("%s:%d: %s", relPath, commentLine, strings.TrimSpace(comment)))
+		}
+		comment, commentLine, block = "", 0, false
+	}
+	for i < n {
+		c := src[i]
+		if commentLine > 0 && !block {
+			if c == '\n' {
+				emit()
+				line++
+				i++
+				continue
+			}
+			comment += string(c)
+			i++
+			continue
+		}
+		if block {
+			if c == '\n' {
+				line++
+			}
+			comment += string(c)
+			if c == '*' && i+1 < n && src[i+1] == '/' {
+				comment += "/"
+				i += 2
+				emit()
+				continue
+			}
+			i++
+			continue
+		}
+		if quote != 0 {
+			if c == '\n' {
+				line++
+			}
+			if c == '\\' && i+1 < n {
+				if src[i+1] == '\n' {
+					line++
+				}
+				i += 2
+				continue
+			}
+			if quote == '`' && c == '$' && i+1 < n && src[i+1] == '{' {
+				braces = append(braces, 1)
+				quote = 0
+				i += 2
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			i++
+			continue
+		}
+		if c == '\n' {
+			line++
+			i++
+			continue
+		}
+		if c == '/' && i+1 < n && src[i+1] == '/' {
+			comment, commentLine = "//", line
+			i += 2
+			continue
+		}
+		if c == '/' && i+1 < n && src[i+1] == '*' {
+			comment, commentLine, block = "/*", line, true
+			i += 2
+			continue
+		}
+		if c == '\'' || c == '"' || c == '`' {
+			quote = c
+			i++
+			continue
+		}
+		if len(braces) > 0 {
+			if c == '{' {
+				braces[len(braces)-1]++
+			} else if c == '}' {
+				braces[len(braces)-1]--
+				if braces[len(braces)-1] == 0 {
+					braces = braces[:len(braces)-1]
+					quote = '`'
+				}
+			}
+		}
+		i++
+	}
+	if commentLine > 0 {
+		emit()
+	}
+	return out
+}
+
+func TestWorkbenchSourcesContainNoLintOrTsSuppressions(t *testing.T) {
+	root := filepath.Join("..", "..")
+	srcRoot := filepath.Join(root, "workbench", "src")
+	var violations []string
+	scanned := 0
+	err := filepath.WalkDir(srcRoot, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !isWorkbenchScriptSource(d.Name()) {
+			return nil
+		}
+		scanned++
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			rel = path
+		}
+		violations = append(violations, workbenchSuppressionViolations(filepath.ToSlash(rel), string(src))...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scanned == 0 {
+		t.Fatal("workbench/src 下未扫描到任何 TypeScript/JavaScript 源文件")
+	}
+	if len(violations) > 0 {
+		sort.Strings(violations)
+		t.Fatalf("发现工作台静态检查或 TypeScript 豁免注释:\n%s", strings.Join(violations, "\n"))
+	}
+}
+
+func TestWorkbenchSuppressionDetection(t *testing.T) {
+	tmp := t.TempDir()
+	srcPath := filepath.Join(tmp, "sample.ts")
+	const src = "const a = \"eslint-disable\";\n" +
+		"const b = '@ts-ignore';\n" +
+		"const c = `@ts-expect-error ${'@ts-nocheck'}`;\n" +
+		"// ordinary comment still allowed\n" +
+		"/* block comment without directives */\n" +
+		"// eslint-disable-next-line\n" +
+		"/* eslint-disable */\n" +
+		"// @ts-ignore\n" +
+		"// @ts-expect-error\n" +
+		"// @ts-nocheck\n"
+	if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(srcPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	violations := workbenchSuppressionViolations("sample.ts", string(got))
+	want := []string{
+		"sample.ts:6: // eslint-disable-next-line",
+		"sample.ts:7: /* eslint-disable */",
+		"sample.ts:8: // @ts-ignore",
+		"sample.ts:9: // @ts-expect-error",
+		"sample.ts:10: // @ts-nocheck",
+	}
+	sort.Strings(violations)
+	sort.Strings(want)
+	if len(violations) != len(want) {
+		t.Fatalf("got %d violations %v, want %d %v", len(violations), violations, len(want), want)
+	}
+	for i := range want {
+		if violations[i] != want[i] {
+			t.Fatalf("violation[%d] = %q, want %q", i, violations[i], want[i])
+		}
+	}
+}
+
 func TestEveryGoPackageHasTestFiles(t *testing.T) {
 	root := filepath.Join("..", "..")
 	packagesWithProd := make(map[string]bool)
