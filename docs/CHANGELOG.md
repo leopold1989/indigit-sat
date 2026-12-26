@@ -4,6 +4,33 @@
 
 格式：按轮次（quality round）简述；详细模块列表见 [WORKBENCH_V4.md](WORKBENCH_V4.md) 与各轮合并提交说明。
 
+## 第六十八轮（PR #539 / PR #541 / #542）
+
+### 阶段三收官 — 覆盖补强与文档同步（#542）
+
+- `internal/application` 新增 `round68_coverage_test.go`、`round68_compare_more_test.go`、`round68_sweep_more_test.go`、`round68_sources_more_test.go`、`round68_helpers_more_test.go` 与 `round68_write_publish_test.go`。语句覆盖 **93.1%→94.0%**（**5332/5670**，**≥ 94.0%**）。生产 `.go` 未改。
+- `internal/adapters/gltf` 新增 `round68_coverage_test.go`，覆盖已校验方案在 float32 溢出后 JSON 编码失败且不带回半份 glTF。语句覆盖 **93.2%→94.0%**（**110/117**）。仍未覆盖的是 `Bytes` 在 `Validate` 之后的 `Identity` / `Build` / `buildDoc` 错误返回，以及 `buildDoc` 的空缓冲拒绝：已校验方案总能算出冻结身份并生成非空网格缓冲。议题目标 **≥ 95.0%** 需要 **112/117**，在不改生产代码时未达到。生产 `.go` 未改。
+- `cmd/sat` 新增 `round68_coverage_test.go`，覆盖扫频解析失败、缺方案、资料包旗标错误与写出路径失败。语句覆盖 **93.2%→96.2%**（**1035/1076**，**≥ 94.5%**）。生产 `.go` 未改。
+- `internal/models/environment` 新增 `round68_coverage_test.go`，覆盖晨昏附近夹紧、非有限正弦、有限地方时轨道正午、零长度视线与细化网格哈希。语句覆盖仍为 **93.1%**（**121/130**）。仍未覆盖的 **9** 条是 `Evaluate` 包装 `betaFromLTAN` 超界拒绝（`estimate.go:56`）、`betaFromLTAN` 超出 `[-1, 1]`（`estimate.go:94`）、`OrbitNoon` 法向非单位 / beta 不一致 / 正午归一化失败 / 位置非有限（`link.go:40/45/53/57`）、`EarthBlocksSegment` 视线归一化失败（`link.go:86`），以及 `SampleGrid` 两次 `hasher.Write` 失败（`sample.go:50/53`）。有限角上 `|sin β|` 最多超出 1 约 `2.22e-16`，低于 `1e-8` 拒绝门；`sha256` 的 `Write` 不返回错误。议题目标 **≥ 95.0%** 与全仓 **≥ 94.0%** 下限在不改生产代码时未达到。生产 `.go` 未改。上述测试文件均 ≤ **700** 行，`gofmt` 干净。
+- 同步 `README.md`、`workbench/README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD.md`、`docs/CAPABILITIES.md`、`docs/CHANGELOG.md`、`docs/ROADMAP.md`、`docs/WORKBENCH.md`、`docs/WORKBENCH_V4.md`。
+- 完整收官验证（`gofmt`、`go vet`、`go test -race`、`go test -cover`、工作台五项脚本、双模板 `trade-pack` / `verify-pack`（52/52）与 `doctor`（12/12））已跑。`go test -cover ./...` 显示 **19** 个 Go 包语句覆盖 **≥ 94.0%**，最低仍是 `internal/models/environment` 的 **93.1%**。
+- 演示包首屏 JS **76,721 B**、主入口 JS **43,016 B**、主 CSS **42,086 B**、懒加载 `three-vendor` **642,039 B**。
+- 零生产 Go / TypeScript 行为变化；诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段二 — 拆分紧凑工作台 TypeScript 文件（PR #541 / `2b77557`）
+
+- `workbench/src/ui/factors-export.ts` 拆到 **207** 行，新增 `factors-export-published.ts`（**60** 行）。
+- `workbench/src/render-tree.ts` 拆到 **91** 行，新增 `render-tree-controller.ts`（**171** 行）。
+- `workbench/src/access-view.ts` 拆到 **228** 行，新增 `access-view-mount-lifecycle.ts`（**106** 行）与 `access-view-mount-mesh.ts`（**69** 行）。
+- 上述 **7** 个文件均 ≤ **228** 物理行（`bufio.Scanner`）。首屏预加载 JS **76,721 B**（`< 80,000 B`），主入口 JS **43,016 B**（`< 45,000 B`），主 CSS **42,086 B**（`<= 46,080 B`），懒加载 `three-vendor` **642,039 B**（`<= 716,800 B`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
+### 阶段一 — 拆分紧凑 Go 文件（PR #539 / `23e08f9`）
+
+- `internal/application/compare_zip.go` 拆到 **44** 行，新增 `compare_zip_ledger.go`（**130** 行）与 `compare_zip_rows.go`（**112** 行）。
+- `internal/models/imaging/sample.go` 拆到 **79** 行，新增 `sample_access.go`（**93** 行）与 `sample_eval.go`（**114** 行）。
+- `internal/models/imaging/build.go` 拆到 **189** 行，新增 `build_request.go`（**90** 行）。
+- 上述 **8** 个文件均 ≤ **189** 物理行（`bufio.Scanner`）。诚实边界不变。SAT-REQ-007: not_satisfied。Stage F: not_met。
+
 ## 第六十七轮（PR #533 / PR #535 / #536）
 
 ### 阶段三收官 — `configs/packs`、`configs/schemes` 与 `internal/models/power` 覆盖与文档同步（#536）
