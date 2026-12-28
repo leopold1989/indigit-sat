@@ -24,14 +24,32 @@ func checkDoctorGoRuntime() DoctorCheck {
 	}
 }
 
-func checkDoctorPresetSchemes(root string) DoctorCheck {
+func checkDoctorPresetSchemes(root string, all bool) DoctorCheck {
+	files := doctorPresetSchemes
+	var sources map[string]string
+	if all {
+		catalog, err := BuildPresetCatalog()
+		if err != nil {
+			return DoctorCheck{ID: DoctorCheckPresetSchemes, Name: "预设方案", Detail: "无法读取内置预设清单，" + err.Error()}
+		}
+		files = make([]string, 0, catalog.Count)
+		sources = make(map[string]string, catalog.Count)
+		for _, entry := range catalog.Presets {
+			rel := "configs/schemes/" + entry.PresetID + ".json"
+			files = append(files, rel)
+			sources[rel] = entry.SourceSHA256
+		}
+	}
 	var problems []string
-	for _, rel := range doctorPresetSchemes {
+	for _, rel := range files {
 		path := filepath.Join(root, rel)
-		scheme, _, err := loadDoctorScheme(path)
+		scheme, hash, err := loadDoctorScheme(path)
 		if err != nil {
 			problems = append(problems, rel+"："+err.Error())
 			continue
+		}
+		if all && prefixedSHA256(hash) != sources[rel] {
+			problems = append(problems, rel+" 与内置预设的源文件 SHA-256 不一致")
 		}
 		switch rel {
 		case "configs/schemes/scheme-a.json":
@@ -52,12 +70,11 @@ func checkDoctorPresetSchemes(root string) DoctorCheck {
 			Detail: strings.Join(problems, "；"),
 		}
 	}
-	return DoctorCheck{
-		ID:     DoctorCheckPresetSchemes,
-		Name:   "预设方案",
-		OK:     true,
-		Detail: fmt.Sprintf("4 份预设方案可读并通过领域校验。方案 A 冻结身份 sha256:%s。方案 B 冻结身份 sha256:%s。", doctorSchemeAIdentity, doctorSchemeBIdentity),
+	detail := fmt.Sprintf("%d 份预设方案可读并通过领域校验。方案 A 冻结身份 sha256:%s。方案 B 冻结身份 sha256:%s。", len(files), doctorSchemeAIdentity, doctorSchemeBIdentity)
+	if all {
+		detail += "全部源文件 SHA-256 与内置预设一致。"
 	}
+	return DoctorCheck{ID: DoctorCheckPresetSchemes, Name: "预设方案", OK: true, Detail: detail}
 }
 
 func checkDoctorAuthorizedFactors() DoctorCheck {

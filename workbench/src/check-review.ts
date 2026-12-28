@@ -39,6 +39,23 @@ export async function checkReview(): Promise<void> {
   assert.ok(preview.includes(review.note));
   assert.equal(await encodeReview({ ...restored, view: restored.selection.view }), raw);
 
+  assert.deepEqual(restored.points, { marks: [], focus: null });
+  const points = { marks: [{ index: 1, note: "第一个" }, { index: 3, note: "第二个" }], focus: 3 };
+  const writing = encodeReview({ ...review, points });
+  points.marks[0]!.note = "更新后的内容";
+  const v2 = await writing;
+  assert.match(v2, /review-v2/);
+  const loaded = await decodeReview(v2);
+  assert.equal(loaded.points.focus, 3);
+  assert.equal(loaded.points.marks[0]!.note, "第一个");
+  assert.match(previewLines(loaded).join(" "), /待复核 2 个点 · 序号 1、3/);
+  assert.equal(await encodeReview({ ...loaded, view: loaded.selection.view }), v2);
+  await assert.rejects(decodeReview(v2.replace("review-v2", "review-v1")), /版本/);
+  await assert.rejects(decodeReview(v2.replace("第二个", "变更")), /SHA-256/);
+  const zero = await decodeReview(await encodeReview({ ...review, view: "temp_min_c", points: { ...points, focus: null } }));
+  assert.equal(zero.points.focus, null);
+  assert.equal(zero.points.marks.length, 2);
+
   const notes: Review = { entries: [], reports: [], view: "all", note: "待复查" };
   const onlyNote = await decodeReview(await encodeReview(notes));
   assert.equal(onlyNote.selection.kind, "empty");
@@ -59,6 +76,13 @@ export async function checkReview(): Promise<void> {
   async function reject(update: Partial<Review>, error: RegExp): Promise<void> {
     await assert.rejects(decodeReview(await encodeReview({ ...review, ...update })), error);
   }
+  await reject({ points: { ...points, focus: null } }, /选中点/);
+  await reject({ points: { ...points, focus: 1 } }, /选中点/);
+  await reject({ ...notes, points }, /清单或对应报告/);
+  for (const indices of [[1, 1], [1, 7], [2, 1], [-1], [1.5]]) {
+    await reject({ points: { focus: 3, marks: indices.map((index) => ({ index, note: "" })) } }, /序号/);
+  }
+  await reject({ points: { focus: 3, marks: [{ index: 3, note: "x".repeat(241) }] } }, /备注/);
   await reject({ ...notes, note: "  " }, /没有可恢复内容/);
   await reject({ note: "a".repeat(maxNote + 1) }, /内容或数量/);
   await reject({ entries: [first, first] }, /重复快照/);

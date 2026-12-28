@@ -80,10 +80,11 @@ type DoctorReport struct {
 
 // DoctorOptions 是 sat doctor 的可选核验参数。
 // DistDir 为空时不追加演示包检查。PackDir 为空时不追加资料包检查。
-// 二者都为空时，报告与未指定 --dist / --pack 时逐字节一致。
+// AllPresets 为 false 时沿用四方案检查，零值保持原输出。
 type DoctorOptions struct {
-	DistDir string `json:"dist_dir,omitempty"`
-	PackDir string `json:"pack_dir,omitempty"`
+	AllPresets bool   `json:"all_presets,omitempty"`
+	DistDir    string `json:"dist_dir,omitempty"`
+	PackDir    string `json:"pack_dir,omitempty"`
 }
 
 // RunDoctor 对 root 做只读自检。检查顺序固定。
@@ -130,7 +131,7 @@ func runDoctorReport(root string, ports Ports, portsErr error, opts DoctorOption
 	}
 	report.Checks = []DoctorCheck{
 		checkDoctorGoRuntime(),
-		checkDoctorPresetSchemes(root),
+		checkDoctorPresetSchemes(root, opts.AllPresets),
 		checkDoctorAuthorizedFactors(),
 		checkDoctorWorkbenchFixtures(root),
 		checkDoctorFixtureBytes(root, ports, portsErr),

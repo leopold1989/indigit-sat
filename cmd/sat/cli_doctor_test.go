@@ -640,3 +640,11 @@ func TestDoctorCLIRejectsBadFlags(t *testing.T) {
 		t.Fatal("帮助文本缺少 sat list-packs")
 	}
 }
+
+func TestDoctorCLIAllPresets(t *testing.T) {
+	var out, diag bytes.Buffer
+	args := []string{"doctor", "--root", "../..", "--all-presets", "--dist", writeLegalCLIDist(t), "--pack", writeLegalCLIPack(t, true)}
+	if code := Execute(args, &out, &diag); code != 0 || !strings.Contains(out.String(), "6 份预设方案") || !strings.Contains(out.String(), "合计: 12") {
+		t.Fatalf("doctor 全部预设与两种包 exit %d: %s %s", code, out.String(), diag.String())
+	}
+}

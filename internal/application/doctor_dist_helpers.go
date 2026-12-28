@@ -53,6 +53,9 @@ func doctorDistAssetSize(assetsDir, name string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if !info.Mode().IsRegular() {
+		return 0, os.ErrInvalid
+	}
 	return info.Size(), nil
 }
 

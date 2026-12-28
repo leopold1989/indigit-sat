@@ -234,7 +234,7 @@ func TestRegisteredCLICommandsInUsageAndReadme(t *testing.T) {
 		"sat verify-pack --dir 资料包目录 [--format text|json] [--out 报告]",
 		"sat show-pack --dir 资料包目录 [--format text|markdown|json] [--out 报告]",
 		"sat diff-scheme (--base 方案A.json | --base-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) (--head 方案B.json | --head-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) [--format markdown|json] [--out 报告]",
-		"sat doctor [--root 目录] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
+		"sat doctor [--root 目录] [--all-presets] [--dist 目录] [--pack 目录] [--format md|json] [--out 报告]",
 		"sat trade-pack (--spec 清单.json | --preset default-sso|6u-sso|3u-sso) --out-dir 输出目录 [--root 基准目录]",
 		"sat init-pack --out 规范.json [--from default-sso|6u-sso|3u-sso] [--force]",
 		"sat compare (--a 方案A.json | --a-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) (--b 方案B.json | --b-preset scheme-a|scheme-b|scheme-6u-dd|scheme-6u-am|scheme-3u-dd|scheme-3u-am) [--out 对照.txt]",

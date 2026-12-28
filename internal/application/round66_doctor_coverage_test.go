@@ -143,7 +143,7 @@ func TestCheckDoctorWorkbenchFixturesDirAndEmpty(t *testing.T) {
 }
 
 func TestCheckDoctorPresetSchemesMissingRoot(t *testing.T) {
-	got := checkDoctorPresetSchemes(t.TempDir())
+	got := checkDoctorPresetSchemes(t.TempDir(), false)
 	if got.OK || !strings.Contains(got.Detail, "configs/schemes/scheme-a.json") {
 		t.Fatalf("缺失预设检查 = %#v", got)
 	}

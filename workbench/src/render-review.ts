@@ -1,3 +1,5 @@
+import "./styles/screening.css";
+import "./styles/catalog.css";
 import { h } from "./dom.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { catalogCard } from "./render-catalog.ts";
@@ -65,9 +67,10 @@ export function reviewTools() {
   }
   function refresh(): void {
     const snapshots = catalog.read().length;
-    const reports = screening.read().reports.length;
-    const hasContent = Boolean(snapshots || reports || note.value.trim());
-    count.textContent = snapshots + " 份快照 · " + reports + " 份报告" + (note.value.trim() ? " · 含备注" : "") +
+    const { reports, points } = screening.read();
+    const hasContent = Boolean(snapshots || reports.length || note.value.trim());
+    count.textContent = snapshots + " 份快照 · " + reports.length + " 份报告" +
+      (points.marks.length ? " · 待复核 " + points.marks.length + " 点" : "") + (note.value.trim() ? " · 含备注" : "") +
       (hasContent && edits !== saved ? " · 有改动未下载" : "");
     save.disabled = saving || !hasContent;
   }
@@ -85,7 +88,7 @@ export function reviewTools() {
     });
     accept.addEventListener("click", () => {
       catalog.restore(data.entries);
-      screening.restore(data.reports, data.selection);
+      screening.restore(data.reports, data.selection, data.points);
       note.value = data.note;
       notes.open = Boolean(data.note);
       saved = edits;
@@ -95,7 +98,7 @@ export function reviewTools() {
       open.focus();
     });
     preview.replaceChildren(
-      h("strong", { text: "恢复将替换当前快照、筛选报告与备注" }),
+      h("strong", { text: "恢复将替换当前快照、筛选报告、待复核清单与备注" }),
       ...previewLines(data).map((text) => h("p", { text })),
       h("div", { className: "compare-brief" }, [accept, cancel]),
     );
@@ -153,7 +156,7 @@ export function reviewTools() {
       h("strong", { text: "复核记录" }), count, save, open, file, feedback,
     ]),
     notes,
-    h("p", { className: "card-note", text: "刷新前请下载。文件在本机读写，明文包含已保留的卫星快照、完整筛选报告（含未显示的点）、当前分类和备注。" }),
+    h("p", { className: "card-note", text: "刷新前请下载。文件在本机读写，明文包含已保留的卫星快照、完整筛选报告（含未显示的点）、当前分类、待复核清单和备注。" }),
     preview,
   ]);
   return { toolbar, catalog: catalog.root, screening: screening.root };

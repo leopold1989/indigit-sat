@@ -245,3 +245,32 @@ func TestDoctorDistChecksScreeningExamples(t *testing.T) {
 		t.Fatalf("应拒绝空白源夹具: %+v", check)
 	}
 }
+
+func TestDoctorDistChecksDeferredCompareCSS(t *testing.T) {
+	dist := writeLegalDoctorDist(t, doctorRepoRoot(t))
+	assets := filepath.Join(dist, "assets")
+	const name = "render-compare-X34_q.css"
+	if err := os.WriteFile(filepath.Join(assets, "index-test.js"), []byte(`const files=["./render-compare-X34_q.css"]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(assets, name), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if checkDoctorDistBudget(dist).OK {
+		t.Fatal("不应接受同名目录代替对照样式")
+	}
+	if err := os.Remove(filepath.Join(assets, name)); err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range []int{-1, 0, 8193, 8192} {
+		if size >= 0 {
+			if err := os.WriteFile(filepath.Join(assets, name), make([]byte, size), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got := checkDoctorDistBudget(dist)
+		if got.OK != (size == 8192) || !got.OK && !strings.Contains(got.Detail, name) {
+			t.Fatalf("样式大小 %d: %#v", size, got)
+		}
+	}
+}

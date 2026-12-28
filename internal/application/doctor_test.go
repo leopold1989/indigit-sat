@@ -270,3 +270,39 @@ func doctorCheckDetail(t *testing.T, report DoctorReport, id string) string {
 	t.Fatalf("缺少检查项 %s", id)
 	return ""
 }
+
+func TestDoctorAllPresetsReportsEveryDrift(t *testing.T) {
+	root := copyDoctorTree(t)
+	original := RunDoctor(root)
+	if !original.OK || !strings.Contains(doctorCheckDetail(t, original, DoctorCheckPresetSchemes), "4 份预设方案") {
+		t.Fatal("默认四份预设自检失败")
+	}
+	opts := DoctorOptions{AllPresets: true}
+	const dd, am = "configs/schemes/scheme-3u-dd.json", "configs/schemes/scheme-3u-am.json"
+	check := func(want ...string) {
+		t.Helper()
+		report := RunDoctorWithOptions(root, opts)
+		assertDoctorCheckFailed(t, report, DoctorCheckPresetSchemes)
+		detail := doctorCheckDetail(t, report, DoctorCheckPresetSchemes)
+		for _, token := range want {
+			if !strings.Contains(detail, token) {
+				t.Fatalf("预设检查缺少 %q: %s", token, detail)
+			}
+		}
+	}
+	check(dd, am)
+	if err := os.WriteFile(filepath.Join(root, dd), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(doctorRepoRoot(t), dd))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, am), body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(dd, am+" 与内置预设的源文件 SHA-256 不一致")
+	if !RunDoctor(root).OK {
+		t.Fatal("可选输入不应影响默认自检")
+	}
+}
