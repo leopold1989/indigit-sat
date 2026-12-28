@@ -65,4 +65,12 @@ go run ./cmd/sat doctor --dist workbench/dist --pack screening-pack
 
 ## 检查离线演示包
 
-在 `workbench/` 下执行 `npm run build:demo` 会同步核对菜单所需的 8 份 JSON。仓库根执行 `go run ./cmd/sat doctor --dist workbench/dist` 也会逐字节检查这些文件。两者发现漏打包或内容变化都会列出路径并以非零状态退出。仅执行默认 `doctor` 不读取演示包。
+在 `workbench/` 下执行 `npm run build:demo` 会同步核对菜单所需的 10 份 JSON。仓库根执行 `go run ./cmd/sat doctor --dist workbench/dist` 也会逐字节检查这些文件。两者发现漏打包或内容变化都会列出路径并以非零状态退出。仅执行默认 `doctor` 不读取演示包。
+
+## 总判定相同时找出不同原因
+
+选择「3U 与 6U · 单项判定差异」。示例把最高温度演示上限调为 20 °C，其他条件与上文的 3 W 示例一致。点击「总判定相同，原因不同」只显示序号 3。这个点的 LTAN 为 9 h，两侧功率裕度都不足，最低温度均缺失。3U 最高温度为 23.508040 °C，6U 为 14.392472 °C，Go 给出的最高温度判定不同。
+
+点击「最高温度」可同时查看序号 2 和 3 的差异。各按钮是独立视图，计数可重叠。只列出本次报告包含的筛选指标，按指标名匹配逐项判定。数值不同但判定相同时不算差异。「交换 A/B」保留当前分类，并更新表格和导出顺序。CSV 和 Markdown 的 `changed_checks` 列列出发生变化的指标名，完全相同时为 `none`。
+
+用 `go test ./cmd/sat -run TestScreeningCheckDifferenceExample -count=1` 可对照两份 Go 输出的原始字节。

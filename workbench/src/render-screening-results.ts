@@ -1,7 +1,7 @@
 import { h } from "./dom.ts";
 import { bindDownload, briefButton, formatPublishedHonestyLine, liveStatus } from "./render-compare-shared.ts";
-import { axes, coordinates, reason, ruleText, statuses, visibleRows, type Screening, type ScreenedPoint, type View } from "./screening.ts";
-import { pairViews, type PairView, type ScreeningPair } from "./screening-compare.ts";
+import { axes, coordinates, metrics, reason, ruleText, statuses, visibleRows, type Screening, type ScreenedPoint, type View } from "./screening.ts";
+import { availableViews, pairViews, type PairView, type ScreeningPair } from "./screening-compare.ts";
 import { pairCsv, pairMarkdown, screeningCsv, screeningMarkdown } from "./screening-export.ts";
 
 const labels: Record<string, [string, string]> = {
@@ -63,9 +63,10 @@ function pairTable(pair: ScreeningPair, view: PairView): HTMLElement {
   const left = "A · " + pair.a.report.baseline_name;
   const right = "B · " + pair.b.report.baseline_name;
   const names = axes(pair.a);
-  const body = pair.groups[view].map(({ a, b }) => {
+  const body = pair.groups[view].map(({ a, b, changes }) => {
     const index = String(a.point.index);
     const coords = coordinates(a).map((value, i) => h("span", { text: label(names[i]!, shown(value)) }));
+    if (changes.length) coords.push(h("span", { className: "check-difference", text: "差异 · " + changes.map((m) => metrics[m].name).join("、") }));
     return h("tr", { attrs: { "data-screening-index": index } }, [
       h("th", { attrs: { scope: "row" } }, [h("span", { text: "序号 " + index }), ...coords]),
       side(a, left), side(b, right),
@@ -92,10 +93,10 @@ interface Filters<V extends string> {
   md: (view: V) => string;
 }
 
-function results<V extends string>(data: Screening, filters: Filters<V>, other?: Screening): HTMLElement {
+function results<V extends string>(data: Screening, filters: Filters<V>, initial: V, choose: (v: V) => void, other?: Screening): HTMLElement {
   const { report } = data;
   const { views, names, count } = filters;
-  let view = views[0];
+  let view = initial;
   const host = h("div");
   const status = liveStatus();
   const csv = briefButton("下载 CSV", "screening-csv", "下载当前筛选结果 CSV");
@@ -105,7 +106,7 @@ function results<V extends string>(data: Screening, filters: Filters<V>, other?:
   bindDownload(md, status, () => filename() + ".md", () => filters.md(view), "text/markdown");
   const buttons = views.map((key) => {
     const button = briefButton(names[key] + " " + count(key), "screening-" + key);
-    button.addEventListener("click", () => show(key));
+    button.addEventListener("click", () => { show(key); choose(key); });
     return button;
   });
   function show(key: V): void {
@@ -121,7 +122,10 @@ function results<V extends string>(data: Screening, filters: Filters<V>, other?:
     h("h3", { text: other ? kind + " · 同坐标对照" : report.baseline_name + " · " + kind }),
     h("p", { className: "screen-rules", text: ruleText(data) }),
     ...(other ? [h("p", { className: "card-note", text: "仅对照相同坐标，其他输入可能不同。「约束值缺失」包含已判为未通过的点，可与「判定不同」重叠。" })] : []),
-    h("div", { className: "compare-brief", attrs: { role: "group", "aria-label": "按判定筛选" } }, buttons),
+    h("div", { className: "compare-brief", attrs: { role: "group", "aria-label": "按判定筛选" } }, buttons.slice(0, 4)),
+    ...(other ? [h("div", { className: "compare-brief", attrs: { role: "group", "aria-label": "按单项差异筛选" } }, [
+      h("span", { text: "单项判定不同" }), ...buttons.slice(4),
+    ])] : []),
     host, h("div", { className: "compare-brief" }, [csv, md, status]),
     h("details", {}, [
       h("summary", { text: "源方案与报告身份" }),
@@ -132,16 +136,16 @@ function results<V extends string>(data: Screening, filters: Filters<V>, other?:
   ]);
 }
 
-export function singleResults(data: Screening): HTMLElement {
+export function singleResults(data: Screening, initial: View, choose: (v: View) => void): HTMLElement {
   return results<View>(data, {
     views: ["all", "pass", "fail", "unknown"], names: statuses, count: (v) => data.counts[v],
     render: (v) => singleTable(data, v), csv: (v) => screeningCsv(data, v), md: (v) => screeningMarkdown(data, v),
-  });
+  }, initial, choose);
 }
 
-export function pairResults(pair: ScreeningPair): HTMLElement {
+export function pairResults(pair: ScreeningPair, initial: PairView, choose: (v: PairView) => void): HTMLElement {
   return results<PairView>(pair.a, {
-    views: ["all", "different", "both", "missing"], names: pairViews, count: (v) => pair.groups[v].length,
+    views: availableViews(pair), names: pairViews, count: (v) => pair.groups[v].length,
     render: (v) => pairTable(pair, v), csv: (v) => pairCsv(pair, v), md: (v) => pairMarkdown(pair, v),
-  }, pair.b);
+  }, initial, choose, pair.b);
 }

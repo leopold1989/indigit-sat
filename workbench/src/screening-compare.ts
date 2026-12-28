@@ -1,8 +1,11 @@
-import { coordinates, type ScreenedPoint, type Screening } from "./screening.ts";
+import { coordinates, type Metric, type ScreenedPoint, type Screening } from "./screening.ts";
 
-export const pairViews = { all: "全部", different: "判定不同", both: "均通过", missing: "约束值缺失" } as const;
+export const pairViews = {
+  all: "全部", different: "判定不同", both: "均通过", missing: "约束值缺失",
+  detail: "总判定相同，原因不同", power_margin_w: "功率裕度", temp_min_c: "最低温度", temp_max_c: "最高温度",
+} as const;
 export type PairView = keyof typeof pairViews;
-export type PointPair = { a: ScreenedPoint; b: ScreenedPoint };
+export type PointPair = { a: ScreenedPoint; b: ScreenedPoint; changes: Metric[] };
 export interface ScreeningPair {
   a: Screening;
   b: Screening;
@@ -36,13 +39,23 @@ export function alignScreening(a: Screening, b: Screening): ScreeningPair {
     if (!right || coordinates(left).some((value, i) => value !== coordinates(right)[i])) {
       throw new Error("序号 " + index + " 的采样坐标不同，请选择相同点集的报告。");
     }
-    return { a: left, b: right };
+    const changes = left.checks.filter(({ metric, status }) =>
+      right.checks.find((check) => check.metric === metric)?.status !== status).map((check) => check.metric);
+    return { a: left, b: right, changes };
   });
   const missing = (row: ScreenedPoint) => row.checks.some((check) => check.status === "unknown");
   return { a, b, groups: {
     all,
     different: all.filter((row) => row.a.status !== row.b.status),
+    detail: all.filter((row) => row.a.status === row.b.status && row.changes.length > 0),
+    power_margin_w: all.filter((row) => row.changes.includes("power_margin_w")),
+    temp_min_c: all.filter((row) => row.changes.includes("temp_min_c")),
+    temp_max_c: all.filter((row) => row.changes.includes("temp_max_c")),
     both: all.filter((row) => row.a.status === "pass" && row.b.status === "pass"),
     missing: all.filter((row) => missing(row.a) || missing(row.b)),
   } };
+}
+
+export function availableViews(pair: ScreeningPair): [PairView, ...PairView[]] {
+  return ["all", "different", "both", "missing", "detail", ...pair.a.constraints.map((c) => c.metric)];
 }

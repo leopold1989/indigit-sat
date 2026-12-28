@@ -43,13 +43,14 @@ function singleSheet(data: Screening, view: View): Sheet {
 
 function pairSheet({ a, b, groups }: ScreeningPair, view: PairView): Sheet {
   return {
-    fields: ["index", ...axes(a), ...resultFields.map((f) => "a_" + f), ...resultFields.map((f) => "b_" + f)],
+    fields: ["index", ...axes(a), ...resultFields.map((f) => "a_" + f), ...resultFields.map((f) => "b_" + f), "changed_checks"],
     rows: groups[view].map((row) => [
-      String(row.a.point.index), ...coordinates(row.a), ...resultCells(row.a), ...resultCells(row.b),
+      String(row.a.point.index), ...coordinates(row.a), ...resultCells(row.a), ...resultCells(row.b), row.changes.join(" / ") || "none",
     ]),
     meta: {
       selection: view, selected_count: String(groups[view].length), point_count: String(groups.all.length),
       different: String(groups.different.length), both_pass: String(groups.both.length), missing: String(groups.missing.length),
+      same_status_different_checks: String(groups.detail.length),
       model_id: a.report.model_id, node_kind: a.report.node_kind, constraints: ruleText(a),
       ...identity(a, "a_"), ...identity(b, "b_"), ...boundary(a),
     },

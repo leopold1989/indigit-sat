@@ -61,3 +61,4 @@
   .screen-results .pair-table td { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
   .pair-metrics { grid-template-columns: 1fr; }
 }
+.check-difference { color: var(--warn); font-size: 12px; }

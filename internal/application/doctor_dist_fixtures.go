@@ -24,6 +24,8 @@ var doctorDistKeyFixtures = []string{
 	"sweep-ltan.json",
 	"sweep-grid-altitude-ltan.json",
 	"screening/grid-3u.json",
+	"screening/pair/checks-3u.json",
+	"screening/pair/checks-6u.json",
 	"screening/pair/sweep-3u-ltan.json",
 	"screening/pair/sweep-6u-ltan.json",
 	"screening/pair/sweep-grid-3u.json",

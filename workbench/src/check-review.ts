@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readGP } from "./catalog.ts";
+import { decodeReview, encodeReview, maxNote, maxReviewBytes, previewLines, type Review } from "./review.ts";
+import { maxReportBytes, parseSelection } from "./screening-selection.ts";
+
+function fixture(path: string): string {
+  return readFileSync(new URL("../public/fixtures/" + path, import.meta.url), "utf8");
+}
+
+async function snapshot(id: string) {
+  const csv = fixture("catalog/gp-catnr-" + id + ".csv");
+  return readGP(new TextEncoder().encode(csv).buffer, "内置快照", id);
+}
+
+export async function checkReview(): Promise<void> {
+  const a = fixture("screening/pair/checks-6u.json");
+  const b = fixture("screening/pair/checks-3u.json");
+  const first = await snapshot("39084");
+  const second = await snapshot("25544");
+  const review: Review = {
+    entries: [first, second], reports: [a, b], view: "detail", note: "复查 LTAN 9 h\n<备注>",
+  };
+  const raw = await encodeReview(review);
+  const restored = await decodeReview(raw);
+  assert.deepEqual(restored.entries.map((entry) => entry.raw), [first.raw, second.raw]);
+  assert.match(restored.entries[0]!.source, /来源（未认证）/);
+  assert.equal(restored.entries[0]!.archiveSource, first.source);
+  assert.equal(restored.entries[1]!.hash, second.hash);
+  assert.deepEqual(restored.reports, [a, b]);
+  assert.equal(restored.note, review.note);
+  assert.equal(restored.selection.kind, "pair");
+  assert.equal(restored.selection.view, "detail");
+  assert.equal(restored.selection.data.groups.all.length, 7);
+  assert.deepEqual(restored.selection.data.groups.detail.map((row) => row.a.point.index), [3]);
+  const preview = previewLines(restored).join("\n");
+  assert.match(preview, /39084.*LANDSAT 8/);
+  assert.match(preview, /scheme-6u-dd ↔ scheme-3u-dd · 总判定相同，原因不同/);
+  assert.ok(preview.includes(review.note));
+  assert.equal(await encodeReview({ ...restored, view: restored.selection.view }), raw);
+
+  const notes: Review = { entries: [], reports: [], view: "all", note: "待复查" };
+  const onlyNote = await decodeReview(await encodeReview(notes));
+  assert.equal(onlyNote.selection.kind, "empty");
+  assert.deepEqual(previewLines(onlyNote), ["备注 · 待复查"]);
+  const single = await decodeReview(await encodeReview({
+    entries: [first], reports: [fixture("screening/scheme-3u-dd.json")], view: "unknown", note: "",
+  }));
+  assert.equal(single.selection.kind, "single");
+  assert.equal(single.selection.view, "unknown");
+  assert.equal(single.selection.data.counts.unknown, 2);
+  assert.match(previewLines(single)[1]!, /数据不足/);
+
+  await assert.rejects(decodeReview("{"), /有效的 JSON/);
+  await assert.rejects(decodeReview(raw.replace("review-v1", "review-v2")), /版本/);
+  await assert.rejects(decodeReview(raw.replace("复查", "跳过")), /SHA-256/);
+  await assert.rejects(decodeReview(" ".repeat(maxReviewBytes + 1)), /10 MiB/);
+  // 重新计算校验值后，仍应逐一拒绝无效载荷。
+  async function reject(update: Partial<Review>, error: RegExp): Promise<void> {
+    await assert.rejects(decodeReview(await encodeReview({ ...review, ...update })), error);
+  }
+  await reject({ ...notes, note: "  " }, /没有可恢复内容/);
+  await reject({ note: "a".repeat(maxNote + 1) }, /内容或数量/);
+  await reject({ entries: [first, first] }, /重复快照/);
+  await reject({ entries: [second, first, second] }, /内容或数量/);
+  await reject({ entries: [{ ...first, raw: "404" }] }, /GP 记录/);
+  await reject({ entries: [{ ...first, source: "a\nb" }] }, /来源无效/);
+  await reject({ reports: [a, b, a] }, /内容或数量/);
+  await reject({ reports: [a, ""] }, /报告 B/);
+  await reject({ reports: [a, b.replace('"threshold": 20', '"threshold": 21')] }, /筛选条件不同/);
+  await reject({ reports: [a] }, /筛选分类/);
+  await reject({ reports: [] }, /筛选分类/);
+  assert.throws(() => parseSelection([a], "toString"), /筛选分类/);
+  assert.throws(() => parseSelection([a, b, a], "all"), /一份或两份/);
+  assert.throws(() => parseSelection([" ".repeat(maxReportBytes + 1)], "all"), /2 MiB/);
+}

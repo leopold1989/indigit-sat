@@ -91,13 +91,17 @@ go run ./cmd/sat sweep-grid --scheme configs/schemes/scheme-a.json --x-param alt
 
 然后在 `workbench/` 运行 `npm run write-fixture`。`compare.json` 只是命令行文本和方案 JSON 的结构化副本，留给构建和 `check-fixtures`。浏览器首屏不读取它。单因素文本也来自上面的命令，浏览器不派生方案。`write-fixture` 同时把 `configs/schemes/scheme-a.json` 与 `scheme-b.json` 按原字节抄到 `public/fixtures/`，供首屏读取。
 
+## 在本地继续复核
+
+在「方案对照」顶部用「快速定位」跳到指定分区。可将两份卫星快照、两份筛选报告、当前筛选和备注下载为一个 JSON。刷新前请手动下载。下次点「打开复核文件」核对预览，再点「恢复这份记录」。[操作、范围及文件校验](../docs/WORKBENCH.md#本地复核记录)。
+
 ## 公开卫星
 
-在 `#compare` 输入 NORAD 编号，按 Enter 查询 CelesTrak，也可选择 Landsat 8 或国际空间站的固定样本。下载的原始 CSV 可用 `sat catalog --csv` 回放。浏览器按源文件展示公开平均根数，详情见[公开卫星与离线回放](../docs/PUBLIC_SATELLITES.md)。
+在 `#compare` 输入 NORAD 编号，按 Enter 查询 CelesTrak，也可选择 Landsat 8 或国际空间站的固定样本。点「保留到对照」可并排核对两个历元或两颗卫星。下载的原始 CSV 可用 `sat catalog --csv` 回放。浏览器按源文件展示公开平均根数，详情见[公开卫星与离线回放](../docs/PUBLIC_SATELLITES.md)。
 
 ## 可行域筛选
 
-在 `#compare` 选择一份内置示例或打开 Go 输出的本地 JSON，按「通过」「未通过」「数据不足」查看采样点与判定依据，并下载当前分类。选择 3U 与 6U 对照示例或同时打开两份本地报告，可按相同采样坐标查看「判定不同」「均通过」和「约束值缺失」，导出带两侧身份的 CSV 或 Markdown。判定由 Go 生成，本地文件留在浏览器中。见[命令和示例](../docs/SCREENING.md)。
+在 `#compare` 选择一份内置示例或打开 Go 输出的本地 JSON，按「通过」「未通过」「数据不足」查看采样点与判定依据，并下载当前分类。选择 3U 与 6U 对照示例或同时打开两份本地报告，可按相同采样坐标查看「判定不同」「均通过」和「约束值缺失」。也可按「总判定相同，原因不同」或单项判定差异筛选，交换左右顺序，导出带两侧身份和差异项的 CSV 或 Markdown。判定由 Go 生成，本地文件留在浏览器中。见[命令和示例](../docs/SCREENING.md)。
 
 ## 阅读对照
 

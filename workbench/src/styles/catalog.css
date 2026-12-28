@@ -18,3 +18,7 @@
 .gp-elements div { padding: 10px; background: var(--soft); border-radius: 6px; }
 .gp-elements dt { font-size: 12px; color: var(--muted); }
 .gp-elements .num { margin: 4px 0 0; font-size: 14px; white-space: normal; }
+.gp-pair { min-width: 0; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.gp-pair th:first-child { width: 21%; }
+.gp-pair :is(td, th) { padding: 6px; font-size: 13px; }
+.gp-pair tr:last-child td { font-size: 12px; }

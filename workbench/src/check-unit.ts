@@ -1,3 +1,4 @@
+import { checkReview } from "./check-review.ts";
 import { checkCatalog } from "./check-catalog.ts";
 import { checkScreening } from "./check-unit-screening.ts";
 /**
@@ -24,6 +25,7 @@ runCheckUnitCompareBatch(ctx);
 runCheckUnitSweepGrid(ctx);
 checkScreening();
 await checkCatalog();
+await checkReview();
 runCheckUnitBriefSummary(ctx);
 runCheckUnitFactorsExport(ctx);
 runCheckUnitAccessExport(ctx);

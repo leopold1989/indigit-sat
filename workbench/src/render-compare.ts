@@ -1,5 +1,4 @@
-import { catalogCard } from "./render-catalog.ts";
-import { screeningCard } from "./render-screening.ts";
+import { reviewTools } from "./render-review.ts";
 import { FULL_BRIEF_FILENAME, formatFullEngineeringBriefMarkdown, type FullBriefFixtureState } from "./ui/full-brief.ts";
 import { bindCompareCopyFeedback } from "./ui/compare-copy-feedback.ts";
 import { COMPARE_BRIEF_FILENAME, formatCompareBrief } from "./compare-export.ts";
@@ -118,10 +117,12 @@ function compareLeadRoot(
   sweepGrid: HTMLElement,
   readFullBrief: () => string,
 ): HTMLElement {
+  const review = reviewTools();
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
+    review.toolbar,
     compareBriefBar(compare, readFullBrief),
     keyDeltaCard(compare),
-    catalogCard(),
+    review.catalog,
     schemeInputDiffCard(compare, fixture),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),
@@ -129,7 +130,7 @@ function compareLeadRoot(
       leadTemperatureCard(compare),
     ]),
     batchCompare,
-    screeningCard(),
+    review.screening,
     sweepPreview,
     sweepGrid,
   ]);

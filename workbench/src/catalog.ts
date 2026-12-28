@@ -63,6 +63,7 @@ export function parseGP(raw: string, expected?: string): GPRecord {
 }
 
 export interface CatalogEntry {
+  archiveSource?: string;
   record: GPRecord;
   raw: string;
   source: string;
