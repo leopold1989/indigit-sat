@@ -121,7 +121,7 @@ function compareLeadRoot(
   return h("div", { className: "compare-lead", attrs: { id: "compare" } }, [
     compareBriefBar(compare, readFullBrief),
     keyDeltaCard(compare),
-    catalogCard(),
+    catalogCard(() => {}).root,
     schemeInputDiffCard(compare, fixture),
     h("div", { className: "lead-trades" }, [
       leadQuantityCard("功率裕度", compare, "power_margin_w"),

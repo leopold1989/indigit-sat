@@ -1,3 +1,4 @@
+import { epochAge, relation, snapshotCsv } from "./catalog-compare.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { catalogSamples, parseGP, readGP, validNorad } from "./catalog.ts";
@@ -21,6 +22,7 @@ export async function checkCatalogFixtures(): Promise<void> {
 }
 
 export async function checkCatalog(): Promise<void> {
+  await checkSnapshotComparison();
   const csv = sample("39084");
   assert.deepEqual(parseGP(csv).values, ["14.57113867", ".0001185", "98.2098", "67.7900", "95.7805", "264.3528"]);
   assert.equal(parseGP(csv.replace("LANDSAT 8", '"SAT, ""A"""')).name, 'SAT, "A"');
@@ -63,4 +65,25 @@ export async function checkCatalog(): Promise<void> {
   } finally {
     globalThis.fetch = original;
   }
+}
+
+async function checkSnapshotComparison(): Promise<void> {
+  const csv = sample("39084");
+  const entry = (raw: string) => readGP(new TextEncoder().encode(raw).buffer, "test");
+  const a = await entry(csv);
+  const b = await entry(sample("25544"));
+  assert.match(relation(a, b), /不同卫星/);
+  const newer = await entry(csv.replace("443104", "443105"));
+  assert.match(relation(a, newer), /B 的历元较晚/);
+  assert.match(relation(newer, a), /A 的历元较晚/);
+  assert.match(relation(a, await entry(csv.replace("443104", "4431040"))), /同一历元/);
+  assert.match(relation(a, await entry(csv.replace("2013-008A", "other"))), /冲突/);
+  const now = Date.parse(a.record.epoch);
+  assert.match(epochAge(a.record.epoch, now - 1), /晚于/);
+  assert.match(epochAge(a.record.epoch, now + 1), /不足/);
+  assert.match(epochAge(a.record.epoch, now + 90000000), /1 天 1 小时/);
+  const text = snapshotCsv(a, b);
+  assert.ok(text.includes("NORAD,39084,25544") && text.includes(a.hash) && text.includes(b.hash));
+  assert.ok(text.includes("unverified") && text.includes("estimated") && text.includes(a.record.epoch));
+  assert.ok(snapshotCsv(b, a).includes("NORAD,25544,39084"));
 }
