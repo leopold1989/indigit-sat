@@ -1,9 +1,9 @@
+import type { PointSession } from "./point-marks.ts";
 import { h } from "./dom.ts";
 import { bindDownload, briefButton, formatPublishedHonestyLine, liveStatus } from "./render-compare-shared.ts";
 import { axes, coordinates, metrics, reason, ruleText, statuses, visibleRows, type Screening, type ScreenedPoint, type View } from "./screening.ts";
 import { availableViews, pairViews, type PairView, type ScreeningPair } from "./screening-compare.ts";
 import { pairCsv, pairMarkdown, screeningCsv, screeningMarkdown } from "./screening-export.ts";
-
 import { label, shown } from "./screening-map.ts";
 import { screeningMap } from "./render-screening-map.ts";
 
@@ -82,13 +82,18 @@ interface Filters<V extends string> {
   md: (view: V) => string;
 }
 
-function results<V extends string>(data: Screening, filters: Filters<V>, initial: V, choose: (v: V) => void, other?: Screening): HTMLElement {
+function results<V extends string>(data: Screening, filters: Filters<V>, initial: V, choose: (v: V) => void,
+  state: PointSession, pair?: ScreeningPair): HTMLElement {
+  const other = pair?.b;
   const { report } = data;
   const { views, names, indices } = filters;
   const count = (v: V) => indices(v).length;
   let view = initial;
   const host = h("div");
-  const map = screeningMap(data, other, host);
+  const map = screeningMap(data, pair, host, state, () => {
+    show(views[0]);
+    choose(views[0]);
+  });
   const status = liveStatus();
   const csv = briefButton("下载 CSV", "screening-csv", "下载当前筛选结果 CSV");
   const md = briefButton("下载 Markdown", "screening-md", "下载当前筛选结果 Markdown");
@@ -118,7 +123,7 @@ function results<V extends string>(data: Screening, filters: Filters<V>, initial
     ...(other ? [h("div", { className: "compare-brief", attrs: { role: "group", "aria-label": "按单项差异筛选" } }, [
       h("span", { text: "单项判定不同" }), ...buttons.slice(4),
     ])] : []),
-    map.root, host, h("div", { className: "compare-brief" }, [csv, md, status]),
+    map.root, map.tray, host, h("div", { className: "compare-brief" }, [csv, md, status]),
     h("details", {}, [
       h("summary", { text: "源方案与报告身份" }),
       h("p", { text: report.model_id + " · " + report.node_kind }),
@@ -128,16 +133,16 @@ function results<V extends string>(data: Screening, filters: Filters<V>, initial
   ]);
 }
 
-export function singleResults(data: Screening, initial: View, choose: (v: View) => void): HTMLElement {
+export function singleResults(data: Screening, initial: View, choose: (v: View) => void, state: PointSession): HTMLElement {
   return results<View>(data, {
     views: ["all", "pass", "fail", "unknown"], names: statuses, indices: (v) => visibleRows(data, v).map((r) => r.point.index),
     render: (v) => singleTable(data, v), csv: (v) => screeningCsv(data, v), md: (v) => screeningMarkdown(data, v),
-  }, initial, choose);
+  }, initial, choose, state);
 }
 
-export function pairResults(pair: ScreeningPair, initial: PairView, choose: (v: PairView) => void): HTMLElement {
+export function pairResults(pair: ScreeningPair, initial: PairView, choose: (v: PairView) => void, state: PointSession): HTMLElement {
   return results<PairView>(pair.a, {
     views: availableViews(pair), names: pairViews, indices: (v) => pair.groups[v].map((r) => r.a.point.index),
     render: (v) => pairTable(pair, v), csv: (v) => pairCsv(pair, v), md: (v) => pairMarkdown(pair, v),
-  }, initial, choose, pair.b);
+  }, initial, choose, state, pair);
 }

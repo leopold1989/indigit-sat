@@ -1,3 +1,6 @@
+import type { PointSession } from "./point-marks.ts";
+import { pointTools } from "./render-point-marks.ts";
+import type { ScreeningPair } from "./screening-compare.ts";
 import { h } from "./dom.ts";
 import { briefButton } from "./render-compare-shared.ts";
 import { reason, statuses, type ScreenedPoint, type Screening } from "./screening.ts";
@@ -19,7 +22,9 @@ function summary(row: ScreenedPoint, name: string): HTMLElement {
   ]);
 }
 
-export function screeningMap(data: Screening, other: Screening | undefined, table: HTMLElement) {
+export function screeningMap(data: Screening, pair: ScreeningPair | undefined, table: HTMLElement,
+  state: PointSession, showAll: () => void) {
+  const other = pair?.b;
   const { report } = data;
   const grid = "x_steps" in report;
   const columns = grid ? report.x_steps : data.rows.length;
@@ -31,7 +36,7 @@ export function screeningMap(data: Screening, other: Screening | undefined, tabl
   const locate = briefButton("查看表格行", "point-locate");
   const actions = h("div", { className: "compare-brief" }, [locate]);
   const frame = h("div", { className: "point-scroll" }, [matrix]);
-  let selected = -1;
+  let selected = state.focus ?? -1;
   let visible: number[] = [];
   if (grid) matrix.append(h("span"));
   const x = grid ? report.x_values : report.points.map((p) => p.param_value);
@@ -59,6 +64,12 @@ export function screeningMap(data: Screening, other: Screening | undefined, tabl
     return cell;
   });
 
+  const tools = pointTools(data, pair, state, cells, (index) => {
+    if (!visible.includes(index)) showAll();
+    select(index);
+    cells[index]!.focus();
+  });
+  actions.prepend(tools.toggle);
   function currentRow(): HTMLElement | null {
     return table.querySelector('[data-screening-index="' + selected + '"]');
   }
@@ -83,7 +94,11 @@ export function screeningMap(data: Screening, other: Screening | undefined, tabl
 
   function select(index: number): void {
     currentRow()?.classList.remove("point-current");
+    const moved = selected !== index;
     selected = index;
+    state.focus = selected < 0 ? null : selected;
+    tools.update();
+    if (moved && state.marks.length) state.changed();
     cells.forEach((cell, i) => {
       cell.tabIndex = i === selected ? 0 : -1;
       cell.setAttribute("aria-pressed", String(i === selected));
@@ -114,7 +129,7 @@ export function screeningMap(data: Screening, other: Screening | undefined, tabl
         "未过表示未通过，缺项表示数据不足。淡色点在当前分类外。方向键选点，Home / End 跳到首末点。" }),
       frame,
     ]),
-    h("div", { className: "point-panel" }, [detail, actions]),
+    h("div", { className: "point-panel" }, [detail, actions, tools.editor]),
   ]);
-  return { root, filter };
+  return { root, filter, tray: tools.tray };
 }

@@ -3,7 +3,7 @@ import { alignScreening } from "./screening-compare.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseScreening, reason, ruleText, visibleRows } from "./screening.ts";
-import { pairCsv, pairMarkdown, screeningCsv, screeningMarkdown } from "./screening-export.ts";
+import { markedExport, pairCsv, pairMarkdown, screeningCsv, screeningMarkdown } from "./screening-export.ts";
 
 export function checkScreening(): void {
   checkPair();
@@ -63,6 +63,18 @@ function checkPair(): void {
   const reversed = alignScreening(b, a);
   assert.equal(reversed.groups.different[0]?.a.status, "unknown");
   assert.equal(reversed.groups.different[0]?.b.status, "fail");
+  const marks = [{ index: 0, note: "复查" }, { index: 2, note: "   =1+1" }];
+  const marked = markedExport(b, reversed, marks, "csv").trimEnd().split("\n");
+  assert.equal(marked.length, 3);
+  assert.match(marked[0]!, /changed_checks,review_note,selection,selected_count/);
+  assert.ok(marked[2]!.includes(",'   =1+1,marked,2,7,"));
+  assert.ok(marked[2]!.includes(b.rows[2]!.point.frozen_identity));
+  assert.ok(marked[2]!.includes(a.rows[2]!.point.frozen_identity));
+  assert.match(markedExport(a, undefined, [{ index: 1, note: 'a,"b"\n下一行' }], "csv"), /"a,""b""\n下一行"/);
+  const md = markedExport(a, undefined, [{ index: 0, note: "<img>|[文本](地址)\n新行" }], "md");
+  assert.ok(!md.includes("<img>") && !md.includes("[文本]") && !md.includes("|["));
+  assert.ok(md.includes("&#124;") && md.includes(" 新行"));
+  assert.equal(md.split("\n").filter((line) => line.startsWith("|")).length, 3);
   const otherOrder = structuredClone(b);
   otherOrder.constraints.reverse();
   otherOrder.rows.forEach((row) => row.checks.reverse());

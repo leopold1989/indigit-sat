@@ -103,3 +103,19 @@ button.point-cell:not(:disabled):hover { border-color: var(--accent); }
   .point-map { grid-template-columns: minmax(0, 1fr); }
   .point-plot, .point-panel { padding: 10px; }
 }
+.point-marked { position: relative; }
+.point-marked::after {
+  content: ""; position: absolute; top: 0; right: 0;
+  border: solid var(--accent); border-width: 6px;
+  border-bottom-color: transparent; border-left-color: transparent;
+  border-top-right-radius: 4px;
+}
+.point-tray {
+  display: grid; gap: 8px; border-left: 3px solid var(--accent);
+  background: var(--soft); padding: 10px 12px; border-radius: 6px;
+}
+#point-note {
+  width: 100%; padding: 8px; font: inherit; resize: vertical;
+  border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text); background: var(--panel);
+}

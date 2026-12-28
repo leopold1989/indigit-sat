@@ -1,3 +1,4 @@
+import { emptyPoints, type PointSession } from "./point-marks.ts";
 import { h } from "./dom.ts";
 import { fetchFixtureText } from "./load-fixture.ts";
 import { briefButton, liveStatus } from "./render-compare-shared.ts";
@@ -6,7 +7,7 @@ import { pairResults, singleResults } from "./render-screening-results.ts";
 import { screeningExamples } from "./screening-examples.ts";
 
 /** 文件只在本地读取。快速切换报告时仅最后一次读取可以更新视图。 */
-export function screeningCard(changed?: () => void) {
+export function screeningCard(changed: () => void) {
   const select = h("select", { attrs: { "aria-label": "选择已筛选的示例报告" } }, [
     h("option", { text: "选择示例报告", attrs: { value: "" } }),
     ...screeningExamples.map(([value, text]) => h("option", { text, attrs: { value } })),
@@ -18,12 +19,13 @@ export function screeningCard(changed?: () => void) {
   const swap = briefButton("交换 A/B", "screening-swap");
   swap.hidden = true;
   let revision = 0;
+  const state: PointSession = { ...emptyPoints(), changed };
   let reports: string[] = [];
   let view: SelectionView = "all";
   function choose(key: SelectionView): void {
     if (view === key) return;
     view = key;
-    changed?.();
+    changed();
   }
   function display(texts: string[], parsed: Selection): void {
     reports = texts;
@@ -35,17 +37,18 @@ export function screeningCard(changed?: () => void) {
       host.replaceChildren();
       feedback.textContent = "";
     } else if (parsed.kind === "single") {
-      host.replaceChildren(singleResults(parsed.data, parsed.view, choose));
+      host.replaceChildren(singleResults(parsed.data, parsed.view, choose, state));
       feedback.textContent = "已读取 " + parsed.data.counts.all + " 个采样点";
     } else {
-      host.replaceChildren(pairResults(parsed.data, parsed.view, choose));
+      host.replaceChildren(pairResults(parsed.data, parsed.view, choose, state));
       feedback.textContent = "两份报告已对齐 " + parsed.data.groups.all.length + " 个采样点";
     }
-    changed?.();
+    changed();
   }
   function restore(texts: string[], parsed: Selection): void {
     revision++;
     select.value = "";
+    Object.assign(state, emptyPoints());
     display(texts, parsed);
   }
   swap.addEventListener("click", () => {
@@ -54,6 +57,7 @@ export function screeningCard(changed?: () => void) {
   });
   async function load(read?: () => Promise<string[]>): Promise<void> {
     const current = ++revision;
+    Object.assign(state, emptyPoints());
     display([], { kind: "empty", view: "all" });
     if (!read) return;
     feedback.textContent = "正在读取报告…";
