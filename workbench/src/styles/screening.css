@@ -62,3 +62,44 @@
   .pair-metrics { grid-template-columns: 1fr; }
 }
 .check-difference { color: var(--warn); font-size: 12px; }
+
+.point-map {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(22rem, 2fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.point-plot, .point-panel { min-width: 0; padding: 14px; }
+.point-plot { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.point-panel { display: grid; align-content: center; gap: 12px; background: var(--bg); }
+.point-scroll { overflow: auto; position: relative; max-height: 23rem; padding: 5px; }
+.point-matrix { display: grid; gap: 6px; align-items: center; }
+.point-axis {
+  position: sticky; top: 0; z-index: 1; text-align: center;
+  font: 600 13px "IBM Plex Mono", monospace; color: var(--muted); background: var(--panel);
+}
+.point-y { left: 0; top: auto; align-self: stretch; align-content: center; }
+button.point-cell, button.point-cell[aria-pressed]:hover {
+  display: flex; padding: 0; border: 1px solid var(--border); gap: 1px;
+  min-height: 40px; align-items: stretch; background: var(--panel);
+}
+button.point-cell[aria-pressed="true"], button.point-cell[aria-pressed="true"]:hover {
+  background: var(--panel); outline: 2px solid var(--accent); outline-offset: 1px;
+}
+button.point-cell:focus-visible { box-shadow: 0 0 0 5px var(--soft); }
+button.point-cell:not(:disabled):hover { border-color: var(--accent); }
+.point-cell span { flex: 1; align-content: center; font-size: 13px; font-weight: 700; }
+.point-cell span:first-child { border-radius: 5px 0 0 5px; }
+.point-cell span:last-child { border-radius: 0 5px 5px 0; }
+.point-cell span:only-child { border-radius: 5px; }
+.point-cell:disabled { filter: grayscale(1); }
+.verdict-pass { background: var(--soft); color: var(--accent); }
+.verdict-fail { background: var(--warnbg); color: var(--warn); }
+.verdict-unknown { background: var(--bg); color: var(--muted); }
+.point-side { margin-top: 10px; }
+.point-current > * { background: var(--soft); }
+.point-current:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (max-width: 920px) {
+  .point-map { grid-template-columns: minmax(0, 1fr); }
+  .point-plot, .point-panel { padding: 10px; }
+}

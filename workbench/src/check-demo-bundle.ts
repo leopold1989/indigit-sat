@@ -109,6 +109,9 @@ expect(jsAssets.length >= 3, "dist/assets 没有把 three、#compare 与主入�
 const CHUNK_LIMIT_BYTES = 800 * 1000;
 const ENTRY_JS_BUDGET_BYTES = 200 * 1024;
 const MAIN_CSS_BUDGET_BYTES = 45 * 1024;
+const compareStyles = cssAssets.filter((name) => name.startsWith("render-compare-"));
+expect(compareStyles.length === 1, "方案对照必须生成一份独立样式");
+for (const name of compareStyles) expectBudget("对照样式", name, assetSize(name), 8 * 1024);
 const THREE_VENDOR_BUDGET_BYTES = 700 * 1024;
 const ISSUE_ENTRY_JS_BUDGET_BYTES = 45_000;
 
@@ -187,7 +190,7 @@ if (existsSync(join(dist, "index.html"))) {
   }
   for (const name of jsAssets) {
     const js = readFileSync(join(assetsDir, name), "utf8");
-    for (const other of jsAssets) {
+    for (const other of [...jsAssets, ...compareStyles]) {
       if (js.includes(`./${other}`) || js.includes(`./assets/${other}`)) referenced.add(other);
     }
   }
@@ -195,7 +198,11 @@ if (existsSync(join(dist, "index.html"))) {
     expect(referenced.has(name), `dist/assets/${name} 没有被 index.html 或其他 chunk 引用`);
   }
   for (const name of cssAssets) {
-    expect(html.includes(`./assets/${name}`), `dist/index.html 没有引用 CSS chunk ${name}`);
+    if (compareStyles.includes(name)) {
+      expect(!html.includes(name), "对照样式不应在首屏加载");
+    } else {
+      expect(html.includes(`./assets/${name}`), `dist/index.html 没有引用 CSS chunk ${name}`);
+    }
   }
   expect(html.includes('href="./favicon.svg"') && html.includes('type="image/svg+xml"'), "dist/index.html 没有相对路径 SVG 图标");
   expect(!html.includes('href="/favicon') && !html.includes("href='/favicon"), "dist/index.html 的图标用了根路径");
@@ -317,6 +324,11 @@ if (existsSync(join(dist, "fixtures/sweep-grid-altitude-ltan.json"))) {
 for (const name of cssAssets) {
   const css = readFileSync(join(assetsDir, name), "utf8");
   expect(!/url\(\s*['"]?\//.test(css), `dist/assets/${name} 仍有以 / 开头的 url()`);
+  if (compareStyles.includes(name)) {
+    expect(css.includes(".point-matrix") && css.includes(".gp-catalog") && css.includes(".screen-results"),
+      "方案对照样式缺少采样图、公开卫星或筛选结果");
+    continue;
+  }
   expect(css.includes("../fonts/noto-sans-sc-400.woff2") && css.includes("../fonts/ibm-plex-mono-400.woff2"), `dist/assets/${name} 没有相对路径字体`);
   expect(css.includes("case-factor-table") && css.includes("white-space:nowrap") && css.includes("table-layout:auto"), `dist/assets/${name} 没有保住工况因素表的长标识符`);
   expect(css.includes("@media print"), `dist/assets/${name} 没有 @media print 打印样式`);

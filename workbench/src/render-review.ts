@@ -1,3 +1,5 @@
+import "./styles/screening.css";
+import "./styles/catalog.css";
 import { h } from "./dom.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { catalogCard } from "./render-catalog.ts";

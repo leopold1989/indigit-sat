@@ -1,3 +1,4 @@
+import { movePoint, pointTitle } from "./screening-map.ts";
 import { alignScreening } from "./screening-compare.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -6,6 +7,15 @@ import { pairCsv, pairMarkdown, screeningCsv, screeningMarkdown } from "./screen
 
 export function checkScreening(): void {
   checkPair();
+  const subset = [0, 2, 3, 5, 6, 8, 11];
+  for (const [key, index, target] of [
+    ["Home", 8, 0], ["End", 0, 11], ["ArrowLeft", 3, 3], ["ArrowRight", 2, 2],
+    ["ArrowRight", 0, 2], ["ArrowLeft", 8, 6], ["ArrowUp", 5, 2], ["ArrowDown", 6, 6],
+    ["ArrowDown", 2, 5], ["Tab", 0, undefined],
+  ] as const) assert.equal(movePoint(key, index, 3, subset), target);
+  assert.equal(movePoint("ArrowDown", 0, 3, [0, 6]), 6);
+  assert.equal(movePoint("ArrowRight", 0, 7, [0, 6]), 6);
+  assert.equal(movePoint("Home", -1, 3, []), undefined);
   const raw = readFileSync(new URL("../public/fixtures/screening/scheme-3u-dd.json", import.meta.url), "utf8");
   const data = parseScreening(raw);
   assert.deepEqual(visibleRows(data, "unknown").map((row) => row.point.index), [2, 3]);
@@ -44,6 +54,8 @@ function checkPair(): void {
     assert.throws(() => alignScreening(a, parseScreening(text.replace(before, after))), error);
   }
   const grid = read("sweep-grid-3u");
+  assert.equal(pointTitle(parseScreening(grid), 3), "序号 3 · 高度 500000 m · LTAN 8 h");
+  assert.equal(pointTitle(a, 2), "序号 2 · LTAN 8 h");
   assert.throws(() => alignScreening(a, parseScreening(grid)), /采样轴/);
   const gridChanged = grid.replaceAll('"520000.000000"', '"520001.000000"');
   assert.throws(() => alignScreening(parseScreening(grid), parseScreening(gridChanged)), /采样坐标/);
