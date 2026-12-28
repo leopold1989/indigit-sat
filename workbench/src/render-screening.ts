@@ -1,4 +1,4 @@
-import { emptyPoints, type PointSession } from "./point-marks.ts";
+import { emptyPoints, type PointReview, type PointSession } from "./point-marks.ts";
 import { h } from "./dom.ts";
 import { fetchFixtureText } from "./load-fixture.ts";
 import { briefButton, liveStatus } from "./render-compare-shared.ts";
@@ -18,6 +18,8 @@ export function screeningCard(changed: () => void) {
   const host = h("div", { attrs: { id: "screening-results", hidden: "" } });
   const swap = briefButton("交换 A/B", "screening-swap");
   swap.hidden = true;
+  const pending = h("div", { className: "screen-rules", attrs: { id: "screening-replace", hidden: "" } });
+  let loadedExample = "";
   let revision = 0;
   const state: PointSession = { ...emptyPoints(), changed };
   let reports: string[] = [];
@@ -45,28 +47,79 @@ export function screeningCard(changed: () => void) {
     }
     changed();
   }
-  function restore(texts: string[], parsed: Selection): void {
+  function clearPending(): void {
+    pending.replaceChildren();
+    pending.hidden = true;
+  }
+  function restore(texts: string[], parsed: Selection, points: PointReview, example = ""): void {
     revision++;
-    select.value = "";
-    Object.assign(state, emptyPoints());
+    clearPending();
+    select.value = loadedExample = example;
+    state.marks = points.marks;
+    state.focus = points.focus;
     display(texts, parsed);
   }
   swap.addEventListener("click", () => {
+    revision++;
+    clearPending();
+    select.value = loadedExample;
     const reversed = reports.toReversed();
     display(reversed, parseSelection(reversed, view));
   });
+
+  function confirmReplacement(texts: string[], parsed: Selection, example: string): void {
+    const accept = briefButton(texts.length ? "替换报告并清空清单" : "清空报告和清单", "screening-accept");
+    const cancel = briefButton("保留当前报告", "screening-cancel");
+    const target = parsed.kind === "pair" ? parsed.data.a.report.baseline_id + " ↔ " + parsed.data.b.report.baseline_id :
+      parsed.kind === "single" ? parsed.data.report.baseline_id : "清空报告";
+    accept.addEventListener("click", () => {
+      restore(texts, parsed, emptyPoints(), example);
+      select.focus();
+    });
+    cancel.addEventListener("click", () => {
+      clearPending();
+      feedback.textContent = "已保留原报告与清单。";
+      select.focus();
+    });
+    pending.replaceChildren(
+      h("p", { text: target + "。继续将移除原报告的标记和逐点备注。如需留存，请先下载复核文件。" }),
+      h("div", { className: "compare-brief" }, [cancel, accept]),
+    );
+    feedback.textContent = "仍在显示原报告。";
+    pending.hidden = false;
+    cancel.focus();
+  }
+
   async function load(read?: () => Promise<string[]>): Promise<void> {
     const current = ++revision;
-    Object.assign(state, emptyPoints());
-    display([], { kind: "empty", view: "all" });
-    if (!read) return;
+    const example = select.value;
+    clearPending();
+    if (state.marks.length) select.value = loadedExample;
+    else {
+      loadedExample = "";
+      Object.assign(state, emptyPoints());
+      display([], { kind: "empty", view: "all" });
+    }
+    feedback.classList.remove("mark-gap");
     feedback.textContent = "正在读取报告…";
     try {
-      const texts = await read();
-      if (current === revision) display(texts, parseSelection(texts, "all"));
+      const texts = read ? await read() : [];
+      if (current !== revision) return;
+      const parsed = parseSelection(texts, "all");
+      if (state.marks.length) {
+        if (texts.length === reports.length && texts.every((text, i) => text === reports[i])) {
+          feedback.textContent = "报告相同，保留原清单。";
+        } else {
+          confirmReplacement(texts, parsed, example);
+        }
+      } else {
+        restore(texts, parsed, emptyPoints(), example);
+      }
     } catch (error) {
       if (current !== revision) return;
-      feedback.textContent = error instanceof Error ? error.message : "无法读取报告";
+      select.value = loadedExample;
+      feedback.textContent = (error instanceof Error ? error.message : "无法读取报告") +
+        (state.marks.length ? " 原报告与清单未变。" : "");
       feedback.classList.add("mark-gap");
     }
   }
@@ -89,7 +142,7 @@ export function screeningCard(changed: () => void) {
   const root = h("section", { className: "card card-span-6 screening", attrs: { id: "screening", "aria-labelledby": "screening-title" } }, [
     h("h2", { text: "可行域筛选", attrs: { id: "screening-title" } }),
     h("p", { className: "card-note", text: "查看 Go 已判定的采样点。选择示例，或打开一份带约束的 sweep / sweep-grid JSON。同时选两份可按读取顺序对照 A、B。文件仅在本地读取，示例阈值仅供演示。" }),
-    h("div", { className: "compare-brief" }, [select, open, input, swap, feedback]), host,
+    h("div", { className: "compare-brief" }, [select, open, input, swap, feedback]), pending, host,
   ]);
-  return { root, restore, read: () => ({ reports, view }) };
+  return { root, restore, read: () => ({ reports, view, points: { marks: state.marks, focus: state.focus } }) };
 }

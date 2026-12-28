@@ -106,7 +106,12 @@ export function screeningMap(data: Screening, pair: ScreeningPair | undefined, t
     currentRow()?.classList.add("point-current");
     actions.hidden = selected < 0;
     if (selected < 0) {
-      detail.replaceChildren();
+      const reset = briefButton("显示全部采样点", "point-reset");
+      reset.addEventListener("click", () => {
+        showAll();
+        cells[0]?.focus();
+      });
+      detail.replaceChildren(h("p", { text: "当前分类没有匹配的点，已标记的点仍在清单中。" }), reset);
       return;
     }
     if (frame.isConnected) reveal();
@@ -126,7 +131,7 @@ export function screeningMap(data: Screening, pair: ScreeningPair | undefined, t
     h("div", { className: "point-plot" }, [
       h("h3", { text: "采样图 · " + axes }),
       h("p", { className: "card-note", text: (other ? "每格左 A、右 B。" : "") +
-        "未过表示未通过，缺项表示数据不足。淡色点在当前分类外。方向键选点，Home / End 跳到首末点。" }),
+        "未过表示未通过，缺项表示数据不足。淡色点在当前分类外，右上角三角标记待复核点。方向键选点，Home / End 跳到首末点。" }),
       frame,
     ]),
     h("div", { className: "point-panel" }, [detail, actions, tools.editor]),

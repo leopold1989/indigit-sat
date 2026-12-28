@@ -1,3 +1,4 @@
+import { emptyPoints, readPoints, type PointReview } from "./point-marks.ts";
 import { readGP, type CatalogEntry } from "./catalog.ts";
 import { isRecord, parseJsonObject } from "./json.ts";
 import { parseSelection, type Selection, type SelectionView } from "./screening-selection.ts";
@@ -6,12 +7,14 @@ import { pairViews } from "./screening-compare.ts";
 
 export const maxReviewBytes = 10 * 1024 * 1024;
 export const maxNote = 2000;
-const schema = "indigit-sat/review-v1";
+const legacy = "indigit-sat/review-v1";
+const withPoints = "indigit-sat/review-v2";
 
 export interface Review {
   entries: CatalogEntry[];
   reports: string[];
   view: SelectionView;
+  points?: PointReview;
   note: string;
 }
 
@@ -19,6 +22,7 @@ export interface CheckedReview {
   entries: CatalogEntry[];
   reports: string[];
   selection: Selection;
+  points: PointReview;
   note: string;
 }
 
@@ -29,9 +33,13 @@ async function digest(content: unknown): Promise<string> {
   return Array.from(new Uint8Array(result), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
-export async function encodeReview({ entries, reports, view, note }: Review): Promise<string> {
+export async function encodeReview({ entries, reports, view, note, points }: Review): Promise<string> {
   const snapshots = entries.map((entry) => ({ csv: entry.raw, source: entry.archiveSource ?? entry.source }));
-  const content = { snapshots, reports, view, note };
+  const schema = points?.marks.length ? withPoints : legacy;
+  // 摘要计算为异步操作，点击后继续输入的备注不得改变已送检的内容。
+  const content = { snapshots, reports, view, note, ...(points?.marks.length ? {
+    points: { marks: points.marks.map(({ index, note }) => ({ index, note })), focus: points.focus },
+  } : {}) };
   const sha256 = await digest(content);
   return JSON.stringify({ schema, sha256, content }, null, 2) + "\n";
 }
@@ -51,7 +59,8 @@ export async function decodeReview(raw: string): Promise<CheckedReview> {
   if (new TextEncoder().encode(raw).length > maxReviewBytes) throw new Error("复核文件超过 10 MiB。");
   const doc = parseJsonObject(raw, "复核文件不是有效的 JSON。", "请选择工作台下载的复核文件。");
   const { content, sha256 } = doc;
-  if (doc.schema !== schema || !isRecord(content)) throw new Error("无法识别复核文件版本。");
+  if (!isRecord(content) || (doc.schema !== legacy && doc.schema !== withPoints) ||
+      (doc.schema === withPoints) !== Object.hasOwn(content, "points")) throw new Error("无法识别复核文件版本。");
   const { snapshots, reports, view, note } = content;
   if (!Array.isArray(snapshots) || snapshots.length > 2 || !Array.isArray(reports) ||
       reports.length > 2 || !reports.every((r) => typeof r === "string") || typeof view !== "string" ||
@@ -61,16 +70,20 @@ export async function decodeReview(raw: string): Promise<CheckedReview> {
   const entries = await Promise.all(snapshots.map(restoreSnapshot));
   if (entries.length === 2 && entries[0]!.raw === entries[1]!.raw) throw new Error("复核文件含有重复快照。");
   const selection = parseSelection(reports, view);
-  return { entries, reports, selection, note };
+  const points = doc.schema === withPoints ? readPoints(content.points, selection) : emptyPoints();
+  return { entries, reports, selection, note, points };
 }
 
-export function previewLines({ entries, selection, note }: CheckedReview): string[] {
+export function previewLines({ entries, selection, note, points }: CheckedReview): string[] {
   const lines = entries.map(({ record }) => "NORAD " + record.id + " · " + (record.name || "名称缺失") + " · " + record.epoch);
   if (selection.kind === "pair") {
     const { data: { a, b }, view } = selection;
     lines.push(a.report.baseline_id + " ↔ " + b.report.baseline_id + " · " + pairViews[view]);
   } else if (selection.kind === "single") {
     lines.push(selection.data.report.baseline_id + " · " + statuses[selection.view]);
+  }
+  if (points.marks.length) {
+    lines.push("待复核 " + points.marks.length + " 个点 · 序号 " + points.marks.map((m) => m.index).join("、"));
   }
   if (note.trim()) lines.push("备注 · " + note.slice(0, 100) + (note.length > 100 ? "…" : ""));
   return lines;

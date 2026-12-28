@@ -96,7 +96,7 @@ button.point-cell:not(:disabled):hover { border-color: var(--accent); }
 .verdict-pass { background: var(--soft); color: var(--accent); }
 .verdict-fail { background: var(--warnbg); color: var(--warn); }
 .verdict-unknown { background: var(--bg); color: var(--muted); }
-.point-side { margin-top: 10px; }
+.point-side, #point-reset { margin-top: 10px; }
 .point-current > * { background: var(--soft); }
 .point-current:focus { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (max-width: 920px) {

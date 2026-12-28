@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -71,6 +72,11 @@ func checkDoctorDistBudget(distDir string) DoctorCheck {
 		doctorDistBudgetFile(cssName), cssBytes, doctorDistMainCSSBudgetBytes,
 		doctorDistBudgetFile(vendorName), vendorBytes, doctorDistThreeVendorBudgetBytes,
 	)
+	if entryName != "" && entryErr == nil && entryBytes <= doctorDistEntryJSBudgetBytes {
+		if err := checkDoctorCompareCSS(assetsDir, entryName); err != nil {
+			problems = append(problems, err.Error())
+		}
+	}
 	if len(problems) > 0 {
 		return DoctorCheck{
 			ID:     DoctorCheckDistBudget,
@@ -85,4 +91,25 @@ func checkDoctorDistBudget(distDir string) DoctorCheck {
 		OK:     true,
 		Detail: detail,
 	}
+}
+
+// Vite 在入口的异步依赖表中记录对照样式。旧包的样式全部在主 CSS 中。
+var doctorCompareStyle = regexp.MustCompile(`\./(render-compare-[a-zA-Z0-9_-]+\.css)["']`)
+
+func checkDoctorCompareCSS(assetsDir, entry string) error {
+	body, err := os.ReadFile(filepath.Join(assetsDir, entry))
+	if err != nil {
+		return fmt.Errorf("无法读取入口依赖 %s: %w", entry, err)
+	}
+	for _, match := range doctorCompareStyle.FindAllSubmatch(body, -1) {
+		name := string(match[1])
+		size, err := doctorDistAssetSize(assetsDir, name)
+		if err != nil || size == 0 {
+			return fmt.Errorf("对照样式 %s 缺失、为空或不可读", name)
+		}
+		if size > 8*1024 {
+			return fmt.Errorf("对照样式 %s 超过 8 KiB 预算", name)
+		}
+	}
+	return nil
 }
