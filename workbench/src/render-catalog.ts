@@ -58,9 +58,10 @@ export function catalogCard(changed: () => void) {
   function restore(entries: CatalogEntry[]): void {
     revision++;
     input.value = "";
-    currentEntry = undefined;
+    currentEntry = entries.length === 1 ? entries[0] : undefined;
     host.replaceChildren();
-    host.hidden = true;
+    host.hidden = !currentEntry;
+    if (currentEntry) host.append(details(currentEntry, pin));
     feedback.textContent = "";
     feedback.classList.remove("mark-gap");
     tray.display(entries);

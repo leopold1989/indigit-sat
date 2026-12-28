@@ -210,3 +210,14 @@
   color: var(--muted);
 }
 .provenance-summary .provenance-fixtures li { margin-top: 4px; overflow-wrap: anywhere; }
+#review { overflow-wrap: anywhere; }
+#review button:disabled { opacity: .5; cursor: default; }
+#review summary { cursor: pointer; color: var(--accent); }
+#review-note {
+  width: 100%; padding: 8px; margin-top: 8px;
+  color: inherit; background: var(--panel); font: inherit;
+  border: 1px solid var(--border); border-radius: 6px;
+}
+#review-preview { background: var(--soft); padding: 12px; }
+#review-preview p { margin: 6px 0; }
+@media print { #review, #catalog-back, #screening-back { display: none; } }

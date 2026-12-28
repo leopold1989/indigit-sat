@@ -21,6 +21,7 @@ export function screeningCard(changed?: () => void) {
   let reports: string[] = [];
   let view: SelectionView = "all";
   function choose(key: SelectionView): void {
+    if (view === key) return;
     view = key;
     changed?.();
   }
