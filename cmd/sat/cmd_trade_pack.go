@@ -13,6 +13,7 @@ import (
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	fs := commandFlagSet("doctor", stderr)
 	root := fs.String("root", ".", "仓库根目录")
+	allPresets := fs.Bool("all-presets", false, "核对全部内置预设的本地输入与源文件 SHA-256")
 	dist := fs.String("dist", "", "可选的离线静态演示包目录")
 	pack := fs.String("pack", "", "可选的离线权衡资料包目录")
 	format, out := formatOutFlags(fs, "md", "md 或 json", "可选的报告文件")
@@ -33,7 +34,9 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	if code := rejectEmptyPassedFlag(fs, "pack", *pack, stderr); code != 0 {
 		return code
 	}
-	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{DistDir: strings.TrimSpace(*dist), PackDir: strings.TrimSpace(*pack)})
+	report := application.RunDoctorWithOptions(*root, application.DoctorOptions{
+		AllPresets: *allPresets, DistDir: strings.TrimSpace(*dist), PackDir: strings.TrimSpace(*pack),
+	})
 	if code := publishMarkdownJSON(textFormat, *out, func() (string, error) {
 		return application.FormatDoctorReportJSON(report)
 	}, func() string {
