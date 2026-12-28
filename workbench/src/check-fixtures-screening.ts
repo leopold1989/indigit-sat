@@ -34,6 +34,7 @@ export function checkScreeningFixtures(): void {
 }
 
 function checkPairs(): void {
+  checkDivergentReasons();
   const read = (file: string) => parseScreening(readFileSync(join(fixtures, "screening", "pair", file + ".json"), "utf8"));
   for (const [left, right, totals, indices] of [
     ["sweep-3u-ltan", "sweep-6u-ltan", [7, 1, 2, 5], [2]],
@@ -62,6 +63,29 @@ function checkPairs(): void {
           }
         }
       });
+    });
+  }
+}
+
+function checkDivergentReasons(): void {
+  const [a, b] = ["3u", "6u"].map((size) =>
+    parseScreening(readFileSync(join(fixtures, "screening", "pair", "checks-" + size + ".json"), "utf8")));
+  const pair = alignScreening(a!, b!);
+  expect(pair.groups.different.length === 1 && pair.groups.detail.length === 1, "总判定与逐项差异混淆");
+  expect(pair.groups.power_margin_w.length === 1 && !pair.groups.temp_min_c.length && pair.groups.temp_max_c.length === 2, "逐项差异计数");
+  const point = pair.groups.detail[0]!;
+  expect(point.a.point.index === 3 && point.a.status === "fail" && point.b.status === "fail" &&
+    point.changes.join() === "temp_max_c", "总判定相同的原因未正确定位");
+  const reversed = alignScreening(b!, a!);
+  expect(reversed.groups.detail[0]!.b.point.frozen_identity === point.a.point.frozen_identity, "交换后冻结身份错误");
+  for (const view of ["detail", "temp_max_c", "power_margin_w", "temp_min_c"] as const) {
+    const lines = pairCsv(pair, view).trimEnd().split("\n");
+    const md = pairMarkdown(pair, view);
+    expect(lines[0]!.includes("changed_checks") && md.includes("changed_checks"), "导出未说明差异项");
+    expect(lines.length === pair.groups[view].length + 1, "导出未按单项差异过滤");
+    pair.groups[view].forEach((row, i) => {
+      const field = row.changes.join(" / ");
+      expect(lines[i + 1]!.includes("," + field + ",") && md.includes("| " + field + " |"), "逐项差异列与视图不一致");
     });
   }
 }

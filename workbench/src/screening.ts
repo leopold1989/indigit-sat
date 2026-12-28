@@ -9,7 +9,7 @@ export const metrics = {
   temp_min_c: { name: "最低温度", operator: ">=", unit: "°C" },
   temp_max_c: { name: "最高温度", operator: "<=", unit: "°C" },
 } as const;
-type Metric = keyof typeof metrics;
+export type Metric = keyof typeof metrics;
 export const statuses = { all: "全部", pass: "通过", fail: "未通过", unknown: "数据不足" } as const;
 export type View = keyof typeof statuses;
 type Status = Exclude<View, "all">;

@@ -62,3 +62,18 @@ func TestScreeningWorkbenchFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestScreeningCheckDifferenceExample(t *testing.T) {
+	for _, size := range []string{"3u", "6u"} {
+		var out, diag bytes.Buffer
+		if code := Execute([]string{"sweep", "--preset", "scheme-" + size + "-dd", "--param", "ltan_hours",
+			"--from", "6", "--to", "12", "--step", "1", "--min-power-margin-w", "3",
+			"--min-temp-c", "-60", "--max-temp-c", "20", "--format", "json"}, &out, &diag); code != 0 {
+			t.Fatal(diag.String())
+		}
+		raw, err := os.ReadFile(filepath.Join("..", "..", "workbench", "public", "fixtures", "screening", "pair", "checks-"+size+".json"))
+		if err != nil || !bytes.Equal(raw, out.Bytes()) {
+			t.Fatalf("%s 单项差异示例与命令输出不一致: %v", size, err)
+		}
+	}
+}

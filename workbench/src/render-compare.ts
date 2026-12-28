@@ -129,7 +129,7 @@ function compareLeadRoot(
       leadTemperatureCard(compare),
     ]),
     batchCompare,
-    screeningCard(),
+    screeningCard().root,
     sweepPreview,
     sweepGrid,
   ]);
