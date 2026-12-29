@@ -119,3 +119,11 @@ button.point-cell:not(:disabled):hover { border-color: var(--accent); }
   border: 1px solid var(--border); border-radius: 6px;
   color: var(--text); background: var(--panel);
 }
+.pack-browser { border-block: 1px solid var(--border); padding-block: 10px; }
+.pack-browser summary { font-weight: 700; color: var(--accent); cursor: pointer; }
+.pack-browser[open] > * + *, .pack-group { margin-top: 10px; }
+.pack-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; background: var(--soft); border-radius: 6px; }
+.pack-group label, .pack-group button { max-width: 100%; }
+.pack-group label { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pack-group select { min-width: 0; }
+.pack-group .compare-brief:empty { display: none; }

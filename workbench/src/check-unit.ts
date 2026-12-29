@@ -1,3 +1,4 @@
+import { checkScreeningPack } from "./check-screening-pack.ts";
 import { checkReview } from "./check-review.ts";
 import { checkCatalog } from "./check-catalog.ts";
 import { checkScreening } from "./check-unit-screening.ts";
@@ -24,6 +25,7 @@ const ctx = createCheckUnitContext();
 runCheckUnitCompareBatch(ctx);
 runCheckUnitSweepGrid(ctx);
 checkScreening();
+await checkScreeningPack();
 await checkCatalog();
 await checkReview();
 runCheckUnitBriefSummary(ctx);
