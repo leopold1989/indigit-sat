@@ -1,3 +1,4 @@
+import { DraftConflict, readDraft } from "./draft-storage.ts";
 import { newMarks, nextTodo, readPoints, undoMarks, type PointMark } from "./point-marks.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -72,6 +73,18 @@ export async function checkReview(): Promise<void> {
   assert.equal(nextTodo(queue.slice(0, 1), null), undefined);
   const v3 = await encodeReview({ ...review, points: { marks: queue, focus: 3 } });
   assert.match(v3, /review-v3/);
+  const draft = { id: "latest", time: 123, raw: v3 };
+  assert.equal(readDraft(undefined, null), null);
+  assert.deepEqual(readDraft(draft), draft);
+  assert.deepEqual(readDraft(draft, "latest"), draft);
+  assert.throws(() => readDraft(draft, null), DraftConflict);
+  assert.throws(() => readDraft(draft, "earlier"), (e: unknown) =>
+    e instanceof DraftConflict && e.latest?.raw === v3);
+  assert.throws(() => readDraft(undefined, "latest"), (e: unknown) =>
+    e instanceof DraftConflict && e.latest === null);
+  for (const invalid of [null, {}, { ...draft, id: "" }, { ...draft, time: NaN }, { ...draft, raw: {} }]) {
+    assert.throws(() => readDraft(invalid), /存储格式无效/);
+  }
   const progress = await decodeReview(v3);
   assert.deepEqual(progress.points.marks.map((m) => m.progress), ["reviewed", "needs_data", "pending"]);
   assert.match(previewLines(progress).join(" "), /已复核 1 · 待补数据 1/);

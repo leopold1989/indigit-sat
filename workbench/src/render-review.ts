@@ -1,5 +1,7 @@
 import "./styles/screening.css";
 import "./styles/catalog.css";
+import { draftTools } from "./render-draft.ts";
+import type { Draft } from "./draft-storage.ts";
 import { h } from "./dom.ts";
 import { downloadFixtureFile } from "./download.ts";
 import { catalogCard } from "./render-catalog.ts";
@@ -55,6 +57,12 @@ export function reviewTools() {
   let saving = false;
   let edits = 0;
   let saved = 0;
+  const read = () => ({ entries: catalog.read(), ...screening.read(), note: note.value });
+  const draft = draftTools({
+    read,
+    preview: (record) => loadReview(Promise.resolve(record.raw), record),
+    cancelPreview: () => { revision++; closePreview(); message(""); },
+  });
 
   function message(text: string, error = false): void {
     feedback.classList.toggle("mark-gap", error);
@@ -64,6 +72,7 @@ export function reviewTools() {
     if (edits === saved && preview.hidden) message("");
     edits++;
     refresh();
+    draft.changed();
   }
   function refresh(): void {
     const snapshots = catalog.read().length;
@@ -78,8 +87,8 @@ export function reviewTools() {
     preview.replaceChildren();
     preview.hidden = true;
   }
-  function confirmReview(data: CheckedReview): void {
-    const accept = briefButton("恢复这份记录", "review-restore");
+  function confirmReview(data: CheckedReview, local?: Draft): void {
+    const accept = briefButton(local ? "恢复并续存草稿" : "恢复这份记录", "review-restore");
     const cancel = briefButton("取消", "review-cancel");
     cancel.addEventListener("click", () => {
       closePreview();
@@ -87,18 +96,21 @@ export function reviewTools() {
       open.focus();
     });
     accept.addEventListener("click", () => {
+      draft.pause();
       catalog.restore(data.entries);
       screening.restore(data.reports, data.selection, data.points);
       note.value = data.note;
       notes.open = Boolean(data.note);
-      saved = edits;
+      saved = local ? edits - 1 : edits;
+      if (local) draft.resume(local);
       refresh();
       closePreview();
-      message("已恢复。可通过快速定位查看数据，文件来源请另行核对。");
+      message(local ? "已恢复本机草稿，仍可下载复核文件。" : "已恢复文件，自动草稿已关闭。文件来源请另行核对。");
       open.focus();
     });
     preview.replaceChildren(
       h("strong", { text: "恢复将替换当前快照、筛选报告、复核清单与备注" }),
+      h("p", { text: local ? "恢复后将继续在本机保存更改。" : "打开文件会停止自动保存，并保留已存的本机草稿。" }),
       ...previewLines(data).map((text) => h("p", { text })),
       h("div", { className: "compare-brief" }, [accept, cancel]),
     );
@@ -111,7 +123,7 @@ export function reviewTools() {
     saving = true;
     refresh();
     const version = edits;
-    const data = { entries: catalog.read(), ...screening.read(), note: note.value };
+    const data = read();
     void encodeReview(data).then((text) => {
       downloadFixtureFile("indigit-sat-review.json", text, "application/json");
       if (edits === version) {
@@ -129,22 +141,27 @@ export function reviewTools() {
     const one = file.files?.[0];
     file.value = "";
     if (!one) return;
-    const current = ++revision;
-    closePreview();
     if (one.size > maxReviewBytes) {
+      revision++;
+      closePreview();
       message("复核文件超过 10 MiB。", true);
       return;
     }
+    loadReview(one.text());
+  });
+  function loadReview(text: Promise<string>, local?: Draft): void {
+    const current = ++revision;
+    closePreview();
     message("正在核对本地文件…");
-    void one.text().then(decodeReview).then((data) => {
+    void text.then(decodeReview).then((data) => {
       if (current !== revision) return;
       message("文件内容与校验值一致，请核对预览。");
-      confirmReview(data);
+      confirmReview(data, local);
     }).catch((error: unknown) => {
       if (current !== revision) return;
       message(error instanceof Error ? error.message : "读取复核文件失败。", true);
     });
-  });
+  }
   refresh();
   for (const section of [catalog.root, screening.root]) {
     const title = section.querySelector("h2")!;
@@ -156,8 +173,8 @@ export function reviewTools() {
       h("strong", { text: "复核记录" }), count, save, open, file, feedback,
     ]),
     notes,
-    h("p", { className: "card-note", text: "刷新前请下载。文件在本机读写，明文包含已保留的卫星快照、完整筛选报告（含未显示的点）、当前分类、复核清单和备注。" }),
-    preview,
+    h("p", { className: "card-note", text: "复核文件和草稿均包含已保留的卫星快照、完整报告（含未显示的点）、当前分类、复核清单和备注。" }),
+    draft.root, preview,
   ]);
   return { toolbar, catalog: catalog.root, screening: screening.root };
 }

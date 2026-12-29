@@ -97,12 +97,7 @@ export function screeningCard(changed: () => void) {
     const current = ++revision;
     const example = select.value;
     clearPending();
-    if (state.marks.length) select.value = loadedExample;
-    else {
-      loadedExample = "";
-      Object.assign(state, emptyPoints());
-      display([], { kind: "empty", view: "all" });
-    }
+    // 读完并通过校验后再替换，避免空白中间态覆盖原报告或自动草稿。
     feedback.classList.remove("mark-gap");
     feedback.textContent = "正在读取报告…";
     try {
@@ -111,8 +106,10 @@ export function screeningCard(changed: () => void) {
       const parsed = parseSelection(texts, "all");
       if (state.marks.length) {
         if (texts.length === reports.length && texts.every((text, i) => text === reports[i])) {
+          select.value = loadedExample;
           feedback.textContent = "报告相同，保留原清单。";
         } else {
+          select.value = loadedExample;
           confirmReplacement(texts, parsed, example);
         }
       } else {
@@ -122,7 +119,7 @@ export function screeningCard(changed: () => void) {
       if (current !== revision) return;
       select.value = loadedExample;
       feedback.textContent = (error instanceof Error ? error.message : "无法读取报告") +
-        (state.marks.length ? " 原报告与清单未变。" : "");
+        (reports.length ? " 原报告与清单未变。" : "");
       feedback.classList.add("mark-gap");
     }
   }

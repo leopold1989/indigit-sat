@@ -136,3 +136,6 @@ button.point-cell:not(:disabled):hover { border-color: var(--accent); }
 #marks-list { max-height: 13rem; overflow: auto; padding: 4px; }
 #marks-list button { scroll-margin-block: 4px; }
 #marks-search:focus-visible { outline: 2px solid var(--focus); }
+.draft-bar { border-top: 1px solid var(--border); padding-top: 10px; }
+.draft-bar .card-note { margin-top: 6px; }
+#draft-remove { color: var(--warn); }
