@@ -66,7 +66,7 @@ function checkPair(): void {
   const marks = [{ index: 0, note: "复查" }, { index: 2, note: "   =1+1" }];
   const marked = markedExport(b, reversed, marks, "csv").trimEnd().split("\n");
   assert.equal(marked.length, 3);
-  assert.match(marked[0]!, /changed_checks,review_note,selection,selected_count/);
+  assert.match(marked[0]!, /changed_checks,review_state,review_note,selection,selected_count/);
   assert.ok(marked[2]!.includes(",'   =1+1,marked,2,7,"));
   assert.ok(marked[2]!.includes(b.rows[2]!.point.frozen_identity));
   assert.ok(marked[2]!.includes(a.rows[2]!.point.frozen_identity));

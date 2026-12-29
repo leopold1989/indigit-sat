@@ -101,13 +101,13 @@ export function pairMarkdown(pair: ScreeningPair, view: PairView): string {
 /** 清单始终取自未过滤的全量数据。备注是用户输入，不作为表格公式或 Markdown 语法。 */
 export function markedExport(data: Screening, pair: ScreeningPair | undefined, marks: PointMark[], format: "csv" | "md"): string {
   const sheet = pair ? pairSheet(pair, "all") : singleSheet(data, "all");
-  sheet.fields.push("review_note");
+  sheet.fields.push("review_state", "review_note");
   sheet.meta.selection = "marked";
   sheet.meta.selected_count = String(marks.length);
-  sheet.rows = marks.map(({ index, note }) => {
+  sheet.rows = marks.map(({ index, note, progress }) => {
     const text = format === "csv" ? sheetText(note) :
       note.replace(/[\r\n]+/g, " ").replace(/[&<>\x60|\\[\]*_~!]/gu, (ch) => "&#" + ch.charCodeAt(0) + ";");
-    return [...sheet.rows[index]!, text];
+    return [...sheet.rows[index]!, progress ?? "pending", text];
   });
-  return format === "csv" ? csv(sheet) : markdown(sheet, "待复核清单 · 按原始序号");
+  return format === "csv" ? csv(sheet) : markdown(sheet, "复核清单 · 按原始序号");
 }

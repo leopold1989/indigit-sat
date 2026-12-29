@@ -22,7 +22,7 @@ export function screeningCard(changed: () => void) {
   const pending = h("div", { className: "screen-rules", attrs: { id: "screening-replace", hidden: "" } });
   let loadedExample = "";
   let revision = 0;
-  const state: PointSession = { ...emptyPoints(), changed };
+  const state: PointSession = { ...emptyPoints(), changed, filter: "all", query: "" };
   let reports: string[] = [];
   let view: SelectionView = "all";
   function choose(key: SelectionView): void {
@@ -56,6 +56,8 @@ export function screeningCard(changed: () => void) {
     revision++;
     clearPending();
     select.value = loadedExample = example;
+    state.filter = "all";
+    state.query = "";
     state.marks = points.marks;
     state.focus = points.focus;
     display(texts, parsed);

@@ -123,7 +123,7 @@ function results<V extends string>(data: Screening, filters: Filters<V>, initial
     ...(other ? [h("div", { className: "compare-brief", attrs: { role: "group", "aria-label": "按单项差异筛选" } }, [
       h("span", { text: "单项判定不同" }), ...buttons.slice(4),
     ])] : []),
-    map.root, map.tray, host, h("div", { className: "compare-brief" }, [csv, md, status]),
+    map.bulk, map.root, map.tray, host, h("div", { className: "compare-brief" }, [csv, md, status]),
     h("details", {}, [
       h("summary", { text: "源方案与报告身份" }),
       h("p", { text: report.model_id + " · " + report.node_kind }),

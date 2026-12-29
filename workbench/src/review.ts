@@ -9,6 +9,7 @@ export const maxReviewBytes = 10 * 1024 * 1024;
 export const maxNote = 2000;
 const legacy = "indigit-sat/review-v1";
 const withPoints = "indigit-sat/review-v2";
+const withProgress = "indigit-sat/review-v3";
 
 export interface Review {
   entries: CatalogEntry[];
@@ -35,10 +36,14 @@ async function digest(content: unknown): Promise<string> {
 
 export async function encodeReview({ entries, reports, view, note, points }: Review): Promise<string> {
   const snapshots = entries.map((entry) => ({ csv: entry.raw, source: entry.archiveSource ?? entry.source }));
-  const schema = points?.marks.length ? withPoints : legacy;
+  const track = points?.marks.some((mark) => mark.progress !== undefined && mark.progress !== "pending");
+  const schema = track ? withProgress : points?.marks.length ? withPoints : legacy;
   // 摘要计算为异步操作，点击后继续输入的备注不得改变已送检的内容。
   const content = { snapshots, reports, view, note, ...(points?.marks.length ? {
-    points: { marks: points.marks.map(({ index, note }) => ({ index, note })), focus: points.focus },
+    points: {
+      marks: points.marks.map(({ index, note, progress }) => ({ index, note, ...(track ? { progress: progress ?? "pending" } : {}) })),
+      focus: points.focus,
+    },
   } : {}) };
   const sha256 = await digest(content);
   return JSON.stringify({ schema, sha256, content }, null, 2) + "\n";
@@ -59,8 +64,8 @@ export async function decodeReview(raw: string): Promise<CheckedReview> {
   if (new TextEncoder().encode(raw).length > maxReviewBytes) throw new Error("复核文件超过 10 MiB。");
   const doc = parseJsonObject(raw, "复核文件不是有效的 JSON。", "请选择工作台下载的复核文件。");
   const { content, sha256 } = doc;
-  if (!isRecord(content) || (doc.schema !== legacy && doc.schema !== withPoints) ||
-      (doc.schema === withPoints) !== Object.hasOwn(content, "points")) throw new Error("无法识别复核文件版本。");
+  if (!isRecord(content) || (doc.schema !== legacy && doc.schema !== withPoints && doc.schema !== withProgress) ||
+      (doc.schema !== legacy) !== Object.hasOwn(content, "points")) throw new Error("无法识别复核文件版本。");
   const { snapshots, reports, view, note } = content;
   if (!Array.isArray(snapshots) || snapshots.length > 2 || !Array.isArray(reports) ||
       reports.length > 2 || !reports.every((r) => typeof r === "string") || typeof view !== "string" ||
@@ -70,7 +75,7 @@ export async function decodeReview(raw: string): Promise<CheckedReview> {
   const entries = await Promise.all(snapshots.map(restoreSnapshot));
   if (entries.length === 2 && entries[0]!.raw === entries[1]!.raw) throw new Error("复核文件含有重复快照。");
   const selection = parseSelection(reports, view);
-  const points = doc.schema === withPoints ? readPoints(content.points, selection) : emptyPoints();
+  const points = doc.schema === legacy ? emptyPoints() : readPoints(content.points, selection, doc.schema === withProgress);
   return { entries, reports, selection, note, points };
 }
 
@@ -83,7 +88,11 @@ export function previewLines({ entries, selection, note, points }: CheckedReview
     lines.push(selection.data.report.baseline_id + " · " + statuses[selection.view]);
   }
   if (points.marks.length) {
-    lines.push("待复核 " + points.marks.length + " 个点 · 序号 " + points.marks.map((m) => m.index).join("、"));
+    const done = points.marks.filter((m) => m.progress === "reviewed").length;
+    const needs = points.marks.filter((m) => m.progress === "needs_data").length;
+    const title = done || needs ? "清单 " + points.marks.length + " 个点 · 已复核 " + done + " · 待补数据 " + needs :
+      "待复核 " + points.marks.length + " 个点";
+    lines.push(title + " · 序号 " + points.marks.map((m) => m.index).join("、"));
   }
   if (note.trim()) lines.push("备注 · " + note.slice(0, 100) + (note.length > 100 ? "…" : ""));
   return lines;

@@ -127,3 +127,12 @@ button.point-cell:not(:disabled):hover { border-color: var(--accent); }
 .pack-group label { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pack-group select { min-width: 0; }
 .pack-group .compare-brief:empty { display: none; }
+#marks-progress { width: 7rem; max-width: 100%; accent-color: var(--accent); }
+#marks-search {
+  width: 15rem; max-width: 100%; min-height: 40px; font: inherit;
+  color: var(--text); background: var(--panel); padding: 6px 10px;
+  border: 1px solid var(--border); border-radius: 6px;
+}
+#marks-list { max-height: 13rem; overflow: auto; padding: 4px; }
+#marks-list button { scroll-margin-block: 4px; }
+#marks-search:focus-visible { outline: 2px solid var(--focus); }

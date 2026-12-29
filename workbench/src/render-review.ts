@@ -70,7 +70,7 @@ export function reviewTools() {
     const { reports, points } = screening.read();
     const hasContent = Boolean(snapshots || reports.length || note.value.trim());
     count.textContent = snapshots + " 份快照 · " + reports.length + " 份报告" +
-      (points.marks.length ? " · 待复核 " + points.marks.length + " 点" : "") + (note.value.trim() ? " · 含备注" : "") +
+      (points.marks.length ? " · 已复核 " + points.marks.filter((m) => m.progress === "reviewed").length + " / " + points.marks.length : "") + (note.value.trim() ? " · 含备注" : "") +
       (hasContent && edits !== saved ? " · 有改动未下载" : "");
     save.disabled = saving || !hasContent;
   }
@@ -98,7 +98,7 @@ export function reviewTools() {
       open.focus();
     });
     preview.replaceChildren(
-      h("strong", { text: "恢复将替换当前快照、筛选报告、待复核清单与备注" }),
+      h("strong", { text: "恢复将替换当前快照、筛选报告、复核清单与备注" }),
       ...previewLines(data).map((text) => h("p", { text })),
       h("div", { className: "compare-brief" }, [accept, cancel]),
     );
@@ -156,7 +156,7 @@ export function reviewTools() {
       h("strong", { text: "复核记录" }), count, save, open, file, feedback,
     ]),
     notes,
-    h("p", { className: "card-note", text: "刷新前请下载。文件在本机读写，明文包含已保留的卫星快照、完整筛选报告（含未显示的点）、当前分类、待复核清单和备注。" }),
+    h("p", { className: "card-note", text: "刷新前请下载。文件在本机读写，明文包含已保留的卫星快照、完整筛选报告（含未显示的点）、当前分类、复核清单和备注。" }),
     preview,
   ]);
   return { toolbar, catalog: catalog.root, screening: screening.root };
