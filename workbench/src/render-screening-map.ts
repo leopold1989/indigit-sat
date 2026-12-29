@@ -97,7 +97,7 @@ export function screeningMap(data: Screening, pair: ScreeningPair | undefined, t
     const moved = selected !== index;
     selected = index;
     state.focus = selected < 0 ? null : selected;
-    tools.update();
+    tools.update(visible);
     if (moved && state.marks.length) state.changed();
     cells.forEach((cell, i) => {
       cell.tabIndex = i === selected ? 0 : -1;
@@ -134,7 +134,7 @@ export function screeningMap(data: Screening, pair: ScreeningPair | undefined, t
         "未过表示未通过，缺项表示数据不足。淡色点在当前分类外，右上角三角标记待复核点。方向键选点，Home / End 跳到首末点。" }),
       frame,
     ]),
-    h("div", { className: "point-panel" }, [detail, actions, tools.editor]),
+    h("div", { className: "point-panel" }, [detail, actions, tools.workflow, tools.editor]),
   ]);
-  return { root, filter, tray: tools.tray };
+  return { root, filter, bulk: tools.bulk, tray: tools.tray };
 }

@@ -1,3 +1,5 @@
+import { DraftConflict, readDraft } from "./draft-storage.ts";
+import { newMarks, nextTodo, readPoints, undoMarks, type PointMark } from "./point-marks.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readGP } from "./catalog.ts";
@@ -56,6 +58,43 @@ export async function checkReview(): Promise<void> {
   assert.equal(zero.points.focus, null);
   assert.equal(zero.points.marks.length, 2);
 
+  const fresh = newMarks(points.marks, [1, 2, 3, 5, 6, 6]);
+  assert.deepEqual(fresh.map((m) => m.index), [2, 5, 6]);
+  const batch = new Set(fresh);
+  fresh[0]!.progress = "needs_data";
+  fresh[1]!.note = "留存";
+  const kept = undoMarks([...points.marks, ...fresh], batch);
+  assert.deepEqual(kept.map((m) => m.index), [1, 3, 2, 5]);
+  assert.deepEqual(undoMarks([{ index: 6, note: "" }], batch), [{ index: 6, note: "" }]);
+  const queue: PointMark[] = [{ index: 0, note: "", progress: "reviewed" }, { index: 2, note: "", progress: "needs_data" }, { index: 3, note: "空" }];
+  assert.equal(nextTodo(queue, 0)?.index, 2);
+  assert.equal(nextTodo(queue, 2)?.index, 3);
+  assert.equal(nextTodo(queue, 3)?.index, 2);
+  assert.equal(nextTodo(queue.slice(0, 1), null), undefined);
+  const v3 = await encodeReview({ ...review, points: { marks: queue, focus: 3 } });
+  assert.match(v3, /review-v3/);
+  const draft = { id: "latest", time: 123, raw: v3 };
+  assert.equal(readDraft(undefined, null), null);
+  assert.deepEqual(readDraft(draft), draft);
+  assert.deepEqual(readDraft(draft, "latest"), draft);
+  assert.throws(() => readDraft(draft, null), DraftConflict);
+  assert.throws(() => readDraft(draft, "earlier"), (e: unknown) =>
+    e instanceof DraftConflict && e.latest?.raw === v3);
+  assert.throws(() => readDraft(undefined, "latest"), (e: unknown) =>
+    e instanceof DraftConflict && e.latest === null);
+  for (const invalid of [null, {}, { ...draft, id: "" }, { ...draft, time: NaN }, { ...draft, raw: {} }]) {
+    assert.throws(() => readDraft(invalid), /存储格式无效/);
+  }
+  const progress = await decodeReview(v3);
+  assert.deepEqual(progress.points.marks.map((m) => m.progress), ["reviewed", "needs_data", "pending"]);
+  assert.match(previewLines(progress).join(" "), /已复核 1 · 待补数据 1/);
+  assert.equal(await encodeReview({ ...progress, view: progress.selection.view }), v3);
+  await assert.rejects(decodeReview(v3.replace("review-v3", "review-v2")), /旧版/);
+  await assert.rejects(decodeReview(v2.replace("review-v2", "review-v3")), /处理状态/);
+  for (const invalid of ["toString", "", "verified", 1, null]) {
+    const marks = [{ index: 3, note: "", progress: invalid }];
+    assert.throws(() => readPoints({ marks, focus: 3 }, restored.selection, true), /处理状态/);
+  }
   const notes: Review = { entries: [], reports: [], view: "all", note: "待复查" };
   const onlyNote = await decodeReview(await encodeReview(notes));
   assert.equal(onlyNote.selection.kind, "empty");

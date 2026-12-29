@@ -1,3 +1,4 @@
+import { packBrowser } from "./render-screening-pack.ts";
 import { emptyPoints, type PointReview, type PointSession } from "./point-marks.ts";
 import { h } from "./dom.ts";
 import { fetchFixtureText } from "./load-fixture.ts";
@@ -21,7 +22,7 @@ export function screeningCard(changed: () => void) {
   const pending = h("div", { className: "screen-rules", attrs: { id: "screening-replace", hidden: "" } });
   let loadedExample = "";
   let revision = 0;
-  const state: PointSession = { ...emptyPoints(), changed };
+  const state: PointSession = { ...emptyPoints(), changed, filter: "all", query: "" };
   let reports: string[] = [];
   let view: SelectionView = "all";
   function choose(key: SelectionView): void {
@@ -55,6 +56,8 @@ export function screeningCard(changed: () => void) {
     revision++;
     clearPending();
     select.value = loadedExample = example;
+    state.filter = "all";
+    state.query = "";
     state.marks = points.marks;
     state.focus = points.focus;
     display(texts, parsed);
@@ -94,12 +97,7 @@ export function screeningCard(changed: () => void) {
     const current = ++revision;
     const example = select.value;
     clearPending();
-    if (state.marks.length) select.value = loadedExample;
-    else {
-      loadedExample = "";
-      Object.assign(state, emptyPoints());
-      display([], { kind: "empty", view: "all" });
-    }
+    // 读完并通过校验后再替换，避免空白中间态覆盖原报告或自动草稿。
     feedback.classList.remove("mark-gap");
     feedback.textContent = "正在读取报告…";
     try {
@@ -108,8 +106,10 @@ export function screeningCard(changed: () => void) {
       const parsed = parseSelection(texts, "all");
       if (state.marks.length) {
         if (texts.length === reports.length && texts.every((text, i) => text === reports[i])) {
+          select.value = loadedExample;
           feedback.textContent = "报告相同，保留原清单。";
         } else {
+          select.value = loadedExample;
           confirmReplacement(texts, parsed, example);
         }
       } else {
@@ -119,7 +119,7 @@ export function screeningCard(changed: () => void) {
       if (current !== revision) return;
       select.value = loadedExample;
       feedback.textContent = (error instanceof Error ? error.message : "无法读取报告") +
-        (state.marks.length ? " 原报告与清单未变。" : "");
+        (reports.length ? " 原报告与清单未变。" : "");
       feedback.classList.add("mark-gap");
     }
   }
@@ -139,10 +139,19 @@ export function screeningCard(changed: () => void) {
       return Promise.all(files.map((file) => file.text()));
     });
   });
+  const pack = packBrowser((texts) => {
+    select.value = "";
+    void load(() => Promise.resolve(texts)).then(() => {
+      if (pending.hidden) {
+        pack.open = false;
+        select.focus();
+      }
+    });
+  });
   const root = h("section", { className: "card card-span-6 screening", attrs: { id: "screening", "aria-labelledby": "screening-title" } }, [
     h("h2", { text: "可行域筛选", attrs: { id: "screening-title" } }),
     h("p", { className: "card-note", text: "查看 Go 已判定的采样点。选择示例，或打开一份带约束的 sweep / sweep-grid JSON。同时选两份可按读取顺序对照 A、B。文件仅在本地读取，示例阈值仅供演示。" }),
-    h("div", { className: "compare-brief" }, [select, open, input, swap, feedback]), pending, host,
+    h("div", { className: "compare-brief" }, [select, open, input, swap, feedback]), pack, pending, host,
   ]);
   return { root, restore, read: () => ({ reports, view, points: { marks: state.marks, focus: state.focus } }) };
 }
