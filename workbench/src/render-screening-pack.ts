@@ -70,16 +70,18 @@ export function packBrowser(open: OpenReports) {
       status.textContent = (error instanceof Error ? error.message : "无法读取资料包。") + " 原数据未变。";
     }
   }
-  function browse(directory: boolean): void {
-    const input = h("input", { attrs: { type: "file", multiple: "" } });
+  // 目录选择可能异步完成，控件与面板同寿命，读取后清空以便重新选择同一包。
+  function picker(button: HTMLButtonElement, directory: boolean): HTMLInputElement {
+    const input = h("input", { attrs: { type: "file", multiple: "", hidden: "" } });
     if (directory) input.setAttribute("webkitdirectory", "");
     input.addEventListener("change", () => {
-      if (input.files?.length) void load(Array.from(input.files));
-    }, { once: true });
-    input.click();
+      const files = Array.from(input.files ?? []);
+      input.value = "";
+      if (files.length) void load(files);
+    });
+    button.addEventListener("click", () => input.click());
+    return input;
   }
-  folder.addEventListener("click", () => browse(true));
-  multiple.addEventListener("click", () => browse(false));
   close.addEventListener("click", () => {
     revision++;
     results.replaceChildren();
@@ -90,6 +92,7 @@ export function packBrowser(open: OpenReports) {
   return h("details", { className: "pack-browser", attrs: { id: "pack-browser" } }, [
     h("summary", { text: "从资料包选择报告" }),
     h("p", { className: "card-note", text: "选择 trade-pack 文件夹，或多选其中所有文件（含 manifest.json）。仅在本机读取，不上传。" }),
-    h("div", { className: "compare-brief" }, [folder, multiple, status]), results,
+    h("div", { className: "compare-brief" }, [folder, multiple, status]),
+    picker(folder, true), picker(multiple, false), results,
   ]);
 }
